@@ -34,7 +34,7 @@ namespace Vigie.Core.Licensing
             if (!LicenseConfig.Configured) return new ApiReply();
             try
             {
-                using var q = new HttpRequestMessage(method, LicenseConfig.ApiUrl + path);
+                using var q = new HttpRequestMessage(method, LicenseConfig.Current.ApiUrl + path);
                 if (bearer != null) q.Headers.TryAddWithoutValidation("Authorization", "Bearer " + bearer);
                 if (body != null) q.Content = new StringContent(Json.Write(body), Encoding.UTF8, "application/json");
                 using var r = await Http.Value.SendAsync(q).ConfigureAwait(false);

@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Vigie.Core;
 using Vigie.Core.Licensing;
@@ -52,6 +53,7 @@ namespace Vigie.Views
 
             BuildDock();
             UpdateDock();
+            UpdateAccount();
             BuildPalette();
 
             JournalList.ItemsSource = Journal.Entries;
@@ -137,12 +139,30 @@ namespace Vigie.Views
         // Le renouvellement périodique lève aussi cet événement : seul un vrai changement d'offre touche l'interface.
         private void OnLicenseChanged()
         {
+            UpdateAccount();
             if (LicenseManager.Plan == _shownPlan) return;
             _shownPlan = LicenseManager.Plan;
             ThemeManager.Apply(Settings.Current.Theme);
             Living.Refresh();
             UpdateDock();
             Nav.Go(Nav.CurrentId);
+        }
+
+        private void UpdateAccount()
+        {
+            var signedIn = LicenseManager.SignedIn;
+            AccountBtn.Style = (Style)FindResource(signedIn ? "Btn" : "Btn.Primary");
+            AccountText.Text = !signedIn ? "Se connecter" : string.IsNullOrEmpty(LicenseManager.Email) ? "Compte" : LicenseManager.Email;
+            PlanBadge.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
+            PlanText.Text = Entitlements.PlanName(LicenseManager.Plan).ToUpperInvariant();
+            AccountBtn.ToolTip = signedIn ? LicenseManager.Email : "Connexion, offres et appareils";
+
+            if (!LicenseConfig.Switchable) return;
+            var server = LicenseConfig.Current;
+            ServerBtn.Visibility = Visibility.Visible;
+            ServerBtn.ToolTip = "Serveur de test : " + server.ApiUrl + ". Se change dans la page Compte.";
+            ServerText.Text = server.Name;
+            ServerDot.SetResourceReference(Shape.FillProperty, server.Id.Length == 0 ? "B.Warn" : "B.Good");
         }
 
         private static void Zoom(ScaleTransform t, double to)
@@ -207,6 +227,7 @@ namespace Vigie.Views
         // ---------- Barre du haut ----------
 
         private void OnSearch(object s, RoutedEventArgs e) => OpenPalette();
+        private void OnAccount(object s, RoutedEventArgs e) => Nav.Go("account");
         private void OnMinimize(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
         private void OnMaximize(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         private void OnClose(object s, RoutedEventArgs e) => Close();

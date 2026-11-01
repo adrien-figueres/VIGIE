@@ -31,6 +31,11 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
 
+  <!-- Choix du serveur et clé de dev, retirés par publish.ps1 -Public : à ne jamais distribuer. -->
+  <PropertyGroup Condition="'$(VigiePublic)'!='true'">
+    <DefineConstants>$(DefineConstants);VIGIE_TEST</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Reference Include="System.Drawing" />
     <Reference Include="System.Management" />

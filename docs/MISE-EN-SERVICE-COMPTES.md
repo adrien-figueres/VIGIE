@@ -1,6 +1,17 @@
 # Comptes et licences de Vigie
 
-L'API du site raxolyth.com gère les comptes et signe les licences, PayPal encaisse les abonnements. Tant que `Core\Licensing\LicenseConfig.cs` est vide, une version Release de Vigie reste en offre Gratuite.
+L'API du site raxolyth.com gère les comptes et signe les licences, PayPal encaisse les abonnements. Son adresse et sa clé publique sont dans `Core\Licensing\LicenseConfig.cs`.
+
+## Compiler
+
+| Commande | Résultat |
+| --- | --- |
+| `publish.ps1` | `dist\Vigie.exe`, avec le choix du serveur et la clé de dev. À ne jamais distribuer. |
+| `publish.ps1 -Public` | `dist\Vigie.exe`, sans ce choix ni cette clé. La seule version à distribuer. |
+
+Les deux écrivent le même fichier : relancer `publish.ps1 -Public` juste avant de distribuer. Fermer Vigie avant de compiler.
+
+## Architecture
 
 Le code serveur vit dans le dépôt du site, `Symfony-Carcassonne`, et n'a accès qu'à ses tables `vigie_*`.
 
@@ -23,10 +34,11 @@ Le code serveur vit dans le dépôt du site, `Symfony-Carcassonne`, et n'a accè
 
 Tout tourne dans le Docker de dev, sans toucher à la production.
 
-1. Lancer `docker compose up -d` dans le projet du site, puis `publish-test.ps1` dans Vigie.
-2. Ouvrir `dist\test\Vigie.exe`, à ne jamais distribuer : il est branché sur `localhost:8082`.
-3. Créer un compte dans Vigie. L'e-mail de confirmation arrive dans Mailpit, sur http://localhost:8025. Aucun e-mail ne sort réellement.
-4. Sans paiement, changer d'offre avec `docker compose exec php php bin/console vigie:test-plan adresse@exemple.fr pro` (`free`, `premium` ou `pro`). Cette commande n'existe pas en production.
+1. Lancer `docker compose up -d` dans le projet du site, puis `publish.ps1` dans Vigie.
+2. Ouvrir `dist\Vigie.exe`. Son serveur, Production ou Local, se choisit dans la page Compte et reste affiché dans la barre du haut. Chaque serveur garde sa session.
+3. Local signe avec la clé de dev de `app/.env.local`, jamais avec celle de production : sa moitié publique est dans `LicenseConfig.cs`. Si `vigie:license-key` la remplace, mettre à jour les deux.
+4. Sur Local, créer un compte dans Vigie. L'e-mail de confirmation arrive dans Mailpit, sur http://localhost:8025. Aucun e-mail ne sort réellement.
+5. Sans paiement, changer d'offre avec `docker compose exec php php bin/console vigie:test-plan adresse@exemple.fr pro` (`free`, `premium` ou `pro`). Cette commande n'existe pas en production.
 
 Pour tester le paiement avec PayPal Sandbox :
 
@@ -47,7 +59,7 @@ Tester d'abord avec le mode Sandbox de PayPal. Tout passe par Git, jamais par un
 5. Dans PayPal, créer un webhook vers `https://raxolyth.com/api/vigie/v1/paypal/webhook` pour les événements `BILLING.SUBSCRIPTION.*` et `PAYMENT.SALE.COMPLETED`. Son identifiant devient `PAYPAL_WEBHOOK_ID`.
 6. Dans Cloudflare, exempter `/api/` et `/vigie/` des défis et du blocage des hébergeurs : Vigie et PayPal ne sont pas des navigateurs. Ajouter une règle de limite de débit sur `/api/vigie/v1/auth/`.
 7. Lancer `./deploy.sh`. Il applique la migration et s'arrête si elle échoue.
-8. Renseigner `ApiUrl` (`https://raxolyth.com/api/vigie/v1`) et `PublicKey` dans `LicenseConfig.cs`, puis lancer `publish.ps1`.
+8. Vérifier `ApiUrl` et `PublicKey` dans `LicenseConfig.cs`, puis lancer `publish.ps1 -Public`.
 9. Mettre en place des sauvegardes de MariaDB hors d'OVH : cette base contient désormais des comptes et des abonnements.
 
 La clé privée de signature ne doit jamais entrer dans Vigie ni dans un dépôt. Changer de clé oblige à publier une nouvelle version et à renouveler tous les jetons.

@@ -24,7 +24,8 @@ namespace Vigie.Core.Licensing
     public static class LicenseStore
     {
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Vigie.License.v1");
-        private static string FilePath => Path.Combine(Settings.DataDir, "compte.dpapi");
+        // Un fichier par serveur : les jetons de l'un ne valent rien sur l'autre, et en changer ne déconnecte pas.
+        private static string FilePath => Path.Combine(Settings.DataDir, LicenseConfig.Current.Id.Length == 0 ? "compte.dpapi" : "compte-" + LicenseConfig.Current.Id + ".dpapi");
 
         public static StoredSession Load()
         {

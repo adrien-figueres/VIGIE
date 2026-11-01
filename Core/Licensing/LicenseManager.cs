@@ -60,6 +60,32 @@ namespace Vigie.Core.Licensing
             if (forced == "free") _forced = PlanTier.Free;
             else if (forced == "premium") _forced = PlanTier.Premium;
 #endif
+            LicenseConfig.RestoreChoice();
+            Restore();
+        }
+
+        /// <summary>Version de test seulement : passe sur un autre serveur, avec la session gardée pour lui.</summary>
+        public static async Task UseServer(LicenseServer server)
+        {
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                LicenseConfig.Choose(server);
+                Restore();
+            }
+            finally { Lock.Release(); }
+            Raise();
+            await Renew().ConfigureAwait(false);
+        }
+
+        private static void Restore()
+        {
+            _session = new StoredSession();
+            _license = null;
+            _access = null;
+            _accessUntil = _lastRenew = default;
+            DeviceLimit = false;
+
             var stored = LicenseStore.Load();
             if (stored == null) return;
             _session = stored;
@@ -87,7 +113,7 @@ namespace Vigie.Core.Licensing
         private static LicenseToken Check(string token, DateTime now)
         {
             var device = DeviceIdentity.For(_session.UserId);
-            return device == null ? null : LicenseToken.Verify(token, LicenseConfig.PublicKey, _session.UserId, device, now);
+            return device == null ? null : LicenseToken.Verify(token, LicenseConfig.Current.PublicKey, _session.UserId, device, now);
         }
 
         /// <summary>Renvoie un message d'erreur, ou null si tout va bien.</summary>
@@ -160,7 +186,7 @@ namespace Vigie.Core.Licensing
             if (!r.Ok) return AccountClient.Explain(r);
 
             var token = r.Row.S("token");
-            var license = LicenseToken.Verify(token, LicenseConfig.PublicKey, _session.UserId, device, DateTime.UtcNow);
+            var license = LicenseToken.Verify(token, LicenseConfig.Current.PublicKey, _session.UserId, device, DateTime.UtcNow);
             if (license == null) return "Licence reçue invalide. Vérifiez l'heure de ce poste.";
             SetLicense(license, token);
             return null;

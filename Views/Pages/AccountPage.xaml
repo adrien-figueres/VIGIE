@@ -28,6 +28,16 @@
             <TextBlock Text="Compte" Style="{StaticResource T.Page}" />
             <TextBlock x:Name="Summary" Style="{StaticResource T.Sub}" Margin="0,0,0,12" />
 
+            <Border x:Name="ServerCard" Style="{StaticResource Glass}" Margin="0,0,0,12" Visibility="Collapsed">
+                <DockPanel>
+                    <StackPanel x:Name="ServerChoices" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" />
+                    <StackPanel>
+                        <TextBlock Text="Serveur de test" Style="{StaticResource T.H2}" />
+                        <TextBlock x:Name="ServerState" Style="{StaticResource T.Sub}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <UniformGrid x:Name="Offers" Columns="3" />
 
             <Grid Margin="0,12,0,0">

@@ -45,7 +45,28 @@ namespace Vigie.Views.Pages
                 ? "Une licence ne vaut que pour ce compte. Une place libérée redevient disponible après 24 heures."
                 : "Connectez-vous pour voir les appareils de votre compte.";
             if (!LicenseManager.SignedIn) DeviceList.Children.Clear();
+            BuildServers();
             BuildOffers();
+        }
+
+        private void BuildServers()
+        {
+            if (!LicenseConfig.Switchable) return;
+            ServerCard.Visibility = Visibility.Visible;
+            ServerState.Text = "Toutes les demandes partent vers " + LicenseConfig.Current.ApiUrl + ". Chaque serveur garde sa propre session.";
+            ServerChoices.Children.Clear();
+            foreach (var server in LicenseConfig.Servers)
+            {
+                var active = server == LicenseConfig.Current;
+                var b = new Button { Content = server.Name + " · " + server.Host, Margin = new Thickness(8, 0, 0, 0) };
+                b.SetResourceReference(StyleProperty, active ? "Btn.Primary" : "Btn");
+                if (!active) b.Click += (s, e) => _ = Run(async () =>
+                {
+                    await LicenseManager.UseServer(server);
+                    Say(null);
+                });
+                ServerChoices.Children.Add(b);
+            }
         }
 
         private void BuildOffers()

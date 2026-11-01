@@ -37,31 +37,56 @@
             <!-- Barre du haut -->
             <Grid Margin="16,0,6,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="VIGIE" FontFamily="{StaticResource FontNum}" FontWeight="Bold" FontSize="17" Foreground="{DynamicResource B.Gradient}" VerticalAlignment="Center" />
                     <TextBlock x:Name="HostText" Margin="12,1,0,0" Style="{StaticResource T.Sub}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                    <Button x:Name="ServerBtn" Style="{StaticResource Btn}" Padding="9,3" Margin="12,0,0,0" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="ServerDot" Width="8" Height="8" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ServerText" Margin="7,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
-                <Button x:Name="SearchBtn" Grid.Column="1" Style="{StaticResource Btn}" Width="380" Padding="12,6" WindowChrome.IsHitTestVisibleInChrome="True"
+                <Button x:Name="SearchBtn" Grid.Column="1" Style="{StaticResource Btn}" MaxWidth="380" Margin="16,0" Padding="12,6" WindowChrome.IsHitTestVisibleInChrome="True"
                         HorizontalContentAlignment="Stretch" Click="OnSearch" ToolTip="Palette de commandes">
-                    <Grid Width="354">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{DynamicResource B.Dim}" />
-                            <TextBlock Margin="9,0,0,0" Text="Chercher une commande, un module, un réglage…" FontWeight="Normal" FontSize="12.5" Foreground="{DynamicResource B.Dim}" />
-                        </StackPanel>
-                        <Border HorizontalAlignment="Right" Style="{StaticResource Chip}" Padding="6,1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{DynamicResource B.Dim}" />
+                        <TextBlock Grid.Column="1" Margin="9,0,8,0" Text="Chercher une commande, un module, un réglage…" FontWeight="Normal" FontSize="12.5" Foreground="{DynamicResource B.Dim}" TextTrimming="CharacterEllipsis" />
+                        <Border Grid.Column="2" Style="{StaticResource Chip}" Padding="6,1">
                             <TextBlock Text="Ctrl K" Style="{StaticResource T.Label}" FontSize="10" />
                         </Border>
                     </Grid>
                 </Button>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Charge CPU et mémoire en direct">
+                    <Button x:Name="AccountBtn" Style="{StaticResource Btn.Primary}" Padding="11,5" Margin="0,0,10,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE77B;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock x:Name="AccountText" Margin="7,0,0,0" MaxWidth="200" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <!-- Couleurs fixes : l'or reste de l'or dans tous les thèmes, clairs comme sombres. -->
+                            <Border x:Name="PlanBadge" Margin="9,0,0,0" Padding="8,2" CornerRadius="8" BorderBrush="#FFE9A8" BorderThickness="1" VerticalAlignment="Center" Visibility="Collapsed">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#FFD66B" Offset="0" />
+                                        <GradientStop Color="#F59E0B" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <TextBlock x:Name="PlanText" FontSize="10.5" FontWeight="Bold" Foreground="#3B2300" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <StackPanel x:Name="CpuPanel" Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Charge CPU et mémoire en direct">
                         <TextBlock Text="CPU" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
                         <TextBlock x:Name="CpuText" Text="0 %" Margin="5,0,0,0" FontFamily="{StaticResource FontNum}" FontSize="12" Width="34" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" />
                         <TextBlock Text="RAM" Margin="6,0,0,0" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
