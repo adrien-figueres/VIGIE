@@ -1,0 +1,105 @@
+<UserControl x:Class="Vigie.Views.Pages.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="310" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Fiche d'identité + pouls -->
+        <StackPanel>
+            <Border Style="{StaticResource Glass}">
+                <StackPanel>
+                    <TextBlock x:Name="Host" Style="{StaticResource T.Page}" FontSize="24" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="OsText" Style="{StaticResource T.Sub}" Margin="0,2,0,12" />
+                    <ItemsControl x:Name="Facts">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding Key}" Style="{StaticResource T.Label}" />
+                                    <TextBlock Text="{Binding Value}" Style="{StaticResource T.Body}" FontSize="12.5" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Glass}" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="CPU" Style="{StaticResource T.Label}" />
+                        <TextBlock x:Name="CpuVal" HorizontalAlignment="Right" Style="{StaticResource T.Num}" FontSize="13" />
+                    </Grid>
+                    <v:Sparkline x:Name="CpuSpark" Height="36" Margin="0,4,0,10" Stroke="{DynamicResource B.Accent}" />
+                    <Grid>
+                        <TextBlock Text="MÉMOIRE" Style="{StaticResource T.Label}" />
+                        <TextBlock x:Name="RamVal" HorizontalAlignment="Right" Style="{StaticResource T.Num}" FontSize="13" />
+                    </Grid>
+                    <v:Sparkline x:Name="RamSpark" Height="36" Margin="0,4,0,10" Stroke="{DynamicResource B.Accent2}" />
+                    <Grid>
+                        <TextBlock Text="RÉSEAU" Style="{StaticResource T.Label}" />
+                        <TextBlock x:Name="NetVal" HorizontalAlignment="Right" Style="{StaticResource T.Num}" FontSize="13" />
+                    </Grid>
+                    <v:Sparkline x:Name="NetSpark" Height="36" Margin="0,4,0,0" AutoScale="True" Stroke="{DynamicResource B.Accent}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <v:Constellation Grid.Column="1" Margin="8,0" />
+
+        <!-- Signaux -->
+        <Border Grid.Column="2" Style="{StaticResource Glass}" VerticalAlignment="Top" MaxHeight="620">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Signaux" Style="{StaticResource T.H2}" />
+                        <TextBlock x:Name="SignalSub" Text="Tour de garde en cours…" Style="{StaticResource T.Sub}" FontSize="11.5" />
+                    </StackPanel>
+                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE72C;" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip="Relancer le tour de garde" Click="OnRefresh" />
+                </Grid>
+                <ListBox x:Name="SignalList" Grid.Row="1" SelectionChanged="OnSignal">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="Padding" Value="8" />
+                            <Setter Property="Cursor" Value="Hand" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Ic" Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="14" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource T.Sub}" FontSize="11.5" />
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Level}" Value="Warn">
+                                    <Setter TargetName="Ic" Property="Foreground" Value="{DynamicResource B.Warn}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Bad">
+                                    <Setter TargetName="Ic" Property="Foreground" Value="{DynamicResource B.Bad}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Good">
+                                    <Setter TargetName="Ic" Property="Foreground" Value="{DynamicResource B.Good}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

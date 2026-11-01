@@ -1,0 +1,96 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
+using Microsoft.Win32;
+
+namespace Vigie.Core.Licensing
+{
+    public sealed class StoredSession
+    {
+        public string UserId { get; set; }
+        public string Email { get; set; }
+        public string RefreshToken { get; set; }
+        public string License { get; set; }
+        public long LastSeenTicks { get; set; }
+    }
+
+    /// <summary>
+    /// Session chiffrée par DPAPI pour le compte Windows courant, comme ApiVault : copiée ailleurs, elle est illisible.
+    /// En mode Fantôme ou sur support en lecture seule, rien n'est écrit et il faut se reconnecter à chaque lancement.
+    /// </summary>
+    public static class LicenseStore
+    {
+        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Vigie.License.v1");
+        private static string FilePath => Path.Combine(Settings.DataDir, "compte.dpapi");
+
+        public static StoredSession Load()
+        {
+            if (Settings.Current.Ghost) return null;
+            try
+            {
+                if (!File.Exists(FilePath)) return null;
+                var plain = ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Entropy, DataProtectionScope.CurrentUser);
+                try { return Json.Read<StoredSession>(Encoding.UTF8.GetString(plain)); }
+                finally { Array.Clear(plain, 0, plain.Length); }
+            }
+            catch (Exception ex) when (ex is CryptographicException || ex is IOException || ex is UnauthorizedAccessException
+                || ex is ArgumentException || ex is InvalidOperationException)
+            {
+                return null;
+            }
+        }
+
+        public static void Save(StoredSession s)
+        {
+            if (Settings.Current.Ghost || !Settings.Writable) return;
+            byte[] plain = null;
+            try
+            {
+                plain = Encoding.UTF8.GetBytes(Json.Write(s));
+                var cipher = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
+                Directory.CreateDirectory(Settings.DataDir);
+                var temp = FilePath + ".tmp";
+                File.WriteAllBytes(temp, cipher);
+                // Pas de File.Replace : il échoue sur certains supports amovibles.
+                File.Delete(FilePath);
+                File.Move(temp, FilePath);
+            }
+            catch (Exception ex) when (ex is CryptographicException || ex is IOException || ex is UnauthorizedAccessException) { }
+            finally { if (plain != null) Array.Clear(plain, 0, plain.Length); }
+        }
+
+        public static void Clear()
+        {
+            try { File.Delete(FilePath); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    public static class DeviceIdentity
+    {
+        /// <summary>
+        /// Empreinte de la machine, propre à chaque compte : le serveur ne peut pas relier deux comptes par leur poste,
+        /// et l'identifiant Windows ne quitte jamais la machine. Null si Windows ne le fournit pas.
+        /// </summary>
+        public static string For(string userId)
+        {
+            string guid;
+            try
+            {
+                using var hive = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+                using var key = hive.OpenSubKey(@"SOFTWARE\Microsoft\Cryptography");
+                guid = key?.GetValue("MachineGuid") as string;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is IOException) { return null; }
+            if (string.IsNullOrEmpty(guid)) return null;
+
+            using var sha = SHA256.Create();
+            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes("Vigie.Device.v1|" + guid + "|" + userId));
+            return string.Concat(hash.Select(b => b.ToString("x2")));
+        }
+    }
+}

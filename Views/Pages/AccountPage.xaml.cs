@@ -1,0 +1,250 @@
+using System;
+using System.Globalization;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Vigie.Core;
+using Vigie.Core.Licensing;
+
+namespace Vigie.Views.Pages
+{
+    public partial class AccountPage : UserControl, IPage
+    {
+        private static readonly CultureInfo French = new CultureInfo("fr-FR");
+        private bool _busy;
+
+        public AccountPage()
+        {
+            InitializeComponent();
+            LicenseManager.Changed += () => { Render(); _ = LoadDevices(); };
+            Render();
+        }
+
+        public void OnEnter()
+        {
+            Render();
+            _ = LoadDevices();
+        }
+
+        public void OnLeave() { }
+
+        private void Render()
+        {
+            var plan = Entitlements.PlanName(LicenseManager.Plan);
+            Summary.Text = "Offre actuelle : " + plan;
+            SignedOut.Visibility = LicenseManager.SignedIn ? Visibility.Collapsed : Visibility.Visible;
+            SignedIn.Visibility = LicenseManager.SignedIn ? Visibility.Visible : Visibility.Collapsed;
+            AccountEmail.Text = LicenseManager.Email ?? "";
+
+            var until = LicenseManager.ExpiresUtc;
+            AccountState.Text = LicenseManager.DeviceLimit ? "Cet appareil n'a pas de place : libérez-en une dans la liste."
+                : until.HasValue ? "Offre " + plan + ". Fonctionne hors ligne jusqu'au " + until.Value.ToLocalTime().ToString("d MMMM yyyy", French) + "."
+                : "Offre " + plan + ".";
+            DevicesHint.Text = LicenseManager.SignedIn
+                ? "Une licence ne vaut que pour ce compte. Une place libérée redevient disponible après 24 heures."
+                : "Connectez-vous pour voir les appareils de votre compte.";
+            if (!LicenseManager.SignedIn) DeviceList.Children.Clear();
+            BuildOffers();
+        }
+
+        private void BuildOffers()
+        {
+            Offers.Children.Clear();
+            foreach (var offer in Entitlements.Offers)
+            {
+                var body = new StackPanel();
+                body.Children.Add(Label(offer.Name, "T.H2"));
+                var price = Label(offer.Price, "T.Num");
+                price.FontSize = 22;
+                price.Margin = new Thickness(0, 4, 0, 8);
+                body.Children.Add(price);
+                foreach (var point in offer.Points) body.Children.Add(Label("· " + point, "T.Body"));
+
+                var action = OfferButton(offer);
+                action.Margin = new Thickness(0, 12, 0, 0);
+                action.HorizontalAlignment = HorizontalAlignment.Left;
+                body.Children.Add(action);
+
+                var card = new Border { Child = body, Margin = new Thickness(0, 0, offer.Tier == PlanTier.Pro ? 0 : 10, 0) };
+                card.SetResourceReference(StyleProperty, "Glass");
+                Offers.Children.Add(card);
+            }
+        }
+
+        private Button OfferButton(PlanOffer offer)
+        {
+            var b = new Button();
+            var current = offer.Tier == LicenseManager.Plan;
+            if (current && offer.Tier != PlanTier.Free)
+            {
+                b.Content = "Résilier";
+                b.SetResourceReference(StyleProperty, "Btn");
+                b.Click += OnCancel;
+            }
+            else if (offer.Tier == PlanTier.Free || offer.Tier < LicenseManager.Plan)
+            {
+                b.Content = current ? "Offre actuelle" : "Incluse";
+                b.IsEnabled = false;
+                b.SetResourceReference(StyleProperty, "Btn");
+            }
+            else
+            {
+                b.Content = "Choisir " + offer.Name;
+                b.SetResourceReference(StyleProperty, "Btn.Primary");
+                b.Click += (s, e) => _ = Choose(offer.Tier);
+            }
+            return b;
+        }
+
+        private static TextBlock Label(string text, string style)
+        {
+            var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+            t.SetResourceReference(StyleProperty, style);
+            return t;
+        }
+
+        private async Task Choose(PlanTier tier)
+        {
+            if (!LicenseManager.SignedIn)
+            {
+                Say("Connectez-vous ou créez un compte pour choisir cette offre.");
+                EmailBox.Focus();
+                return;
+            }
+            await Run(async () =>
+            {
+                var error = await LicenseManager.Subscribe(tier);
+                Say(error ?? "Finalisez le paiement dans votre navigateur, puis actualisez la licence.");
+            });
+        }
+
+        private async void OnCancel(object s, RoutedEventArgs e)
+        {
+            if (!await Dlg.Confirm("Résilier l'abonnement", "L'offre reste active jusqu'à la fin de la période payée, puis Vigie repasse en Gratuite.", "Résilier", Risk.Danger))
+                return;
+            await Run(async () =>
+            {
+                var error = await LicenseManager.Cancel();
+                Say(error ?? "Résiliation demandée. Actualisez la licence dans quelques instants.");
+            });
+        }
+
+        private bool ReadCredentials(out string email, out string password)
+        {
+            email = EmailBox.Text.Trim();
+            password = PasswordInput.Password;
+            if (email.Contains("@") && password.Length > 0) return true;
+            Say("Saisissez votre adresse e-mail et votre mot de passe.");
+            return false;
+        }
+
+        private async void OnSignIn(object s, RoutedEventArgs e)
+        {
+            if (!ReadCredentials(out var email, out var password)) return;
+            await Run(async () =>
+            {
+                var error = await LicenseManager.SignIn(email, password);
+                PasswordInput.Clear();
+                Say(error);
+                await LoadDevices();
+            });
+        }
+
+        private async void OnSignUp(object s, RoutedEventArgs e)
+        {
+            if (!ReadCredentials(out var email, out var password)) return;
+            await Run(async () =>
+            {
+                var r = await AccountClient.SignUp(email, password);
+                PasswordInput.Clear();
+                // Le serveur répond pareil pour une adresse déjà inscrite : la réponse ne révèle pas qui a un compte.
+                Say(r.Ok ? "Si cette adresse est nouvelle, un lien de confirmation vient de lui être envoyé." : AccountClient.Explain(r));
+            });
+        }
+
+        private async void OnRecover(object s, RoutedEventArgs e)
+        {
+            var email = EmailBox.Text.Trim();
+            if (!email.Contains("@")) { Say("Saisissez d'abord votre adresse e-mail."); return; }
+            await Run(async () =>
+            {
+                var r = await AccountClient.Recover(email);
+                Say(r.Ok ? "Si un compte existe pour cette adresse, un lien vient de lui être envoyé." : AccountClient.Explain(r));
+            });
+        }
+
+        private void OnPasswordKey(object s, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) OnSignIn(s, e);
+        }
+
+        private async void OnRenew(object s, RoutedEventArgs e)
+        {
+            await Run(async () =>
+            {
+                var error = await LicenseManager.Renew();
+                Say(error ?? "Licence à jour.");
+            });
+        }
+
+        private async void OnSignOut(object s, RoutedEventArgs e)
+        {
+            await Run(async () =>
+            {
+                await LicenseManager.SignOut();
+                Say(null);
+            });
+        }
+
+        private async Task LoadDevices()
+        {
+            if (!LicenseManager.SignedIn) return;
+            var rows = await LicenseManager.Devices();
+            var mine = LicenseManager.ThisDevice;
+            DeviceList.Children.Clear();
+            foreach (var row in rows)
+            {
+                var hash = row.S("device_hash");
+                var line = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+                var free = new Button { Content = "Libérer" };
+                free.SetResourceReference(StyleProperty, "Btn.Ghost");
+                free.Click += (s, e) => _ = Revoke(hash);
+                DockPanel.SetDock(free, Dock.Right);
+                line.Children.Add(free);
+                var name = row.S("label");
+                line.Children.Add(Label(hash == mine ? name + " (cet appareil)" : name, "T.Body"));
+                DeviceList.Children.Add(line);
+            }
+        }
+
+        private async Task Revoke(string device)
+        {
+            await Run(async () =>
+            {
+                var error = await LicenseManager.RevokeDevice(device);
+                Say(error ?? "Place libérée.");
+                await LoadDevices();
+            });
+        }
+
+        private async Task Run(Func<Task> action)
+        {
+            if (_busy) return;
+            _busy = true;
+            SignInBtn.IsEnabled = SignUpBtn.IsEnabled = RecoverBtn.IsEnabled = RenewBtn.IsEnabled = SignOutBtn.IsEnabled = false;
+            try { await action(); }
+            finally
+            {
+                _busy = false;
+                SignInBtn.IsEnabled = SignUpBtn.IsEnabled = RecoverBtn.IsEnabled = RenewBtn.IsEnabled = SignOutBtn.IsEnabled = true;
+            }
+        }
+
+        private void Say(string text)
+        {
+            Feedback.Text = text ?? "";
+            Feedback.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+}

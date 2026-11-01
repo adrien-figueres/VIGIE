@@ -1,0 +1,118 @@
+<UserControl x:Class="Vigie.Views.Pages.CleanPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <DataTemplate x:Key="TargetRow">
+            <Border Padding="6,5" CornerRadius="8" Background="Transparent" x:Name="Rw" IsEnabled="{Binding Available}" ToolTip="{Binding Tip}" ToolTipService.ShowOnDisabled="True">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="96" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox VerticalAlignment="Center" Margin="0,0,9,0" IsChecked="{Binding Checked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="NoWrap" />
+                            <TextBlock x:Name="AdminMark" Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="11" Margin="7,0,0,0" Foreground="{DynamicResource B.Warn}" Visibility="Collapsed" ToolTip="Nécessite les droits administrateur" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Border x:Name="Tag" Grid.Column="2" Style="{StaticResource Chip}" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding RiskLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
+                    </Border>
+                    <TextBlock Grid.Column="3" Text="{Binding SizeText}" Style="{StaticResource T.Mono}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding ShowAdmin}" Value="True">
+                    <Setter TargetName="AdminMark" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Available}" Value="False">
+                    <Setter TargetName="Rw" Property="Opacity" Value=".5" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Risk}" Value="Caution">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.WarnSoft}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Risk}" Value="Danger">
+                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.BadSoft}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,12">
+            <StackPanel Margin="0,0,300,0">
+                <TextBlock Text="Nettoyage" Style="{StaticResource T.Page}" />
+                <TextBlock Style="{StaticResource T.Sub}" Text="Fichiers jetables et traces d'usage. Fichiers verrouillés ignorés, liens jamais suivis, ni registre ni journaux d'événements." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="ElevateBtn" Style="{StaticResource Btn.Ghost}" Content="Relancer en admin" Click="OnElevate" Margin="0,0,6,0" />
+                <Button x:Name="ScanBtn" Style="{StaticResource Btn}" Content="Analyser" Click="OnScan" Margin="0,0,6,0" />
+                <Button x:Name="CleanBtn" Style="{StaticResource Btn.Primary}" Content="Nettoyer" Click="OnClean" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource Glass}" Padding="16,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="TotalText" Text="…" Style="{StaticResource T.Num}" FontSize="44" Foreground="{DynamicResource B.Accent}" />
+                    <TextBlock Text="récupérables" Style="{StaticResource T.Sub}" VerticalAlignment="Bottom" Margin="10,0,0,9" FontSize="15" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="26,0,20,0">
+                    <TextBlock x:Name="StatusText" Style="{StaticResource T.Sub}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,0,6" />
+                    <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Value="0" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox x:Name="AllProfiles" Content="Tous les profils utilisateurs" VerticalAlignment="Center" Click="OnProfiles"
+                              ToolTip="Étend les caches et fichiers temporaires aux autres dossiers de C:\Users. Droits administrateur requis. Ne couvre ni la Corbeille ni le registre des autres comptes." />
+                    <TextBlock x:Name="ProfilesMark" Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="11" Margin="7,0,0,0" Foreground="{DynamicResource B.Warn}" ToolTip="Nécessite les droits administrateur" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Glass}" Padding="10,12,4,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Système" Style="{StaticResource T.H2}" Margin="6,0,0,6" />
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="SystemList" ItemTemplate="{StaticResource TargetRow}" Margin="0,0,8,0" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="10,12,4,12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Text="Applications et navigateurs" Style="{StaticResource T.H2}" Margin="6,0,0,6" />
+                        <ItemsControl x:Name="AppsList" ItemTemplate="{StaticResource TargetRow}" />
+                        <TextBlock Text="Traces d'usage" Style="{StaticResource T.H2}" Margin="6,14,0,2" />
+                        <TextBlock Text="Décochées par défaut : à effacer seulement si c'est le but de l'intervention." Style="{StaticResource T.Sub}" FontSize="12" Margin="6,0,0,6" />
+                        <ItemsControl x:Name="TracesList" ItemTemplate="{StaticResource TargetRow}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

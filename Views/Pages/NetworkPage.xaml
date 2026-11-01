@@ -1,0 +1,648 @@
+<UserControl x:Class="Vigie.Views.Pages.NetworkPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <UserControl.Resources>
+        <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource T.Sub}">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style x:Key="SmallBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+        <Style x:Key="SmallPrimary" TargetType="Button" BasedOn="{StaticResource Btn.Primary}">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+        <Style x:Key="SmallDanger" TargetType="Button" BasedOn="{StaticResource Btn.Danger}">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+        <!-- Le style de thème du DataGridCell impose la couleur système au texte sélectionné -->
+        <Style x:Key="SelCell" TargetType="DataGridCell" BasedOn="{StaticResource GridCell}">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource B.Text}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="MonoCell" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource FontMono}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <!-- Le style global du MenuItem ne distingue pas l'état désactivé ; le séparateur par défaut est celui du thème système -->
+        <Style x:Key="LanItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value=".45" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LanSep" TargetType="Separator">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Margin" Value="8,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Background="{DynamicResource B.Stroke}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="FactRow">
+            <Grid Margin="0,0,0,7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="104" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Key}" Style="{StaticResource T.Label}" Margin="0,2,8,0" TextWrapping="Wrap" />
+                <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" FontSize="12.5"
+                         FontFamily="{StaticResource FontMono}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Réseau" Style="{StaticResource T.Page}" />
+                <TextBlock x:Name="Sub" Text="Lecture des cartes…" Style="{StaticResource T.Sub}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </StackPanel>
+        </Grid>
+
+        <TabControl x:Name="Tabs" Grid.Row="1" SelectionChanged="OnTab">
+
+            <!-- ===== Cartes ===== -->
+            <TabItem Header="Cartes">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="300" MinWidth="240" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Glass}" Padding="10">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid Margin="6,0,0,6">
+                                <TextBlock x:Name="NicCount" Text="Cartes" Style="{StaticResource T.H2}" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource Btn.Icon}" Content="&#xE72C;" HorizontalAlignment="Right" ToolTip="Relire les cartes" Click="OnReloadNics" />
+                            </Grid>
+                            <ListBox x:Name="NicList" Grid.Row="1" SelectionChanged="OnNicSelected">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Padding" Value="8" />
+                                        <Setter Property="Cursor" Value="Hand" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,5,0,0" Fill="{DynamicResource B.Dim}" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+                                                <TextBlock Text="{Binding Line}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding MacText}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{DynamicResource B.Dim}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Level}" Value="Good">
+                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource B.Good}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Level}" Value="Warn">
+                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource B.Warn}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <CheckBox x:Name="ShowVirtual" Grid.Row="2" Style="{StaticResource Toggle}" Content="Cartes virtuelles" Margin="6,8,0,2" Click="OnToggleVirtual" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource Glass}" Margin="12,0,0,0" Padding="16,14,6,14">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock x:Name="DName" Text="Sélectionnez une carte" Style="{StaticResource T.H2}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="DDesc" Style="{StaticResource Hint}" Margin="0,0,0,10" />
+                                <ItemsControl x:Name="Facts" ItemTemplate="{StaticResource FactRow}" />
+                                <TextBlock x:Name="WifiNote" Style="{StaticResource Hint}" Visibility="Collapsed" Margin="0,0,0,8" />
+                                <Grid x:Name="Traffic" Visibility="Collapsed" Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource Tile}" Padding="10">
+                                        <StackPanel>
+                                            <TextBlock Text="REÇUS" Style="{StaticResource T.Label}" />
+                                            <TextBlock x:Name="RxRate" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
+                                            <v:Sparkline x:Name="RxSpark" Height="34" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent}" />
+                                            <TextBlock x:Name="RxTotal" Style="{StaticResource Hint}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="2" Style="{StaticResource Tile}" Padding="10">
+                                        <StackPanel>
+                                            <TextBlock Text="ENVOYÉS" Style="{StaticResource T.Label}" />
+                                            <TextBlock x:Name="TxRate" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
+                                            <v:Sparkline x:Name="TxSpark" Height="34" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent2}" />
+                                            <TextBlock x:Name="TxTotal" Style="{StaticResource Hint}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource Glass}" Margin="12,0,0,0" Padding="16,14,6,14">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="Configuration" Style="{StaticResource T.H2}" Margin="0,0,0,8" />
+                                <Border x:Name="AdminBanner" Style="{StaticResource Tile}" Background="{DynamicResource B.WarnSoft}" Margin="0,0,0,10" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="Modifier une carte exige les droits administrateur. Les réglages restent visibles, mais grisés." Style="{StaticResource T.Body}" FontSize="12.5" Margin="0,0,0,8" />
+                                        <Button Content="Relancer en administrateur" Style="{StaticResource SmallBtn}" HorizontalAlignment="Left" Margin="0" Click="OnElevate" />
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel x:Name="ConfigBody" IsEnabled="False">
+                                    <TextBlock Text="ADRESSE IPV4" Style="{StaticResource T.Label}" Margin="0,0,0,4" />
+                                    <StackPanel Orientation="Horizontal" Margin="-2,0,0,6">
+                                        <RadioButton x:Name="ModeDhcp" Content="Automatique (DHCP)" GroupName="ipmode" IsChecked="True" Click="OnIpMode" />
+                                        <RadioButton x:Name="ModeStatic" Content="Statique" GroupName="ipmode" Click="OnIpMode" />
+                                    </StackPanel>
+                                    <Grid x:Name="StaticForm" Margin="0,0,0,6" IsEnabled="False">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Adresse" Style="{StaticResource Hint}" />
+                                            <TextBox x:Name="IpBox" Padding="4,4" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Masque" Style="{StaticResource Hint}" />
+                                            <TextBox x:Name="MaskBox" Padding="4,4" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Passerelle" Style="{StaticResource Hint}" />
+                                            <TextBox x:Name="GwBox" Padding="4,4" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Button Content="Appliquer l'adressage" Style="{StaticResource SmallPrimary}" HorizontalAlignment="Left" Click="OnApplyIp" Margin="0,0,0,12" />
+
+                                    <TextBlock Text="SERVEURS DNS" Style="{StaticResource T.Label}" Margin="0,0,0,4" />
+                                    <WrapPanel x:Name="DnsPresets" />
+                                    <Grid Margin="0,2,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="Dns1" Padding="4,4" ToolTip="DNS préféré" />
+                                        <TextBox x:Name="Dns2" Grid.Column="2" Padding="4,4" ToolTip="DNS auxiliaire (facultatif)" />
+                                        <Button Grid.Column="4" Content="Manuel" Style="{StaticResource SmallBtn}" Margin="0" Click="OnDnsManual" />
+                                    </Grid>
+                                    <TextBlock Text="Ne remplace que les serveurs de la famille saisie : des DNS IPv6 reçus du routeur peuvent rester actifs." Style="{StaticResource Hint}" Margin="0,0,0,12" />
+
+                                    <TextBlock Text="CARTE" Style="{StaticResource T.Label}" Margin="0,0,0,4" />
+                                    <WrapPanel>
+                                        <Button x:Name="BtnRenew" Content="Renouveler le bail" Style="{StaticResource SmallBtn}" Click="OnRenew" />
+                                        <Button x:Name="BtnEnable" Content="Activer" Style="{StaticResource SmallBtn}" Click="OnEnableNic" />
+                                        <Button x:Name="BtnDisable" Content="Désactiver" Style="{StaticResource SmallDanger}" Click="OnDisableNic" />
+                                    </WrapPanel>
+                                    <Grid Margin="0,2,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="MTU" Style="{StaticResource T.Body}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <TextBox x:Name="MtuBox" Grid.Column="1" Padding="4,4" />
+                                        <Button Grid.Column="3" Content="Appliquer" Style="{StaticResource SmallBtn}" Margin="0" Click="OnMtu" />
+                                    </Grid>
+                                    <CheckBox x:Name="BindV6" Style="{StaticResource Toggle}" Content="IPv6 sur cette carte" Click="OnBindV6" Margin="0,0,0,6" />
+                                    <CheckBox x:Name="BindBridge" Style="{StaticResource Toggle}" Content="Pont réseau sur cette carte" Click="OnBindBridge" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ===== Diagnostic ===== -->
+            <TabItem Header="Diagnostic">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="1.05*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource Glass}" Padding="14,12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Ping continu" Style="{StaticResource T.H2}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBox x:Name="PingTarget" Grid.Column="1" Padding="8,5" ToolTip="Adresse ou nom à surveiller" KeyDown="OnPingKey" />
+                                <CheckBox x:Name="PingCompare" Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="True" Content="Comparer" Margin="12,0"
+                                          ToolTip="Ajoute passerelle, DNS et Internet (1.1.1.1) côte à côte" />
+                                <Button x:Name="PingBtn" Grid.Column="3" Content="Démarrer" Style="{StaticResource Btn.Primary}" Padding="14,6" Click="OnPing" />
+                            </Grid>
+                            <UniformGrid x:Name="Lanes" Grid.Row="1" Columns="4" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1" Style="{StaticResource Glass}" Margin="0,12,0,0" Padding="14,12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Traceroute" Style="{StaticResource T.H2}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBox x:Name="TraceTarget" Grid.Column="1" Padding="8,5" Text="1.1.1.1" />
+                                <Button x:Name="TraceBtn" Grid.Column="2" Content="Tracer" Style="{StaticResource Btn}" Padding="14,6" Margin="10,0,0,0" Click="OnTrace" />
+                            </Grid>
+                            <TextBlock x:Name="TraceEmpty" Grid.Row="1" Text="Chaque saut du chemin s'affiche ici avec sa latence." Style="{StaticResource T.Sub}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                            <ListBox x:Name="TraceList" Grid.Row="1">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="4,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="96" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Hop}" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Address}" Style="{StaticResource T.Mono}" />
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" MaxWidth="220" />
+                                            </StackPanel>
+                                            <ProgressBar Grid.Column="2" Maximum="1" Value="{Binding Ratio, Mode=OneWay}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{Binding RttText}" Style="{StaticResource Hint}" HorizontalAlignment="Right" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Column="1" Grid.RowSpan="2" Margin="12,0,0,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,4,0">
+                            <Border Style="{StaticResource Glass}" Padding="14,12">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Test de débit" Style="{StaticResource T.H2}" VerticalAlignment="Center" />
+                                        <CheckBox x:Name="SpeedV4" Grid.Column="1" Style="{StaticResource Toggle}" Content="IPv4" Margin="0,0,12,0"
+                                                  ToolTip="Force le test en IPv4. Sinon Windows choisit, souvent IPv6 : comparer les deux isole un chemin IPv6 défaillant." />
+                                        <Button x:Name="SpeedBtn" Grid.Column="2" Content="Lancer le test" Style="{StaticResource Btn.Primary}" Padding="14,6" Click="OnSpeed" />
+                                    </Grid>
+                                    <TextBlock x:Name="SpeedPlanText" Style="{StaticResource Hint}" />
+                                    <Grid x:Name="SpeedLive" Margin="0,10,0,0" Visibility="Collapsed">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="98" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Width="86" Height="86" HorizontalAlignment="Left">
+                                            <v:Ring x:Name="SpeedGauge" Thickness="7" Stroke="{DynamicResource B.Accent}" Track="{DynamicResource B.Stroke}" />
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock x:Name="SpeedRate" Text="—" Style="{StaticResource T.Num}" FontSize="17" HorizontalAlignment="Center" />
+                                                <TextBlock x:Name="SpeedUnit" Text="Mb/s" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock x:Name="SpeedPhase" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="SpeedDetail" Text=" " Style="{StaticResource Hint}" />
+                                            <ProgressBar x:Name="SpeedBar" Maximum="1" Value="0" Margin="0,6,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid x:Name="SpeedTiles" Margin="0,10,0,0" Visibility="Collapsed">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource Tile}" Padding="10">
+                                            <StackPanel>
+                                                <TextBlock Text="DESCENDANT" Style="{StaticResource T.Label}" />
+                                                <TextBlock x:Name="SpeedDown" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
+                                                <v:Sparkline x:Name="SpeedDownSpark" Height="30" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent}" />
+                                                <TextBlock x:Name="SpeedDownNote" Text=" " Style="{StaticResource Hint}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="2" Style="{StaticResource Tile}" Padding="10">
+                                            <StackPanel>
+                                                <TextBlock Text="ASCENDANT" Style="{StaticResource T.Label}" />
+                                                <TextBlock x:Name="SpeedUp" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
+                                                <v:Sparkline x:Name="SpeedUpSpark" Height="30" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent2}" />
+                                                <TextBlock x:Name="SpeedUpNote" Text=" " Style="{StaticResource Hint}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="4" Style="{StaticResource Tile}" Padding="10">
+                                            <StackPanel>
+                                                <TextBlock Text="LATENCE" Style="{StaticResource T.Label}" />
+                                                <TextBlock x:Name="SpeedIdle" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
+                                                <TextBlock x:Name="SpeedIdleNote" Text="à vide" Style="{StaticResource Hint}" Margin="0,2,0,4" />
+                                                <TextBlock x:Name="SpeedLoadDown" Text="↓ —" Style="{StaticResource Hint}" />
+                                                <TextBlock x:Name="SpeedLoadUp" Text="↑ —" Style="{StaticResource Hint}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock x:Name="SpeedServer" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="Collapsed" />
+                                    <TextBlock x:Name="SpeedVerdict" Style="{StaticResource T.Body}" FontSize="12.5" Margin="0,4,0,0" Visibility="Collapsed" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Glass}" Padding="14,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Résolution DNS comparée" Style="{StaticResource T.H2}" />
+                                    <TextBlock Text="Système, 1.1.1.1 et 8.8.8.8 interrogés directement : un écart révèle un filtrage ou une redirection." Style="{StaticResource Hint}" Margin="0,0,0,6" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="DnsHost" Padding="8,5" Text="www.microsoft.com" />
+                                        <Button x:Name="DnsBtn" Grid.Column="1" Content="Comparer" Style="{StaticResource Btn}" Padding="14,6" Margin="10,0,0,0" Click="OnDnsCompare" />
+                                    </Grid>
+                                    <ItemsControl x:Name="DnsResults" Margin="0,8,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="78" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource T.Label}" Margin="0,1,0,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Text}" Style="{StaticResource T.Mono}" FontSize="11.5" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock x:Name="DnsVerdict" Style="{StaticResource T.Body}" FontSize="12.5" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Glass}" Padding="14,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="HTTPS sortant" Style="{StaticResource T.H2}" Margin="0,0,0,6" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="HttpsUrl" Padding="8,5" Text="www.microsoft.com" />
+                                        <Button x:Name="HttpsBtn" Grid.Column="1" Content="Tester" Style="{StaticResource Btn}" Padding="14,6" Margin="10,0,0,0" Click="OnHttps" />
+                                    </Grid>
+                                    <TextBlock x:Name="HttpsResult" Style="{StaticResource T.Body}" FontSize="12.5" Margin="0,6,0,0" Visibility="Collapsed" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Glass}" Padding="14,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Port TCP" Style="{StaticResource T.H2}" Margin="0,0,0,6" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="PortHost" Padding="8,5" ToolTip="Hôte" />
+                                        <TextBox x:Name="PortNum" Grid.Column="1" Padding="8,5" Margin="6,0,0,0" Text="443" ToolTip="Port" />
+                                        <Button x:Name="PortBtn" Grid.Column="2" Content="Tester" Style="{StaticResource Btn}" Padding="14,6" Margin="10,0,0,0" Click="OnPort" />
+                                    </Grid>
+                                    <TextBlock x:Name="PortResult" Style="{StaticResource T.Body}" FontSize="12.5" Margin="0,6,0,0" Visibility="Collapsed" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Glass}" Padding="14,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Sortie Internet" Style="{StaticResource T.H2}" />
+                                    <TextBlock Text="Ces deux tests contactent un service externe, ils ne partent que sur clic." Style="{StaticResource Hint}" Margin="0,0,0,6" />
+                                    <WrapPanel>
+                                        <Button x:Name="CaptiveBtn" Content="Portail captif" Style="{StaticResource SmallBtn}" Click="OnCaptive" ToolTip="Contacte www.msftconnecttest.com" />
+                                        <Button x:Name="PublicBtn" Content="IP publique" Style="{StaticResource SmallBtn}" Click="OnPublicIp" ToolTip="Contacte api.ipify.org" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="OutResult" Style="{StaticResource T.Body}" FontSize="12.5" Visibility="Collapsed" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ===== Voisinage ===== -->
+            <TabItem Header="Voisinage">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="320" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Glass}" Padding="14,12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="SubnetBox" />
+                                <Button x:Name="ScanBtn" Grid.Column="1" Content="Balayer" Style="{StaticResource Btn.Primary}" Margin="10,0,0,0" Click="OnScan" />
+                                <Button x:Name="ScanCancel" Grid.Column="2" Content="Annuler" Style="{StaticResource Btn}" Margin="8,0,0,0" IsEnabled="False" Click="OnScanCancel" />
+                            </Grid>
+                            <StackPanel Grid.Row="1" Margin="0,8">
+                                <ProgressBar x:Name="ScanBar" Maximum="1" Value="0" Visibility="Collapsed" Margin="0,0,0,6" />
+                                <TextBlock x:Name="ScanState" Text="Seuls les sous-réseaux privés de ce poste sont proposés, jusqu'à /22." Style="{StaticResource Hint}" />
+                            </StackPanel>
+                            <DataGrid x:Name="LanGrid" CellStyle="{StaticResource SelCell}" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnLanSelected"
+                                      PreviewMouseRightButtonDown="OnLanRightDown" ContextMenuOpening="OnLanMenu">
+                                <DataGrid.ContextMenu>
+                                    <ContextMenu x:Name="LanCtx" />
+                                </DataGrid.ContextMenu>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="130" SortMemberPath="Key" />
+                                    <DataGridTextColumn Header="NOM" Binding="{Binding Name}" Width="*" />
+                                    <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="150" />
+                                    <DataGridTextColumn Header="LATENCE" Binding="{Binding Latency}" Width="90" />
+                                    <DataGridTextColumn Header="PORTS OUVERTS" Binding="{Binding Ports}" Width="140" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock x:Name="LanEmpty" Grid.Row="2" Text="Lancez un balayage pour découvrir les hôtes voisins." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="3" Text="À n'utiliser que sur un réseau que vous administrez. Clic droit sur un hôte : ping, ouverture, Wake-on-LAN, copie." Style="{StaticResource Hint}" Margin="0,6,0,0" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource Glass}" Margin="12,0,0,0" Padding="14,12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock Text="Ports d'administration" Style="{StaticResource T.H2}" />
+                                <TextBlock x:Name="PortScanHost" Text="Sélectionnez un hôte dans le tableau." Style="{StaticResource Hint}" Margin="0,0,0,8" />
+                                <Button x:Name="PortScanBtn" Content="Scanner cet hôte" Style="{StaticResource SmallBtn}" HorizontalAlignment="Left" IsEnabled="False" Click="OnPortScan" />
+                                <TextBlock x:Name="PortGuess" Style="{StaticResource T.Body}" FontSize="12.5" />
+                            </StackPanel>
+                            <ListBox x:Name="PortList" Grid.Row="1">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="2,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="52" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Ellipse x:Name="Dot" Width="8" Height="8" HorizontalAlignment="Left" Fill="{DynamicResource B.Stroke}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Port}" Style="{StaticResource T.Mono}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Service}" Style="{StaticResource T.Body}" FontSize="12.5" />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Open}" Value="True">
+                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource B.Good}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ===== Connexions ===== -->
+            <TabItem Header="Connexions">
+                <Border Style="{StaticResource Glass}" Padding="14,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="230" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="ConnSearch" Padding="8,5" TextChanged="OnConnFilter" ToolTip="Filtre : processus, adresse, port, état" />
+                            <TextBlock Text="Filtrer…" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=ConnSearch}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                                <RadioButton x:Name="ConnAll" Content="Toutes" GroupName="conn" IsChecked="True" Click="OnConnFilter" />
+                                <RadioButton x:Name="ConnEst" Content="Établies" GroupName="conn" Click="OnConnFilter" />
+                                <RadioButton x:Name="ConnListen" Content="En écoute" GroupName="conn" Click="OnConnFilter" />
+                            </StackPanel>
+                            <TextBlock x:Name="ConnCount" Grid.Column="2" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            <CheckBox x:Name="ConnGroup" Grid.Column="3" Style="{StaticResource Toggle}" Content="Par processus" Margin="10,0,0,0" Click="OnConnGroup" />
+                            <CheckBox x:Name="ConnAuto" Grid.Column="4" Style="{StaticResource Toggle}" Content="Auto 3 s" Margin="12,0,0,0" Click="OnConnAuto" />
+                            <Button Grid.Column="5" Style="{StaticResource Btn.Icon}" Content="&#xE72C;" Margin="8,0,0,0" ToolTip="Rafraîchir" Click="OnConnRefresh" />
+                        </Grid>
+                        <ListBox x:Name="ConnProcs" Grid.Row="1" Width="240" HorizontalAlignment="Left" Visibility="Collapsed" SelectionChanged="OnConnProc">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="8,5" />
+                                    <Setter Property="Cursor" Value="Hand" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource Hint}" Margin="8,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <DataGrid x:Name="ConnGrid" CellStyle="{StaticResource SelCell}" Grid.Row="1" SelectionMode="Single">
+                            
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="PROCESSUS" Binding="{Binding Process}" Width="1.4*" />
+                                <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="64" />
+                                <DataGridTextColumn Header="PROTO" Binding="{Binding Proto}" Width="66" />
+                                <DataGridTextColumn Header="LOCALE" Binding="{Binding Local}" Width="2*" ElementStyle="{StaticResource MonoCell}" />
+                                <DataGridTextColumn Header="DISTANTE" Binding="{Binding Remote}" Width="2*" ElementStyle="{StaticResource MonoCell}" />
+                                <DataGridTextColumn Header="ÉTAT" Binding="{Binding State}" Width="100" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel x:Name="ConnLoad" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal" Visibility="Collapsed">
+                            <v:Ring x:Name="ConnRing" Width="20" Height="20" Value=".28" Thickness="3" Stroke="{DynamicResource B.Accent}" Margin="0,0,10,0" />
+                            <TextBlock Text="Lecture des connexions…" Style="{StaticResource T.Sub}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

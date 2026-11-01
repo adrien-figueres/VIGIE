@@ -1,0 +1,125 @@
+﻿<UserControl x:Class="Vigie.Views.Pages.VmPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pages="clr-namespace:Vigie.Views.Pages">
+    <Grid>
+        <!-- Hyper-V pas encore utilisable -->
+        <Border x:Name="StateCard" Style="{StaticResource Glass}" Padding="24">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
+                <TextBlock Text="&#xE7F4;" Style="{StaticResource T.Icon}" FontSize="34" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
+                <TextBlock x:Name="StateTitle" Text="Lecture de l'état de Hyper-V…" Style="{StaticResource T.H2}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,10,0,6" />
+                <TextBlock x:Name="StateText" Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                    <Button x:Name="ActBtn" Style="{StaticResource Btn.Primary}" Visibility="Collapsed" Margin="0,0,8,0" Click="OnAct" />
+                    <Button Content="Vérifier à nouveau" Style="{StaticResource Btn}" Click="OnCheck" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Gestion des VM -->
+        <Grid x:Name="Manager" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Glass}" Padding="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Button x:Name="NewBtn" Content="Nouvelle machine virtuelle" Style="{StaticResource Btn.Primary}" Margin="2,2,2,8" Click="OnNew" />
+                    <ListBox x:Name="Vms" Grid.Row="1" SelectionChanged="OnVmPicked" MouseDoubleClick="OnVmOpen">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Padding" Value="10,8" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <StackPanel Margin="0,0,84,0">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border x:Name="Pill" Style="{StaticResource Chip}" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="PillText" Text="{Binding StateText}" Style="{StaticResource T.Label}" />
+                                    </Border>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Running}" Value="True">
+                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource B.GoodSoft}" />
+                                        <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource B.Good}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="ListEmpty" Grid.Row="1" Text="Aucune machine virtuelle sur ce poste." Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16" Visibility="Collapsed" />
+
+                    <StackPanel x:Name="Actions" Grid.Row="2" Margin="2,8,2,0" IsEnabled="False">
+                        <Button x:Name="OpenBtn" Content="Ouvrir l'écran" Style="{StaticResource Btn}" Margin="0,0,0,6" Click="OnOpen" />
+                        <UniformGrid Columns="2">
+                            <Button x:Name="ShutdownBtn" Content="Arrêter" Style="{StaticResource Btn}" Margin="0,0,3,6" ToolTip="Demande au système invité de s'éteindre proprement." Click="OnShutdown" />
+                            <Button x:Name="SaveBtn" Content="Enregistrer" Style="{StaticResource Btn}" Margin="3,0,0,6" ToolTip="Fige la VM sur disque pour la reprendre plus tard." Click="OnSave" />
+                            <Button x:Name="TurnOffBtn" Content="Couper" Style="{StaticResource Btn}" Margin="0,0,3,0" ToolTip="Coupe l'alimentation, sans prévenir le système invité." Click="OnTurnOff" />
+                            <Button x:Name="RemoveBtn" Content="Supprimer" Style="{StaticResource Btn.Danger}" Margin="3,0,0,0" Click="OnRemove" />
+                        </UniformGrid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="Snaps" Grid.Row="3" Margin="2,10,2,2" IsEnabled="False">
+                        <TextBlock Text="Instantanés" Style="{StaticResource T.Label}" Margin="2,0,0,4" />
+                        <ListBox x:Name="SnapList" MaxHeight="110" MinHeight="44" SelectionChanged="OnSnapPicked">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" />
+                                        <TextBlock Text="{Binding When}" Style="{StaticResource T.Label}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <UniformGrid Columns="3" Margin="0,6,0,0">
+                            <Button Content="Créer" Style="{StaticResource Btn}" Margin="0,0,3,0" Click="OnSnapCreate" />
+                            <Button x:Name="SnapRestoreBtn" Content="Restaurer" Style="{StaticResource Btn}" Margin="3,0,3,0" IsEnabled="False" Click="OnSnapRestore" />
+                            <Button x:Name="SnapRemoveBtn" Content="Supprimer" Style="{StaticResource Btn}" Margin="3,0,0,0" IsEnabled="False" Click="OnSnapRemove" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="8">
+                <Grid>
+                    <Grid x:Name="ScreenPane" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Margin="4,0,0,6">
+                            <TextBlock x:Name="ScreenTitle" Style="{StaticResource T.Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Ctrl+Alt+Suppr" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Envoie la combinaison à la VM." Click="OnCtrlAltDel" />
+                                <Button Content="Fermer l'écran" Style="{StaticResource Btn}" ToolTip="La VM continue de tourner." Click="OnCloseScreen" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid x:Name="ScreenHost" Grid.Row="1">
+                            <TextBlock Text="L'écran de la VM revient à la fermeture de ce panneau." Style="{StaticResource T.Sub}" Margin="4,8,0,0" />
+                        </Grid>
+                    </Grid>
+                    <StackPanel x:Name="ScreenEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE7F4;" Style="{StaticResource T.Icon}" FontSize="34" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Aucun écran ouvert" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                        <TextBlock Text="Double-cliquez sur une VM pour afficher son écran." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <pages:VmWizard x:Name="Wizard" Visibility="Collapsed" Created="OnWizardCreated" Closed="OnWizardClosed" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

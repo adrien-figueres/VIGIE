@@ -1,0 +1,70 @@
+<UserControl x:Class="Vigie.Views.Pages.ReportPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <StackPanel>
+                <TextBlock Text="Rapport" Style="{StaticResource T.Page}" />
+                <TextBlock Style="{StaticResource T.Sub}" Text="Une fiche d'intervention HTML autonome, prête à joindre au ticket ou à imprimer." />
+            </StackPanel>
+            <Button x:Name="SaveBtn" Style="{StaticResource Btn.Primary}" Content="Enregistrer la fiche…" Click="OnSave" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="340" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Glass}" Padding="16,14,6,14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="TECHNICIEN" Style="{StaticResource T.Label}" Margin="0,0,0,3" />
+                        <TextBox x:Name="Tech" TextChanged="OnChange" />
+                        <TextBlock Text="CLIENT OU SERVICE" Style="{StaticResource T.Label}" Margin="0,10,0,3" />
+                        <TextBox x:Name="Client" TextChanged="OnChange" />
+                        <TextBlock Text="N° DE TICKET" Style="{StaticResource T.Label}" Margin="0,10,0,3" />
+                        <TextBox x:Name="Ticket" TextChanged="OnChange" />
+                        <TextBlock Text="OBSERVATIONS" Style="{StaticResource T.Label}" Margin="0,10,0,3" />
+                        <TextBox x:Name="Notes" TextChanged="OnChange" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="74" VerticalContentAlignment="Top" />
+
+                        <TextBlock Text="SECTIONS" Style="{StaticResource T.Label}" Margin="0,14,0,6" />
+                        <CheckBox x:Name="CMachine" Content="Machine : inventaire, disques, RAM, réseau" IsChecked="True" Click="OnChange" Margin="0,0,0,6" />
+                        <CheckBox x:Name="CHealth" Content="Santé et signaux" IsChecked="True" Click="OnChange" Margin="0,0,0,6" />
+                        <CheckBox x:Name="CTriage" IsChecked="True" Click="OnChange" Margin="0,0,0,6" />
+                        <CheckBox x:Name="CSecurity" IsChecked="True" Click="OnChange" Margin="0,0,0,6" />
+                        <CheckBox x:Name="CActions" Content="Actions réalisées (Boîte noire)" IsChecked="True" Click="OnChange" Margin="0,0,0,6" />
+                        <CheckBox x:Name="CSoftware" Content="Logiciels installés" Click="OnChange" Margin="0,0,0,10" />
+
+                        <Border Style="{StaticResource Tile}" Padding="10">
+                            <StackPanel>
+                                <TextBlock x:Name="GhostNote" Style="{StaticResource T.Sub}" FontSize="11.5" />
+                                <TextBlock Style="{StaticResource T.Sub}" FontSize="11.5" Margin="0,4,0,0"
+                                           Text="Clés BitLocker, clés de produit et sorties des actions qui les affichent sont exclues de la fiche." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="18,14,6,14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="PreviewHead" Text="Aperçu" Style="{StaticResource T.Label}" Margin="0,0,10,8" />
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="Preview" Margin="0,0,12,0" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

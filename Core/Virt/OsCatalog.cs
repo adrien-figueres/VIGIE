@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Vigie.Core.Virt
+{
+    public enum VmBoot
+    {
+        Off,      // noyau non signé pour le démarrage sécurisé
+        Linux,    // Secure Boot, modèle UEFI tiers
+        Windows   // Secure Boot, modèle Microsoft et vTPM
+    }
+
+    public sealed class OsEntry
+    {
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string Hint { get; set; }
+
+        /// <summary>Pas de téléchargement : l'utilisateur fournit l'ISO.</summary>
+        public bool LocalIso { get; set; }
+
+        /// <summary>Fichier d'empreintes officiel, seul point de confiance : son hôte doit répondre sans redirection vers un tiers.</summary>
+        public string Sums { get; set; }
+
+        /// <summary>Dossier de l'ISO ; vide s'il est le même que celui des empreintes.</summary>
+        public string Base { get; set; }
+
+        /// <summary>Nom du fichier voulu parmi ceux du fichier d'empreintes.</summary>
+        public Regex File { get; set; }
+
+        /// <summary>
+        /// Hôtes admis pour l'ISO, un point initial désignant les sous-domaines. L'intégrité vient de l'empreinte, pas de cette liste,
+        /// qui évite seulement de contacter n'importe qui.
+        /// </summary>
+        public string[] IsoHosts { get; set; }
+
+        public VmBoot Boot { get; set; }
+        public int Cores { get; set; }
+        public int MemoryGb { get; set; }
+        public int DiskGb { get; set; }
+
+        public string BaseUrl => string.IsNullOrEmpty(Base) ? Sums.Substring(0, Sums.LastIndexOf('/') + 1) : Base;
+    }
+
+    public sealed class OsRelease
+    {
+        public string File { get; set; }
+        public string Sha256 { get; set; }
+        public string Url { get; set; }
+    }
+
+    public static class OsCatalog
+    {
+        public const string WindowsDownloadPage = "https://www.microsoft.com/software-download/windows11";
+
+        private const string AlpineRoot = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/";
+
+        public static readonly IReadOnlyList<OsEntry> All = new[]
+        {
+            new OsEntry
+            {
+                Id = "ubuntu", Title = "Ubuntu 24.04 LTS", Hint = "Bureau complet, le plus simple pour débuter. Environ 6 Go.",
+                Sums = "https://releases.ubuntu.com/24.04/SHA256SUMS", File = Rx(@"^ubuntu-24\.04\.\d+(\.\d+)?-desktop-amd64\.iso$"),
+                IsoHosts = new[] { "releases.ubuntu.com" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 4, DiskGb = 40
+            },
+            new OsEntry
+            {
+                Id = "ubuntu-server", Title = "Ubuntu Server 24.04 LTS", Hint = "Sans bureau, pour les services. Environ 3 Go.",
+                Sums = "https://releases.ubuntu.com/24.04/SHA256SUMS", File = Rx(@"^ubuntu-24\.04\.\d+(\.\d+)?-live-server-amd64\.iso$"),
+                IsoHosts = new[] { "releases.ubuntu.com" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25
+            },
+            new OsEntry
+            {
+                Id = "debian", Title = "Debian stable", Hint = "Installation par le réseau : la VM doit avoir un commutateur. Moins de 1 Go.",
+                Sums = "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA256SUMS", File = Rx(@"^debian-\d+\.\d+\.\d+-amd64-netinst\.iso$"),
+                IsoHosts = new[] { "cdimage.debian.org", ".acc.umu.se" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25
+            },
+            new OsEntry
+            {
+                Id = "alpine", Title = "Alpine Linux", Hint = "Très léger, sans bureau. Moins de 100 Mo.",
+                Sums = AlpineRoot + "latest-releases.yaml", File = Rx(@"^alpine-virt-\d+\.\d+\.\d+-x86_64\.iso$"),
+                IsoHosts = new[] { "dl-cdn.alpinelinux.org" }, Boot = VmBoot.Off, Cores = 1, MemoryGb = 1, DiskGb = 8
+            },
+            new OsEntry
+            {
+                Id = "rocky", Title = "Rocky Linux 9", Hint = "Compatible Red Hat, version minimale. Environ 3 Go.",
+                Sums = "https://download.rockylinux.org/pub/rocky/9/isos/x86_64/CHECKSUM", File = Rx(@"^Rocky-9\.\d+-x86_64-minimal\.iso$"),
+                IsoHosts = new[] { "download.rockylinux.org" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25
+            },
+            new OsEntry
+            {
+                Id = "alma", Title = "AlmaLinux 9", Hint = "Compatible Red Hat, version minimale. Environ 3 Go.",
+                Sums = "https://repo.almalinux.org/almalinux/9/isos/x86_64/CHECKSUM", File = Rx(@"^AlmaLinux-9\.\d+-x86_64-minimal\.iso$"),
+                IsoHosts = new[] { "repo.almalinux.org" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25
+            },
+            new OsEntry
+            {
+                Id = "kali", Title = "Kali Linux", Hint = "Outils de test d'intrusion. Environ 5 Go.",
+                Sums = "https://kali.download/base-images/current/SHA256SUMS", File = Rx(@"^kali-linux-\d{4}\.\d+[a-z]?-installer-amd64\.iso$"),
+                IsoHosts = new[] { "kali.download" }, Boot = VmBoot.Off, Cores = 2, MemoryGb = 4, DiskGb = 40
+            },
+            new OsEntry
+            {
+                Id = "windows", Title = "Windows 11 (ISO fourni)", Hint = "ISO à télécharger chez Microsoft. Appuyez sur une touche au démarrage de la VM pour lancer l'installation.",
+                LocalIso = true, Boot = VmBoot.Windows, Cores = 2, MemoryGb = 4, DiskGb = 64
+            },
+            new OsEntry
+            {
+                Id = "other", Title = "Autre ISO (fourni)", Hint = "Tout système 64 bits démarrant en UEFI. Secure Boot désactivé.",
+                LocalIso = true, Boot = VmBoot.Off, Cores = 2, MemoryGb = 2, DiskGb = 25
+            }
+        };
+
+        private static Regex Rx(string p) => new Regex(p, RegexOptions.Compiled);
+
+        // ---------- Lecture des fichiers d'empreintes ----------
+
+        private static readonly Regex Gnu = new Regex(@"^(?:- )?([0-9a-fA-F]{64})\s+\*?(\S+)\s*$", RegexOptions.Compiled | RegexOptions.Multiline);
+        private static readonly Regex Bsd = new Regex(@"^(?:- )?SHA256 \((\S+)\) = ([0-9a-fA-F]{64})\s*$", RegexOptions.Compiled | RegexOptions.Multiline);
+        private static readonly Regex SafeName = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._\-]{0,127}\.iso\z", RegexOptions.Compiled);
+
+        /// <summary>Le nom vient d'Internet et devient un chemin local : aucun séparateur ni remontée ne doit passer.</summary>
+        public static bool IsSafeFile(string name) => name != null && SafeName.IsMatch(name) && !name.Contains("..");
+
+        /// <summary>Formats GNU (Ubuntu, Debian, Kali) et BSD (Rocky, AlmaLinux, dont le fichier est un message PGP signé en clair).</summary>
+        public static Dictionary<string, string> ParseSums(string text)
+        {
+            text = (text ?? "").Replace("\r", "");
+            var sums = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (Match m in Gnu.Matches(text)) sums[m.Groups[2].Value] = m.Groups[1].Value.ToLowerInvariant();
+            foreach (Match m in Bsd.Matches(text)) sums[m.Groups[1].Value] = m.Groups[2].Value.ToLowerInvariant();
+            return sums;
+        }
+
+        /// <summary>Alpine publie un YAML : une liste de blocs avec file et sha256 pour chaque variante.</summary>
+        public static Dictionary<string, string> ParseAlpine(string text)
+        {
+            var sums = new Dictionary<string, string>(StringComparer.Ordinal);
+            string file = null;
+            foreach (var raw in (text ?? "").Split('\n'))
+            {
+                var line = raw.Trim();
+                if (line.StartsWith("- ")) { file = null; line = line.Substring(2); }
+                if (line.StartsWith("file:")) file = line.Substring(5).Trim();
+                else if (line.StartsWith("sha256:") && file != null)
+                {
+                    var hash = line.Substring(7).Trim().ToLowerInvariant();
+                    if (Regex.IsMatch(hash, @"^[0-9a-f]{64}\z")) sums[file] = hash;
+                }
+            }
+            return sums;
+        }
+
+        /// <summary>La version la plus récente : un fichier d'empreintes peut en lister d'anciennes, déjà retirées du serveur.</summary>
+        public static OsRelease Pick(OsEntry os, string sumsText)
+        {
+            var sums = os.Sums.EndsWith(".yaml", StringComparison.Ordinal) ? ParseAlpine(sumsText) : ParseSums(sumsText);
+            var name = sums.Keys.Where(k => os.File.IsMatch(k) && IsSafeFile(k)).OrderBy(VersionKey, VersionOrder).LastOrDefault();
+            return name == null ? null : new OsRelease { File = name, Sha256 = sums[name], Url = os.BaseUrl + name };
+        }
+
+        private static int[] VersionKey(string name) => Regex.Matches(name, @"\d+").Cast<Match>().Select(m => int.TryParse(m.Value, out var n) ? n : 0).ToArray();
+
+        private static readonly Comparer<int[]> VersionOrder = Comparer<int[]>.Create((a, b) =>
+        {
+            for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
+                if (a[i] != b[i]) return a[i].CompareTo(b[i]);
+            return a.Length.CompareTo(b.Length);
+        });
+    }
+}

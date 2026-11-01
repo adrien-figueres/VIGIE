@@ -1,0 +1,84 @@
+﻿<UserControl x:Class="Vigie.Views.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <TextBlock Text="Réglages" Style="{StaticResource T.Page}" />
+            <TextBlock Text="Survolez une vignette pour animer sa scène, cliquez pour l'adopter." Style="{StaticResource T.Sub}" Margin="0,0,0,12" />
+
+            <ItemsControl x:Name="Gallery">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Tag="{Binding Id}" Click="OnTheme" Margin="0,0,10,10" Cursor="Hand" Style="{StaticResource Btn.Ghost}" Padding="0" HorizontalContentAlignment="Stretch">
+                            <Border x:Name="Frame" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource B.Stroke}" Background="{DynamicResource B.Panel}">
+                                <StackPanel>
+                                    <Border Height="108" CornerRadius="12,12,0,0" ClipToBounds="True">
+                                        <Grid>
+                                            <v:LivingBackground ThemeOverride="{Binding Id}" />
+                                            <v:LockMark Feature="{Binding Gated}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Margin="11,8,11,10">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource T.H2}" FontSize="13.5" />
+                                        <TextBlock Text="{Binding Tagline}" Style="{StaticResource T.Sub}" FontSize="11" FontWeight="Normal" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Glass}">
+                    <StackPanel>
+                        <TextBlock Text="Animation" Style="{StaticResource T.H2}" />
+                        <TextBlock Text="Sur une machine déjà à genoux, passez en éco ou en figé : le fond ne doit jamais gêner le diagnostic." Style="{StaticResource T.Sub}" Margin="0,2,0,10" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="Motion2" Content="Fluide" GroupName="Motion" Checked="OnMotion" Tag="2" />
+                            <RadioButton x:Name="Motion1" Content="Éco" GroupName="Motion" Checked="OnMotion" Tag="1" />
+                            <RadioButton x:Name="Motion0" Content="Figé" GroupName="Motion" Checked="OnMotion" Tag="0" />
+                        </StackPanel>
+                        <CheckBox x:Name="Reactive" Style="{StaticResource Toggle}" Margin="0,14,0,0" Content="Le fond réagit à la charge CPU et au réseau" Click="OnReactive" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource Glass}">
+                    <StackPanel>
+                        <TextBlock Text="Mode Fantôme" Style="{StaticResource T.H2}" />
+                        <TextBlock Style="{StaticResource T.Sub}" Margin="0,2,0,10"
+                                   Text="Vigie n'écrit rien sur le disque, et efface le dossier Vigie.data s'il existe. Windows garde tout de même ses propres traces d'exécution (Prefetch, journal d'élévation UAC)." />
+                        <CheckBox x:Name="Ghost" Style="{StaticResource Toggle}" Content="Activer le mode Fantôme" Click="OnGhost" />
+                        <TextBlock x:Name="StorageText" Style="{StaticResource T.Sub}" FontSize="11.5" Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Glass}" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="Vigie" Style="{StaticResource T.H2}" />
+                    <TextBlock Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Body}" Margin="0,4,0,0" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource T.Sub}" FontSize="11.5" Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Glass}" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="Raccourcis" Style="{StaticResource T.H2}" />
+                    <TextBlock Style="{StaticResource T.Mono}" Margin="0,6,0,0" Foreground="{DynamicResource B.Dim}" LineHeight="20"
+                               Text="Ctrl+K    palette de commandes&#10;Ctrl+J    Boîte noire&#10;Échap     fermer ce qui est ouvert&#10;Vigie.exe --ghost    démarrer sans rien écrire" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

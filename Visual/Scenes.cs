@@ -1,0 +1,520 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Vigie.Core;
+using static Vigie.Core.ThemeManager;
+
+namespace Vigie.Visual
+{
+    public static class Scenes
+    {
+        public static Scene Create(ThemeDef t)
+        {
+            switch (t.Scene)
+            {
+                case SceneKind.Aurora: return new PlasmaScene(t, PlasmaScene.Aurora, new[] { 0, .35, .7, 1.0 }, 128, 72, 1 / 20.0);
+                case SceneKind.Magma: return new PlasmaScene(t, PlasmaScene.Magma, new[] { 0, .45, .75, 1.0 }, 128, 72, 1 / 20.0);
+                case SceneKind.Contours: return new PlasmaScene(t, PlasmaScene.Contours, null, 320, 180, 1 / 8.0);
+                case SceneKind.Plain: return new PlainScene(t);
+                case SceneKind.Waves: return new WavesScene(t);
+                case SceneKind.Synthwave: return new SynthwaveScene(t);
+                case SceneKind.Rain: return new RainScene(t);
+                case SceneKind.Warp: return new WarpScene(t);
+                default: return new HiveScene(t);
+            }
+        }
+
+        internal static SolidColorBrush Frozen(Color c, double a) => Brush(c, a);
+    }
+
+    /// <summary>Champ scalaire calculé en basse résolution puis agrandi : donne une lumière douce pour très peu de calcul.</summary>
+    internal sealed class PlasmaScene : Scene
+    {
+        public delegate double Field(double u, double v, double t, double energy);
+
+        private readonly WriteableBitmap _bmp;
+        private readonly Field _field;
+        private readonly int[] _lut = new int[256];
+        private readonly int _w, _h;
+        private readonly double _interval;
+        private double _wait;
+
+        public PlasmaScene(ThemeDef t, Field f, double[] stops, int w, int h, double interval)
+        {
+            _field = f; _w = w; _h = h; _interval = interval;
+            _bmp = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
+
+            for (var i = 0; i < 256; i++)
+            {
+                var v = i / 255.0;
+                Color c;
+                if (t.Light)
+                {
+                    // Courbes de niveau : un trait tous les 1/10, en cloche pour que l'agrandissement linéaire l'antialiase.
+                    var line = Math.Max(0, 1 - Math.Abs((v * 10) % 1 - .5) / .16);
+                    c = Mix(t.Bg, t.Accent, line * ((int)(v * 10) % 2 == 0 ? .30 : .16));
+                }
+                else if (v < stops[1]) c = Mix(t.Bg, Mix(t.Bg, t.Accent2, .55), v / stops[1]);
+                else if (v < stops[2]) c = Mix(Mix(t.Bg, t.Accent2, .55), t.Accent, (v - stops[1]) / (stops[2] - stops[1]));
+                else c = Mix(t.Accent, Colors.White, (v - stops[2]) / (1 - stops[2]) * .5);
+                _lut[i] = c.R << 16 | c.G << 8 | c.B;
+            }
+        }
+
+        public static double Aurora(double u, double v, double t, double e)
+        {
+            double Curtain(double phase, double speed, double height)
+            {
+                var c = height + .10 * Math.Sin(u * 2.3 + t * speed + phase) + .06 * Math.Sin(u * 5.1 - t * speed * 1.4 + phase * 2);
+                var d = v - c;
+                // Bord net en bas, longue traîne vers le haut : silhouette d'un rideau boréal.
+                var fall = d > 0 ? Math.Exp(-d * d * 260) : Math.Exp(-d * d * 18);
+                var rays = .74 + .26 * Math.Sin(u * 61 + 3.5 * Math.Sin(u * 7 + t * .4 + phase));
+                return fall * rays;
+            }
+            var a = Curtain(0, .22, .42) * .95 + Curtain(2.4, .17, .28) * .6 + Curtain(4.1, .28, .56) * .35;
+            return Math.Min(1, a * (.46 + e * .28));
+        }
+
+        public static double Magma(double u, double v, double t, double e)
+        {
+            var x = u * 4; var y = v * 3;
+            var w1 = Math.Sin(x + t * .20) + Math.Sin(y * 1.4 - t * .16);
+            var w2 = Math.Sin(x * 1.7 + w1 * 1.3 - t * .12) * Math.Cos(y * 1.2 + w1 * .9 + t * .10);
+            var veins = 1 - Math.Abs(w2);
+            veins = veins * veins * veins * veins;
+            return Math.Min(1, veins * (.38 + v * .62) * (.85 + e * .4));
+        }
+
+        public static double Contours(double u, double v, double t, double e)
+        {
+            var x = u * 3.4; var y = v * 2.2; var s = t * .05;
+            var h = Math.Sin(x + s) * Math.Cos(y - s) + .5 * Math.Sin(x * 1.9 - y * 1.3 + s * 2) + .25 * Math.Sin(y * 3.1 + x * .7 - s);
+            return (h + 1.75) / 3.5;
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            // Le champ évolue lentement : le recalculer moins souvent que l'affichage ne se voit pas, et divise le coût.
+            _wait -= i.Dt;
+            if (_wait <= 0 || i.Dt == 0)
+            {
+                _wait = _interval;
+                Compute(i);
+            }
+            dc.DrawImage(_bmp, new Rect(0, 0, W, H));
+        }
+
+        private unsafe void Compute(in SceneInput i)
+        {
+            _bmp.Lock();
+            var p = (int*)_bmp.BackBuffer;
+            var stride = _bmp.BackBufferStride / 4;
+            for (var y = 0; y < _h; y++)
+            {
+                var row = p + y * stride;
+                var v = (double)y / _h;
+                for (var x = 0; x < _w; x++)
+                {
+                    var f = _field((double)x / _w, v, i.Time, i.Energy);
+                    row[x] = _lut[(int)(Math.Max(0, Math.Min(1, f)) * 255)];
+                }
+            }
+            _bmp.AddDirtyRect(new Int32Rect(0, 0, _w, _h));
+            _bmp.Unlock();
+        }
+    }
+
+    /// <summary>Houle en couches + plancton qui remonte, plus dense quand le réseau travaille.</summary>
+    internal sealed class WavesScene : Scene
+    {
+        private readonly Brush[] _fills;
+        private readonly Brush _bg, _mote;
+        private readonly Mote[] _motes = new Mote[70];
+        private readonly Random _r = new Random(7);
+        private struct Mote { public double X, Y, S, R; }
+
+        public WavesScene(ThemeDef t)
+        {
+            var g = new LinearGradientBrush(Mix(t.Bg, t.Accent2, .22), t.Bg, 90);
+            g.Freeze();
+            _bg = g;
+            _mote = Brush(t.Accent, .55);
+            _fills = new Brush[5];
+            for (var i = 0; i < 5; i++)
+                _fills[i] = Brush(Mix(t.Accent2, t.Accent, i / 4.0), .05 + i * .022);
+            for (var i = 0; i < _motes.Length; i++)
+                _motes[i] = new Mote { X = _r.NextDouble(), Y = _r.NextDouble(), S = .01 + _r.NextDouble() * .03, R = .6 + _r.NextDouble() * 1.6 };
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+
+            for (var l = 0; l < 5; l++)
+            {
+                var baseY = H * (.30 + l * .135);
+                var amp = H * (.05 - l * .005);
+                var g = new StreamGeometry();
+                using (var c = g.Open())
+                {
+                    c.BeginFigure(new Point(0, H), true, true);
+                    for (double x = 0; x <= W + 16; x += 16)
+                    {
+                        var u = x / W;
+                        var y = baseY + amp * Math.Sin(u * (4 + l) + i.Time * (.35 + l * .07) + l * 1.7)
+                                      + amp * .5 * Math.Sin(u * (9 + l * 2) - i.Time * .3 + l);
+                        c.LineTo(new Point(x, y + (i.Mouse.X - .5) * l * 6), false, false);
+                    }
+                    c.LineTo(new Point(W, H), false, false);
+                }
+                g.Freeze();
+                dc.DrawGeometry(_fills[l], null, g);
+            }
+
+            var boost = 1 + i.Pulse * 6;
+            for (var m = 0; m < _motes.Length; m++)
+            {
+                ref var p = ref _motes[m];
+                p.Y -= p.S * i.Dt * boost;
+                if (p.Y < 0) { p.Y = 1; p.X = _r.NextDouble(); }
+                dc.DrawEllipse(_mote, null, new Point(p.X * W + Math.Sin(i.Time + m) * 10, p.Y * H), p.R, p.R);
+            }
+        }
+    }
+
+    /// <summary>Soleil strié, horizon et grille en perspective.</summary>
+    internal sealed class SynthwaveScene : Scene
+    {
+        private readonly Brush _sky, _sun, _bg;
+        private readonly Pen _grid, _gridFar;
+        private readonly Brush _star;
+        private readonly Point[] _stars = new Point[60];
+        private readonly Brush _floor;
+
+        public SynthwaveScene(ThemeDef t)
+        {
+            var sky = new LinearGradientBrush(new GradientStopCollection
+            {
+                new GradientStop(t.Bg, 0), new GradientStop(Mix(t.Bg, t.Accent, .22), .9), new GradientStop(Mix(t.Bg, t.Accent, .38), 1)
+            }, 90);
+            sky.Freeze(); _sky = sky;
+            var sun = new LinearGradientBrush(t.Accent2, t.Accent, 90);
+            sun.Freeze(); _sun = sun;
+            _bg = Brush(t.Bg);
+            _floor = Brush(Mix(t.Bg, Colors.Black, .35));
+            _grid = new Pen(Brush(t.Accent, .55), 1); _grid.Freeze();
+            _gridFar = new Pen(Brush(t.Accent, .28), 1); _gridFar.Freeze();
+            _star = Brush(Colors.White, .6);
+            var r = new Random(3);
+            for (var i = 0; i < _stars.Length; i++) _stars[i] = new Point(r.NextDouble(), r.NextDouble() * .55);
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            var hz = H * .62;
+            dc.DrawRectangle(_sky, null, new Rect(0, 0, W, hz));
+            foreach (var s in _stars) dc.DrawRectangle(_star, null, new Rect(s.X * W, s.Y * H, 1.5, 1.5));
+
+            var cx = W * (.5 + (i.Mouse.X - .5) * .02);
+            var r = H * .23;
+            var sunGeo = new CombinedGeometry(GeometryCombineMode.Exclude, new EllipseGeometry(new Point(cx, hz - r * .55), r, r), Stripes(cx, hz, r));
+            dc.DrawGeometry(_sun, null, sunGeo);
+
+            dc.DrawRectangle(_floor, null, new Rect(0, hz, W, H - hz));
+            for (var x = -14; x <= 14; x++)
+            {
+                var pen = Math.Abs(x) > 7 ? _gridFar : _grid;
+                dc.DrawLine(pen, new Point(cx + x * W * .012, hz), new Point(cx + x * W * .14, H));
+            }
+            var scroll = (i.Time * .35) % 1;
+            for (var l = 0; l < 12; l++)
+            {
+                var z = (l + scroll) / 12;
+                var y = hz + (H - hz) * z * z;
+                dc.DrawLine(z < .35 ? _gridFar : _grid, new Point(0, y), new Point(W, y));
+            }
+        }
+
+        private static Geometry Stripes(double cx, double hz, double r)
+        {
+            var g = new GeometryGroup();
+            for (var s = 0; s < 6; s++)
+            {
+                var top = hz - r * .55 + r * (.08 + s * .17);
+                g.Children.Add(new RectangleGeometry(new Rect(cx - r - 2, top, r * 2 + 4, 2 + s * 1.6)));
+            }
+            g.Children.Add(new RectangleGeometry(new Rect(cx - r - 2, hz, r * 2 + 4, r)));
+            return g;
+        }
+    }
+
+    /// <summary>Pluie de glyphes. Une colonne = un GlyphRun coloré par un dégradé mobile, donc très peu de draw calls.</summary>
+    internal sealed class RainScene : Scene
+    {
+        private const double Cell = 18;
+        private const double GlyphSize = 15;
+        private const string Chars = "0123456789ABCDEF<>/\\|=+*:;.#$%&";
+
+        private readonly ThemeDef _t;
+        private readonly Brush _bg;
+        private readonly GlyphTypeface _gt;
+        private readonly ushort[] _glyphs;
+        private readonly double _adv;
+        private readonly Random _r = new Random(11);
+        private Column[] _cols = new Column[0];
+
+        private sealed class Column
+        {
+            public double X, Head, Speed, Len;
+            public ushort[] Ids;
+            public GlyphRun Run;
+            public LinearGradientBrush Fade;
+            public int Ttl;
+        }
+
+        public RainScene(ThemeDef t)
+        {
+            _t = t;
+            _bg = Brush(t.Bg);
+            new Typeface("Consolas").TryGetGlyphTypeface(out _gt);
+            if (_gt == null) { _glyphs = new ushort[0]; return; }
+            _glyphs = new ushort[Chars.Length];
+            for (var i = 0; i < Chars.Length; i++) _glyphs[i] = _gt.CharacterToGlyphMap[Chars[i]];
+            _adv = _gt.AdvanceWidths[_glyphs[0]] * GlyphSize;
+        }
+
+        protected override void OnResize()
+        {
+            if (_gt == null) return;
+            var n = (int)(W / Cell) + 1;
+            var rows = (int)(H / Cell) + 2;
+            _cols = new Column[n];
+            for (var i = 0; i < n; i++)
+            {
+                var c = new Column
+                {
+                    X = i * Cell,
+                    Head = _r.NextDouble() * H * 1.6,
+                    Speed = 60 + _r.NextDouble() * 130,
+                    Len = H * (.25 + _r.NextDouble() * .4),
+                    Ids = new ushort[rows]
+                };
+                for (var j = 0; j < rows; j++) c.Ids[j] = _glyphs[_r.Next(_glyphs.Length)];
+                c.Fade = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(0, H) };
+                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, 0), 0));
+                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, 0), 0));
+                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, .55), 0));
+                c.Fade.GradientStops.Add(new GradientStop(Alpha(Colors.White, .85), 0));
+                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, 0), 0));
+                Build(c);
+                _cols[i] = c;
+            }
+        }
+
+        private void Build(Column c)
+        {
+            var pts = new Point[c.Ids.Length];
+            var adv = new double[c.Ids.Length];
+            for (var i = 0; i < pts.Length; i++) adv[i] = _adv;
+            // Colonne verticale : chaque glyphe annule son avance. L'axe Y des décalages de GlyphRun pointe vers le haut.
+            for (var i = 0; i < pts.Length; i++) pts[i] = new Point(-i * _adv, -i * Cell);
+            c.Run = new GlyphRun(_gt, 0, false, GlyphSize, 1, c.Ids, new Point(c.X, Cell), adv, pts, null, null, null, null, null);
+            c.Ttl = 40 + _r.Next(120);
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+            var speed = 1 + i.Energy * 2.5;
+            foreach (var c in _cols)
+            {
+                c.Head += c.Speed * speed * i.Dt;
+                if (c.Head - c.Len > H) { c.Head = -_r.NextDouble() * H * .5; c.Speed = 60 + _r.NextDouble() * 130; }
+
+                if (--c.Ttl <= 0)
+                {
+                    c.Ids[_r.Next(c.Ids.Length)] = _glyphs[_r.Next(_glyphs.Length)];
+                    Build(c);
+                }
+
+                var head = Math.Max(0, Math.Min(1, c.Head / H));
+                var tail = Math.Max(0, Math.Min(1, (c.Head - c.Len) / H));
+                var s = c.Fade.GradientStops;
+                s[1].Offset = tail;
+                s[2].Offset = Math.Max(tail, head - .012);
+                s[3].Offset = head;
+                s[4].Offset = Math.Min(1, head + .001);
+                dc.DrawGlyphRun(c.Fade, c.Run);
+            }
+        }
+    }
+
+    /// <summary>Champ d'étoiles en 3D. La longueur des traînées suit le CPU : plus la machine force, plus on va vite.</summary>
+    internal sealed class WarpScene : Scene
+    {
+        private struct Star { public double X, Y, Z, Pz; }
+        private readonly Star[] _s = new Star[420];
+        private readonly Random _r = new Random(5);
+        private readonly Pen[] _pens = new Pen[3];
+        private readonly Brush _bg;
+        private readonly Brush _haze1, _haze2;
+
+        public WarpScene(ThemeDef t)
+        {
+            var bg = new RadialGradientBrush(Mix(t.Bg, t.Accent, .12), t.Bg) { RadiusX = .8, RadiusY = .8 };
+            bg.Freeze(); _bg = bg;
+            _haze1 = Haze(t.Accent, .20);
+            _haze2 = Haze(t.Accent2, .16);
+            var a = new[] { .35, .6, .95 };
+            for (var i = 0; i < 3; i++)
+            {
+                _pens[i] = new Pen(Brush(i == 2 ? Colors.White : Mix(Colors.White, t.Accent, .5), a[i]), .7 + i * .35) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                _pens[i].Freeze();
+            }
+            for (var i = 0; i < _s.Length; i++) { Spawn(ref _s[i]); _s[i].Z = _r.NextDouble(); _s[i].Pz = _s[i].Z; }
+        }
+
+        private static Brush Haze(Color c, double a)
+        {
+            var b = new RadialGradientBrush(Alpha(c, a), Alpha(c, 0));
+            b.Freeze();
+            return b;
+        }
+
+        private void Spawn(ref Star s)
+        {
+            s.X = (_r.NextDouble() - .5) * 2;
+            s.Y = (_r.NextDouble() - .5) * 2;
+            s.Z = 1; s.Pz = 1;
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+            var cx = W * (.5 + (i.Mouse.X - .5) * .08);
+            var cy = H * (.5 + (i.Mouse.Y - .5) * .08);
+
+            var d1 = H * (.9 + .1 * Math.Sin(i.Time * .1));
+            dc.DrawEllipse(_haze1, null, new Point(W * .3 + 80 * Math.Sin(i.Time * .05), H * .35), d1, d1 * .7);
+            dc.DrawEllipse(_haze2, null, new Point(W * .72, H * .68 + 50 * Math.Cos(i.Time * .06)), d1 * .8, d1 * .6);
+
+            var speed = .05 + i.Energy * .55;
+            var geos = new[] { new StreamGeometry(), new StreamGeometry(), new StreamGeometry() };
+            var ctx = new[] { geos[0].Open(), geos[1].Open(), geos[2].Open() };
+            var scale = Math.Max(W, H) * .55;
+
+            for (var k = 0; k < _s.Length; k++)
+            {
+                ref var s = ref _s[k];
+                s.Pz = s.Z + speed * .035 + .002;
+                s.Z -= speed * i.Dt;
+                if (s.Z <= .02) { Spawn(ref s); continue; }
+                var x = cx + s.X / s.Z * scale; var y = cy + s.Y / s.Z * scale;
+                if (x < -40 || x > W + 40 || y < -40 || y > H + 40) { Spawn(ref s); continue; }
+                var px = cx + s.X / s.Pz * scale; var py = cy + s.Y / s.Pz * scale;
+                var b = s.Z > .66 ? 0 : s.Z > .33 ? 1 : 2;
+                ctx[b].BeginFigure(new Point(px, py), false, false);
+                ctx[b].LineTo(new Point(x + .6, y + .6), true, false);
+            }
+
+            for (var b = 0; b < 3; b++)
+            {
+                ctx[b].Close();
+                geos[b].Freeze();
+                dc.DrawGeometry(null, _pens[b], geos[b]);
+            }
+        }
+    }
+
+    /// <summary>Alvéoles : des ondes partent de points aléatoires et d'un clic de souris virtuel suivant le curseur.</summary>
+    internal sealed class HiveScene : Scene
+    {
+        private const double R = 30;
+        private readonly Brush _bg;
+        private readonly Pen _line;
+        private readonly Brush[] _fills = new Brush[4];
+        private readonly Random _r = new Random(9);
+        private Point[] _centers = new Point[0];
+        private StreamGeometry _outline;
+        private readonly List<Ripple> _ripples = new List<Ripple>();
+        private double _next;
+        private sealed class Ripple { public Point C; public double Age; }
+
+        public HiveScene(ThemeDef t)
+        {
+            _bg = Brush(t.Bg);
+            _line = new Pen(Brush(t.Accent, .10), 1);
+            _line.Freeze();
+            for (var i = 0; i < 4; i++) _fills[i] = Brush(Mix(t.Accent2, t.Accent, i / 3.0), .06 + i * .07);
+        }
+
+        private static void Hex(StreamGeometryContext c, Point p, bool fill)
+        {
+            for (var i = 0; i < 6; i++)
+            {
+                var a = Math.PI / 3 * i + Math.PI / 6;
+                var pt = new Point(p.X + (R - 1.5) * Math.Cos(a), p.Y + (R - 1.5) * Math.Sin(a));
+                if (i == 0) c.BeginFigure(pt, fill, true);
+                else c.LineTo(pt, !fill, false);
+            }
+        }
+
+        protected override void OnResize()
+        {
+            var dx = Math.Sqrt(3) * R; var dy = 1.5 * R;
+            var list = new List<Point>();
+            for (var row = 0; row * dy < H + R * 2; row++)
+                for (var col = 0; col * dx < W + dx * 2; col++)
+                    list.Add(new Point(col * dx + (row % 2 == 0 ? 0 : dx / 2), row * dy));
+            _centers = list.ToArray();
+            _outline = new StreamGeometry();
+            using (var c = _outline.Open())
+                foreach (var p in _centers) Hex(c, p, false);
+            _outline.Freeze();
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+            if (_outline != null) dc.DrawGeometry(null, _line, _outline);
+
+            _next -= i.Dt * (1 + i.Energy * 3);
+            if (_next <= 0)
+            {
+                _next = .9 + _r.NextDouble() * 1.4;
+                _ripples.Add(new Ripple { C = new Point(_r.NextDouble() * W, _r.NextDouble() * H) });
+            }
+            for (var k = _ripples.Count - 1; k >= 0; k--)
+            {
+                _ripples[k].Age += i.Dt;
+                if (_ripples[k].Age > 5) _ripples.RemoveAt(k);
+            }
+
+            var geos = new StreamGeometry[4];
+            var ctx = new StreamGeometryContext[4];
+            for (var b = 0; b < 4; b++) { geos[b] = new StreamGeometry(); ctx[b] = geos[b].Open(); }
+
+            foreach (var p in _centers)
+            {
+                double v = 0;
+                foreach (var q in _ripples)
+                {
+                    var dx = p.X - q.C.X; var dy = p.Y - q.C.Y;
+                    var dist = Math.Sqrt(dx * dx + dy * dy);
+                    var ring = Math.Abs(dist - q.Age * 190);
+                    if (ring < 80) v = Math.Max(v, (1 - ring / 80) * (1 - q.Age / 5));
+                }
+                if (v > .08) Hex(ctx[Math.Min(3, (int)(v * 4))], p, true);
+            }
+            for (var b = 0; b < 4; b++)
+            {
+                ctx[b].Close();
+                geos[b].Freeze();
+                dc.DrawGeometry(_fills[b], null, geos[b]);
+            }
+        }
+    }
+}

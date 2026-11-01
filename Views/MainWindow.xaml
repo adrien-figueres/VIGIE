@@ -1,0 +1,232 @@
+﻿<Window x:Class="Vigie.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:Vigie.Visual"
+        Title="Vigie" Width="1360" Height="860" MinWidth="1040" MinHeight="680"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource B.Bg}" Foreground="{DynamicResource B.Text}"
+        FontFamily="{StaticResource FontUi}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Grid x:Name="Root" ClipToBounds="True">
+        <v:LivingBackground x:Name="Living" />
+
+        <!-- Vignette : assombrit les bords pour que l'interface reste au premier plan -->
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush RadiusX=".75" RadiusY=".8">
+                    <GradientStop Color="#00000000" Offset=".55" />
+                    <GradientStop x:Name="VignetteEdge" Color="#66000000" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Voile : le fond reste spectaculaire sur le Pont, et s'efface derrière les pages outils -->
+        <Rectangle x:Name="Scrim" Fill="{DynamicResource B.Bg}" Opacity="0" IsHitTestVisible="False" />
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="52" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Barre du haut -->
+            <Grid Margin="16,0,6,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="VIGIE" FontFamily="{StaticResource FontNum}" FontWeight="Bold" FontSize="17" Foreground="{DynamicResource B.Gradient}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="HostText" Margin="12,1,0,0" Style="{StaticResource T.Sub}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                </StackPanel>
+
+                <Button x:Name="SearchBtn" Grid.Column="1" Style="{StaticResource Btn}" Width="380" Padding="12,6" WindowChrome.IsHitTestVisibleInChrome="True"
+                        HorizontalContentAlignment="Stretch" Click="OnSearch" ToolTip="Palette de commandes">
+                    <Grid Width="354">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{DynamicResource B.Dim}" />
+                            <TextBlock Margin="9,0,0,0" Text="Chercher une commande, un module, un réglage…" FontWeight="Normal" FontSize="12.5" Foreground="{DynamicResource B.Dim}" />
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" Style="{StaticResource Chip}" Padding="6,1">
+                            <TextBlock Text="Ctrl K" Style="{StaticResource T.Label}" FontSize="10" />
+                        </Border>
+                    </Grid>
+                </Button>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Charge CPU et mémoire en direct">
+                        <TextBlock Text="CPU" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CpuText" Text="0 %" Margin="5,0,0,0" FontFamily="{StaticResource FontNum}" FontSize="12" Width="34" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" />
+                        <TextBlock Text="RAM" Margin="6,0,0,0" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RamText" Text="0 %" Margin="5,0,0,0" FontFamily="{StaticResource FontNum}" FontSize="12" Width="34" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Button x:Name="ElevateBtn" Style="{StaticResource Btn}" Padding="10,4" Margin="0,0,6,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnElevate"
+                            ToolTip="Relancer Vigie en administrateur pour débloquer toutes les actions">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{DynamicResource B.Warn}" />
+                            <TextBlock x:Name="ElevateText" Text="Élever" Margin="6,0,0,0" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                    <Border x:Name="GhostChip" Style="{StaticResource Chip}" Margin="0,0,6,0" Visibility="Collapsed" Background="{DynamicResource B.AccentSoft}"
+                            ToolTip="Mode Fantôme : Vigie n'écrit rien sur le disque">
+                        <TextBlock Text="FANTÔME" Style="{StaticResource T.Label}" Foreground="{DynamicResource B.Accent}" />
+                    </Border>
+                    <Button x:Name="BlackboxBtn" Style="{StaticResource Btn.Icon}" Content="&#xE9D9;" ToolTip="Boîte noire (Ctrl J)" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnBlackbox" />
+                    <Rectangle Width="1" Height="18" Fill="{DynamicResource B.Stroke}" Margin="6,0" />
+                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE921;" FontSize="10" Padding="12" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMinimize" />
+                    <Button x:Name="MaxBtn" Style="{StaticResource Btn.Icon}" Content="&#xE922;" FontSize="10" Padding="12" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMaximize" />
+                    <Button Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" FontSize="10" Padding="12" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnClose" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Scène des pages -->
+            <Grid x:Name="Stage" Grid.Row="1" Margin="20,8,20,4" RenderTransformOrigin=".5,.5">
+                <Grid.RenderTransform><ScaleTransform x:Name="StageScale" /></Grid.RenderTransform>
+            </Grid>
+
+            <TextBlock Grid.Row="2" Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Label}" FontWeight="Normal" Margin="20,0,0,16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity=".75" />
+
+            <!-- Dock orbital -->
+            <Border Grid.Row="2" HorizontalAlignment="Center" Margin="0,4,0,12" Style="{StaticResource Glass}" Padding="8,6" CornerRadius="20">
+                <ItemsControl x:Name="Dock">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Border>
+        </Grid>
+
+        <!-- Boîte noire : tiroir latéral -->
+        <Border x:Name="Drawer" Width="460" HorizontalAlignment="Right" Margin="0,52,0,0" Visibility="Collapsed" Background="{DynamicResource B.Bg}"
+                BorderBrush="{DynamicResource B.Stroke}" BorderThickness="1,1,0,0" CornerRadius="14,0,0,0">
+            <Border.RenderTransform><TranslateTransform x:Name="DrawerShift" /></Border.RenderTransform>
+            <Grid Margin="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Boîte noire" Style="{StaticResource T.H2}" />
+                        <TextBlock Text="Tout ce que Vigie a fait sur cette machine, en mémoire uniquement." Style="{StaticResource T.Sub}" FontSize="11.5" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource Btn.Icon}" Content="&#xE8C8;" ToolTip="Copier tout le journal" Click="OnCopyJournal" />
+                        <Button Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" ToolTip="Fermer" Click="OnBlackbox" />
+                    </StackPanel>
+                </Grid>
+                <ListBox x:Name="JournalList" Grid.Row="1">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="Padding" Value="8" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource B.Dim}" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource T.Body}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    <TextBlock Grid.Column="2" Text="{Binding TimeText}" Style="{StaticResource T.Mono}" FontSize="10.5" Margin="8,0,0,0" Foreground="{DynamicResource B.Dim}" VerticalAlignment="Center" />
+                                </Grid>
+                                <StackPanel x:Name="Body" Visibility="Collapsed" Margin="0,8,0,0">
+                                    <TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" MaxHeight="340" TextWrapping="Wrap" FontFamily="{StaticResource FontMono}" FontSize="11.5"
+                                             VerticalScrollBarVisibility="Auto" Padding="8" />
+                                    <Button x:Name="Stop" Style="{StaticResource Btn.Danger}" Content="Interrompre" Margin="0,6,0,0" HorizontalAlignment="Left" Padding="10,4" Click="OnStopEntry" Visibility="Collapsed" />
+                                </StackPanel>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Expanded}" Value="True">
+                                    <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                    <Setter TargetName="Stop" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Running">
+                                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource B.Accent}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Success">
+                                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource B.Good}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource B.Warn}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level}" Value="Error">
+                                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource B.Bad}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="JournalEmpty" Grid.Row="1" Text="Rien pour l'instant. Chaque action lancée s'inscrira ici avec sa sortie complète."
+                           Style="{StaticResource T.Sub}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Width="260" />
+            </Grid>
+        </Border>
+
+        <!-- Palette de commandes -->
+        <Grid x:Name="Palette" Visibility="Collapsed" Background="{DynamicResource B.Overlay}" MouseDown="OnPaletteBackdrop">
+            <Border Width="660" VerticalAlignment="Top" Margin="0,84,0,0" Style="{StaticResource Glass}" Background="{DynamicResource B.Bg}" Padding="10" MouseDown="OnStopBubble">
+                <StackPanel>
+                    <TextBox x:Name="PaletteInput" FontSize="16" Padding="12,10" TextChanged="OnPaletteText" PreviewKeyDown="OnPaletteKey" />
+                    <ListBox x:Name="PaletteList" MaxHeight="430" Margin="0,8,0,0" MouseUp="OnPalettePick">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Padding" Value="10,7" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Sub}" Style="{StaticResource T.Sub}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <v:LockMark Grid.Column="2" Feature="{Binding Gated}" Module="{Binding Module}" Margin="10,0,0,0" />
+                                    <TextBlock Grid.Column="3" Text="{Binding Kind}" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Dialogue intégré -->
+        <Grid x:Name="DialogHost" Visibility="Collapsed" Background="{DynamicResource B.Overlay}">
+            <Border Width="460" VerticalAlignment="Center" Style="{StaticResource Glass}" Background="{DynamicResource B.Bg}" Padding="22">
+                <StackPanel>
+                    <TextBlock x:Name="DlgTitle" Style="{StaticResource T.H2}" FontSize="17" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DlgText" Style="{StaticResource T.Body}" Margin="0,10,0,0" Foreground="{DynamicResource B.Dim}" />
+                    <TextBox x:Name="DlgInput" Margin="0,12,0,0" Visibility="Collapsed" PreviewKeyDown="OnDlgKey" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button x:Name="DlgCancel" Content="Annuler" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnDlgCancel" />
+                        <Button x:Name="DlgOk" Content="OK" Style="{StaticResource Btn.Primary}" Click="OnDlgOk" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Notifications -->
+        <StackPanel x:Name="Toasts" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,20,96" Width="340" IsHitTestVisible="False" />
+    </Grid>
+</Window>

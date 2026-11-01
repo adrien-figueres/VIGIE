@@ -1,0 +1,289 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace Vigie.Core.Licensing
+{
+    /// <summary>
+    /// État du compte et de la licence. Sans session, Vigie ne contacte aucun serveur : l'offre Gratuite reste
+    /// utilisable hors ligne. Avec session, le jeton signé couvre 7 jours et se renouvelle tant que le réseau répond.
+    /// </summary>
+    public static class LicenseManager
+    {
+        private static readonly TimeSpan RenewEvery = TimeSpan.FromHours(12);
+        // Au-delà, l'horloge a été reculée : sans ce contrôle, cela prolongerait un jeton périmé.
+        private static readonly TimeSpan ClockRollback = TimeSpan.FromDays(1);
+
+        private static readonly SemaphoreSlim Lock = new SemaphoreSlim(1, 1);
+        private static StoredSession _session = new StoredSession();
+        private static LicenseToken _license;
+        private static string _access;
+        private static DateTime _accessUntil, _lastRenew;
+        private static DispatcherTimer _timer;
+#if DEBUG
+        // Le développement et le banc d'essai voient tout. Ce code n'existe pas dans une version Release.
+        private static PlanTier _forced = PlanTier.Pro;
+#endif
+
+        public static event Action Changed;
+
+        public static PlanTier Plan
+        {
+            get
+            {
+#if DEBUG
+                return _forced;
+#else
+                var l = _license;
+                return l != null && DateTime.UtcNow < l.ExpiresUtc ? l.Plan : PlanTier.Free;
+#endif
+            }
+        }
+
+        public static bool SignedIn => !string.IsNullOrEmpty(_session.RefreshToken);
+        public static string Email => _session.Email;
+        public static DateTime? ExpiresUtc => _license?.ExpiresUtc;
+
+        /// <summary>L'appareil n'a pas obtenu de place : le compte a atteint sa limite.</summary>
+        public static bool DeviceLimit { get; private set; }
+
+        /// <summary>À appeler avant ThemeManager.Apply : le thème autorisé dépend de l'offre.</summary>
+        public static void LoadCached(string[] args)
+        {
+#if DEBUG
+            var forced = args.FirstOrDefault(a => a.StartsWith("--plan=", StringComparison.OrdinalIgnoreCase))?.Substring(7).ToLowerInvariant();
+            if (forced == "free") _forced = PlanTier.Free;
+            else if (forced == "premium") _forced = PlanTier.Premium;
+#endif
+            var stored = LicenseStore.Load();
+            if (stored == null) return;
+            _session = stored;
+
+            var now = DateTime.UtcNow;
+            var rolledBack = now + ClockRollback < new DateTime(stored.LastSeenTicks, DateTimeKind.Utc);
+            if (!rolledBack) _license = Check(stored.License, now);
+            stored.LastSeenTicks = Math.Max(stored.LastSeenTicks, now.Ticks);
+            LicenseStore.Save(stored);
+        }
+
+        /// <summary>À appeler sur le fil UI une fois la fenêtre ouverte.</summary>
+        public static void Start()
+        {
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+            _timer.Tick += (s, e) =>
+            {
+                if (DateTime.UtcNow - _lastRenew >= RenewEvery) _ = Renew();
+                else Raise();   // le jeton a pu expirer depuis le dernier passage
+            };
+            _timer.Start();
+            _ = Renew();
+        }
+
+        private static LicenseToken Check(string token, DateTime now)
+        {
+            var device = DeviceIdentity.For(_session.UserId);
+            return device == null ? null : LicenseToken.Verify(token, LicenseConfig.PublicKey, _session.UserId, device, now);
+        }
+
+        /// <summary>Renvoie un message d'erreur, ou null si tout va bien.</summary>
+        public static async Task<string> SignIn(string email, string password)
+        {
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var r = await AccountClient.SignIn(email, password).ConfigureAwait(false);
+                if (!r.Ok) return AccountClient.Explain(r);
+                Accept(r);
+                return await Issue().ConfigureAwait(false);
+            }
+            finally { Lock.Release(); }
+        }
+
+        public static async Task<string> Renew()
+        {
+            if (!SignedIn) return null;
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var failure = await EnsureAccess().ConfigureAwait(false);
+                return failure ?? await Issue().ConfigureAwait(false);
+            }
+            finally { Lock.Release(); }
+        }
+
+        // Hors ligne, on garde le jeton : c'est tout l'intérêt de ses 7 jours.
+        private static async Task<string> EnsureAccess()
+        {
+            if (!SignedIn) return "Connectez-vous d'abord.";
+            if (_access != null && DateTime.UtcNow < _accessUntil) return null;
+            var r = await AccountClient.Refresh(_session.RefreshToken).ConfigureAwait(false);
+            if (r.Ok) { Accept(r); return null; }
+            if (r.Status >= 400 && r.Status < 500 && r.Status != 429) Forget();
+            return AccountClient.Explain(r);
+        }
+
+        private static void Accept(ApiReply r)
+        {
+            var row = r.Row;
+            var user = row.Rows("user").FirstOrDefault();
+            _access = row.S("access_token");
+            _accessUntil = DateTime.UtcNow.AddSeconds(Math.Max(0, row.L("expires_in") - 60));
+            _session.RefreshToken = row.S("refresh_token");
+            _session.UserId = user?.S("id") ?? _session.UserId;
+            _session.Email = user?.S("email") ?? _session.Email;
+            Store();
+        }
+
+        private static async Task<string> Issue()
+        {
+            var device = DeviceIdentity.For(_session.UserId);
+            if (device == null) return "Windows ne fournit pas d'identifiant pour cette machine.";
+
+            var r = await AccountClient.Action("license", new Dictionary<string, string>
+            {
+                ["action"] = "issue", ["device"] = device, ["label"] = Environment.MachineName
+            }, _access).ConfigureAwait(false);
+
+            if (r.Offline) return AccountClient.Explain(r);
+            _lastRenew = DateTime.UtcNow;
+            DeviceLimit = r.Status == 409;
+            if (DeviceLimit || r.Ok && string.IsNullOrEmpty(r.Row?.S("token")))
+            {
+                SetLicense(null, null);
+                return DeviceLimit ? "Limite d'appareils atteinte : libérez une place dans la liste." : null;
+            }
+            if (!r.Ok) return AccountClient.Explain(r);
+
+            var token = r.Row.S("token");
+            var license = LicenseToken.Verify(token, LicenseConfig.PublicKey, _session.UserId, device, DateTime.UtcNow);
+            if (license == null) return "Licence reçue invalide. Vérifiez l'heure de ce poste.";
+            SetLicense(license, token);
+            return null;
+        }
+
+        private static void SetLicense(LicenseToken license, string token)
+        {
+            _license = license;
+            _session.License = token;
+            Store();
+            Raise();
+        }
+
+        private static void Store()
+        {
+            _session.LastSeenTicks = Math.Max(_session.LastSeenTicks, DateTime.UtcNow.Ticks);
+            LicenseStore.Save(_session);
+        }
+
+        private static void Forget()
+        {
+            _session = new StoredSession();
+            _license = null;
+            _access = null;
+            DeviceLimit = false;
+            LicenseStore.Clear();
+            Raise();
+        }
+
+        /// <summary>Libère la place de cet appareil, puis oublie la session même hors ligne.</summary>
+        public static async Task SignOut()
+        {
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var device = SignedIn ? DeviceIdentity.For(_session.UserId) : null;
+                if (await EnsureAccess().ConfigureAwait(false) == null)
+                {
+                    if (device != null) await Post("license", "revoke", "device", device).ConfigureAwait(false);
+                    await AccountClient.SignOut(_access).ConfigureAwait(false);
+                }
+                Forget();
+            }
+            finally { Lock.Release(); }
+        }
+
+        public static async Task<List<Row>> Devices()
+        {
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (await EnsureAccess().ConfigureAwait(false) != null) return new List<Row>();
+                var r = await AccountClient.Devices(_access).ConfigureAwait(false);
+                return r.Ok ? Json.ToRows(r.Body) : new List<Row>();
+            }
+            finally { Lock.Release(); }
+        }
+
+        public static string ThisDevice => SignedIn ? DeviceIdentity.For(_session.UserId) : null;
+
+        public static async Task<string> RevokeDevice(string device)
+        {
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var failure = await EnsureAccess().ConfigureAwait(false);
+                if (failure != null) return failure;
+                var r = await Post("license", "revoke", "device", device).ConfigureAwait(false);
+                return r.Ok ? null : AccountClient.Explain(r);
+            }
+            finally { Lock.Release(); }
+        }
+
+        /// <summary>Le paiement se fait dans le navigateur : Vigie ne voit jamais les données bancaires.</summary>
+        public static async Task<string> Subscribe(PlanTier tier)
+        {
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var failure = await EnsureAccess().ConfigureAwait(false);
+                if (failure != null) return failure;
+                var r = await Post("billing", "subscribe", "plan", tier == PlanTier.Pro ? "pro" : "premium").ConfigureAwait(false);
+                if (!r.Ok) return AccountClient.Explain(r);
+                var url = r.Row?.S("url");
+                if (!IsPaypal(url)) return "Adresse de paiement inattendue : ouverture refusée.";
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                return null;
+            }
+            finally { Lock.Release(); }
+        }
+
+        public static async Task<string> Cancel()
+        {
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var failure = await EnsureAccess().ConfigureAwait(false);
+                if (failure != null) return failure;
+                var r = await Post("billing", "cancel", null, null).ConfigureAwait(false);
+                return r.Ok ? null : AccountClient.Explain(r);
+            }
+            finally { Lock.Release(); }
+        }
+
+        public static bool IsPaypal(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) return false;
+            return u.Host.Equals("www.paypal.com", StringComparison.OrdinalIgnoreCase)
+                || u.Host.Equals("www.sandbox.paypal.com", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static Task<ApiReply> Post(string resource, string action, string key, string value)
+        {
+            var body = new Dictionary<string, string> { ["action"] = action };
+            if (key != null) body[key] = value;
+            return AccountClient.Action(resource, body, _access);
+        }
+
+        private static void Raise()
+        {
+            var d = Application.Current?.Dispatcher;
+            if (d == null) Changed?.Invoke();
+            else d.BeginInvoke(new Action(() => Changed?.Invoke()));
+        }
+    }
+}

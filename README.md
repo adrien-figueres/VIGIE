@@ -1,0 +1,63 @@
+﻿# Vigie
+
+La tour de contrôle du poste Windows, pour administrateurs système, DSI et techniciens.
+Un seul fichier, sans installation, à glisser sur une clé USB.
+
+Application créée par Adrien FIGUERES.
+
+## Démarrer
+
+```powershell
+./publish.ps1        # produit dist\Vigie.exe
+```
+
+Copiez `Vigie.exe` où vous voulez et lancez-le. Il fonctionne sur Windows 10 1803+, Windows 11 et Server 2019+ (.NET Framework 4.7.2, livré avec ces systèmes). Vigie s'ouvre sans UAC ; le bouton **Élever** de la barre du haut le relance en administrateur quand une action l'exige.
+
+| Option | Effet |
+| --- | --- |
+| `--ghost` | Mode Fantôme : Vigie n'écrit rien sur le disque |
+| `--page=<id>` | Ouvre directement un module |
+| `--shots=<dossier> [--only=a,b] [--theme=id] [--smoke]` | Banc d'essai : capture les pages et quitte |
+
+`Ctrl+K` palette de commandes · `Ctrl+J` Boîte noire · `Échap` fermer
+
+Sans signature de code, SmartScreen peut avertir au premier lancement sur un poste qui n'a jamais vu l'exécutable.
+
+## Ce qu'il y a dedans
+
+- **Pont** : la machine dessinée en constellation vivante, avec score de santé et signaux détectés.
+- **Triage** : partir du symptôme. 8 parcours de contrôles automatiques, un verdict, une cause probable, des correctifs.
+- **Arsenal** : 160 commandes classées, expliquées, avec niveau de risque.
+- **Épuration** : 123 applications connues, 66 réglages de confidentialité et de confort, 18 services. Tout est réversible sauf le retrait d'application, qui se répare par le Store.
+- **Nettoyage** : 43 cibles, mesure préalable, suppression qui ne suit jamais les liens ni les jonctions.
+- **Disques** : santé, SMART (en admin), test de débit, carte d'occupation interactive, gestion complète : initialiser, partitionner, formater, étendre, réduire, changer de lettre, avec garde-fous sur le disque système.
+- **Fichiers** : autopsie sans exécution (empreintes, vrai type, signature, structure PE, entropie, flux NTFS, verrous, chaînes), doublons, réputation via VirusTotal, MetaDefender et MalwareBazaar avec vos clés gratuites.
+- **Réseau** : cartes, IP, DNS, ping multi-cibles, traceroute, DNS comparé, débit descendant et montant avec serveur affiché, voisinage LAN avec menu contextuel, connexions.
+- **Système** : processus triés par mémoire, services, démarrage réversible, pilotes et matériel repris de DriversVerifier : inventaire, recherche de mises à jour, catalogue, téléchargement.
+- **Virtualisation** : distributions WSL (installation depuis le catalogue Microsoft, export, import, suppression) et terminaux intégrés à onglets, avec défilement, sélection, copier-coller protégé, vim et top. VM Hyper-V avec écran intégré : création guidée, téléchargement vérifié d'Ubuntu, Debian, Alpine, Rocky, AlmaLinux et Kali, ou ISO Windows fourni, démarrer, arrêter, enregistrer, couper, instantanés, Ctrl+Alt+Suppr, activation de Hyper-V depuis Vigie.
+- **Sécurité** : audit de 52 contrôles avec score et correctifs confirmés ; analyses Defender, ClamAV, MSERT et Sysinternals, avec choix de conserver ou supprimer les traces de scan.
+- **Chronique** : journaux regroupés et expliqués (78 événements commentés), écrans bleus, historique des démarrages.
+- **Rapport** : fiche d'intervention HTML autonome, secrets filtrés.
+- **8 thèmes** à scène animée : Aurore, Abysse, Néon 84, Phosphore, Nébuleuse, Magma, Ruche, Aube (clair). L'animation réagit à la charge CPU et au réseau. Le thème **Sobre**, à fond uni, accompagne l'offre Gratuite.
+- **Compte** : connexion, offres et appareils.
+
+## Offres
+
+| Offre | Prix | Contenu |
+| --- | --- | --- |
+| Gratuite | 0 € | Sans compte. Pont, Triage, Nettoyage, Disques en lecture seule, Chronique, thème Sobre |
+| Premium | 9,99 € / mois | Tous les modules, thèmes animés, WSL, 2 appareils |
+| Pro | 19,99 € / mois | Tout Premium, VM Hyper-V, gestion des partitions, réputation des fichiers, correctifs d'audit, 5 appareils |
+
+La grille se règle dans `Core/Licensing/Entitlements.cs`. La mise en service des comptes et des paiements est décrite dans [docs/MISE-EN-SERVICE-COMPTES.md](docs/MISE-EN-SERVICE-COMPTES.md).
+
+## Choix de conception
+
+- **Rien n'est fait dans le dos de l'utilisateur.** Toute action passe par la Boîte noire, avec sa sortie complète. Elle reste en mémoire, sauf export.
+- **Le fond ne doit pas gêner le diagnostic.** Il se coupe seul en bureau à distance, ralentit sans accélération graphique et quand la fenêtre est inactive, et se règle sur Éco ou Figé.
+- **Volontairement absent.** Pas de nettoyeur de registre (inutile et risqué), pas d'effacement des journaux d'événements (ils servent au diagnostic), et l'Épuration ne touche ni à Defender, ni au pare-feu, ni à l'UAC, ni à Windows Update, qui ne sont pas du superflu.
+- **« Sans traces » a une limite.** Vigie n'écrit rien en mode Fantôme, mais Windows note lui-même l'exécution d'un programme (Prefetch, journal d'élévation).
+
+## Développement
+
+Voir [ARCHITECTURE.md](ARCHITECTURE.md). Une version Debug s'ouvre en Pro, et `--plan=free` ou `--plan=premium` simule une autre offre. .NET Framework 4.7.2, C# 12, aucun paquet NuGet, compilé avec le SDK .NET courant.

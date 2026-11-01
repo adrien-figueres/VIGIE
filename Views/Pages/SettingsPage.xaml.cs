@@ -1,0 +1,71 @@
+﻿using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using Vigie.Core;
+using Vigie.Core.Licensing;
+using Vigie.Visual;
+
+namespace Vigie.Views.Pages
+{
+    public partial class SettingsPage : UserControl
+    {
+        // Enveloppe : ThemeDef expose des champs, or la liaison WPF a besoin de propriétés.
+        public sealed class ThemeCard
+        {
+            public string Id { get; set; }
+            public string Name { get; set; }
+            public string Tagline { get; set; }
+            public Feature? Gated => Id == ThemeManager.FreeTheme ? (Feature?)null : Feature.AllThemes;
+        }
+
+        private bool _loading = true;
+
+        public SettingsPage()
+        {
+            InitializeComponent();
+            Gallery.ItemsSource = ThemeManager.All.Select(t => new ThemeCard { Id = t.Id, Name = t.Name, Tagline = t.Tagline }).ToList();
+
+            var s = Settings.Current;
+            (s.Motion == 0 ? Motion0 : s.Motion == 1 ? Motion1 : Motion2).IsChecked = true;
+            Reactive.IsChecked = s.Reactive;
+            Ghost.IsChecked = s.Ghost;
+            UpdateStorage();
+            VersionText.Text = "Version " + typeof(SettingsPage).Assembly.GetName().Version.ToString(3);
+            _loading = false;
+        }
+
+        private void UpdateStorage()
+        {
+            StorageText.Text = Settings.Current.Ghost ? "Réglages conservés en mémoire pour cette session seulement."
+                : Settings.Writable ? "Réglages enregistrés dans : " + Settings.DataDir
+                : "Emplacement en lecture seule : réglages conservés en mémoire.";
+        }
+
+        private void OnTheme(object s, RoutedEventArgs e)
+        {
+            Gate.PickTheme((string)((Button)s).Tag);
+        }
+
+        private void OnMotion(object s, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            Settings.Current.Motion = int.Parse((string)((RadioButton)s).Tag);
+            Settings.Save();
+            if (Window.GetWindow(this) is MainWindow w) w.Living.Refresh();
+        }
+
+        private void OnReactive(object s, RoutedEventArgs e)
+        {
+            Settings.Current.Reactive = Reactive.IsChecked == true;
+            Settings.Save();
+        }
+
+        private void OnGhost(object s, RoutedEventArgs e)
+        {
+            Settings.SetGhost(Ghost.IsChecked == true);
+            UpdateStorage();
+            if (Window.GetWindow(this) is MainWindow w)
+                w.GhostChip.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+}

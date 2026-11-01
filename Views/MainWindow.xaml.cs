@@ -1,0 +1,392 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Vigie.Core;
+using Vigie.Core.Licensing;
+
+namespace Vigie.Views
+{
+    public sealed class PaletteItem
+    {
+        public string Glyph { get; set; }
+        public string Title { get; set; }
+        public string Sub { get; set; }
+        public string Kind { get; set; }
+        public Feature? Gated { get; set; }
+        public string Module { get; set; }
+        public string Script;
+        public string Haystack;
+        public Action Run;
+    }
+
+    public partial class MainWindow : Window
+    {
+        private readonly Dictionary<string, UserControl> _pages = new Dictionary<string, UserControl>();
+        private readonly Dictionary<string, Button> _dockButtons = new Dictionary<string, Button>();
+        private readonly Dictionary<string, TextBlock> _dockIcons = new Dictionary<string, TextBlock>();
+        private readonly List<PaletteItem> _paletteAll = new List<PaletteItem>();
+        private const string LockedKey = "locked";
+        private UserControl _current;
+        private PlanTier _shownPlan = LicenseManager.Plan;
+        private TaskCompletionSource<string> _dlg;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/vigie.ico"));
+
+            HostText.Text = Environment.MachineName;
+            ElevateText.Text = Elevation.IsAdmin ? "Admin" : "Élever";
+            ElevateBtn.IsHitTestVisible = !Elevation.IsAdmin;
+            GhostChip.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
+
+            BuildDock();
+            UpdateDock();
+            BuildPalette();
+
+            JournalList.ItemsSource = Journal.Entries;
+            JournalList.SelectionChanged += (s, e) => { foreach (JournalEntry x in JournalList.Items) x.Expanded = JournalList.SelectedItem == x; };
+            Journal.Entries.CollectionChanged += (s, e) => JournalEmpty.Visibility = Journal.Entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Journal.Started += OnEntryStarted;
+
+            Toast.Sink = ShowToast;
+            Dlg.ConfirmSink = ConfirmAsync;
+            Dlg.PromptSink = PromptAsync;
+            Nav.Navigated += ShowPage;
+            LicenseManager.Changed += OnLicenseChanged;
+
+            Telemetry.Tick += () =>
+            {
+                CpuText.Text = Fmt.Pct(Telemetry.Cpu);
+                RamText.Text = Fmt.Pct(Telemetry.Ram);
+            };
+            ThemeManager.Changed += ApplyVignette;
+            ApplyVignette();
+
+            StateChanged += (s, e) =>
+            {
+                // Sans cadre natif, une fenêtre maximisée déborde de l'écran de la largeur de la bordure.
+                var b = SystemParameters.WindowResizeBorderThickness;
+                Root.Margin = WindowState == WindowState.Maximized ? new Thickness(b.Left + 4, b.Top + 4, b.Right + 4, b.Bottom + 4) : new Thickness(0);
+                MaxBtn.Content = WindowState == WindowState.Maximized ? "" : "";
+            };
+
+            SourceInitialized += (s, e) =>
+            {
+                var pref = 2; // DWMWCP_ROUND : coins arrondis sous Windows 11, ignoré ailleurs
+                DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 33, ref pref, sizeof(int));
+            };
+
+            Loaded += (s, e) =>
+            {
+                var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?.Substring(7);
+                Nav.Go(page ?? "home");
+                _ = Health.Refresh();
+            };
+            PreviewKeyDown += OnGlobalKey;
+        }
+
+        private void ApplyVignette() => VignetteEdge.Color = ThemeManager.Current.Light ? Color.FromArgb(0x18, 0, 0, 0) : Color.FromArgb(0x70, 0, 0, 0);
+
+        // ---------- Dock ----------
+
+        private void BuildDock()
+        {
+            foreach (var m in Nav.Modules)
+            {
+                var icon = new TextBlock { Text = m.Glyph, Style = (Style)FindResource("T.Icon"), FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
+                var dot = new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2), Background = (Brush)FindResource("B.Accent"), Margin = new Thickness(0, 5, 0, 0), Opacity = 0 };
+                dot.SetResourceReference(Border.BackgroundProperty, "B.Accent");
+                var mark = new Vigie.Visual.LockMark { Module = m.Id, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -9, 0) };
+                var panel = new StackPanel { Children = { new Grid { Children = { icon, mark } }, dot } };
+                var scale = new ScaleTransform(1, 1);
+                var b = new Button
+                {
+                    Style = (Style)FindResource("Btn.Ghost"),
+                    Content = panel,
+                    Padding = new Thickness(13, 9, 13, 4),
+                    ToolTip = m.Title + " : " + m.Tagline,
+                    RenderTransformOrigin = new Point(.5, 1),
+                    RenderTransform = scale,
+                    Tag = dot
+                };
+                b.MouseEnter += (s, e) => Zoom(scale, 1.22);
+                b.MouseLeave += (s, e) => Zoom(scale, 1);
+                b.Click += (s, e) => Nav.Go(m.Id, b.PointToScreen(new Point(b.ActualWidth / 2, 0)));
+                _dockButtons[m.Id] = b;
+                _dockIcons[m.Id] = icon;
+                Dock.Items.Add(b);
+            }
+        }
+
+        private void UpdateDock()
+        {
+            foreach (var kv in _dockIcons) kv.Value.Opacity = Entitlements.Allows(kv.Key) ? 1 : .45;
+        }
+
+        // Le renouvellement périodique lève aussi cet événement : seul un vrai changement d'offre touche l'interface.
+        private void OnLicenseChanged()
+        {
+            if (LicenseManager.Plan == _shownPlan) return;
+            _shownPlan = LicenseManager.Plan;
+            ThemeManager.Apply(Settings.Current.Theme);
+            Living.Refresh();
+            UpdateDock();
+            Nav.Go(Nav.CurrentId);
+        }
+
+        private static void Zoom(ScaleTransform t, double to)
+        {
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(130)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            t.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+            t.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+        }
+
+        // ---------- Navigation ----------
+
+        private void ShowPage(string id, Point? origin)
+        {
+            var module = Nav.Modules.First(m => m.Id == id);
+            var key = Entitlements.Allows(id) ? id : LockedKey;
+            if (!_pages.TryGetValue(key, out var page))
+            {
+                try { page = key == LockedKey ? new Pages.LockedPage() : module.Create(); }
+                catch (Exception ex)
+                {
+                    Journal.Note("Module " + module.Title + " indisponible", ex.ToString(), JournalLevel.Error);
+                    Toast.Show("Le module " + module.Title + " n'a pas pu s'ouvrir.", ToastKind.Error);
+                    return;
+                }
+                _pages[key] = page;
+                Stage.Children.Add(page);
+                page.Visibility = Visibility.Collapsed;
+            }
+
+            if (_current != null && _current != page)
+            {
+                (_current as IPage)?.OnLeave();
+                _current.Visibility = Visibility.Collapsed;
+            }
+            (page as Pages.LockedPage)?.Show(module);
+            _current = page;
+            page.Visibility = Visibility.Visible;
+            (page as IPage)?.OnEnter();
+
+            foreach (var kv in _dockButtons)
+                ((Border)kv.Value.Tag).Opacity = kv.Key == id ? 1 : 0;
+
+            Scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(id == "home" ? 0 : .62, TimeSpan.FromMilliseconds(320)));
+
+            FlyIn(origin);
+        }
+
+        /// <summary>La page jaillit depuis l'étoile ou l'icône cliquée, comme un zoom de caméra.</summary>
+        private void FlyIn(Point? origin)
+        {
+            if (Settings.Motion == 0) return;
+            var p = origin.HasValue ? Stage.PointFromScreen(origin.Value) : new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2);
+            StageScale.CenterX = p.X;
+            StageScale.CenterY = p.Y;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var ms = TimeSpan.FromMilliseconds(260);
+            StageScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(.93, 1, ms) { EasingFunction = ease });
+            StageScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(.93, 1, ms) { EasingFunction = ease });
+            Stage.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, ms));
+        }
+
+        // ---------- Barre du haut ----------
+
+        private void OnSearch(object s, RoutedEventArgs e) => OpenPalette();
+        private void OnMinimize(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+        private void OnMaximize(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        private void OnClose(object s, RoutedEventArgs e) => Close();
+
+        private void OnElevate(object s, RoutedEventArgs e)
+        {
+            if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+        }
+
+        private void OnGlobalKey(object s, KeyEventArgs e)
+        {
+            // Dans un terminal, Ctrl+K et Ctrl+J appartiennent au shell (kill-line, saut de ligne).
+            var inTerminal = Keyboard.FocusedElement is Vigie.Visual.TerminalView;
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.K && !inTerminal) { OpenPalette(); e.Handled = true; }
+            else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.J && !inTerminal) { ToggleDrawer(); e.Handled = true; }
+            else if (e.Key == Key.Escape)
+            {
+                if (DialogHost.Visibility == Visibility.Visible) CloseDialog(null);
+                else if (Palette.Visibility == Visibility.Visible) ClosePalette();
+                else if (Drawer.Visibility == Visibility.Visible) ToggleDrawer();
+            }
+        }
+
+        // ---------- Boîte noire ----------
+
+        private void OnBlackbox(object s, RoutedEventArgs e) => ToggleDrawer();
+
+        private void ToggleDrawer(bool? open = null)
+        {
+            var show = open ?? Drawer.Visibility != Visibility.Visible;
+            if (show == (Drawer.Visibility == Visibility.Visible)) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var a = new DoubleAnimation(show ? 460 : 0, show ? 0 : 460, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease };
+            if (show) Drawer.Visibility = Visibility.Visible;
+            else a.Completed += (x, y) => Drawer.Visibility = Visibility.Collapsed;
+            DrawerShift.BeginAnimation(TranslateTransform.XProperty, a);
+        }
+
+        private void OnEntryStarted(JournalEntry e)
+        {
+            // Une action lancée depuis n'importe où s'affiche ouverte : on voit la sortie sans changer de page.
+            ToggleDrawer(true);
+            JournalList.SelectedItem = e;
+            JournalList.ScrollIntoView(e);
+        }
+
+        private void OnStopEntry(object s, RoutedEventArgs e)
+        {
+            if (((FrameworkElement)s).DataContext is JournalEntry x) x.Cancel?.Cancel();
+        }
+
+        private void OnCopyJournal(object s, RoutedEventArgs e)
+        {
+            Clipboard.SetText(Journal.ExportText());
+            Toast.Show("Journal copié.", ToastKind.Success);
+        }
+
+        // ---------- Palette de commandes ----------
+
+        private void BuildPalette()
+        {
+            foreach (var m in Nav.Modules)
+                _paletteAll.Add(new PaletteItem { Glyph = m.Glyph, Title = m.Title, Sub = m.Tagline, Kind = "MODULE", Module = m.Id, Run = () => Nav.Go(m.Id) });
+            foreach (var t in ThemeManager.All)
+                _paletteAll.Add(new PaletteItem
+                {
+                    Glyph = "", Title = "Thème " + t.Name, Sub = t.Tagline, Kind = "THÈME",
+                    Gated = t.Id == ThemeManager.FreeTheme ? (Feature?)null : Feature.AllThemes,
+                    Run = () => Gate.PickTheme(t.Id)
+                });
+            foreach (var a in ActionCatalog.All)
+                _paletteAll.Add(new PaletteItem { Glyph = "", Title = a.Title, Sub = a.Desc, Kind = a.Category.ToUpperInvariant(), Gated = Feature.Commands, Script = a.Id + " " + a.Script, Run = async () => { if (await Gate.Pass(Feature.Commands)) await ActionRunner.Execute(a); } });
+            foreach (var x in _paletteAll) x.Haystack = Normalize(x.Title + " " + x.Sub + " " + x.Kind + " " + x.Script);
+        }
+
+        private static string Normalize(string s)
+        {
+            var d = s.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+            return new string(d.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+        }
+
+        internal void OpenPalette()
+        {
+            Palette.Visibility = Visibility.Visible;
+            PaletteInput.Text = "";
+            FilterPalette("");
+            Dispatcher.BeginInvoke(new Action(() => { PaletteInput.Focus(); Keyboard.Focus(PaletteInput); }), DispatcherPriority.Input);
+        }
+
+        private void ClosePalette() => Palette.Visibility = Visibility.Collapsed;
+
+        private void FilterPalette(string q)
+        {
+            var words = Normalize(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var res = _paletteAll.Where(x => words.All(w => x.Haystack.Contains(w)))
+                .OrderByDescending(x => words.Length > 0 && Normalize(x.Title).StartsWith(words[0]))
+                .Take(40).ToList();
+            PaletteList.ItemsSource = res;
+            if (res.Count > 0) PaletteList.SelectedIndex = 0;
+        }
+
+        private void OnPaletteText(object s, TextChangedEventArgs e) => FilterPalette(PaletteInput.Text);
+
+        private void OnPaletteKey(object s, KeyEventArgs e)
+        {
+            var i = PaletteList.SelectedIndex;
+            if (e.Key == Key.Down) { PaletteList.SelectedIndex = Math.Min(i + 1, PaletteList.Items.Count - 1); PaletteList.ScrollIntoView(PaletteList.SelectedItem); e.Handled = true; }
+            else if (e.Key == Key.Up) { PaletteList.SelectedIndex = Math.Max(i - 1, 0); PaletteList.ScrollIntoView(PaletteList.SelectedItem); e.Handled = true; }
+            else if (e.Key == Key.Enter) { RunPaletteSelection(); e.Handled = true; }
+        }
+
+        internal void RunPaletteSelection()
+        {
+            if (PaletteList.SelectedItem is PaletteItem p) { ClosePalette(); p.Run(); }
+        }
+
+        private void OnPalettePick(object s, MouseButtonEventArgs e) => RunPaletteSelection();
+        private void OnPaletteBackdrop(object s, MouseButtonEventArgs e) => ClosePalette();
+        private void OnStopBubble(object s, MouseButtonEventArgs e) => e.Handled = true;
+
+        // ---------- Dialogues ----------
+
+        private Task<string> OpenDialog(string title, string text, string ok, Risk risk, string input)
+        {
+            DlgTitle.Text = title;
+            DlgText.Text = text;
+            DlgOk.Content = ok;
+            DlgOk.Style = (Style)FindResource(risk == Risk.Danger ? "Btn.Danger" : "Btn.Primary");
+            DlgInput.Visibility = input != null ? Visibility.Visible : Visibility.Collapsed;
+            DlgInput.Text = input ?? "";
+            DialogHost.Visibility = Visibility.Visible;
+            _dlg = new TaskCompletionSource<string>();
+            if (input != null) Dispatcher.BeginInvoke(new Action(() => { DlgInput.Focus(); DlgInput.SelectAll(); }), DispatcherPriority.Input);
+            return _dlg.Task;
+        }
+
+        private void CloseDialog(string result)
+        {
+            DialogHost.Visibility = Visibility.Collapsed;
+            _dlg?.TrySetResult(result);
+        }
+
+        private async Task<bool> ConfirmAsync(string title, string msg, string ok, Risk risk)
+            => await OpenDialog(title, msg, ok, risk, null) != null;
+
+        private Task<string> PromptAsync(string title, string label, string def)
+            => OpenDialog(title, label, "Valider", Risk.Safe, def ?? "");
+
+        private void OnDlgOk(object s, RoutedEventArgs e) => CloseDialog(DlgInput.Visibility == Visibility.Visible ? DlgInput.Text : "ok");
+        private void OnDlgCancel(object s, RoutedEventArgs e) => CloseDialog(null);
+        private void OnDlgKey(object s, KeyEventArgs e) { if (e.Key == Key.Enter) { CloseDialog(DlgInput.Text); e.Handled = true; } }
+
+        // ---------- Notifications ----------
+
+        private void ShowToast(string msg, ToastKind kind)
+        {
+            var key = kind == ToastKind.Success ? "B.Good" : kind == ToastKind.Warn ? "B.Warn" : kind == ToastKind.Error ? "B.Bad" : "B.Accent";
+            var bar = new Border { Width = 3, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 10, 0) };
+            bar.SetResourceReference(Border.BackgroundProperty, key);
+            var txt = new TextBlock { Text = msg, Style = (Style)FindResource("T.Body") };
+            var dock = new DockPanel();
+            dock.Children.Add(bar);
+            dock.Children.Add(txt);
+            var card = new Border { Style = (Style)FindResource("Glass"), Padding = new Thickness(12), Margin = new Thickness(0, 6, 0, 0), Child = dock };
+            card.SetResourceReference(Border.BackgroundProperty, "B.Bg");
+            Toasts.Children.Add(card);
+
+            card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            t.Tick += (s, e) =>
+            {
+                t.Stop();
+                var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(220));
+                fade.Completed += (x, y) => Toasts.Children.Remove(card);
+                card.BeginAnimation(OpacityProperty, fade);
+            };
+            t.Start();
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    }
+}

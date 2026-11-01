@@ -1,0 +1,122 @@
+﻿<UserControl x:Class="Vigie.Views.Pages.TriagePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <StackPanel>
+                <TextBlock x:Name="Head" Text="Triage" Style="{StaticResource T.Page}" />
+                <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" Text="Partez du symptôme : Vigie enchaîne les contrôles, en lecture seule, et propose un verdict." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="StopBtn" Style="{StaticResource Btn}" Content="Interrompre" Click="OnStop" Visibility="Collapsed" Margin="0,0,8,0" />
+                <Button x:Name="AgainBtn" Style="{StaticResource Btn}" Content="Relancer" Click="OnAgain" Visibility="Collapsed" Margin="0,0,8,0" />
+                <Button x:Name="BackBtn" Style="{StaticResource Btn}" Content="Autre symptôme" Click="OnBack" Visibility="Collapsed" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Les huit symptômes -->
+        <ItemsControl x:Name="Cards" Grid.Row="1" Margin="0,14,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="4" Rows="2" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Click="OnCard" Tag="{Binding Id}" Margin="0,0,10,10" Cursor="Hand" Focusable="True" FocusVisualStyle="{x:Null}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Card" Style="{StaticResource Glass}" Padding="18">
+                                    <Grid VerticalAlignment="Center">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="16" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Border Width="46" Height="46" CornerRadius="23" Background="{DynamicResource B.AccentSoft}" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="21" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Grid.Row="2" Text="{Binding Title}" Style="{StaticResource T.H2}" FontSize="16" TextWrapping="Wrap" />
+                                        <TextBlock Grid.Row="3" Text="{Binding Hint}" Style="{StaticResource T.Sub}" FontSize="12" Margin="0,3,0,0" />
+                                        <TextBlock Grid.Row="4" Text="{Binding Last}" Style="{StaticResource T.Sub}" FontSize="11.5" Margin="0,8,0,0" Foreground="{DynamicResource B.Accent}" />
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource B.Accent}" />
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource B.Accent}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Déroulé d'un parcours -->
+        <Grid x:Name="RunView" Grid.Row="1" Margin="0,14,0,0" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border x:Name="VerdictBox" Style="{StaticResource Glass}" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="50" Height="50" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <v:Ring x:Name="Progress" Thickness="4" Stroke="{DynamicResource B.Accent}" Track="{DynamicResource B.Stroke}" />
+                        <TextBlock x:Name="VerdictIcon" Style="{StaticResource T.Icon}" FontSize="20" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="ProgressText" Style="{StaticResource T.Num}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="VerdictLabel" Style="{StaticResource T.Label}" Text="DIAGNOSTIC EN COURS" />
+                        <TextBlock x:Name="VerdictText" Style="{StaticResource T.Body}" FontSize="19" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        <TextBlock x:Name="CauseText" Style="{StaticResource T.Body}" FontSize="13.5" Margin="0,4,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="360" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Glass}" Padding="16,14,6,14">
+                    <ScrollViewer x:Name="NodeScroll" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="Nodes" Margin="0,0,10,0" />
+                    </ScrollViewer>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="16,14,6,14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Margin="0,0,10,10">
+                            <TextBlock Text="Correctifs proposés" Style="{StaticResource T.H2}" />
+                            <TextBlock x:Name="FixSub" Style="{StaticResource T.Sub}" FontSize="11.5" Text="Rien n'est appliqué sans votre accord." />
+                        </StackPanel>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="FixList" Margin="0,0,10,0" />
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
