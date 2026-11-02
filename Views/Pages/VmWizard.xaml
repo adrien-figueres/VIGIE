@@ -11,7 +11,7 @@
         <Grid Margin="0,0,0,10">
             <StackPanel>
                 <TextBlock Text="Nouvelle machine virtuelle" Style="{StaticResource T.H2}" />
-                <TextBlock Text="L'ISO vient du site officiel de chaque système. Son empreinte SHA-256 est contrôlée avant toute utilisation." Style="{StaticResource T.Sub}" TextWrapping="Wrap" />
+                <TextBlock Text="Chaque image vient du site officiel de son système. Son empreinte est contrôlée avant toute utilisation." Style="{StaticResource T.Sub}" TextWrapping="Wrap" />
             </StackPanel>
             <Button x:Name="CloseBtn" Content="&#xE711;" Style="{StaticResource Btn.Icon}" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip="Fermer" Click="OnClose" />
         </Grid>
@@ -60,7 +60,7 @@
                         </StackPanel>
                     </UniformGrid>
 
-                    <TextBlock Text="Dossier de la VM et des ISO" Style="{StaticResource T.Label}" Margin="0,10,0,4" />
+                    <TextBlock Text="Dossier de la VM" Style="{StaticResource T.Label}" Margin="0,10,0,4" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

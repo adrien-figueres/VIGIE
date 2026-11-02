@@ -78,15 +78,45 @@ namespace Vigie.Core
 
     public sealed class LanHost : INotifyPropertyChanged
     {
-        private string _name = "", _mac = "", _latency = "", _ports = "";
-        public uint Key;
+        private string _name = "", _mac = "", _latency = "", _ports = "", _services = "", _role = "", _roleNote = "";
+        public uint Key { get; set; }
         public string Ip { get; set; }
-        public string Name { get => _name; set { _name = value; Raise(nameof(Name)); } }
-        public string Mac { get => _mac; set { _mac = value; Raise(nameof(Mac)); } }
+        public string Name { get => _name; set { _name = value; Raise(nameof(Name)); Raise(nameof(Title)); } }
+        public string Mac { get => _mac; set { _mac = value; Raise(nameof(Mac)); Raise(nameof(Vendor)); Raise(nameof(Sub)); Raise(nameof(Glyph)); } }
         public string Latency { get => _latency; set { _latency = value; Raise(nameof(Latency)); } }
         public string Ports { get => _ports; set { _ports = value; Raise(nameof(Ports)); } }
+        public string Services { get => _services; private set { _services = value; Raise(nameof(Services)); } }
+        public string Role { get => _role; private set { _role = value; Raise(nameof(Role)); Raise(nameof(Sub)); Raise(nameof(Glyph)); } }
+        public string RoleNote => _roleNote;
+        public long? Rtt { get; set; }
+        public int Ttl { get; set; }
         public bool Mine { get; set; }
+        public bool Gateway { get; set; }
         public HashSet<int> OpenPorts;   // null tant que l'hôte n'a pas été scanné
+
+        public string Title => Mine ? Environment.MachineName : _name.Length > 0 ? _name : "Sans nom";
+        public string Vendor => MacVendors.Lookup(_mac);
+        public string Kind => Mine ? "Ce poste" : Gateway ? "Passerelle" : _role.Length > 0 ? _role : MacVendors.IsPrivate(_mac) ? "Mobile ou machine virtuelle" : "Appareil";
+        public string Sub => Kind + (Vendor.Length > 0 && Vendor != "MAC privée" ? " · " + Vendor : "");
+        public long RttKey => Rtt ?? long.MaxValue;
+        public string LatencyTone => Rtt == null ? "" : Rtt <= 10 ? "Good" : Rtt <= 100 ? "Warn" : "Bad";
+
+        /// <summary>Déduit du TTL initial, qui ne baisse pas sur un même segment. Indice seulement.</summary>
+        public string Os => Ttl == 0 ? "" : Ttl <= 64 ? "Linux, Android, iOS ou macOS (probable)" : Ttl <= 128 ? "Windows (probable)" : "Équipement réseau (probable)";
+
+        public string Glyph => Mine ? "\uE977" : Gateway ? "\uE968" : _role == "Imprimante" ? "\uE749" : _role == "Poste Windows" ? "\uE7F4" : _role == "Partage de fichiers" ? "\uEDA2"
+            : MacVendors.IsPrivate(_mac) ? "\uE8EA" : "\uE703";
+
+        public void SetPorts(IReadOnlyCollection<PortResult> scan)
+        {
+            var open = scan.Where(p => p.Open).OrderBy(p => p.Port).ToList();
+            OpenPorts = new HashSet<int>(open.Select(p => p.Port));
+            Ports = string.Join(", ", open.Select(p => p.Port));
+            Services = string.Join(" · ", open.Select(p => p.Service));
+            _roleNote = NetTools.GuessRole(scan);
+            Role = NetTools.ShortRole(OpenPorts);
+        }
+
         public event PropertyChangedEventHandler PropertyChanged;
         private void Raise(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
     }
@@ -1148,15 +1178,17 @@ namespace Vigie.Core
 
         // ---------- Ping unitaire ----------
 
-        public static async Task<long?> PingOnce(string host, int timeoutMs = 900)
+        public static async Task<long?> PingOnce(string host, int timeoutMs = 900) => (await PingTtl(host, timeoutMs).ConfigureAwait(false)).Ms;
+
+        public static async Task<(long? Ms, int Ttl)> PingTtl(string host, int timeoutMs)
         {
             try
             {
                 using var p = new Ping();
                 var r = await p.SendPingAsync(host, timeoutMs).ConfigureAwait(false);
-                return r.Status == IPStatus.Success ? r.RoundtripTime : (long?)null;
+                return r.Status == IPStatus.Success ? (r.RoundtripTime, r.Options?.Ttl ?? 0) : ((long?)null, 0);
             }
-            catch { return null; }
+            catch { return (null, 0); }
         }
 
         // ---------- DNS comparé ----------
@@ -1408,10 +1440,11 @@ namespace Vigie.Core
         }
 
         /// <summary>Ping parallèle (64 au plus) puis lecture de la table ARP, qui révèle aussi les hôtes muets au ping.</summary>
-        public static async Task Sweep(NetSubnet s, IProgress<int> progress, Action<LanHost> onHost, CancellationToken ct)
+        public static async Task Sweep(NetSubnet s, IProgress<int> progress, Action<LanHost> onHost, CancellationToken ct, bool services = false, IProgress<string> phase = null)
         {
             var err = CheckScan(s, OwnSubnets());
             if (err != null) throw new InvalidOperationException(err);
+            var gateway = GatewayOf(s);
 
             using var gate = new SemaphoreSlim(64);
             var found = new System.Collections.Concurrent.ConcurrentDictionary<uint, LanHost>();
@@ -1423,10 +1456,10 @@ namespace Vigie.Core
                 try
                 {
                     ct.ThrowIfCancellationRequested();
-                    var ms = await PingOnce(ToIp(h), 800).ConfigureAwait(false);
+                    var (ms, ttl) = await PingTtl(ToIp(h), 800).ConfigureAwait(false);
                     if (ms != null)
                     {
-                        var host = new LanHost { Key = h, Ip = ToIp(h), Latency = ms + " ms", Mine = ToIp(h) == s.OwnIp };
+                        var host = new LanHost { Key = h, Ip = ToIp(h), Latency = ms + " ms", Rtt = ms, Ttl = ttl, Mine = ToIp(h) == s.OwnIp, Gateway = ToIp(h) == gateway };
                         if (host.Mine) host.Name = "(ce poste)";
                         found[h] = host;
                         onHost(host);
@@ -1449,7 +1482,7 @@ namespace Vigie.Core
                 if (found.TryGetValue(kv.Key, out var h)) h.Mac = kv.Value;
                 else
                 {
-                    var host = new LanHost { Key = kv.Key, Ip = ToIp(kv.Key), Mac = kv.Value, Latency = "muet" };
+                    var host = new LanHost { Key = kv.Key, Ip = ToIp(kv.Key), Mac = kv.Value, Latency = "muet", Gateway = ToIp(kv.Key) == gateway };
                     found[kv.Key] = host;
                     onHost(host);
                 }
@@ -1459,6 +1492,7 @@ namespace Vigie.Core
             foreach (var mine in found.Values.Where(h => h.Mine && h.Mac.Length == 0)) mine.Mac = OwnMac(mine.Ip);
 
             ct.ThrowIfCancellationRequested();
+            phase?.Report("Résolution des noms…");
             var names = found.Values.Where(h => !h.Mine).Select(async h =>
             {
                 await gate.WaitAsync(ct).ConfigureAwait(false);
@@ -1466,6 +1500,32 @@ namespace Vigie.Core
                 finally { gate.Release(); }
             }).ToList();
             await Task.WhenAll(names).ConfigureAwait(false);
+            if (!services) return;
+
+            // Peu d'hôtes à la fois : treize connexions par hôte, sur le réseau de quelqu'un d'autre que ce poste.
+            phase?.Report("Détection des services…");
+            using var slots = new SemaphoreSlim(8);
+            var probes = found.Values.Where(h => !h.Mine).Select(async h =>
+            {
+                await slots.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    var tests = AdminPorts.Select(async p => new PortResult { Port = p.Port, Service = p.Name, Open = (await TestPort(h.Ip, p.Port, 500, ct).ConfigureAwait(false)).Open }).ToList();
+                    h.SetPorts(await Task.WhenAll(tests).ConfigureAwait(false));
+                }
+                finally { slots.Release(); }
+            }).ToList();
+            await Task.WhenAll(probes).ConfigureAwait(false);
+        }
+
+        private static string GatewayOf(NetSubnet s)
+        {
+            try
+            {
+                return NetworkInterface.GetAllNetworkInterfaces().Where(n => n.Name == s.Alias)
+                    .SelectMany(n => n.GetIPProperties().GatewayAddresses).Select(g => g.Address.ToString()).FirstOrDefault(IsIPv4) ?? "";
+            }
+            catch { return ""; }
         }
 
         private static string OwnMac(string ip)
@@ -1502,6 +1562,17 @@ namespace Vigie.Core
             if (o.Contains(22)) return o.Contains(80) || o.Contains(443) ? "Probablement un équipement ou serveur Linux avec interface web." : "Probablement un serveur Linux ou un équipement réseau.";
             if (o.Contains(80) || o.Contains(443)) return "Interface web : routeur, NAS, caméra ou serveur.";
             return "Rôle indéterminé.";
+        }
+
+        /// <summary>Le même raisonnement en deux mots, pour la liste des hôtes.</summary>
+        public static string ShortRole(ICollection<int> o)
+        {
+            if (o.Contains(9100) || o.Contains(631) || o.Contains(515)) return "Imprimante";
+            if (o.Contains(3389) || o.Contains(5985)) return "Poste Windows";
+            if (o.Contains(445) || o.Contains(139)) return "Partage de fichiers";
+            if (o.Contains(22)) return "Serveur ou équipement";
+            if (o.Contains(80) || o.Contains(443)) return "Interface web";
+            return "";
         }
 
         public static Dictionary<uint, string> ArpTable()

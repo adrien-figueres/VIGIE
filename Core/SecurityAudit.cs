@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Vigie.Core.Licensing;
 
 namespace Vigie.Core
 {
@@ -16,6 +17,7 @@ namespace Vigie.Core
     {
         public string Title, Script, Effects;
         public bool User;       // N'exige pas l'élévation
+        public bool Free;       // Hors offre : le même geste est libre dans le module Pare-feu
     }
 
     public sealed class AuditItem
@@ -35,6 +37,8 @@ namespace Vigie.Core
         public bool Quiet => Status == AuditStatus.Ok || Status == AuditStatus.Info;
         public bool Todo => Status == AuditStatus.Warn || Status == AuditStatus.Bad;
         public string FixLabel => Fix == null || Fix.User || Elevation.IsAdmin ? "Corriger…" : "Élever et corriger…";
+        public bool FixLocked => Fix != null && !Fix.User && !Elevation.IsAdmin;
+        public Feature? FixFeature => Fix == null || Fix.Free ? (Feature?)null : Feature.SecurityFixes;
         public bool Counted => Status == AuditStatus.Ok || Status == AuditStatus.Warn || Status == AuditStatus.Bad;
         public string Glyph => Status switch
         {
@@ -330,7 +334,8 @@ namespace Vigie.Core
                 {
                     Title = "Activer le pare-feu (" + label + ")",
                     Script = "Set-NetFirewallProfile -Profile " + id + " -Enabled True;'Profil " + id + " activé.'",
-                    Effects = "Un logiciel serveur qui écoutait sans règle pourrait ne plus être joignable. Réversible depuis le pare-feu avancé."
+                    Effects = "Un logiciel serveur qui écoutait sans règle pourrait ne plus être joignable. Réversible depuis la page Pare-feu.",
+                    Free = true
                 });
             }
 
@@ -339,7 +344,7 @@ namespace Vigie.Core
             else
             {
                 var d = r.L("PatchDays");
-                c.Add("Dernier correctif Windows", d <= 45 ? AuditStatus.Ok : d <= 90 ? AuditStatus.Warn : AuditStatus.Bad, r.S("PatchId") + " installé le " + r.S("PatchDate") + ", il y a " + d + " jours.", whyPatch, 3, null, "Lancer le Triage « Windows Update bloqué ».");
+                c.Add("Dernier correctif Windows", d <= 45 ? AuditStatus.Ok : d <= 90 ? AuditStatus.Warn : AuditStatus.Bad, r.S("PatchId") + " installé le " + r.S("PatchDate") + ", il y a " + d + " jours.", whyPatch, 3, null, "Lancer le Diagnostic « Windows Update bloqué ».");
             }
         }
 

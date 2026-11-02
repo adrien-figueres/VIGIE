@@ -39,12 +39,26 @@ namespace Vigie.Core
         public string Name { get; set; }
         public long LastTicks;
 
-        public double Cpu { get => _cpu; set { if (Math.Abs(_cpu - value) < .0005) return; _cpu = value; Raise(nameof(Cpu)); Raise(nameof(CpuText)); } }
-        public long Memory { get => _mem; set { if (_mem == value) return; _mem = value; Raise(nameof(Memory)); Raise(nameof(MemoryText)); } }
+        public double Cpu { get => _cpu; set { if (Math.Abs(_cpu - value) < .0005) return; _cpu = value; Raise(nameof(Cpu)); Raise(nameof(CpuText)); Raise(nameof(CpuLevel)); Raise(nameof(Tone)); } }
+        public long Memory { get => _mem; set { if (_mem == value) return; _mem = value; Raise(nameof(Memory)); Raise(nameof(MemoryText)); Raise(nameof(MemLevel)); Raise(nameof(Tone)); } }
         public string User { get => _user; set { if (_user == value) return; _user = value; Raise(nameof(User)); } }
-        public string Path { get => _path; set { if (_path == value) return; _path = value; Raise(nameof(Path)); } }
-        public string Company { get => _company; set { if (_company == value) return; _company = value; Raise(nameof(Company)); } }
-        public string Signature { get => _signature; set { if (_signature == value) return; _signature = value; Raise(nameof(Signature)); } }
+        public string Path { get => _path; set { if (_path == value) return; _path = value; Raise(nameof(Path)); Raise(nameof(CompanyText)); Raise(nameof(Tone)); } }
+        public string Company { get => _company; set { if (_company == value) return; _company = value; Raise(nameof(Company)); Raise(nameof(CompanyText)); Raise(nameof(Tone)); } }
+        public string Signature { get => _signature; set { if (_signature == value) return; _signature = value; Raise(nameof(Signature)); Raise(nameof(SigTone)); Raise(nameof(Tone)); } }
+
+        // Seuils lisibles plutôt qu'exacts : part de toute la machine pour le CPU, mémoire privée pour la RAM.
+        public string CpuLevel => _cpu >= .25 ? "Bad" : _cpu >= .05 ? "Warn" : "";
+        public string MemLevel => _mem >= 1536L * 1024 * 1024 ? "Bad" : _mem >= 400L * 1024 * 1024 ? "Warn" : "";
+        public string SigTone => SysTools.SigTone(_signature);
+        // Les processus du noyau (vmmemWSL, Memory Compression) n'ont qu'un nom pour chemin : rien à attribuer ni à vérifier.
+        public bool OnDisk => _path.IndexOf('\\') >= 0;
+        public bool UnknownPublisher => _company.Length == 0 && OnDisk;
+        public string CompanyText => UnknownPublisher ? "Éditeur inconnu" : _company;
+
+        /// <summary>Couleur de la ligne : le rouge prime, puis la provenance douteuse, puis la consommation moyenne.</summary>
+        public string Tone => CpuLevel == "Bad" || MemLevel == "Bad" || SigTone == "Bad" ? "Bad"
+            : SigTone == "Trust" || (UnknownPublisher && SigTone != "Good") ? "Trust"
+            : CpuLevel == "Warn" || MemLevel == "Warn" ? "Warn" : "";
 
         public string CpuText => _cpu < .001 ? "0" : (_cpu * 100).ToString("0.0", CultureInfo.CurrentCulture);
         public string MemoryText => Fmt.Size(_mem);
@@ -57,6 +71,7 @@ namespace Vigie.Core
     {
         public string Name { get; set; }
         public string Value { get; set; }
+        public string Level { get; set; }
     }
 
     public sealed class SvcRow : INotifyPropertyChanged
@@ -126,9 +141,10 @@ namespace Vigie.Core
         public string ToggleHint { get; set; } = "";
 
         public string State { get => _state; set { _state = value; Raise(nameof(State)); } }
-        public string Signature { get => _signature; set { _signature = value; Raise(nameof(Signature)); } }
-        public string Flag => Missing ? "Warn" : "";
-        public string Note => Missing ? "Fichier cible introuvable" : "";
+        public string Signature { get => _signature; set { _signature = value; Raise(nameof(Signature)); Raise(nameof(SigTone)); Raise(nameof(Flag)); Raise(nameof(Note)); } }
+        public string SigTone => SysTools.SigTone(_signature);
+        public string Flag => SigTone == "Bad" ? "Bad" : Missing ? "Warn" : SigTone == "Trust" ? "Trust" : "";
+        public string Note => Missing ? "Fichier cible introuvable" : SigTone == "Bad" ? "Signature altérée" : SigTone == "Trust" ? "Provenance à vérifier" : "";
 
         public event PropertyChangedEventHandler PropertyChanged;
         private void Raise(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
@@ -161,6 +177,15 @@ namespace Vigie.Core
         /// <summary>Services dont l'arrêt peut rendre la machine instable : confirmation renforcée.</summary>
         public static readonly HashSet<string> SensitiveServices = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "RpcSs", "RpcEptMapper", "DcomLaunch", "LSM", "SamSs", "EventLog", "Winmgmt", "CryptSvc", "BFE", "mpssvc", "Dhcp", "Dnscache", "nsi", "Schedule" };
+
+        /// <summary>Lecture du libellé de <see cref="SignatureInfo.Text"/>. Trust : aucun signataire connu. Dim : pas de réponse.</summary>
+        public static string SigTone(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text == "…") return "";
+            if (text.StartsWith("Signé")) return "Good";
+            if (text == "Non signé" || text == "Signataire non approuvé") return "Trust";
+            return text == "Signature altérée" ? "Bad" : "Dim";
+        }
 
         public static bool IsCritical(string processName) =>
             Critical.Contains(Regex.Replace(processName ?? "", @"\.exe$", "", RegexOptions.IgnoreCase));

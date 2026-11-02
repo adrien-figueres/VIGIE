@@ -78,7 +78,6 @@ namespace Vigie.Views.Pages
             TracesList.ItemsSource = _rows.Where(r => r.T.Group == CleanGroup.Traces).ToList();
 
             AllProfiles.IsEnabled = Elevation.IsAdmin;
-            ProfilesMark.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
             ElevateBtn.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
             StatusText.Text = "Analyse au premier affichage.";
         }

@@ -15,6 +15,8 @@ namespace Vigie.Views.Pages
     public partial class VmWizard : UserControl
     {
         private const string VerifyNote = "L'empreinte prouve que le fichier est celui publié par le site officiel. Vigie ne contrôle pas sa signature GPG.";
+        private const string CloudNote = "Image contrôlée par son empreinte officielle. La VM se configure seule : compte vigie sans mot de passe, accès par la clé propre à cette VM.";
+        private const int MinCloudDiskGb = 12;
         private readonly Stopwatch _clock = new Stopwatch();
         private List<string> _names = new List<string>();
         private JournalEntry _entry;
@@ -44,6 +46,9 @@ namespace Vigie.Views.Pages
             Systems.SelectedItem ??= OsCatalog.All.FirstOrDefault(o => o.Id == "ubuntu");
         }
 
+        /// <summary>Présélection venue du catalogue du Hangar.</summary>
+        public void Pick(OsEntry os) => Systems.SelectedItem = os;
+
         private void OnSystemPicked(object s, SelectionChangedEventArgs e)
         {
             var os = Picked;
@@ -55,7 +60,7 @@ namespace Vigie.Views.Pages
             DiskBox.Text = os.DiskGb.ToString();
             IsoPane.Visibility = os.LocalIso ? Visibility.Visible : Visibility.Collapsed;
             MicrosoftBtn.Visibility = os.Id == "windows" ? Visibility.Visible : Visibility.Collapsed;
-            Note.Text = os.LocalIso ? "Vous êtes responsable de l'origine de cet ISO." : VerifyNote;
+            Note.Text = os.LocalIso ? "Vous êtes responsable de l'origine de cet ISO." : os.Cloud ? CloudNote : VerifyNote;
         }
 
         private string UniqueName(string name)
@@ -99,6 +104,8 @@ namespace Vigie.Views.Pages
             var bad = HyperV.CheckFolder(folder);
             if (bad != null) return bad;
             if (HyperV.DiskExists(folder, name)) return "Ce dossier contient déjà le disque d'une VM de ce nom : choisissez un autre nom.";
+            if (os.Cloud && disk < MinCloudDiskGb) return "Disque : au moins " + MinCloudDiskGb + " Go pour cette image.";
+            if (os.Cloud && (Network.SelectedItem as VmSwitch)?.Id == null) return "Cette image a besoin d'un réseau : Vigie s'y connecte pour finir sa préparation.";
             var iso = IsoBox.Text.Trim();
             if (os.LocalIso)
             {
@@ -121,6 +128,7 @@ namespace Vigie.Views.Pages
             if (problem != null) { Toast.Show(problem, ToastKind.Error); return; }
 
             var os = Picked;
+            string image = null;
             // La progression s'affiche ici : le tiroir de la Boîte noire masquerait l'écran de la VM qui va s'ouvrir.
             var entry = _entry = Journal.Begin("Création de la VM " + spec.Name, true, false);
             SetBusy(true);
@@ -128,20 +136,29 @@ namespace Vigie.Views.Pages
             {
                 if (!os.LocalIso)
                 {
-                    WorkText.Text = "Lecture de l'empreinte officielle…";
-                    entry.Append("Lecture des empreintes : " + os.Sums);
-                    var release = await IsoFetcher.Resolve(os, entry.Cancel.Token);
-                    entry.Append(release.File + "\nSHA-256 attendu : " + release.Sha256);
-                    WorkText.Text = "Préparation de " + release.File + "…";
+                    WorkText.Text = os.Cloud ? "Préparation de l'image officielle…" : "Préparation de l'ISO officiel…";
                     _clock.Restart();
-                    spec.Iso = await IsoFetcher.Get(os, release, Path.Combine(spec.Folder, "ISO"), entry.Append, entry.Cancel.Token, new Progress<(long Got, long Total)>(ShowDownload));
+                    // Une image cloud n'est que lue pour produire le disque : elle reste dans le Hangar, même sur un disque amovible.
+                    var file = await Hangar.GetIso(os, os.Cloud ? null : spec.Folder, entry.Append, entry.Cancel.Token, new Progress<(long Got, long Total)>(ShowDownload));
+                    if (!os.Cloud) spec.Iso = file;
+                    else image = file;
                     _clock.Stop();
                 }
                 entry.Cancel.Token.ThrowIfCancellationRequested();
-                WorkText.Text = "Création de la VM…";
-                WorkBar.Value = 1;
-                CancelBtn.IsEnabled = false;
-                var id = await HyperV.Create(spec, entry.Append);
+                Guid? id;
+                if (os.Cloud)
+                {
+                    WorkText.Text = "Conversion de l'image en disque de VM…";
+                    WorkBar.Value = 0;
+                    id = await CloudVm.Create(spec, image, entry.Append, new Progress<double>(v => WorkBar.Value = v), entry.Cancel.Token);
+                }
+                else
+                {
+                    WorkText.Text = "Création de la VM…";
+                    WorkBar.Value = 1;
+                    CancelBtn.IsEnabled = false;
+                    id = await HyperV.Create(spec, entry.Append);
+                }
                 entry.Level = id != null ? JournalLevel.Success : JournalLevel.Error;
                 if (id == null) { Toast.Show("La VM n'a pas pu être créée, voir la Boîte noire.", ToastKind.Error); return; }
                 Created?.Invoke(id.Value);
@@ -151,7 +168,7 @@ namespace Vigie.Views.Pages
                 entry.Append("Interrompu.");
                 entry.Level = JournalLevel.Warning;
             }
-            catch (Exception ex) when (ex is IsoRefused || ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IsoRefused || ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
             {
                 entry.Append(ex.Message);
                 entry.Level = JournalLevel.Error;

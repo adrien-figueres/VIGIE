@@ -67,6 +67,31 @@
                 <DataTrigger Binding="{Binding Flag}" Value="Bad">
                     <Setter Property="Background" Value="{DynamicResource B.BadSoft}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Flag}" Value="Trust">
+                    <Setter Property="Background" Value="{DynamicResource B.TrustSoft}" />
+                </DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource B.PanelHi}" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource B.AccentSoft}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ProcRowTone" TargetType="DataGridRow" BasedOn="{StaticResource GridRow}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tone}" Value="Warn">
+                    <Setter Property="Background" Value="{DynamicResource B.WarnSoft}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="Bad">
+                    <Setter Property="Background" Value="{DynamicResource B.BadSoft}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="Trust">
+                    <Setter Property="Background" Value="{DynamicResource B.TrustSoft}" />
+                </DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource B.PanelHi}" />
+                </Trigger>
                 <Trigger Property="IsSelected" Value="True">
                     <Setter Property="Background" Value="{DynamicResource B.AccentSoft}" />
                 </Trigger>
@@ -87,12 +112,86 @@
         <Style x:Key="NumCell" TargetType="TextBlock">
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
+        <Style x:Key="DimCell" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+        </Style>
+        <Style x:Key="PathCell" TargetType="TextBlock" BasedOn="{StaticResource MonoCell}">
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="ProcName" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="CpuCell" TargetType="TextBlock" BasedOn="{StaticResource NumCell}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CpuLevel}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource B.Warn}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                <DataTrigger Binding="{Binding CpuLevel}" Value="Bad"><Setter Property="Foreground" Value="{DynamicResource B.Bad}" /><Setter Property="FontWeight" Value="Bold" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="MemCell" TargetType="TextBlock" BasedOn="{StaticResource NumCell}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding MemLevel}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource B.Warn}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                <DataTrigger Binding="{Binding MemLevel}" Value="Bad"><Setter Property="Foreground" Value="{DynamicResource B.Bad}" /><Setter Property="FontWeight" Value="Bold" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SigCell" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SigTone}" Value="Good"><Setter Property="Foreground" Value="{DynamicResource B.Good}" /></DataTrigger>
+                <DataTrigger Binding="{Binding SigTone}" Value="Trust"><Setter Property="Foreground" Value="{DynamicResource B.Trust}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                <DataTrigger Binding="{Binding SigTone}" Value="Bad"><Setter Property="Foreground" Value="{DynamicResource B.Bad}" /><Setter Property="FontWeight" Value="Bold" /></DataTrigger>
+                <DataTrigger Binding="{Binding SigTone}" Value="Dim"><Setter Property="Foreground" Value="{DynamicResource B.Dim}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PublisherCell" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding UnknownPublisher}" Value="True"><Setter Property="Foreground" Value="{DynamicResource B.Trust}" /><Setter Property="FontStyle" Value="Italic" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SvcState" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Running}" Value="True"><Setter Property="Foreground" Value="{DynamicResource B.Good}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SvcEditor" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding NonMicrosoft}" Value="True"><Setter Property="Foreground" Value="{DynamicResource B.Accent}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FlagText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Flag}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource B.Warn}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                <DataTrigger Binding="{Binding Flag}" Value="Bad"><Setter Property="Foreground" Value="{DynamicResource B.Bad}" /><Setter Property="FontWeight" Value="Bold" /></DataTrigger>
+                <DataTrigger Binding="{Binding Flag}" Value="Trust"><Setter Property="Foreground" Value="{DynamicResource B.Trust}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="StartState" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Enabled}" Value="False"><Setter Property="Foreground" Value="{DynamicResource B.Dim}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ImpactCell" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Impact}" Value="Faible"><Setter Property="Foreground" Value="{DynamicResource B.Good}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Impact}" Value="Moyen"><Setter Property="Foreground" Value="{DynamicResource B.Warn}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                <DataTrigger Binding="{Binding Impact}" Value="Élevé"><Setter Property="Foreground" Value="{DynamicResource B.Bad}" /><Setter Property="FontWeight" Value="Bold" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TopValue" TargetType="TextBlock" BasedOn="{StaticResource T.Num}">
+            <Setter Property="FontSize" Value="15" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource B.Warn}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Bad"><Setter Property="Foreground" Value="{DynamicResource B.Bad}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <ItemsPanelTemplate x:Key="FiveAcross">
             <UniformGrid Rows="1" />
         </ItemsPanelTemplate>
         <DataTemplate x:Key="TopCell">
             <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="{Binding Value}" Style="{StaticResource T.Num}" FontSize="15" />
+                <TextBlock Text="{Binding Value}" Style="{StaticResource TopValue}" />
                 <TextBlock Text="{Binding Name}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
             </StackPanel>
         </DataTemplate>
@@ -145,7 +244,7 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <core:SearchBar x:Name="ProcSearch" Placeholder="Rechercher un processus : nom, PID, utilisateur, éditeur, chemin (Ctrl+F)" Changed="OnSearch" Margin="0,2,0,8" />
-                            <DataGrid x:Name="ProcGrid" ColumnHeaderStyle="{StaticResource SortHeader}" Grid.Row="1" CellStyle="{StaticResource SelCell}" SelectionMode="Single" PreviewMouseRightButtonDown="OnRowRightClick" ContextMenuOpening="OnProcMenu" Sorting="OnProcSorting">
+                            <DataGrid x:Name="ProcGrid" ColumnHeaderStyle="{StaticResource SortHeader}" Grid.Row="1" CellStyle="{StaticResource SelCell}" RowStyle="{StaticResource ProcRowTone}" SelectionMode="Single" PreviewMouseRightButtonDown="OnRowRightClick" ContextMenuOpening="OnProcMenu" Sorting="OnProcSorting">
                                 <DataGrid.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Terminer" Click="OnKill" />
@@ -161,19 +260,26 @@
                                     </ContextMenu>
                                 </DataGrid.ContextMenu>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="NOM" Binding="{Binding Name}" Width="1.6*" />
-                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="64" />
-                                    <DataGridTextColumn Header="UTILISATEUR" Binding="{Binding User}" Width="1.2*" />
-                                    <DataGridTextColumn x:Name="ProcCpu" Header="CPU %" Binding="{Binding CpuText}" SortMemberPath="Cpu" Width="64" ElementStyle="{StaticResource NumCell}" />
-                                    <DataGridTextColumn x:Name="ProcMem" Header="MÉMOIRE" Binding="{Binding MemoryText}" SortMemberPath="Memory" Width="84" ElementStyle="{StaticResource NumCell}" />
-                                    <DataGridTextColumn Header="ÉDITEUR" Binding="{Binding Company}" Width="1.3*" />
-                                    <DataGridTextColumn Header="SIGNATURE" Binding="{Binding Signature}" Width="*" />
-                                    <DataGridTextColumn Header="CHEMIN" Binding="{Binding Path}" Width="2*" />
+                                    <DataGridTextColumn Header="NOM" Binding="{Binding Name}" Width="1.6*" ElementStyle="{StaticResource ProcName}" />
+                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="64" ElementStyle="{StaticResource DimCell}" />
+                                    <DataGridTextColumn Header="UTILISATEUR" Binding="{Binding User}" Width="1.2*" ElementStyle="{StaticResource DimCell}" />
+                                    <DataGridTextColumn x:Name="ProcCpu" Header="CPU %" Binding="{Binding CpuText}" SortMemberPath="Cpu" Width="64" ElementStyle="{StaticResource CpuCell}" />
+                                    <DataGridTextColumn x:Name="ProcMem" Header="MÉMOIRE" Binding="{Binding MemoryText}" SortMemberPath="Memory" Width="84" ElementStyle="{StaticResource MemCell}" />
+                                    <DataGridTextColumn Header="ÉDITEUR" Binding="{Binding CompanyText}" Width="1.3*" ElementStyle="{StaticResource PublisherCell}" />
+                                    <DataGridTextColumn Header="SIGNATURE" Binding="{Binding Signature}" Width="*" ElementStyle="{StaticResource SigCell}" />
+                                    <DataGridTextColumn Header="CHEMIN" Binding="{Binding Path}" Width="2*" ElementStyle="{StaticResource PathCell}" />
                                 </DataGrid.Columns>
                             </DataGrid>
                             <Grid Grid.Row="2" Margin="0,6,0,0">
                                 <TextBlock x:Name="ProcFoot" Style="{StaticResource Hint}" VerticalAlignment="Center" />
-                                <Button x:Name="ProcSignBtn" Content="Vérifier les signatures affichées" Style="{StaticResource SmallBtn}" HorizontalAlignment="Right" Click="OnProcSignAll" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource B.Warn}" />
+                                    <TextBlock Text="Moyenne (dès 5 % CPU ou 400 Mo)" Style="{StaticResource Hint}" Margin="5,0,14,0" />
+                                    <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource B.Bad}" />
+                                    <TextBlock Text="Forte (dès 25 % CPU ou 1,5 Go), signature altérée" Style="{StaticResource Hint}" Margin="5,0,14,0" />
+                                    <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource B.Trust}" />
+                                    <TextBlock Text="Non signé ou éditeur inconnu" Style="{StaticResource Hint}" Margin="5,0,0,0" />
+                                </StackPanel>
                             </Grid>
                         </Grid>
                     </Border>
@@ -207,12 +313,12 @@
                         <core:SearchBar x:Name="SvcSearch" Grid.Row="2" Placeholder="Rechercher un service : nom, description, compte, éditeur (Ctrl+F)" Changed="OnSearch" Margin="0,0,0,8" />
                         <DataGrid x:Name="SvcGrid" ColumnHeaderStyle="{StaticResource SortHeader}" CellStyle="{StaticResource SelCell}" Grid.Row="3" SelectionMode="Single" RowStyle="{StaticResource FlagRow}" SelectionChanged="OnSvcSelected" Sorting="OnSvcSorting">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="NOM" Binding="{Binding Display}" Width="2*" />
-                                <DataGridTextColumn Header="ÉTAT" Binding="{Binding StateText}" Width="84" />
+                                <DataGridTextColumn Header="NOM" Binding="{Binding Display}" Width="2*" ElementStyle="{StaticResource ProcName}" />
+                                <DataGridTextColumn Header="ÉTAT" Binding="{Binding StateText}" Width="84" ElementStyle="{StaticResource SvcState}" />
                                 <DataGridTextColumn Header="DÉMARRAGE" Binding="{Binding StartText}" Width="170" />
-                                <DataGridTextColumn Header="COMPTE" Binding="{Binding Account}" Width="*" />
-                                <DataGridTextColumn Header="ÉDITEUR" Binding="{Binding Company}" Width="*" />
-                                <DataGridTextColumn Header="SIGNAL" Binding="{Binding Note}" Width="1.3*" />
+                                <DataGridTextColumn Header="COMPTE" Binding="{Binding Account}" Width="*" ElementStyle="{StaticResource DimCell}" />
+                                <DataGridTextColumn Header="ÉDITEUR" Binding="{Binding Company}" Width="*" ElementStyle="{StaticResource SvcEditor}" />
+                                <DataGridTextColumn Header="SIGNAL" Binding="{Binding Note}" Width="1.3*" ElementStyle="{StaticResource FlagText}" />
                             </DataGrid.Columns>
                         </DataGrid>
                         <Grid Grid.Row="4" Margin="0,8,0,0">
@@ -225,6 +331,7 @@
                                 <TextBlock x:Name="SvcDesc" Style="{StaticResource Hint}" MaxHeight="32" TextTrimming="CharacterEllipsis" />
                                 <TextBlock x:Name="SvcPath" Style="{StaticResource T.Mono}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource B.Dim}" />
                             </StackPanel>
+                            <v:AdminMark Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-22,0,0,0" />
                             <StackPanel x:Name="SvcActions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button x:Name="SvcStart" Content="Démarrer" Style="{StaticResource SmallBtn}" Click="OnSvcStart" />
                                 <Button x:Name="SvcStop" Content="Arrêter" Style="{StaticResource SmallDanger}" Click="OnSvcStop" />
@@ -249,14 +356,14 @@
                         <core:SearchBar x:Name="StartSearch" Placeholder="Rechercher une entrée : nom, commande, éditeur, source (Ctrl+F)" Changed="OnSearch" Margin="0,2,0,8" />
                         <DataGrid x:Name="StartGrid" ColumnHeaderStyle="{StaticResource SortHeader}" Grid.Row="1" CellStyle="{StaticResource SelCell}" SelectionMode="Single" RowStyle="{StaticResource FlagRow}" SelectionChanged="OnStartSelected">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="NOM" Binding="{Binding Name}" Width="1.4*" />
-                                <DataGridTextColumn Header="ÉTAT" Binding="{Binding State}" Width="84" />
-                                <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="1.2*" />
+                                <DataGridTextColumn Header="NOM" Binding="{Binding Name}" Width="1.4*" ElementStyle="{StaticResource ProcName}" />
+                                <DataGridTextColumn Header="ÉTAT" Binding="{Binding State}" Width="84" ElementStyle="{StaticResource StartState}" />
+                                <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="1.2*" ElementStyle="{StaticResource DimCell}" />
                                 <DataGridTextColumn Header="ÉDITEUR" Binding="{Binding Publisher}" Width="1.2*" />
-                                <DataGridTextColumn Header="SIGNATURE" Binding="{Binding Signature}" Width="*" />
-                                <DataGridTextColumn Header="IMPACT" Binding="{Binding Impact}" Width="64" />
-                                <DataGridTextColumn Header="COMMANDE" Binding="{Binding Command}" Width="2*" />
-                                <DataGridTextColumn Header="SIGNAL" Binding="{Binding Note}" Width="*" />
+                                <DataGridTextColumn Header="SIGNATURE" Binding="{Binding Signature}" Width="*" ElementStyle="{StaticResource SigCell}" />
+                                <DataGridTextColumn Header="IMPACT" Binding="{Binding Impact}" Width="64" ElementStyle="{StaticResource ImpactCell}" />
+                                <DataGridTextColumn Header="COMMANDE" Binding="{Binding Command}" Width="2*" ElementStyle="{StaticResource PathCell}" />
+                                <DataGridTextColumn Header="SIGNAL" Binding="{Binding Note}" Width="*" ElementStyle="{StaticResource FlagText}" />
                             </DataGrid.Columns>
                         </DataGrid>
                         <Grid Grid.Row="2" Margin="0,8,0,0">
@@ -266,7 +373,8 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="StartHint" Text="Désactivation réversible par le mécanisme StartupApproved de Windows : l'entrée n'est jamais supprimée." Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <Button x:Name="StartToggle" Content="Désactiver" Style="{StaticResource SmallBtn}" IsEnabled="False" Click="OnStartToggle" />
+                                <v:AdminMark x:Name="StartLock" Needed="False" Margin="0,0,0,0" />
+                                <Button x:Name="StartToggle" Content="Désactiver" Style="{StaticResource SmallBtn}" IsEnabled="False" Click="OnStartToggle" ToolTipService.ShowOnDisabled="True" />
                                 <Button x:Name="StartReveal" Content="Ouvrir l'emplacement" Style="{StaticResource SmallBtn}" IsEnabled="False" Click="OnStartReveal" />
                                 <Button x:Name="StartSign" Content="Vérifier les signatures" Style="{StaticResource SmallBtn}" Click="OnStartSign" />
                                 <Button x:Name="StartAdmin" Content="Relancer en administrateur" Style="{StaticResource SmallBtn}" Click="OnElevate" Visibility="Collapsed" />

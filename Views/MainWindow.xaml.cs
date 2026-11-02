@@ -25,6 +25,7 @@ namespace Vigie.Views
         public string Kind { get; set; }
         public Feature? Gated { get; set; }
         public string Module { get; set; }
+        public bool NeedsAdmin { get; set; }
         public string Script;
         public string Haystack;
         public Action Run;
@@ -49,6 +50,7 @@ namespace Vigie.Views
             HostText.Text = Environment.MachineName;
             ElevateText.Text = Elevation.IsAdmin ? "Admin" : "Élever";
             ElevateBtn.IsHitTestVisible = !Elevation.IsAdmin;
+            AdminBanner.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
             GhostChip.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
 
             BuildDock();
@@ -91,6 +93,7 @@ namespace Vigie.Views
 
             Loaded += (s, e) =>
             {
+                ElevatedDrop.Attach(this, OnFileDropped);
                 var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?.Substring(7);
                 Nav.Go(page ?? "home");
                 _ = Health.Refresh();
@@ -237,6 +240,16 @@ namespace Vigie.Views
             if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
         }
 
+        private void OnAdminBannerClose(object s, RoutedEventArgs e) => AdminBanner.Visibility = Visibility.Collapsed;
+
+        /// <summary>Dépôt reçu en élévation : la page ouverte le prend si elle sait quoi en faire, sinon il part à l'Autopsie.</summary>
+        private void OnFileDropped(string path)
+        {
+            if (_current is IFileDrop target) { target.AcceptFile(path); return; }
+            Pages.FilesPage.PendingFile = path;
+            Nav.Go("files");
+        }
+
         private void OnGlobalKey(object s, KeyEventArgs e)
         {
             // Dans un terminal, Ctrl+K et Ctrl+J appartiennent au shell (kill-line, saut de ligne).
@@ -299,7 +312,7 @@ namespace Vigie.Views
                     Run = () => Gate.PickTheme(t.Id)
                 });
             foreach (var a in ActionCatalog.All)
-                _paletteAll.Add(new PaletteItem { Glyph = "", Title = a.Title, Sub = a.Desc, Kind = a.Category.ToUpperInvariant(), Gated = Feature.Commands, Script = a.Id + " " + a.Script, Run = async () => { if (await Gate.Pass(Feature.Commands)) await ActionRunner.Execute(a); } });
+                _paletteAll.Add(new PaletteItem { Glyph = "", Title = a.Title, Sub = a.Desc, Kind = a.Category.ToUpperInvariant(), Gated = Feature.Commands, NeedsAdmin = a.Locked, Script = a.Id + " " + a.Script, Run = async () => { if (await Gate.Pass(Feature.Commands)) await ActionRunner.Execute(a); } });
             foreach (var x in _paletteAll) x.Haystack = Normalize(x.Title + " " + x.Sub + " " + x.Kind + " " + x.Script);
         }
 
@@ -311,6 +324,9 @@ namespace Vigie.Views
 
         internal void OpenPalette()
         {
+            // La carte s'ouvre sous le bouton, sans déborder d'une fenêtre étroite.
+            var x = SearchBtn.TranslatePoint(new Point(0, 0), Palette).X;
+            PaletteCard.Margin = new Thickness(Math.Max(0, Math.Min(x, ActualWidth - PaletteCard.Width - 16)), 56, 0, 0);
             Palette.Visibility = Visibility.Visible;
             PaletteInput.Text = "";
             FilterPalette("");

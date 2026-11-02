@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Vigie.Core;
@@ -119,6 +120,7 @@ namespace Vigie.Views.Pages
         public string EffectRestart => S.RestartText;
         public bool Running => _running;
         public bool Disabled => _exists && _start == 4;
+        public bool ShowAdmin => !Elevation.IsAdmin;
         public bool CanAct => !_busy && _exists && Elevation.IsAdmin;
         public string StatusLabel => !_exists ? "Absent" : _running ? "En cours" : "Arrêté";
         public string StartLabel => !_exists ? "Non installé sur ce poste"
@@ -163,6 +165,7 @@ namespace Vigie.Views.Pages
         private readonly List<DebloatSvc> _svcs = DebloatCatalog.Services.Select(s => new DebloatSvc(s)).ToList();
         private bool _started, _appsLoading, _sizesDone, _statesRead;
         private int _preset;
+        private List<DebloatTweak> _shownTweaks;
         private CancellationTokenSource _sizeCts;
 
         public DebloatPage()
@@ -170,7 +173,6 @@ namespace Vigie.Views.Pages
             InitializeComponent();
 
             Provisioned.IsEnabled = Elevation.IsAdmin;
-            ProvisionedMark.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
 
             var groups = new List<DebloatGroup> { new DebloatGroup { Name = AllGroups, Count = _tweaks.Count } };
             groups.AddRange(DebloatCatalog.Groups.Select(g => new DebloatGroup { Name = g, Count = _tweaks.Count(t => t.Group == g) }));
@@ -248,7 +250,12 @@ namespace Vigie.Views.Pages
                 ? "Un préréglage coche une sélection et n'applique rien : relisez chaque onglet, puis lancez l'action."
                 : a + " application" + (a > 1 ? "s" : "") + ", " + t + " réglage" + (t > 1 ? "s" : "") + ", " + v + " service" + (v > 1 ? "s" : "") + " cochés. Rien n'est appliqué tant que vous ne le demandez pas.";
             UpdateTweakCount();
+            AppsTab.Header = Counted("Applications", a);
+            TweaksTab.Header = Counted("Confidentialité et confort", t);
+            SvcsTab.Header = Counted("Services", v);
         }
+
+        private static string Counted(string tab, int n) => n > 0 ? tab + " (" + n + ")" : tab;
 
         // ===== Applications =====
 
@@ -351,7 +358,9 @@ namespace Vigie.Views.Pages
             if (q.Length > 0)
                 r = r.Where(a => a.Title.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0 || a.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
             var list = r.ToList();
-            AppList.ItemsSource = list;
+            var view = new ListCollectionView(list);
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DebloatApp.ClassLabel)));
+            AppList.ItemsSource = view;
             if (_appsLoading) return;
             AppState.Text = _apps.Count == 0 ? AppState.Text : "Aucune application ne correspond au filtre.";
             AppState.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -396,23 +405,27 @@ namespace Vigie.Views.Pages
         private void OnTweakGroup(object s, SelectionChangedEventArgs e)
         {
             var g = (TweakGroups.SelectedItem as DebloatGroup)?.Name;
-            TweakList.ItemsSource = g == null || g == AllGroups ? _tweaks : _tweaks.Where(t => t.Group == g).ToList();
+            var all = g == null || g == AllGroups;
+            _shownTweaks = all ? _tweaks : _tweaks.Where(t => t.Group == g).ToList();
+            var view = new ListCollectionView(_shownTweaks);
+            if (all) view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DebloatTweak.Group)));
+            TweakList.ItemsSource = view;
             UpdateTweakCount();
         }
 
         private void UpdateTweakCount()
         {
             if (TweakCount == null) return;
-            var visible = (TweakList.ItemsSource as IEnumerable<DebloatTweak>)?.ToList() ?? new List<DebloatTweak>();
+            var visible = _shownTweaks ?? new List<DebloatTweak>();
             TweakCount.Text = visible.Count(t => t.Applied) + " sur " + visible.Count + " appliqués, " + visible.Count(t => t.Selected) + " cochés"
-                + (Elevation.IsAdmin ? "" : ". Les réglages marqués d'un bouclier exigent l'élévation.");
+                + (Elevation.IsAdmin ? "" : ". Les réglages à cadenas gris exigent l'élévation.");
         }
 
         private void OnTweakCheck(object s, RoutedEventArgs e) => UpdateCounts();
 
         private void OnTweakAll(object s, RoutedEventArgs e)
         {
-            var visible = ((IEnumerable<DebloatTweak>)TweakList.ItemsSource).Where(t => t.CanAct).ToList();
+            var visible = _shownTweaks.Where(t => t.CanAct).ToList();
             var on = visible.Any(t => !t.Selected);
             foreach (var t in visible) t.Selected = on;
             UpdateCounts();

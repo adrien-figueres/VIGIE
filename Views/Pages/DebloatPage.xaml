@@ -1,6 +1,7 @@
 <UserControl x:Class="Vigie.Views.Pages.DebloatPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
     <UserControl.Resources>
         <Style x:Key="ImpactChip" TargetType="Border" BasedOn="{StaticResource Chip}">
             <Setter Property="HorizontalAlignment" Value="Right" />
@@ -33,9 +34,32 @@
             </StackPanel>
         </DataTemplate>
         <Style x:Key="Row" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,2" />
             <Setter Property="Focusable" Value="False" />
         </Style>
+        <!-- Une ligne se lit d'un coup d'œil : le filet de gauche dit sa nature, le fond dit qu'elle est cochée -->
+        <Style x:Key="RowCard" TargetType="Border">
+            <Setter Property="Padding" Value="8,8" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource B.PanelHi}" />
+        </Style>
+        <Style x:Key="Stripe" TargetType="Border">
+            <Setter Property="Width" Value="3" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="Margin" Value="0,1,10,1" />
+            <Setter Property="Background" Value="{DynamicResource B.Stroke}" />
+        </Style>
+        <Style x:Key="ColHead" TargetType="TextBlock" BasedOn="{StaticResource T.Label}">
+            <Setter Property="FontSize" Value="10" />
+        </Style>
+        <DataTemplate x:Key="GroupHead">
+            <TextBlock Style="{StaticResource T.Label}" Margin="4,12,0,6">
+                <Run Text="{Binding Name, Mode=OneWay}" />
+                <Run Text="·" />
+                <Run Text="{Binding ItemCount, Mode=OneWay}" />
+            </TextBlock>
+        </DataTemplate>
         <Style x:Key="MiniBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
             <Setter Property="Padding" Value="10,4" />
             <Setter Property="FontSize" Value="12" />
@@ -55,8 +79,13 @@
                 <TextBlock Text="Épuration" Style="{StaticResource T.Page}" />
                 <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" Text="Retirer les applications superflues, couper télémétrie et publicités, désactiver les services inutiles." />
             </StackPanel>
-            <Button Style="{StaticResource Btn}" Content="Créer un point de restauration" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnRestorePoint"
-                    ToolTip="Filet de sécurité avant une épuration. Nécessite les droits administrateur." />
+            <Button Style="{StaticResource Btn}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnRestorePoint"
+                    ToolTip="Filet de sécurité avant une épuration. Nécessite les droits administrateur.">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Créer un point de restauration" VerticalAlignment="Center" />
+                    <v:AdminMark Margin="7,0,0,0" />
+                </StackPanel>
+            </Button>
         </Grid>
 
         <!-- Bandeau de préréglages -->
@@ -80,7 +109,7 @@
 
         <TabControl x:Name="Tabs" Grid.Row="2" SelectionChanged="OnTabChanged">
             <!-- ===== Applications ===== -->
-            <TabItem Header="Applications">
+            <TabItem x:Name="AppsTab" Header="Applications">
                 <Border Style="{StaticResource Glass}" Padding="12">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -118,47 +147,47 @@
                                           ToolTip="Frameworks et composants système. Toujours en lecture seule, jamais retirables." />
                                 <CheckBox x:Name="Provisioned" Content="Aussi pour les nouveaux comptes" VerticalAlignment="Center" Margin="16,0,0,0"
                                           ToolTip="Retire aussi le paquet provisionné (Remove-AppxProvisionedPackage -Online). Droits administrateur requis." />
-                                <TextBlock x:Name="ProvisionedMark" Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="11" Margin="6,0,0,0" Foreground="{DynamicResource B.Warn}" ToolTip="Nécessite les droits administrateur" />
+                                <v:AdminMark Margin="6,0,0,0" />
                             </StackPanel>
                             <TextBlock x:Name="AppNotice" Grid.Column="1" Style="{StaticResource T.Sub}" FontSize="12" Margin="20,0,0,0" VerticalAlignment="Center"
                                        Text="Une application retirée se réinstalle depuis le Microsoft Store. Le retrait concerne le compte qui exécute Vigie." />
                         </Grid>
                         <Grid Grid.Row="2">
-                            <ListBox x:Name="AppList" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ItemContainerStyle="{StaticResource Row}">
+                            <ListBox x:Name="AppList" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling" ItemContainerStyle="{StaticResource Row}">
+                                <ListBox.GroupStyle>
+                                    <GroupStyle HeaderTemplate="{StaticResource GroupHead}" />
+                                </ListBox.GroupStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="90" />
-                                                <ColumnDefinition Width="170" />
-                                            </Grid.ColumnDefinitions>
-                                            <CheckBox VerticalAlignment="Center" Margin="0,0,10,0" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" Click="OnAppCheck" />
-                                            <StackPanel Grid.Column="1" Margin="0,0,14,0">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
-                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{DynamicResource B.Dim}" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Border x:Name="Rw" Style="{StaticResource RowCard}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="90" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border x:Name="Stripe" Style="{StaticResource Stripe}" />
+                                                <CheckBox Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" Click="OnAppCheck" />
+                                                <StackPanel Grid.Column="2" Margin="0,0,14,0" ToolTip="{Binding Name}">
+                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" Margin="0,1,0,0" />
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Desc}" />
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{Binding SizeText}" Style="{StaticResource T.Mono}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{DynamicResource B.Dim}" />
-                                            <Border x:Name="Tag" Grid.Column="3" Style="{StaticResource Chip}" HorizontalAlignment="Right">
-                                                <TextBlock x:Name="TagText" Text="{Binding ClassLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
-                                            </Border>
-                                        </Grid>
+                                                <TextBlock Grid.Column="3" Text="{Binding SizeText}" Style="{StaticResource T.Mono}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource B.Dim}" />
+                                            </Grid>
+                                        </Border>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding Class}" Value="Remove">
-                                                <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.GoodSoft}" />
-                                                <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Good}" />
+                                                <Setter TargetName="Stripe" Property="Background" Value="{DynamicResource B.Good}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Class}" Value="Optional">
-                                                <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.WarnSoft}" />
-                                                <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Warn}" />
+                                                <Setter TargetName="Stripe" Property="Background" Value="{DynamicResource B.Warn}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Class}" Value="Keep">
-                                                <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.BadSoft}" />
-                                                <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Bad}" />
+                                                <Setter TargetName="Stripe" Property="Background" Value="{DynamicResource B.Bad}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Selected}" Value="True">
+                                                <Setter TargetName="Rw" Property="Background" Value="{DynamicResource B.AccentSoft}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -171,7 +200,7 @@
             </TabItem>
 
             <!-- ===== Confidentialité et confort ===== -->
-            <TabItem Header="Confidentialité et confort">
+            <TabItem x:Name="TweaksTab" Header="Confidentialité et confort">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="250" />
@@ -201,6 +230,7 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
                             <Grid>
@@ -218,54 +248,81 @@
                                     <Button x:Name="RestartBtn" Style="{StaticResource MiniBtn}" Content="Redémarrer l'Explorateur" HorizontalAlignment="Right" Click="OnRestartExplorer" />
                                 </Grid>
                             </StackPanel>
-                            <ListBox x:Name="TweakList" Grid.Row="2" VirtualizingPanel.IsVirtualizing="True" ItemContainerStyle="{StaticResource Row}">
+                            <Grid Grid.Row="2" Margin="21,0,20,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="86" />
+                                    <ColumnDefinition Width="104" />
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="46" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="RÉGLAGE" Style="{StaticResource ColHead}" />
+                                <TextBlock Grid.Column="2" Text="ÉTAT" Style="{StaticResource ColHead}" />
+                                <TextBlock Grid.Column="3" Text="RISQUE" Style="{StaticResource ColHead}" />
+                                <TextBlock Grid.Column="6" Text="ACTIF" Style="{StaticResource ColHead}" />
+                            </Grid>
+                            <ListBox x:Name="TweakList" Grid.Row="3" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" ItemContainerStyle="{StaticResource Row}">
+                                <ListBox.GroupStyle>
+                                    <GroupStyle HeaderTemplate="{StaticResource GroupHead}" />
+                                </ListBox.GroupStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="76" />
-                                                <ColumnDefinition Width="100" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <CheckBox VerticalAlignment="Center" Margin="0,0,10,0" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanAct}" Click="OnTweakCheck" />
-                                            <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
-                                                    <TextBlock x:Name="AdminMark" Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="11" Margin="7,0,0,0" Foreground="{DynamicResource B.Warn}" Visibility="Collapsed" ToolTip="Nécessite les droits administrateur" />
+                                        <Border x:Name="Rw" Style="{StaticResource RowCard}">
+                                            <Grid x:Name="Cols">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="28" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="86" />
+                                                    <ColumnDefinition Width="104" />
+                                                    <ColumnDefinition Width="84" />
+                                                    <ColumnDefinition Width="34" />
+                                                    <ColumnDefinition Width="46" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border x:Name="Stripe" Style="{StaticResource Stripe}" />
+                                                <CheckBox Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanAct}" Click="OnTweakCheck" />
+                                                <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                                        <v:AdminMark Needed="{Binding ShowAdmin}" Margin="7,0,0,0" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" Margin="0,1,0,0" />
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <Border x:Name="Tag" Grid.Column="2" Style="{StaticResource Chip}" HorizontalAlignment="Right" Margin="0,0,6,0">
-                                                <TextBlock x:Name="TagText" Text="{Binding StateLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
-                                            </Border>
-                                            <Border Grid.Column="3" Style="{StaticResource ImpactChip}" Margin="0,0,8,0">
-                                                <TextBlock Text="{Binding ImpactLabel}" Style="{StaticResource ImpactText}" />
-                                            </Border>
-                                            <Button Grid.Column="4" Style="{StaticResource MiniBtn}" Content="Annuler" Tag="{Binding}" Click="OnTweakUndo" IsEnabled="{Binding CanUndo}" Margin="0,0,4,0" ToolTip="Rétablit la valeur d'origine de Windows" />
-                                            <Border Grid.Column="5" Background="Transparent" Padding="6" Margin="0,0,6,0" VerticalAlignment="Center" Cursor="Help"
-                                                    ToolTipService.InitialShowDelay="150" ToolTipService.ShowDuration="30000">
-                                                <Border.ToolTip>
-                                                    <ToolTip Content="{Binding}" ContentTemplate="{StaticResource EffectTip}" />
-                                                </Border.ToolTip>
-                                                <TextBlock Text="&#xE946;" Style="{StaticResource T.Icon}" FontSize="14" Foreground="{DynamicResource B.Dim}" />
-                                            </Border>
-                                            <CheckBox Grid.Column="6" Style="{StaticResource Toggle}" VerticalAlignment="Center" Tag="{Binding}" IsChecked="{Binding Applied, Mode=OneWay}" IsEnabled="{Binding CanAct}" Click="OnTweakToggle" ToolTip="Reflète l'état réel du poste" />
-                                        </Grid>
+                                                <Border x:Name="Tag" Grid.Column="3" Style="{StaticResource Chip}" HorizontalAlignment="Left">
+                                                    <TextBlock x:Name="TagText" Text="{Binding StateLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
+                                                </Border>
+                                                <Border Grid.Column="4" Style="{StaticResource ImpactChip}" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding ImpactLabel}" Style="{StaticResource ImpactText}" />
+                                                </Border>
+                                                <Button Grid.Column="5" Style="{StaticResource MiniBtn}" Content="Annuler" Tag="{Binding}" Click="OnTweakUndo" IsEnabled="{Binding CanUndo}" HorizontalAlignment="Left" ToolTip="Rétablit la valeur d'origine de Windows" />
+                                                <Border Grid.Column="6" Background="Transparent" Padding="6" HorizontalAlignment="Left" VerticalAlignment="Center" Cursor="Help"
+                                                        ToolTipService.InitialShowDelay="150" ToolTipService.ShowDuration="30000">
+                                                    <Border.ToolTip>
+                                                        <ToolTip Content="{Binding}" ContentTemplate="{StaticResource EffectTip}" />
+                                                    </Border.ToolTip>
+                                                    <TextBlock Text="&#xE946;" Style="{StaticResource T.Icon}" FontSize="14" Foreground="{DynamicResource B.Dim}" />
+                                                </Border>
+                                                <CheckBox Grid.Column="7" Style="{StaticResource Toggle}" VerticalAlignment="Center" Tag="{Binding}" IsChecked="{Binding Applied, Mode=OneWay}" IsEnabled="{Binding CanAct}" Click="OnTweakToggle" ToolTip="Reflète l'état réel du poste" />
+                                            </Grid>
+                                        </Border>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding ShowAdmin}" Value="True">
-                                                <Setter TargetName="AdminMark" Property="Visibility" Value="Visible" />
+                                                <Setter TargetName="Cols" Property="Opacity" Value=".6" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding State}" Value="Applied">
+                                                <Setter TargetName="Stripe" Property="Background" Value="{DynamicResource B.Good}" />
                                                 <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.GoodSoft}" />
                                                 <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Good}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding State}" Value="Partial">
+                                                <Setter TargetName="Stripe" Property="Background" Value="{DynamicResource B.Warn}" />
                                                 <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.WarnSoft}" />
                                                 <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Warn}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Selected}" Value="True">
+                                                <Setter TargetName="Rw" Property="Background" Value="{DynamicResource B.AccentSoft}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -277,10 +334,11 @@
             </TabItem>
 
             <!-- ===== Services ===== -->
-            <TabItem Header="Services">
+            <TabItem x:Name="SvcsTab" Header="Services">
                 <Border Style="{StaticResource Glass}" Padding="12">
                     <Grid>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
@@ -288,55 +346,91 @@
                             <TextBlock x:Name="SvcNotice" Style="{StaticResource T.Sub}" FontSize="12" VerticalAlignment="Center" Margin="2,0,230,0" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Style="{StaticResource Btn.Ghost}" Content="Actualiser" Click="OnReloadSvcs" Margin="0,0,6,0" />
-                                <Button Style="{StaticResource Btn.Primary}" Content="Désactiver la sélection" Click="OnSvcApply" />
+                                <Button Style="{StaticResource Btn.Primary}" Click="OnSvcApply">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Désactiver la sélection" VerticalAlignment="Center" />
+                                        <v:AdminMark Margin="7,0,0,0" />
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
                         </Grid>
-                        <ListBox x:Name="SvcList" Grid.Row="1" VirtualizingPanel.IsVirtualizing="True" ItemContainerStyle="{StaticResource Row}">
+                        <Grid Grid.Row="1" Margin="21,0,20,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="104" />
+                                <ColumnDefinition Width="168" />
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="34" />
+                                <ColumnDefinition Width="46" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="1" Text="SERVICE" Style="{StaticResource ColHead}" />
+                            <TextBlock Grid.Column="2" Text="ÉTAT" Style="{StaticResource ColHead}" />
+                            <TextBlock Grid.Column="3" Text="RISQUE" Style="{StaticResource ColHead}" />
+                            <TextBlock Grid.Column="4" Text="DÉMARRAGE" Style="{StaticResource ColHead}" />
+                            <TextBlock Grid.Column="7" Text="COUPÉ" Style="{StaticResource ColHead}" />
+                        </Grid>
+                        <ListBox x:Name="SvcList" Grid.Row="2" VirtualizingPanel.IsVirtualizing="True" ItemContainerStyle="{StaticResource Row}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="76" />
-                                            <ColumnDefinition Width="100" />
-                                            <ColumnDefinition Width="174" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox VerticalAlignment="Center" Margin="0,0,10,0" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanAct}" Click="OnSvcCheck" />
-                                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{DynamicResource B.Dim}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    <Border x:Name="Rw" Style="{StaticResource RowCard}">
+                                        <Grid x:Name="Cols">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="28" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="104" />
+                                                <ColumnDefinition Width="168" />
+                                                <ColumnDefinition Width="84" />
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="46" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="Stripe" Style="{StaticResource Stripe}" />
+                                            <CheckBox Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanAct}" Click="OnSvcCheck" />
+                                            <StackPanel Grid.Column="2" Margin="0,0,12,0" ToolTip="{Binding Name}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                                    <v:AdminMark Needed="{Binding ShowAdmin}" Margin="7,0,0,0" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" Margin="0,1,0,0" />
                                             </StackPanel>
-                                            <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <Border x:Name="Tag" Grid.Column="2" Style="{StaticResource Chip}" HorizontalAlignment="Right" Margin="0,0,6,0">
-                                            <TextBlock x:Name="TagText" Text="{Binding StatusLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
-                                        </Border>
-                                        <Border Grid.Column="3" Style="{StaticResource ImpactChip}" Margin="0,0,10,0">
-                                            <TextBlock Text="{Binding ImpactLabel}" Style="{StaticResource ImpactText}" />
-                                        </Border>
-                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="{Binding StartLabel}" Style="{StaticResource T.Body}" FontSize="12" />
-                                            <TextBlock Text="{Binding OriginText}" Style="{StaticResource T.Sub}" FontSize="11" />
-                                        </StackPanel>
-                                        <Button Grid.Column="5" Style="{StaticResource MiniBtn}" Content="Rétablir" Tag="{Binding}" Click="OnSvcRestore" IsEnabled="{Binding CanRestore}" Margin="0,0,4,0" ToolTip="Rend au service son type de démarrage d'origine" />
-                                        <Border Grid.Column="6" Background="Transparent" Padding="6" Margin="0,0,6,0" VerticalAlignment="Center" Cursor="Help"
+                                            <Border x:Name="Tag" Grid.Column="3" Style="{StaticResource Chip}" HorizontalAlignment="Left">
+                                                <TextBlock x:Name="TagText" Text="{Binding StatusLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
+                                            </Border>
+                                            <Border Grid.Column="4" Style="{StaticResource ImpactChip}" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding ImpactLabel}" Style="{StaticResource ImpactText}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding StartLabel}" Style="{StaticResource T.Body}" FontSize="12" />
+                                                <TextBlock Text="{Binding OriginText}" Style="{StaticResource T.Sub}" FontSize="11" />
+                                            </StackPanel>
+                                            <Button Grid.Column="6" Style="{StaticResource MiniBtn}" Content="Rétablir" Tag="{Binding}" Click="OnSvcRestore" IsEnabled="{Binding CanRestore}" HorizontalAlignment="Left" ToolTip="Rend au service son type de démarrage d'origine" />
+                                            <Border Grid.Column="7" Background="Transparent" Padding="6" HorizontalAlignment="Left" VerticalAlignment="Center" Cursor="Help"
                                                     ToolTipService.InitialShowDelay="150" ToolTipService.ShowDuration="30000">
                                                 <Border.ToolTip>
                                                     <ToolTip Content="{Binding}" ContentTemplate="{StaticResource EffectTip}" />
                                                 </Border.ToolTip>
                                                 <TextBlock Text="&#xE946;" Style="{StaticResource T.Icon}" FontSize="14" Foreground="{DynamicResource B.Dim}" />
                                             </Border>
-                                        <CheckBox Grid.Column="7" Style="{StaticResource Toggle}" VerticalAlignment="Center" Tag="{Binding}" IsChecked="{Binding Disabled, Mode=OneWay}" IsEnabled="{Binding CanAct}" Click="OnSvcToggle" ToolTip="Activé : service désactivé" />
-                                    </Grid>
+                                            <CheckBox Grid.Column="8" Style="{StaticResource Toggle}" VerticalAlignment="Center" Tag="{Binding}" IsChecked="{Binding Disabled, Mode=OneWay}" IsEnabled="{Binding CanAct}" Click="OnSvcToggle" ToolTip="Activé : service désactivé" />
+                                        </Grid>
+                                    </Border>
                                     <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding ShowAdmin}" Value="True">
+                                            <Setter TargetName="Cols" Property="Opacity" Value=".6" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Disabled}" Value="True">
+                                            <Setter TargetName="Stripe" Property="Background" Value="{DynamicResource B.Good}" />
+                                        </DataTrigger>
                                         <DataTrigger Binding="{Binding Running}" Value="True">
+                                            <Setter TargetName="Stripe" Property="Background" Value="{DynamicResource B.Warn}" />
                                             <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.GoodSoft}" />
                                             <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Good}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Selected}" Value="True">
+                                            <Setter TargetName="Rw" Property="Background" Value="{DynamicResource B.AccentSoft}" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>

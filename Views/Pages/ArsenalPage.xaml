@@ -1,6 +1,17 @@
 <UserControl x:Class="Vigie.Views.Pages.ArsenalPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <UserControl.Resources>
+        <!-- Grisé mais cliquable : le clic propose la relance en administrateur. -->
+        <Style x:Key="LockedButton" TargetType="Button" BasedOn="{StaticResource Btn}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Locked}" Value="True">
+                    <Setter Property="Opacity" Value=".5" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -8,14 +19,14 @@
         </Grid.RowDefinitions>
 
         <Grid Margin="0,0,0,12">
-            <StackPanel>
+            <StackPanel Margin="0,0,320,0">
                 <TextBlock Text="Arsenal" Style="{StaticResource T.Page}" />
                 <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" />
             </StackPanel>
             <Grid Width="300" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <TextBox x:Name="Search" TextChanged="OnFilter" Padding="32,7,10,7" />
                 <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="12" Margin="12,0,0,0" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Left" IsHitTestVisible="False" />
-                <TextBlock x:Name="SearchHint" Text="Filtrer les commandes…" Style="{StaticResource T.Sub}" Margin="33,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                <TextBlock x:Name="SearchHint" Text="Chercher un outil ou une commande…" Style="{StaticResource T.Sub}" Margin="33,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
             </Grid>
         </Grid>
 
@@ -37,8 +48,14 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid>
-                                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" />
-                                <TextBlock Text="{Binding Count}" Style="{StaticResource T.Label}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="14" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource T.Body}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <TextBlock Grid.Column="2" Text="{Binding Count}" Style="{StaticResource T.Label}" Margin="8,0,0,0" VerticalAlignment="Center" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -46,51 +63,144 @@
             </Border>
 
             <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="8">
-                <ListBox x:Name="List" VirtualizingPanel.IsVirtualizing="True">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                            <Setter Property="Padding" Value="12,9" />
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,14,0" HorizontalAlignment="Left">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
-                                        <TextBlock x:Name="AdminMark" Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="11" Margin="7,0,0,0" Foreground="{DynamicResource B.Warn}" Visibility="Collapsed" ToolTip="Nécessite les droits administrateur" />
+                <Grid>
+                    <!-- Vue d'accueil : les outils du quotidien s'ouvrent d'un clic. -->
+                    <ScrollViewer x:Name="Essentials" VerticalScrollBarVisibility="Auto" Focusable="False" SizeChanged="OnEssentialsSize">
+                        <StackPanel Margin="8,6,8,8">
+                            <TextBlock x:Name="TopTitle" Style="{StaticResource T.H2}" Margin="2,0,0,10" />
+                            <ItemsControl x:Name="Top" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding TileColumns, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource LockedButton}" HorizontalContentAlignment="Stretch" Padding="10,11" Margin="0,0,8,8" Tag="{Binding}" Click="OnRun" Loaded="OnInfoLoaded" ToolTipService.InitialShowDelay="600" ToolTipService.ShowDuration="30000">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <v:AdminMark Grid.Column="2" Needed="{Binding Locked}" Margin="6,0,0,0" />
+                                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource B.AccentSoft}" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="17" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                    <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontWeight="Normal" FontSize="11.5" Margin="0,2,0,0" MaxHeight="32" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <ItemsControl x:Name="Others" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,8,0,0">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource T.Label}" FontSize="12" Margin="2,0,0,7" />
+                                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <UniformGrid Columns="{Binding TileColumns, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Style="{StaticResource LockedButton}" HorizontalContentAlignment="Stretch" Padding="11,8" Margin="0,0,8,6" Tag="{Binding}" Click="OnRun" Loaded="OnInfoLoaded" ToolTipService.InitialShowDelay="600" ToolTipService.ShowDuration="30000">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="26" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <v:AdminMark Grid.Column="2" Needed="{Binding Locked}" Margin="6,0,0,0" />
+                                                                <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="14" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="Normal" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ListBox x:Name="List" Visibility="Collapsed" IsSynchronizedWithCurrentItem="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Style="{StaticResource T.H2}" Margin="12,12,0,6">
+                                            <Run Text="{Binding Name, Mode=OneWay}" />
+                                            <Run Text="{Binding ItemCount, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource B.Dim}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Padding" Value="12,8" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel x:Name="Texts" Margin="0,0,14,0" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                            <v:AdminMark Needed="{Binding Locked}" Margin="7,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" />
+                                        <!-- La commande n'apparaît que sur la ligne choisie : affichée partout, elle noyait les titres. -->
+                                        <TextBlock x:Name="Cmd" Text="{Binding Script}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{DynamicResource B.Dim}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
                                     </StackPanel>
-                                    <TextBlock Text="{Binding Desc}" Style="{StaticResource T.Sub}" FontSize="12" />
-                                    <TextBlock Text="{Binding Script}" Style="{StaticResource T.Mono}" FontSize="11" Foreground="{DynamicResource B.Dim}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <Border x:Name="Tag" Grid.Column="1" Style="{StaticResource Chip}" Margin="0,0,10,0">
-                                    <TextBlock Text="{Binding RiskLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
-                                </Border>
-                                <Border Grid.Column="2" Background="Transparent" Padding="6" Margin="0,0,6,0" VerticalAlignment="Center" Cursor="Help" Loaded="OnInfoLoaded" ToolTipService.InitialShowDelay="120" ToolTipService.ShowDuration="30000">
-                                    <TextBlock Text="&#xE946;" Style="{StaticResource T.Icon}" FontSize="15" Foreground="{DynamicResource B.Dim}" />
-                                </Border>
-                                <Button Grid.Column="3" Style="{StaticResource Btn}" Content="Lancer" VerticalAlignment="Center" Tag="{Binding}" Click="OnRun" />
-                            </Grid>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Admin}" Value="True">
-                                    <Setter TargetName="AdminMark" Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Risk}" Value="Caution">
-                                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.WarnSoft}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Risk}" Value="Danger">
-                                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.BadSoft}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                                    <Border x:Name="Tag" Grid.Column="1" Style="{StaticResource Chip}" Background="Transparent" Margin="0,0,6,0">
+                                        <TextBlock x:Name="TagText" Text="{Binding RiskLabel}" Style="{StaticResource T.Label}" FontSize="10.5" />
+                                    </Border>
+                                    <Border Grid.Column="2" Background="Transparent" Padding="6" Margin="0,0,6,0" VerticalAlignment="Center" Cursor="Help" Loaded="OnInfoLoaded" ToolTipService.InitialShowDelay="120" ToolTipService.ShowDuration="30000">
+                                        <TextBlock Text="&#xE946;" Style="{StaticResource T.Icon}" FontSize="15" Foreground="{DynamicResource B.Dim}" />
+                                    </Border>
+                                    <Button Grid.Column="3" Style="{StaticResource LockedButton}" Content="{Binding Verb}" MinWidth="76" VerticalAlignment="Center" Tag="{Binding}" Click="OnRun" />
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Locked}" Value="True">
+                                        <Setter TargetName="Texts" Property="Opacity" Value=".55" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Risk}" Value="Caution">
+                                        <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.WarnSoft}" />
+                                        <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Warn}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Risk}" Value="Danger">
+                                        <Setter TargetName="Tag" Property="Background" Value="{DynamicResource B.BadSoft}" />
+                                        <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource B.Bad}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                        <Setter TargetName="Cmd" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel x:Name="Empty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="26" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                        <TextBlock x:Name="EmptyText" Style="{StaticResource T.Sub}" TextAlignment="Center" />
+                    </StackPanel>
+                </Grid>
             </Border>
         </Grid>
     </Grid>

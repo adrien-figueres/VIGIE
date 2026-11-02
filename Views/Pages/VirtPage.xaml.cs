@@ -39,16 +39,42 @@ namespace Vigie.Views.Pages
     {
         private readonly ObservableCollection<TermTab> _tabs = new ObservableCollection<TermTab>();
         private bool _loading;
-        private string _wslSummary, _vmSummary;
+        private string _hubSummary, _wslSummary, _vmSummary, _netSummary;
 
         public VirtPage()
         {
             InitializeComponent();
             Tabs.ItemsSource = _tabs;
+            Hub.Summary += text =>
+            {
+                _hubSummary = text;
+                if (HubTab) Sub.Text = text;
+            };
+            Hub.OpenWsl += name =>
+            {
+                Sections.SelectedIndex = WslIndex;
+                _ = Refresh();
+                OpenTerminal(name);
+            };
+            Hub.OpenVm += id =>
+            {
+                Vms.ShowNext(id);
+                Sections.SelectedIndex = VmIndex;
+            };
+            Hub.CreateVm += os =>
+            {
+                Sections.SelectedIndex = VmIndex;
+                _ = Vms.ShowWizard(os);
+            };
             Vms.Summary += text =>
             {
                 _vmSummary = text;
                 if (VmTab) Sub.Text = text;
+            };
+            Nets.Summary += text =>
+            {
+                _netSummary = text;
+                if (NetTab) Sub.Text = text;
             };
             InstallBtn.IsEnabled = ImportBtn.IsEnabled = Wsl.Available;
             UpdateTermPane();
@@ -57,28 +83,42 @@ namespace Vigie.Views.Pages
         public void OnEnter()
         {
             _ = Refresh();
+            if (HubTab) _ = Hub.Refresh();
             if (VmTab) Vms.Resume();
             else _ = Vms.Refresh();
+            if (NetTab) Nets.Resume();
         }
 
-        public void OnLeave() => Vms.Suspend();
+        public void OnLeave()
+        {
+            Vms.Suspend();
+            Nets.Suspend();
+        }
 
-        private bool VmTab => Sections.SelectedIndex == 1;
+        private const int WslIndex = 1, VmIndex = 2, NetIndex = 3;
+
+        private bool HubTab => Sections.SelectedIndex == 0;
+        private bool WslTab => Sections.SelectedIndex == WslIndex;
+        private bool VmTab => Sections.SelectedIndex == VmIndex;
+        private bool NetTab => Sections.SelectedIndex == NetIndex;
 
         private void OnSection(object s, SelectionChangedEventArgs e)
         {
             // Les listes internes font remonter leur propre SelectionChanged jusqu'ici.
             if (e.OriginalSource != Sections) return;
-            if (VmTab && !Entitlements.Allows(Feature.HyperV))
+            if ((VmTab || NetTab) && !Entitlements.Allows(Feature.HyperV))
             {
                 Sections.SelectedIndex = 0;
                 _ = Gate.Pass(Feature.HyperV);
                 return;
             }
-            WslTools.Visibility = VmTab ? Visibility.Collapsed : Visibility.Visible;
-            Sub.Text = VmTab ? _vmSummary : _wslSummary;
+            WslTools.Visibility = WslTab ? Visibility.Visible : Visibility.Collapsed;
+            Sub.Text = HubTab ? _hubSummary : VmTab ? _vmSummary : NetTab ? _netSummary : _wslSummary;
+            if (HubTab) _ = Hub.Refresh();
             if (VmTab) Vms.Resume();
             else Vms.Suspend();
+            if (NetTab) Nets.Resume();
+            else Nets.Suspend();
         }
 
         private WslDistro Picked => Distros.SelectedItem as WslDistro;
@@ -92,7 +132,7 @@ namespace Vigie.Views.Pages
             var keep = Picked?.Name;
             if (!Wsl.Available)
             {
-                Sub.Text = "WSL n'est pas présent sur ce poste.";
+                if (WslTab) Sub.Text = "WSL n'est pas présent sur ce poste.";
                 ListEmpty.Text = "Le Sous-système Windows pour Linux n'est pas installé.";
                 _loading = false;
                 return;
@@ -102,7 +142,7 @@ namespace Vigie.Views.Pages
             Distros.ItemsSource = list;
             Distros.SelectedItem = list.FirstOrDefault(d => d.Name == keep) ?? list.FirstOrDefault();
             _wslSummary = list.Count + (list.Count > 1 ? " distributions" : " distribution") + ", " + list.Count(d => d.Running) + " en marche";
-            if (!VmTab) Sub.Text = _wslSummary;
+            if (WslTab) Sub.Text = _wslSummary;
             ListEmpty.Text = list.Count == 0 ? "Aucune distribution installée.\nInstallez-en une pour commencer." : "";
             ListEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _loading = false;
@@ -119,6 +159,7 @@ namespace Vigie.Views.Pages
             OpenBtn.ToolTip = Wsl.TerminalAvailable ? null : "Terminal intégré indisponible : Windows 10 1809 ou plus récent requis.";
             StopBtn.IsEnabled = d.Running;
             DefaultBtn.IsEnabled = !d.IsDefault && !d.Managed;
+            PkgBtn.IsEnabled = !d.Managed;
             ExportBtn.IsEnabled = !d.Managed;
             RemoveBtn.IsEnabled = !d.Managed;
         }
@@ -212,6 +253,7 @@ namespace Vigie.Views.Pages
         private async void OnShowCatalog(object s, RoutedEventArgs e)
         {
             if (!AllowWrites()) return;
+            Packages.Visibility = Visibility.Collapsed;
             Catalog.Visibility = Visibility.Visible;
             TermPane.Visibility = TermEmpty.Visibility = Visibility.Collapsed;
             CatalogSub.Text = "Lecture du catalogue Microsoft…";
@@ -250,6 +292,24 @@ namespace Vigie.Views.Pages
             });
         }
 
+        // ---------- Paquets ----------
+
+        private async void OnPackages(object s, RoutedEventArgs e)
+        {
+            var d = Picked;
+            if (d == null || d.Managed) return;
+            Catalog.Visibility = TermPane.Visibility = TermEmpty.Visibility = Visibility.Collapsed;
+            Packages.Visibility = Visibility.Visible;
+            await Packages.Open(new WslTarget(d.Name));
+            _ = Refresh(); // la lecture a pu démarrer la distribution
+        }
+
+        private void OnPackagesClosed()
+        {
+            Packages.Visibility = Visibility.Collapsed;
+            UpdateTermPane();
+        }
+
         // ---------- Terminaux ----------
 
         private void OnOpen(object s, RoutedEventArgs e)
@@ -283,7 +343,7 @@ namespace Vigie.Views.Pages
             TermHost.Children.Add(tab.View);
             _tabs.Add(tab);
             Tabs.SelectedItem = tab;
-            Catalog.Visibility = Visibility.Collapsed;
+            Catalog.Visibility = Packages.Visibility = Visibility.Collapsed;
             UpdateTermPane();
             _ = RefreshSoon();
         }

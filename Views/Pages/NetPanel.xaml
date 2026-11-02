@@ -1,0 +1,70 @@
+<UserControl x:Class="Vigie.Views.Pages.NetPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <Grid>
+        <!-- Hyper-V pas encore utilisable -->
+        <Border x:Name="StateCard" Style="{StaticResource Glass}" Padding="24" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
+                <TextBlock Text="&#xE968;" Style="{StaticResource T.Icon}" FontSize="34" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
+                <TextBlock Text="Hyper-V n'est pas prêt" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,6" />
+                <TextBlock Text="Le schéma réseau pilote les commutateurs de Hyper-V. Terminez sa mise en route dans l'onglet Machines virtuelles." Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="Designer">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="330" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Outils -->
+            <Grid Grid.ColumnSpan="3" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="LinkAllBtn" Content="Relier toutes les VM" Style="{StaticResource Btn.Primary}" Margin="0,0,8,0" ToolTip="Crée un réseau NAT et y branche chaque VM." Click="OnLinkAll" />
+                    <Button Content="Réseau NAT" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Adresses automatiques et Internet par l'hôte. Fourni par Windows, aucun droit administrateur." Click="OnAddNat" />
+                    <Button Content="Réseau isolé" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Les VM se voient entre elles, sans hôte ni Internet. Adresses à saisir dans chaque VM." Click="OnAddPrivate" />
+                    <Button Content="&#xE740;" Style="{StaticResource Btn.Icon}" ToolTip="Tout cadrer" Click="OnFit" />
+                    <Button Content="&#xE72C;" Style="{StaticResource Btn.Icon}" ToolTip="Relire Hyper-V et Docker" Click="OnRefresh" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="UndoBtn" Content="Annuler" Style="{StaticResource Btn}" Margin="0,0,8,0" IsEnabled="False" Click="OnUndo" />
+                    <Button x:Name="ApplyBtn" Content="Appliquer" Style="{StaticResource Btn.Primary}" IsEnabled="False" Click="OnApply" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Schéma -->
+            <Border Grid.Row="1" Style="{StaticResource Glass}" Padding="0">
+                <Grid>
+                    <v:NetCanvas x:Name="Canvas" />
+                    <StackPanel x:Name="Hint" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                        <TextBlock Text="&#xE968;" Style="{StaticResource T.Icon}" FontSize="34" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Aucune machine virtuelle" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                        <TextBlock Text="Créez une VM dans l'onglet Machines virtuelles : elle apparaîtra ici." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="Tirez le point d'une VM vers un réseau, ou vers une autre VM. Suppr retire la sélection."
+                               Style="{StaticResource T.Label}" Margin="12,0,0,8" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+                </Grid>
+            </Border>
+
+            <!-- Détail et analyse -->
+            <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Glass}" Padding="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <StackPanel x:Name="Detail" />
+                        <TextBlock Text="Analyse" Style="{StaticResource T.H2}" Margin="0,14,0,6" />
+                        <StackPanel x:Name="Findings" />
+                        <TextBlock Text="Après un redémarrage" Style="{StaticResource T.H2}" Margin="0,14,0,6" />
+                        <CheckBox x:Name="LogonToggle" Style="{StaticResource Toggle}" Content="Recréer à l'ouverture de session" HorizontalAlignment="Left" Click="OnLogonToggle" />
+                        <TextBlock x:Name="LogonNote" Style="{StaticResource T.Label}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

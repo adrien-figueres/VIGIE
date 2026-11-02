@@ -30,7 +30,8 @@ Pour chaque ligne, noter OK ou KO. En cas de KO : capture, puis copie de la Boî
 
 | Test | Résultat attendu |
 | --- | --- |
-| Filtrer les actions, parcourir chaque catégorie | Titres, descriptions et commandes visibles |
+| Ouvrir l'Arsenal | Les Essentiels s'affichent en tuiles, un clic ouvre l'outil. Sur Famille, pas de tuile pour les consoles absentes |
+| Filtrer les actions, parcourir chaque catégorie | Titres et descriptions visibles, classés par catégorie. Cliquer une ligne affiche sa commande |
 | Survoler l'icône info | Ce que ça fait, conséquences, droits, commande |
 | Lancer une dizaine d'actions « Lecture seule » : `gpresult`, `tpm`, `secureboot`, `bitlocker`, `local-admins` | Sortie correcte dans la Boîte noire |
 | Lancer `sfc /scannow`, puis cliquer **Interrompre** | Le processus s'arrête, état Interrompu |
@@ -50,6 +51,28 @@ Pour chaque ligne, noter OK ou KO. En cas de KO : capture, puis copie de la Boî
 | Annuler une analyse complète | Plus de processus, ou le message explique que le service continue |
 | Panneau **Traces** après EICAR | Mise en garde « preuves », historique Defender décoché par défaut |
 | Conserver tout, puis refaire et supprimer une trace | Seule la trace cochée disparaît, tracée au Journal |
+
+Pare-feu. Les scripts d'écriture ont tourné sur un vrai poste, sur des règles jetables et le profil Domaine ; l'interface élevée et ce qui suit, jamais. Garder la console de la VM ouverte.
+
+| Test | Résultat attendu |
+| --- | --- |
+| Page Pare-feu sans élévation, **Relancer en administrateur** | UAC, retour sur la page Pare-feu, plus aucune règle sans détail |
+| Nouvelle règle depuis chaque modèle, puis modifier, désactiver, dupliquer, supprimer | La règle reste sélectionnée, l'affichage suit, chaque geste au Journal |
+| Nom vide, port `70000`, adresse `10.1`, `calc.exe` comme programme | Refusé avant tout script |
+| Sélectionner une règle d'application du Store | Dupliquer grisé, note « Limitée à une application du Store » |
+| Couper le pare-feu sur le profil en service, refuser la confirmation | L'interrupteur revient, rien n'est changé |
+| Bloquer le sortant sans règle sur le profil en service, confirmer, puis revenir | Confirmation Danger, navigateur coupé, rétabli au retour |
+| Passer le réseau en privé puis en public | Le profil « En service » suit |
+| Exclure une carte du profil en service | Carte visible dans la carte du profil, retirée par une liste vide |
+| Consigner les blocages, provoquer un blocage depuis une autre machine | Ligne au Journal, **Créer une autorisation** remplit le formulaire sans rien appliquer |
+| **Sauvegarder**, ajouter une règle, **Restaurer** | Sauvegarde imposée avant, la règle ajoutée a disparu |
+| **Réinitialiser**, annuler le choix du fichier | Rien n'est modifié |
+| **Réinitialiser** jusqu'au bout | Règles d'origine, sauvegarde `.wfw` présente |
+| Règle IPsec créée dans la console, puis Connexions sécurisées | Listée, activable, supprimable |
+| VM en domaine avec une stratégie qui impose le pare-feu | Interrupteurs grisés, bandeau, règle de stratégie non modifiable |
+| Offre Gratuite (`--plan=free`), en administrateur | Aucun verrou d'offre : créer, modifier et supprimer une règle fonctionnent ; Sécurité reste verrouillé |
+| Offre Premium (`--plan=premium`), un profil coupé, audit de la page Sécurité | « Activer le pare-feu » s'applique sans cadenas d'offre, les autres correctifs mènent à l'offre Pro |
+| Couper un profil, puis cliquer le signal de santé du Pont | Le signal mène à la page Pare-feu, même en offre Gratuite |
 
 Outils téléchargés, pour la première fois :
 
@@ -170,9 +193,9 @@ Créer des clés gratuites personnelles avant ce bloc. Les fichiers envoyés dev
 
 | Test | Résultat attendu |
 | --- | --- |
-| Triage : les 8 parcours en admin, un correctif appliqué | Verdict plausible, info-bulle complète |
+| Diagnostic : les 8 parcours en admin, un correctif appliqué | Verdict plausible, info-bulle complète |
 | Couper le réseau de la VM, parcours réseau | S'arrête à la couche fautive |
-| Chronique avec un vrai écran bleu (`NotMyFault` dans la VM) | Dump et code détectés, en-tête lu en admin |
+| Journal d'événement avec un vrai écran bleu (`NotMyFault` dans la VM) | Dump et code détectés, en-tête lu en admin |
 | Rapport avec Boîte noire, ouvrir dans un navigateur, imprimer | Mise en page propre, sans clé BitLocker ni secret |
 
 ## Bloc 11 : Virtualisation (15 min)
@@ -198,6 +221,30 @@ Déjà validé sur Windows 11 Pro avec Ubuntu 24.04 et un cycle complet sur une 
 | Windows Famille | Message « indisponible », WSL utilisable |
 | Création et installation complète d'Ubuntu, Debian, Rocky, AlmaLinux et Kali | Téléchargement vérifié, démarrage, installation jusqu'au système installé, redémarrage sur le disque sans repasser par l'installateur |
 | Création d'une VM Windows 11 depuis un ISO Microsoft, touche au démarrage | Installation sans erreur de TPM ni de Secure Boot |
+| Hangar sur une clé USB, sur un autre poste et sans réseau : installer une image gardée | Distribution créée, empreinte recontrôlée, catalogue affiché « Hors ligne » |
+| Hangar sur une clé USB : créer une VM depuis un ISO gardé | ISO copié sur le disque de la VM, démarrage normal |
+| Hangar : créer une VM depuis un système du catalogue | Assistant ouvert sur ce système, ISO réutilisé pour la VM suivante |
+| Réseau des VM : souris réelle, tirer le point d'une VM vers un réseau, puis vers une autre VM, déplacer une carte, molette, Suppr | Lien en pointillés, réseau créé entre deux VM, disposition gardée à la réouverture, rien d'appliqué avant Appliquer |
+| Réseau des VM : deux VM Ubuntu installées, **Relier toutes les VM**, Appliquer | Adresses visibles sur le schéma, ping entre VM, Internet |
+| Réseau des VM : redémarrer Windows avec une VM sur un réseau NAT, ouvrir Vigie, démarrer la VM | Réseau recréé, VM connectée sans intervention |
+| Réseau des VM : cocher **Recréer à l'ouverture de session**, redémarrer Windows, se connecter sans ouvrir Vigie, démarrer la VM depuis le Gestionnaire Hyper-V | Réseau présent, VM connectée, dernier passage affiché dans l'onglet, aucune fenêtre apparue à l'ouverture de session |
+| Réseau des VM : décocher l'option, ou activer le mode Fantôme | Entrée disparue des applications de démarrage de Windows |
+| Réseau des VM : VM avec Docker, clé SSH sans phrase secrète, **Lire Docker dans la VM** | Conteneurs affichés sur la carte, collision signalée si une plage recouvre le réseau |
+| Réseau des VM : clé SSH à phrase secrète, avec et sans ssh-agent | Message explicite sans agent, lecture normale avec |
+| Paquets : VM Linux réelle, clé SSH sans phrase secrète, sudo sans mot de passe | Installation suivie dans le panneau, instantané « Avant paquets » créé |
+| Paquets : VM Linux réelle, sudo avec mot de passe, frappe réelle dans le terminal | Le clavier va au terminal, mot de passe masqué, liste relue à la fin |
+| Paquets : VM Linux réelle sans clé, **Autoriser Vigie**, frappe réelle de yes et du mot de passe | Empreinte montrée, panneau ouvert, plus aucun mot de passe de connexion ensuite |
+| Paquets : réinstaller une VM à la même adresse | Connexion refusée, message d'empreinte changée |
+| VM prête à l'emploi : créer Ubuntu, Debian, AlmaLinux et Rocky depuis l'assistant, Default Switch | Aucune installation, annonce « prête » en moins de 3 min, Paquets s'ouvre sans demander de compte ni de mot de passe |
+| VM prête à l'emploi : dossier de la VM après l'annonce | `premier-demarrage.iso` absent, lecteur DVD vide, disque au moins à la taille demandée |
+| VM prête à l'emploi : fermer Vigie pendant le premier démarrage, rouvrir sur l'onglet VM | Annonce « prête », ISO retiré |
+| VM prête à l'emploi : **Terminal**, frappe réelle, `sudo passwd vigie`, puis connexion sur la console | Session ouverte, mot de passe accepté sur la console |
+| VM prête à l'emploi : redémarrer la VM puis Windows | Paquets se reconnecte, même si l'adresse a changé |
+| VM prête à l'emploi : commutateur externe | Soit prête, soit message de non-réponse sans dommage |
+| VM prête à l'emploi : sans réseau, ou disque de 8 Go | Refus expliqué dans l'assistant |
+| Hangar : **Garder l'image** puis créer deux VM | Image réutilisée, nouvelle publication téléchargée à sa place |
+| Paquets : VM Windows, ou serveur SSH absent | Message explicite, bouton pour changer de compte |
+| Paquets : mode Fantôme | Lecture possible, installation refusée avec explication |
 | Volume FAT32 ou clé USB comme dossier de VM | Refus expliqué |
 
 ## Ensuite, sur d'autres systèmes

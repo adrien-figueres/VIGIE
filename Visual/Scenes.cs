@@ -22,6 +22,7 @@ namespace Vigie.Visual
                 case SceneKind.Synthwave: return new SynthwaveScene(t);
                 case SceneKind.Rain: return new RainScene(t);
                 case SceneKind.Warp: return new WarpScene(t);
+                case SceneKind.Blades: return new BladesScene(t);
                 default: return new HiveScene(t);
             }
         }
@@ -426,6 +427,162 @@ namespace Vigie.Visual
                 geos[b].Freeze();
                 dc.DrawGeometry(null, _pens[b], geos[b]);
             }
+        }
+    }
+
+    /// <summary>
+    /// Tableau de bord de console Xbox 360 : lames en perspective, rubans de lumière et anneau à quatre quadrants.
+    /// La rotation de l'anneau suit le CPU, les bulles le réseau.
+    /// </summary>
+    internal sealed class BladesScene : Scene
+    {
+        private const int BladeCount = 4, RibbonCount = 3;
+        private const double QuadrantGap = .11;
+
+        private readonly ThemeDef _t;
+        private readonly Brush _bg, _haze, _orb;
+        private readonly Brush[] _blades = new Brush[BladeCount];
+        private readonly Pen _edge, _ribbon, _ribbonGlow;
+        private readonly Geometry[] _quadrants = new Geometry[4];
+        private readonly Orb[] _orbs = new Orb[26];
+        private readonly Random _r = new Random(13);
+        private Pen _ringGlow, _ringCore, _ringShine;
+        private double _ringR;
+        private struct Orb { public double X, Y, S, R; }
+
+        public BladesScene(ThemeDef t)
+        {
+            _t = t;
+            var bg = new RadialGradientBrush(Mix(t.Bg, t.Accent, .26), t.Bg)
+            {
+                Center = new Point(.5, .49), GradientOrigin = new Point(.5, .49), RadiusX = .8, RadiusY = 1
+            };
+            bg.Freeze(); _bg = bg;
+            var haze = new RadialGradientBrush(Alpha(t.Accent, .34), Alpha(t.Accent, 0));
+            haze.Freeze(); _haze = haze;
+            var orb = new RadialGradientBrush(Alpha(Mix(t.Accent, Colors.White, .6), .30), Alpha(t.Accent, 0));
+            orb.Freeze(); _orb = orb;
+            for (var b = 0; b < BladeCount; b++)
+            {
+                var g = new LinearGradientBrush(Alpha(Mix(t.Accent, Colors.White, .25), .26 - b * .04), Alpha(t.Accent, .02), 0);
+                g.Freeze();
+                _blades[b] = g;
+            }
+            _edge = new Pen(Brush(Mix(t.Accent, Colors.White, .5), .42), 1);
+            _edge.Freeze();
+            _ribbon = new Pen(Brush(Mix(t.Accent, Colors.White, .45), .50), 1.2) { LineJoin = PenLineJoin.Round };
+            _ribbon.Freeze();
+            _ribbonGlow = new Pen(Brush(t.Accent, .08), 8) { LineJoin = PenLineJoin.Round };
+            _ribbonGlow.Freeze();
+            for (var i = 0; i < _orbs.Length; i++)
+                _orbs[i] = new Orb { X = _r.NextDouble(), Y = _r.NextDouble(), S = .008 + _r.NextDouble() * .02, R = .012 + _r.NextDouble() * .05 };
+        }
+
+        protected override void OnResize()
+        {
+            _ringR = H * .20;
+            _ringGlow = new Pen(Brush(_t.Accent, .20), _ringR * .30);
+            _ringGlow.Freeze();
+            _ringCore = new Pen(Brush(_t.Accent), _ringR * .12);
+            _ringCore.Freeze();
+            _ringShine = new Pen(Brush(Colors.White, .75), Math.Max(.6, _ringR * .025));
+            _ringShine.Freeze();
+            for (var q = 0; q < 4; q++) _quadrants[q] = Quadrant(q);
+        }
+
+        private Geometry Quadrant(int q)
+        {
+            Point At(double a) => new Point(_ringR * Math.Cos(a), _ringR * Math.Sin(a));
+            var from = Math.PI / 2 * q + QuadrantGap;
+            var to = Math.PI / 2 * (q + 1) - QuadrantGap;
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(At(from), false, false);
+                c.ArcTo(At(to), new Size(_ringR, _ringR), 0, false, SweepDirection.Clockwise, true, false);
+            }
+            g.Freeze();
+            return g;
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+
+            // Centré sur la jauge de santé du Pont : l'anneau passe entre elle et les modules.
+            var cx = W * .49 + (i.Mouse.X - .5) * 6;
+            var cy = H * .49 + (i.Mouse.Y - .5) * 4;
+            var halo = _ringR * (2.1 + i.Pulse * .5 + .08 * Math.Sin(i.Time * .9));
+            dc.DrawEllipse(_haze, null, new Point(cx, cy), halo, halo);
+
+            // De l'arrière vers l'avant : la lame de gauche recouvre les suivantes.
+            for (var b = BladeCount - 1; b >= 0; b--)
+                DrawBlade(dc, b, in i);
+
+            var step = Math.Max(8, W / 90);
+            for (var r = 0; r < RibbonCount; r++)
+            {
+                var baseY = H * (.60 + r * .12);
+                var amp = H * (.075 - r * .012);
+                var g = new StreamGeometry();
+                using (var c = g.Open())
+                {
+                    for (double x = 0; x <= W + step; x += step)
+                    {
+                        var u = x / W;
+                        var y = baseY + amp * Math.Sin(u * (3 + r) + i.Time * (.30 + r * .06) + r * 2.1)
+                                      + amp * .4 * Math.Sin(u * (7 + r * 2) - i.Time * .24 + r);
+                        if (x == 0) c.BeginFigure(new Point(x, y), false, false);
+                        else c.LineTo(new Point(x, y), true, true);
+                    }
+                }
+                g.Freeze();
+                dc.DrawGeometry(null, _ribbonGlow, g);
+                dc.DrawGeometry(null, _ribbon, g);
+            }
+
+            dc.PushTransform(new TranslateTransform(cx, cy));
+            for (var q = 0; q < 4; q++)
+            {
+                // Le quadrant allumé fait le tour, les autres restent en veilleuse.
+                var wave = .5 + .5 * Math.Cos(i.Time * 1.6 - q * Math.PI / 2);
+                dc.PushOpacity(.24 + .76 * wave * wave * wave);
+                dc.DrawGeometry(null, _ringGlow, _quadrants[q]);
+                dc.DrawGeometry(null, _ringCore, _quadrants[q]);
+                dc.DrawGeometry(null, _ringShine, _quadrants[q]);
+                dc.Pop();
+            }
+            dc.Pop();
+
+            var boost = 1 + i.Pulse * 6;
+            for (var o = 0; o < _orbs.Length; o++)
+            {
+                ref var p = ref _orbs[o];
+                p.Y -= p.S * i.Dt * boost;
+                if (p.Y < -.1) { p.Y = 1.1; p.X = _r.NextDouble(); }
+                var rad = p.R * H;
+                dc.DrawEllipse(_orb, null, new Point(p.X * W + Math.Sin(i.Time * .4 + o) * 12, p.Y * H), rad, rad);
+            }
+        }
+
+        private void DrawBlade(DrawingContext dc, int b, in SceneInput i)
+        {
+            var left = W * (.62 + b * .115) + W * .012 * Math.Sin(i.Time * .18 + b * 1.1) + (i.Mouse.X - .5) * (b + 1) * 8;
+            var right = left + W * .24;
+            var inset = H * (.05 + b * .045);
+            var fall = H * .10;
+
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(new Point(left, inset), true, true);
+                c.LineTo(new Point(right, inset + fall), false, false);
+                c.LineTo(new Point(right, H - inset - fall), false, false);
+                c.LineTo(new Point(left, H - inset), false, false);
+            }
+            g.Freeze();
+            dc.DrawGeometry(_blades[b], null, g);
+            dc.DrawLine(_edge, new Point(left, inset), new Point(left, H - inset));
         }
     }
 

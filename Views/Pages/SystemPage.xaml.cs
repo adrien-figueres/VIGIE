@@ -221,10 +221,13 @@ namespace Vigie.Views.Pages
                     o.Cpu = n.Cpu; o.Memory = n.Memory; o.User = n.User; o.Path = n.Path; o.Company = n.Company;
                 });
                 TopCpu.ItemsSource = fresh.Where(p => p.Pid != 0).OrderByDescending(p => p.Cpu).Take(5)
-                    .Select(p => new TopItem { Name = p.Name, Value = p.CpuText + " %" }).ToList();
+                    .Select(p => new TopItem { Name = p.Name, Value = p.CpuText + " %", Level = p.CpuLevel }).ToList();
                 TopRam.ItemsSource = fresh.OrderByDescending(p => p.Memory).Take(5)
-                    .Select(p => new TopItem { Name = p.Name, Value = p.MemoryText }).ToList();
+                    .Select(p => new TopItem { Name = p.Name, Value = p.MemoryText, Level = p.MemLevel }).ToList();
                 ProcFoot.Text = "Clic droit pour agir · rafraîchi toutes les 2 s";
+                // Les signatures alimentent les couleurs : chaque nouvel exécutable est vérifié une fois, le cache évite de repasser.
+                var unsigned = _procs.Where(p => p.Signature.Length == 0 && p.OnDisk).ToList();
+                if (unsigned.Count > 0) _ = Sign(unsigned);
                 UpdateCounts();
                 SetStatus(TabProc, fresh.Count == 0 ? "Lecture des processus indisponible sur ce système." : null);
             }
@@ -351,13 +354,10 @@ namespace Vigie.Views.Pages
             if (p != null) await Sign(new[] { p });
         }
 
-        private async void OnProcSignAll(object s, RoutedEventArgs e) => await Sign(_procView.Cast<ProcRow>().ToList());
-
         private async Task Sign(IList<ProcRow> rows)
         {
             if (_signing) return;
             _signing = true;
-            ProcSignBtn.IsEnabled = false;
             foreach (var r in rows.Where(x => x.Signature.Length == 0)) r.Signature = "…";
             try
             {
@@ -365,9 +365,12 @@ namespace Vigie.Views.Pages
                 foreach (var r in rows)
                     r.Signature = map.TryGetValue(r.Path ?? "", out var i) ? i.Text : r.Path.Length == 0 ? "Chemin inconnu" : "Non vérifiable";
             }
-            catch (Exception ex) { Toast.Show("Signatures : " + ex.Message, ToastKind.Warn); }
+            catch
+            {
+                // Vérification de fond : pas de toast à chaque nouveau processus, la colonne dit déjà ce qui manque.
+                foreach (var r in rows.Where(x => x.Signature == "…")) r.Signature = "Non vérifiable";
+            }
             _signing = false;
-            ProcSignBtn.IsEnabled = true;
         }
 
         private void OnPriority(object s, RoutedEventArgs e)
@@ -498,6 +501,7 @@ namespace Vigie.Views.Pages
                 StartHint.Text = list.Count + " entrées" + (missing > 0 ? ", dont " + missing + " dont le fichier cible est introuvable" : "") +
                                  ". Désactivation réversible par StartupApproved : l'entrée n'est jamais supprimée.";
                 SetStatus(TabStart, list.Count == 0 ? "Aucune entrée de démarrage trouvée." : null);
+                await SignStartup();
             }
             catch (Exception ex) { SetStatus(TabStart, "Inventaire indisponible : " + ex.Message); }
         }
@@ -510,6 +514,7 @@ namespace Vigie.Views.Pages
             StartToggle.IsEnabled = it != null && it.CanToggle && !needsAdmin;
             StartToggle.Content = it != null && !it.Enabled ? "Activer" : "Désactiver";
             StartAdmin.Visibility = needsAdmin ? Visibility.Visible : Visibility.Collapsed;
+            StartLock.Needed = needsAdmin;
             if (it != null && !it.CanToggle) StartToggle.ToolTip = it.ToggleHint;
             else StartToggle.ToolTip = needsAdmin ? "Entrée machine : droits administrateur requis." : null;
         }
@@ -541,7 +546,9 @@ namespace Vigie.Views.Pages
             if (StartGrid.SelectedItem is StartupItem it && it.Target.Length > 0) SysTools.Reveal(it.Target);
         }
 
-        private async void OnStartSign(object s, RoutedEventArgs e)
+        private async void OnStartSign(object s, RoutedEventArgs e) => await SignStartup();
+
+        private async Task SignStartup()
         {
             StartSign.IsEnabled = false;
             var rows = _startView.Cast<StartupItem>().Where(i => i.Target.Length > 0).ToList();

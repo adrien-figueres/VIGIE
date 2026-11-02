@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Vigie.Core;
+using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using Vigie.Visual;
 
@@ -49,6 +50,8 @@ namespace Vigie.Views.Pages
             _resume = null;
             var vm = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(v => v.Id == id);
             if (vm != null && !vm.Off && !vm.Saved) Open(vm);
+            // Vigie a pu être fermée pendant un premier démarrage : le disque qui porte la clé d'hôte ne doit pas rester branché.
+            foreach (var v in (Vms.ItemsSource as List<VmInfo>)?.Where(x => x.Running && VmNet.FirstBoot(x.Id)).ToList() ?? new List<VmInfo>()) _ = WatchFirstBoot(v);
         }
 
         /// <summary>
@@ -172,6 +175,7 @@ namespace Vigie.Views.Pages
             Snaps.IsEnabled = v != null && !_busy;
             if (v == null) return;
             OpenBtn.IsEnabled = v.Stable;
+            PkgBtn.IsEnabled = v.Running;
             ShutdownBtn.IsEnabled = v.Running;
             SaveBtn.IsEnabled = v.Running;
             TurnOffBtn.IsEnabled = v.Running || v.Paused;
@@ -262,7 +266,9 @@ namespace Vigie.Views.Pages
             if (typed == null) return;
             if (typed.Trim() != v.Name) { Toast.Show("Nom différent : rien n'a été supprimé.", ToastKind.Warn); return; }
             CloseScreen(v);
+            if (VmNet.FirstBoot(v.Id)) await CloudVm.Forget(v.Id);
             await Do(() => HyperV.Remove(v));
+            if ((Vms.ItemsSource as List<VmInfo>)?.All(x => x.Id != v.Id) == true) VmKeys.Forget(v.Id);
         }
 
         private async void OnSnapCreate(object s, RoutedEventArgs e)
@@ -297,13 +303,21 @@ namespace Vigie.Views.Pages
 
         // ---------- Création ----------
 
-        private async void OnNew(object s, RoutedEventArgs e)
+        private void OnNew(object s, RoutedEventArgs e) => _ = ShowWizard(null);
+
+        /// <summary>Ouvre l'assistant, avec le système choisi dans le Hangar s'il y en a un.</summary>
+        public async Task ShowWizard(OsEntry os)
         {
             CloseScreen();
+            Packages.Visibility = Visibility.Collapsed;
             ScreenEmpty.Visibility = Visibility.Collapsed;
             Wizard.Visibility = Visibility.Visible;
             await Wizard.Prepare(((Vms.ItemsSource as List<VmInfo>) ?? new List<VmInfo>()).Select(v => v.Name));
+            if (os != null) Wizard.Pick(os);
         }
+
+        /// <summary>L'écran de cette VM s'ouvrira au prochain <see cref="Resume"/>.</summary>
+        public void ShowNext(Guid id) => _resume = id;
 
         private void HideWizard()
         {
@@ -322,8 +336,75 @@ namespace Vigie.Views.Pages
             Vms.SelectedItem = vm;
             await Do(() => HyperV.Start(vm));
             vm = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(v => v.Id == id);
-            if (vm != null && !vm.Off && !vm.Saved) Open(vm);
+            if (vm != null && !vm.Off && !vm.Saved)
+            {
+                Open(vm);
+                if (VmNet.FirstBoot(id)) _ = WatchFirstBoot(vm);
+            }
             else Toast.Show("La VM est créée mais n'a pas démarré, voir la Boîte noire.", ToastKind.Error);
+        }
+
+        private async Task WatchFirstBoot(VmInfo v)
+        {
+            var ready = await CloudVm.Finish(v.Id, CloudVm.WaitSeconds);
+            if (ready) Toast.Show(v.Name + " est prête : Paquets s'y connecte sans mot de passe.", ToastKind.Success);
+            else if (VmNet.FirstBoot(v.Id) && !CloudVm.Watching(v.Id)) Toast.Show(v.Name + " n'a pas répondu en SSH. Sur un commutateur externe, Vigie peut ne pas trouver son adresse. Réessayez avec Paquets.", ToastKind.Warn);
+        }
+
+        // ---------- Paquets ----------
+
+        private async void OnPackages(object s, RoutedEventArgs e)
+        {
+            var v = Picked;
+            if (v == null || !await Gate.Pass(Feature.HyperV)) return;
+            var user = VmNet.SshUser(v.Id);
+            if (string.IsNullOrEmpty(user) && (user = await AskAccount(v)) == null) return;
+            await ShowPackages(v, user);
+        }
+
+        private async Task<string> AskAccount(VmInfo v)
+        {
+            var typed = await Dlg.Prompt("Paquets de " + v.Name, "Compte SSH de la VM, connexion par clé uniquement", VmNet.SshUser(v.Id) ?? "");
+            if (typed == null) return null;
+            if (!DockerProbe.IsValidUser(typed.Trim())) { Toast.Show("Compte refusé : lettres, chiffres, point, tiret et souligné.", ToastKind.Error); return null; }
+            VmNet.VmEntry(v.Id).SshUser = typed.Trim();
+            VmNet.Save();
+            return typed.Trim();
+        }
+
+        private async Task ShowPackages(VmInfo v, string user)
+        {
+            var net = await VmNet.Read();
+            var ip = net.Nics.FirstOrDefault(n => n.Vm == v.Id && n.Ip != null)?.Ip;
+            if (ip == null) { Toast.Show("Aucune adresse connue pour cette VM : vérifiez qu'elle est reliée à un réseau.", ToastKind.Warn); return; }
+            if (VmNet.FirstBoot(v.Id) && !await CloudVm.Finish(v.Id, 0)) { Toast.Show(v.Name + " termine son premier démarrage.", ToastKind.Info); return; }
+            CloseScreen();
+            HideWizard();
+            ScreenEmpty.Visibility = Visibility.Collapsed;
+            Packages.BeforeChange = () => Snapshot(v);
+            Packages.Visibility = Visibility.Visible;
+            await Packages.Open(new VmTarget(v.Id, v.Name, ip, user));
+        }
+
+        private async Task<bool> Snapshot(VmInfo v)
+        {
+            var ok = await HyperV.CreateSnapshot(v, "Avant paquets " + DateTime.Now.ToString("yyyy-MM-dd HH-mm"));
+            await RefreshSnaps();
+            return ok;
+        }
+
+        private async void OnPackagesAccount()
+        {
+            var v = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(x => x.Name == Packages.Target?.Name);
+            if (v == null) return;
+            var user = await AskAccount(v);
+            if (user != null) await ShowPackages(v, user);
+        }
+
+        private void OnPackagesClosed()
+        {
+            Packages.Visibility = Visibility.Collapsed;
+            ScreenEmpty.Visibility = _screenVm == null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // ---------- Écran ----------
@@ -339,6 +420,7 @@ namespace Vigie.Views.Pages
                 ScreenHost.Children.Add(_screen);
             }
             HideWizard();
+            Packages.Visibility = Visibility.Collapsed;
             _screenVm = vm;
             ScreenTitle.Text = vm.Name;
             ScreenPane.Visibility = Visibility.Visible;

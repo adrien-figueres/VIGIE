@@ -65,6 +65,7 @@
 
                     <StackPanel x:Name="Actions" Grid.Row="2" Margin="2,8,2,0" IsEnabled="False">
                         <Button x:Name="OpenBtn" Content="Ouvrir l'écran" Style="{StaticResource Btn}" Margin="0,0,0,6" Click="OnOpen" />
+                        <Button x:Name="PkgBtn" Content="Paquets" Style="{StaticResource Btn}" Margin="0,0,0,6" ToolTip="Installer, retirer et mettre à jour les paquets d'une VM Linux en marche, par SSH." Click="OnPackages" />
                         <UniformGrid Columns="2">
                             <Button x:Name="ShutdownBtn" Content="Arrêter" Style="{StaticResource Btn}" Margin="0,0,3,6" ToolTip="Demande au système invité de s'éteindre proprement." Click="OnShutdown" />
                             <Button x:Name="SaveBtn" Content="Enregistrer" Style="{StaticResource Btn}" Margin="3,0,0,6" ToolTip="Fige la VM sur disque pour la reprendre plus tard." Click="OnSave" />
@@ -118,6 +119,7 @@
                         <TextBlock Text="Double-cliquez sur une VM pour afficher son écran." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
                     </StackPanel>
                     <pages:VmWizard x:Name="Wizard" Visibility="Collapsed" Created="OnWizardCreated" Closed="OnWizardClosed" />
+                    <pages:PkgPanel x:Name="Packages" Visibility="Collapsed" Closed="OnPackagesClosed" AccountWanted="OnPackagesAccount" />
                 </Grid>
             </Border>
         </Grid>

@@ -33,6 +33,7 @@ namespace Vigie.Views.Pages
         {
             var plan = Entitlements.PlanName(LicenseManager.Plan);
             Summary.Text = "Offre actuelle : " + plan;
+            Promise.Text = Entitlements.Promise;
             SignedOut.Visibility = LicenseManager.SignedIn ? Visibility.Collapsed : Visibility.Visible;
             SignedIn.Visibility = LicenseManager.SignedIn ? Visibility.Visible : Visibility.Collapsed;
             AccountEmail.Text = LicenseManager.Email ?? "";
@@ -47,6 +48,7 @@ namespace Vigie.Views.Pages
             if (!LicenseManager.SignedIn) DeviceList.Children.Clear();
             BuildServers();
             BuildOffers();
+            BuildCompare();
         }
 
         private void BuildServers()
@@ -74,23 +76,151 @@ namespace Vigie.Views.Pages
             Offers.Children.Clear();
             foreach (var offer in Entitlements.Offers)
             {
-                var body = new StackPanel();
-                body.Children.Add(Label(offer.Name, "T.H2"));
-                var price = Label(offer.Price, "T.Num");
-                price.FontSize = 22;
-                price.Margin = new Thickness(0, 4, 0, 8);
-                body.Children.Add(price);
-                foreach (var point in offer.Points) body.Children.Add(Label("· " + point, "T.Body"));
-
+                var body = new DockPanel();
                 var action = OfferButton(offer);
-                action.Margin = new Thickness(0, 12, 0, 0);
-                action.HorizontalAlignment = HorizontalAlignment.Left;
+                action.Margin = new Thickness(0, 14, 0, 0);
+                action.HorizontalAlignment = HorizontalAlignment.Stretch;
+                DockPanel.SetDock(action, Dock.Bottom);
                 body.Children.Add(action);
+
+                var text = new StackPanel();
+                var head = new DockPanel();
+                var mine = offer.Tier == LicenseManager.Plan;
+                if (mine || offer.Recommended)
+                {
+                    var chip = new Border { Child = Label(mine ? "Votre offre" : "Recommandée", "T.Label"), Margin = new Thickness(8, 0, 0, 0) };
+                    chip.SetResourceReference(StyleProperty, "Chip");
+                    chip.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+                    DockPanel.SetDock(chip, Dock.Right);
+                    head.Children.Add(chip);
+                }
+                head.Children.Add(Label(offer.Name, "T.H2"));
+                text.Children.Add(head);
+
+                var price = Label(offer.Price, "T.Num");
+                price.FontSize = 26;
+                price.Margin = new Thickness(0, 6, 0, 2);
+                text.Children.Add(price);
+
+                var tagline = Label(offer.Tagline, "T.Sub");
+                tagline.Margin = new Thickness(0, 0, 0, 10);
+                text.Children.Add(tagline);
+                foreach (var point in offer.Points) text.Children.Add(Point(point));
+                body.Children.Add(text);
 
                 var card = new Border { Child = body, Margin = new Thickness(0, 0, offer.Tier == PlanTier.Pro ? 0 : 10, 0) };
                 card.SetResourceReference(StyleProperty, "Glass");
+                if (offer.Recommended)
+                {
+                    card.BorderThickness = new Thickness(2);
+                    card.SetResourceReference(Border.BorderBrushProperty, "B.Accent");
+                }
                 Offers.Children.Add(card);
             }
+        }
+
+        private static UIElement Point(string text)
+        {
+            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
+            var mark = Check();
+            mark.Margin = new Thickness(0, 2, 8, 0);
+            mark.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(mark, Dock.Left);
+            line.Children.Add(mark);
+            line.Children.Add(Label(text, "T.Body"));
+            return line;
+        }
+
+        private static TextBlock Check()
+        {
+            var mark = Label("\uE73E", "T.Icon");
+            mark.SetResourceReference(TextBlock.ForegroundProperty, "B.Good");
+            mark.FontSize = 13;
+            return mark;
+        }
+
+        private void BuildCompare()
+        {
+            Compare.Children.Clear();
+            Compare.ColumnDefinitions.Clear();
+            Compare.RowDefinitions.Clear();
+            Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.6, GridUnitType.Star) });
+            for (var i = 0; i < 4; i++) Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            // Le bandeau derrière la colonne recommandée se pose à la fin, quand le nombre de lignes est connu.
+            var row = AddRow();
+            string[] titles = { "", "Windows seul", "Gratuite", "Premium", "Pro" };
+            for (var c = 1; c < titles.Length; c++)
+            {
+                var title = Label(titles[c], "T.Label");
+                title.HorizontalAlignment = HorizontalAlignment.Center;
+                title.TextAlignment = TextAlignment.Center;
+                title.FontWeight = FontWeights.SemiBold;
+                title.Margin = new Thickness(4, 6, 4, 6);
+                Place(title, row, c);
+            }
+
+            string group = null;
+            foreach (var line in Entitlements.Comparison)
+            {
+                if (line.Group != group)
+                {
+                    group = line.Group;
+                    var head = Label(group.ToUpperInvariant(), "T.Label");
+                    head.Margin = new Thickness(0, 10, 0, 4);
+                    Place(head, AddRow(), 0);
+                }
+                row = AddRow();
+                var left = new StackPanel { Margin = new Thickness(0, 5, 8, 5) };
+                left.Children.Add(Label(line.Title, "T.Body"));
+                left.Children.Add(Label(line.Why, "T.Label"));
+                Place(left, row, 0);
+                Place(Cell(line.Windows), row, 1);
+                Place(Cell(line.Free), row, 2);
+                Place(Cell(line.Premium), row, 3);
+                Place(Cell(line.Pro), row, 4);
+
+                var rule = new Border { BorderThickness = new Thickness(0, 0, 0, 1), IsHitTestVisible = false };
+                rule.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
+                Grid.SetRow(rule, row);
+                Grid.SetColumnSpan(rule, 5);
+                Compare.Children.Add(rule);
+            }
+
+            var band = new Border { CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
+            band.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+            Grid.SetColumn(band, 3);
+            Grid.SetRowSpan(band, Compare.RowDefinitions.Count);
+            Panel.SetZIndex(band, -1);
+            Compare.Children.Add(band);
+        }
+
+        private int AddRow()
+        {
+            Compare.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            return Compare.RowDefinitions.Count - 1;
+        }
+
+        private void Place(UIElement e, int row, int column)
+        {
+            Grid.SetRow(e, row);
+            Grid.SetColumn(e, column);
+            Compare.Children.Add(e);
+        }
+
+        private static FrameworkElement Cell(string value)
+        {
+            TextBlock t;
+            if (value == Entitlements.Yes) t = Check();
+            else
+            {
+                t = Label(value == Entitlements.No ? "—" : value, value == Entitlements.No ? "T.Sub" : "T.Label");
+                t.TextAlignment = TextAlignment.Center;
+            }
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            t.VerticalAlignment = VerticalAlignment.Center;
+            t.Margin = new Thickness(4, 0, 4, 0);
+            return t;
         }
 
         private Button OfferButton(PlanOffer offer)
@@ -131,6 +261,7 @@ namespace Vigie.Views.Pages
             {
                 Say("Connectez-vous ou créez un compte pour choisir cette offre.");
                 EmailBox.Focus();
+                EmailBox.BringIntoView();
                 return;
             }
             await Run(async () =>

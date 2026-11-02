@@ -809,15 +809,17 @@ namespace Vigie.Views.Pages
             var total = net.HostCount;
             ScanBar.Visibility = Visibility.Visible;
             ScanBar.Value = 0;
+            LanStats.Visibility = Visibility.Collapsed;
             var progress = new Progress<int>(n =>
             {
                 ScanBar.Value = (double)n / total;
                 ScanState.Text = "Balayage de " + net.Cidr + " : " + n + " / " + total;
             });
+            var phase = new Progress<string>(t => ScanState.Text = t);
             Journal.Note("Balayage du voisinage", net.Cidr + " (" + total + " adresses)");
             try
             {
-                await NetTools.Sweep(net, progress, h => Dispatcher.BeginInvoke(new Action(() => _lan.Add(h))), cts.Token);
+                await NetTools.Sweep(net, progress, h => Dispatcher.BeginInvoke(new Action(() => _lan.Add(h))), cts.Token, ScanServices.IsChecked == true, phase);
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
                 ScanState.Text = _lan.Count + " hôte(s) trouvé(s) sur " + net.Cidr + ". « muet » : présent en ARP mais ne répond pas au ping.";
             }
@@ -828,6 +830,29 @@ namespace Vigie.Views.Pages
             ScanCancel.IsEnabled = false;
             ScanBar.Visibility = Visibility.Collapsed;
             if (_lan.Count == 0) LanEmpty.Visibility = Visibility.Visible;
+            ShowLanStats();
+            OnLanSelected(null, null);
+        }
+
+        private void ShowLanStats()
+        {
+            LanStats.Children.Clear();
+            void Chip(string text, string brush)
+            {
+                var label = new TextBlock { Text = text, Style = (Style)FindResource("T.Label") };
+                label.SetResourceReference(TextBlock.ForegroundProperty, brush);
+                var chip = new Border { Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 6, 0), Child = label };
+                LanStats.Children.Add(chip);
+            }
+            var mute = _lan.Count(h => h.Rtt == null);
+            Chip(_lan.Count + " hôte" + (_lan.Count > 1 ? "s" : ""), "B.Text");
+            Chip((_lan.Count - mute) + " répond" + (_lan.Count - mute > 1 ? "ent" : "") + " au ping", "B.Good");
+            if (mute > 0) Chip(mute + " muet" + (mute > 1 ? "s" : ""), "B.Dim");
+            var gw = _lan.FirstOrDefault(h => h.Gateway);
+            if (gw != null) Chip("Passerelle " + gw.Ip, "B.Accent");
+            var open = _lan.Count(h => h.Services.Length > 0);
+            if (open > 0) Chip(open + " avec services ouverts", "B.Warn");
+            LanStats.Visibility = _lan.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void OnScanCancel(object s, RoutedEventArgs e) => _scanCts?.Cancel();
@@ -836,7 +861,21 @@ namespace Vigie.Views.Pages
         {
             var h = LanGrid.SelectedItem as LanHost;
             PortScanBtn.IsEnabled = h != null && _portCts == null;
-            PortScanHost.Text = h == null ? "Sélectionnez un hôte dans le tableau." : h.Ip + (h.Name.Length > 0 ? " · " + h.Name : "");
+            PortScanHost.Text = h == null ? "" : h.Ip + (h.Name.Length > 0 ? " · " + h.Name : "");
+            LanNone.Visibility = h == null ? Visibility.Visible : Visibility.Collapsed;
+            if (h != null && h.Role.Length > 0) PortGuess.Text = h.RoleNote;
+            LanFacts.ItemsSource = h == null ? null : HostFacts(h);
+        }
+
+        private static List<KeyValuePair<string, string>> HostFacts(LanHost h)
+        {
+            var f = new List<KeyValuePair<string, string>> { Kv("NOM", h.Title), Kv("TYPE", h.Kind), Kv("IP", h.Ip) };
+            if (h.Mac.Length > 0) f.Add(Kv("MAC", h.Mac));
+            if (h.Vendor.Length > 0) f.Add(Kv("FABRICANT", h.Vendor));
+            if (h.Os.Length > 0) f.Add(Kv("SYSTÈME", h.Os));
+            f.Add(Kv("LATENCE", h.Latency));
+            if (h.Services.Length > 0) f.Add(Kv("SERVICES", h.Services));
+            return f;
         }
 
         private async void OnPortScan(object s, RoutedEventArgs e)
@@ -853,9 +892,9 @@ namespace Vigie.Views.Pages
                 if (cts.IsCancellationRequested) PortGuess.Text = "Scan interrompu.";   // un port annulé n'est pas un port fermé
                 else
                 {
-                    h.Ports = string.Join(", ", r.Where(p => p.Open).Select(p => p.Port));
-                    h.OpenPorts = new HashSet<int>(r.Where(p => p.Open).Select(p => p.Port));
-                    PortGuess.Text = NetTools.GuessRole(r);
+                    h.SetPorts(r);
+                    PortGuess.Text = h.RoleNote;
+                    LanFacts.ItemsSource = HostFacts(h);
                     Journal.Note("Scan de ports : " + h.Ip, h.Ports.Length > 0 ? "Ouverts : " + h.Ports : "Aucun port ouvert");
                 }
             }

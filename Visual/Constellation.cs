@@ -78,6 +78,7 @@ namespace Vigie.Visual
                 case "network": return () => "↓ " + Fmt.Rate(Telemetry.NetDown);
                 case "system": return () => Telemetry.Processes + " processus";
                 case "security": return () => "Audit";
+                case "firewall": return () => "Règles";
                 case "events": return () => Health.Ready ? Health.RecentErrors + " err. 24 h" : "…";
                 case "report": return () => "Fiche";
                 default: return () => "";

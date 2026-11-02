@@ -14,6 +14,7 @@ namespace Vigie.Core
         public int Motion { get; set; } = 2;      // 0 figé, 1 éco (15 i/s), 2 fluide (30 i/s)
         public bool Ghost { get; set; }           // aucune écriture sur disque
         public bool Reactive { get; set; } = true; // le fond réagit à la charge CPU et au réseau
+        public string HangarFolder { get; set; }  // vide : dossier Hangar à côté de Vigie, sinon sur le disque de données
     }
 
     /// <summary>
@@ -76,6 +77,7 @@ namespace Vigie.Core
             if (on)
             {
                 try { if (Directory.Exists(DataDir)) Directory.Delete(DataDir, true); } catch { }
+                Virt.LogonRestore.Disable();
                 Writable = false;
             }
             else Save();

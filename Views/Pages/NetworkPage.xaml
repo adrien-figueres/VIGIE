@@ -52,6 +52,26 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="DimMono" TargetType="TextBlock" BasedOn="{StaticResource MonoCell}">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+        </Style>
+        <Style x:Key="LatencyCell" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LatencyTone}" Value="Good"><Setter Property="Foreground" Value="{DynamicResource B.Good}" /></DataTrigger>
+                <DataTrigger Binding="{Binding LatencyTone}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource B.Warn}" /></DataTrigger>
+                <DataTrigger Binding="{Binding LatencyTone}" Value="Bad"><Setter Property="Foreground" Value="{DynamicResource B.Bad}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LanRow" TargetType="DataGridRow" BasedOn="{StaticResource GridRow}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Gateway}" Value="True"><Setter Property="Background" Value="{DynamicResource B.PanelHi}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Mine}" Value="True"><Setter Property="Background" Value="{DynamicResource B.PanelHi}" /></DataTrigger>
+                <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource B.AccentSoft}" /></Trigger>
+            </Style.Triggers>
+        </Style>
         <DataTemplate x:Key="FactRow">
             <Grid Margin="0,0,0,7">
                 <Grid.ColumnDefinitions>
@@ -174,7 +194,10 @@
                     <Border Grid.Column="2" Style="{StaticResource Glass}" Margin="12,0,0,0" Padding="16,14,6,14">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
                             <StackPanel>
-                                <TextBlock Text="Configuration" Style="{StaticResource T.H2}" Margin="0,0,0,8" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="Configuration" Style="{StaticResource T.H2}" />
+                                    <v:AdminMark Margin="8,0,0,0" />
+                                </StackPanel>
                                 <Border x:Name="AdminBanner" Style="{StaticResource Tile}" Background="{DynamicResource B.WarnSoft}" Margin="0,0,0,10" Visibility="Collapsed">
                                     <StackPanel>
                                         <TextBlock Text="Modifier une carte exige les droits administrateur. Les réglages restent visibles, mais grisés." Style="{StaticResource T.Body}" FontSize="12.5" Margin="0,0,0,8" />
@@ -256,6 +279,92 @@
             <!-- ===== Diagnostic ===== -->
             <TabItem Header="Diagnostic">
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Le test de débit d'abord : c'est la première question posée à un réseau. -->
+                    <Border Style="{StaticResource Glass}" Padding="18,14" Margin="0,0,0,12" BorderBrush="{DynamicResource B.Accent}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="290" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
+                                <TextBlock Text="Test de débit" Style="{StaticResource T.Page}" FontSize="24" />
+                                <TextBlock x:Name="SpeedPlanText" Style="{StaticResource Hint}" Margin="0,3,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="SpeedBtn" Content="Lancer le test" Style="{StaticResource Btn.Primary}" Padding="20,9" FontSize="14" Click="OnSpeed" />
+                                    <CheckBox x:Name="SpeedV4" Style="{StaticResource Toggle}" Content="IPv4" Margin="14,0,0,0" VerticalAlignment="Center"
+                                              ToolTip="Force le test en IPv4. Sinon Windows choisit, souvent IPv6 : comparer les deux isole un chemin IPv6 défaillant." />
+                                </StackPanel>
+                            </StackPanel>
+                            <Grid x:Name="SpeedLive" Grid.Column="1" Width="280" Margin="0,0,18,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="108" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="96" Height="96" HorizontalAlignment="Left">
+                                    <v:Ring x:Name="SpeedGauge" Thickness="7" Stroke="{DynamicResource B.Accent}" Track="{DynamicResource B.Stroke}" />
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock x:Name="SpeedRate" Text="—" Style="{StaticResource T.Num}" FontSize="20" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="SpeedUnit" Text="Mb/s" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="SpeedPhase" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="SpeedDetail" Text=" " Style="{StaticResource Hint}" />
+                                    <ProgressBar x:Name="SpeedBar" Maximum="1" Value="0" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid x:Name="SpeedTiles" Grid.Column="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource Tile}" Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="DESCENDANT" Style="{StaticResource T.Label}" />
+                                        <TextBlock x:Name="SpeedDown" Text="—" Style="{StaticResource T.Num}" FontSize="27" Foreground="{DynamicResource B.Accent}" />
+                                        <v:Sparkline x:Name="SpeedDownSpark" Height="28" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent}" />
+                                        <TextBlock x:Name="SpeedDownNote" Text=" " Style="{StaticResource Hint}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource Tile}" Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="ASCENDANT" Style="{StaticResource T.Label}" />
+                                        <TextBlock x:Name="SpeedUp" Text="—" Style="{StaticResource T.Num}" FontSize="27" Foreground="{DynamicResource B.Accent2}" />
+                                        <v:Sparkline x:Name="SpeedUpSpark" Height="28" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent2}" />
+                                        <TextBlock x:Name="SpeedUpNote" Text=" " Style="{StaticResource Hint}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="4" Style="{StaticResource Tile}" Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="LATENCE" Style="{StaticResource T.Label}" />
+                                        <TextBlock x:Name="SpeedIdle" Text="—" Style="{StaticResource T.Num}" FontSize="27" />
+                                        <TextBlock x:Name="SpeedIdleNote" Text="à vide" Style="{StaticResource Hint}" Margin="0,2,0,4" />
+                                        <TextBlock x:Name="SpeedLoadDown" Text="↓ —" Style="{StaticResource Hint}" />
+                                        <TextBlock x:Name="SpeedLoadUp" Text="↑ —" Style="{StaticResource Hint}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <StackPanel Grid.Row="1" Grid.ColumnSpan="3">
+                                <TextBlock x:Name="SpeedServer" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="Collapsed" />
+                                <TextBlock x:Name="SpeedVerdict" Style="{StaticResource T.Body}" FontSize="12.5" Margin="0,4,0,0" Visibility="Collapsed" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="3*" />
                         <ColumnDefinition Width="2*" />
@@ -333,77 +442,6 @@
                         <StackPanel Margin="0,0,4,0">
                             <Border Style="{StaticResource Glass}" Padding="14,12">
                                 <StackPanel>
-                                    <Grid Margin="0,0,0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Test de débit" Style="{StaticResource T.H2}" VerticalAlignment="Center" />
-                                        <CheckBox x:Name="SpeedV4" Grid.Column="1" Style="{StaticResource Toggle}" Content="IPv4" Margin="0,0,12,0"
-                                                  ToolTip="Force le test en IPv4. Sinon Windows choisit, souvent IPv6 : comparer les deux isole un chemin IPv6 défaillant." />
-                                        <Button x:Name="SpeedBtn" Grid.Column="2" Content="Lancer le test" Style="{StaticResource Btn.Primary}" Padding="14,6" Click="OnSpeed" />
-                                    </Grid>
-                                    <TextBlock x:Name="SpeedPlanText" Style="{StaticResource Hint}" />
-                                    <Grid x:Name="SpeedLive" Margin="0,10,0,0" Visibility="Collapsed">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="98" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid Width="86" Height="86" HorizontalAlignment="Left">
-                                            <v:Ring x:Name="SpeedGauge" Thickness="7" Stroke="{DynamicResource B.Accent}" Track="{DynamicResource B.Stroke}" />
-                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <TextBlock x:Name="SpeedRate" Text="—" Style="{StaticResource T.Num}" FontSize="17" HorizontalAlignment="Center" />
-                                                <TextBlock x:Name="SpeedUnit" Text="Mb/s" Style="{StaticResource Hint}" HorizontalAlignment="Center" />
-                                            </StackPanel>
-                                        </Grid>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock x:Name="SpeedPhase" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
-                                            <TextBlock x:Name="SpeedDetail" Text=" " Style="{StaticResource Hint}" />
-                                            <ProgressBar x:Name="SpeedBar" Maximum="1" Value="0" Margin="0,6,0,0" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <Grid x:Name="SpeedTiles" Margin="0,10,0,0" Visibility="Collapsed">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource Tile}" Padding="10">
-                                            <StackPanel>
-                                                <TextBlock Text="DESCENDANT" Style="{StaticResource T.Label}" />
-                                                <TextBlock x:Name="SpeedDown" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
-                                                <v:Sparkline x:Name="SpeedDownSpark" Height="30" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent}" />
-                                                <TextBlock x:Name="SpeedDownNote" Text=" " Style="{StaticResource Hint}" />
-                                            </StackPanel>
-                                        </Border>
-                                        <Border Grid.Column="2" Style="{StaticResource Tile}" Padding="10">
-                                            <StackPanel>
-                                                <TextBlock Text="ASCENDANT" Style="{StaticResource T.Label}" />
-                                                <TextBlock x:Name="SpeedUp" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
-                                                <v:Sparkline x:Name="SpeedUpSpark" Height="30" Margin="0,4" AutoScale="True" Stroke="{DynamicResource B.Accent2}" />
-                                                <TextBlock x:Name="SpeedUpNote" Text=" " Style="{StaticResource Hint}" />
-                                            </StackPanel>
-                                        </Border>
-                                        <Border Grid.Column="4" Style="{StaticResource Tile}" Padding="10">
-                                            <StackPanel>
-                                                <TextBlock Text="LATENCE" Style="{StaticResource T.Label}" />
-                                                <TextBlock x:Name="SpeedIdle" Text="—" Style="{StaticResource T.Num}" FontSize="16" />
-                                                <TextBlock x:Name="SpeedIdleNote" Text="à vide" Style="{StaticResource Hint}" Margin="0,2,0,4" />
-                                                <TextBlock x:Name="SpeedLoadDown" Text="↓ —" Style="{StaticResource Hint}" />
-                                                <TextBlock x:Name="SpeedLoadUp" Text="↑ —" Style="{StaticResource Hint}" />
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
-                                    <TextBlock x:Name="SpeedServer" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="Collapsed" />
-                                    <TextBlock x:Name="SpeedVerdict" Style="{StaticResource T.Body}" FontSize="12.5" Margin="0,4,0,0" Visibility="Collapsed" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource Glass}" Padding="14,12" Margin="0,12,0,0">
-                                <StackPanel>
                                     <TextBlock Text="Résolution DNS comparée" Style="{StaticResource T.H2}" />
                                     <TextBlock Text="Système, 1.1.1.1 et 8.8.8.8 interrogés directement : un écart révèle un filtrage ou une redirection." Style="{StaticResource Hint}" Margin="0,0,0,6" />
                                     <Grid>
@@ -477,6 +515,7 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
+                    </Grid>
                 </Grid>
             </TabItem>
 
@@ -500,30 +539,50 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <ComboBox x:Name="SubnetBox" />
-                                <Button x:Name="ScanBtn" Grid.Column="1" Content="Balayer" Style="{StaticResource Btn.Primary}" Margin="10,0,0,0" Click="OnScan" />
-                                <Button x:Name="ScanCancel" Grid.Column="2" Content="Annuler" Style="{StaticResource Btn}" Margin="8,0,0,0" IsEnabled="False" Click="OnScanCancel" />
+                                <CheckBox x:Name="ScanServices" Grid.Column="1" Style="{StaticResource Toggle}" Content="Services" IsChecked="True" Margin="12,0,0,0" VerticalAlignment="Center"
+                                          ToolTip="Essaie aussi les ports d'administration de chaque hôte, pour reconnaître imprimantes, partages et postes Windows. Plus long, et visible sur le réseau." />
+                                <Button x:Name="ScanBtn" Grid.Column="2" Content="Balayer" Style="{StaticResource Btn.Primary}" Margin="12,0,0,0" Click="OnScan" />
+                                <Button x:Name="ScanCancel" Grid.Column="3" Content="Annuler" Style="{StaticResource Btn}" Margin="8,0,0,0" IsEnabled="False" Click="OnScanCancel" />
                             </Grid>
                             <StackPanel Grid.Row="1" Margin="0,8">
                                 <ProgressBar x:Name="ScanBar" Maximum="1" Value="0" Visibility="Collapsed" Margin="0,0,0,6" />
                                 <TextBlock x:Name="ScanState" Text="Seuls les sous-réseaux privés de ce poste sont proposés, jusqu'à /22." Style="{StaticResource Hint}" />
+                                <WrapPanel x:Name="LanStats" Margin="0,6,0,0" Visibility="Collapsed" />
                             </StackPanel>
-                            <DataGrid x:Name="LanGrid" CellStyle="{StaticResource SelCell}" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnLanSelected"
+                            <DataGrid x:Name="LanGrid" CellStyle="{StaticResource SelCell}" RowStyle="{StaticResource LanRow}" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnLanSelected"
                                       PreviewMouseRightButtonDown="OnLanRightDown" ContextMenuOpening="OnLanMenu">
                                 <DataGrid.ContextMenu>
                                     <ContextMenu x:Name="LanCtx" />
                                 </DataGrid.ContextMenu>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="130" SortMemberPath="Key" />
-                                    <DataGridTextColumn Header="NOM" Binding="{Binding Name}" Width="*" />
-                                    <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="150" />
-                                    <DataGridTextColumn Header="LATENCE" Binding="{Binding Latency}" Width="90" />
-                                    <DataGridTextColumn Header="PORTS OUVERTS" Binding="{Binding Ports}" Width="140" />
+                                    <DataGridTemplateColumn Header="APPAREIL" Width="1.5*" SortMemberPath="Title">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="28" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="16" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Left" />
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                                                        <TextBlock Text="{Binding Sub}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="118" SortMemberPath="Key" ElementStyle="{StaticResource MonoCell}" />
+                                    <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="150" ElementStyle="{StaticResource DimMono}" />
+                                    <DataGridTextColumn Header="LATENCE" Binding="{Binding Latency}" Width="78" SortMemberPath="RttKey" ElementStyle="{StaticResource LatencyCell}" />
+                                    <DataGridTextColumn Header="SERVICES" Binding="{Binding Services}" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
                             <TextBlock x:Name="LanEmpty" Grid.Row="2" Text="Lancez un balayage pour découvrir les hôtes voisins." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <TextBlock Grid.Row="3" Text="À n'utiliser que sur un réseau que vous administrez. Clic droit sur un hôte : ping, ouverture, Wake-on-LAN, copie." Style="{StaticResource Hint}" Margin="0,6,0,0" />
+                            <TextBlock Grid.Row="3" Text="À n'utiliser que sur un réseau que vous administrez. Fabricant et système sont des déductions, pas des certitudes. Clic droit sur un hôte : ping, ouverture, Wake-on-LAN, copie." Style="{StaticResource Hint}" Margin="0,6,0,0" />
                         </Grid>
                     </Border>
 
@@ -531,15 +590,21 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <StackPanel Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="Détail de l'hôte" Style="{StaticResource T.H2}" Margin="0,0,0,8" />
+                                <TextBlock x:Name="LanNone" Text="Sélectionnez un hôte dans le tableau." Style="{StaticResource Hint}" />
+                                <ItemsControl x:Name="LanFacts" ItemTemplate="{StaticResource FactRow}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Margin="0,0,0,8">
                                 <TextBlock Text="Ports d'administration" Style="{StaticResource T.H2}" />
-                                <TextBlock x:Name="PortScanHost" Text="Sélectionnez un hôte dans le tableau." Style="{StaticResource Hint}" Margin="0,0,0,8" />
+                                <TextBlock x:Name="PortScanHost" Style="{StaticResource Hint}" Margin="0,0,0,8" />
                                 <Button x:Name="PortScanBtn" Content="Scanner cet hôte" Style="{StaticResource SmallBtn}" HorizontalAlignment="Left" IsEnabled="False" Click="OnPortScan" />
                                 <TextBlock x:Name="PortGuess" Style="{StaticResource T.Body}" FontSize="12.5" />
                             </StackPanel>
-                            <ListBox x:Name="PortList" Grid.Row="1">
+                            <ListBox x:Name="PortList" Grid.Row="2">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Margin="2,2">

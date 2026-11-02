@@ -29,7 +29,7 @@ namespace Vigie.Views.Pages
         public void OnEnter()
         {
             var runs = Runbooks.Snapshot().Count;
-            CTriage.Content = "Triages effectués (" + runs + ")";
+            CTriage.Content = "Diagnostics effectués (" + runs + ")";
             var audit = SecurityAudit.Last;
             CSecurity.IsEnabled = audit != null;
             CSecurity.Content = audit != null ? "Audit de sécurité (score " + audit.Score + ")" : "Audit de sécurité (pas encore lancé)";

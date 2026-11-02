@@ -6,7 +6,7 @@ Application WPF **.NET Framework 4.7.2**, C# 12, **aucun paquet NuGet**, un seul
 
 1. **Portable** : rien n'est écrit dans le profil, le registre ou `%TEMP%` pour le fonctionnement de Vigie. Seule exception : `Settings` (à côté de l'exe), et ce que l'utilisateur demande explicitement.
 2. **La machine diagnostiquée d'abord** : pas de polling lourd. Tout travail long part en tâche de fond, et s'arrête quand la page est quittée s'il n'a pas d'intérêt hors page (`IPage.OnLeave`).
-3. **Vigie tourne sans droits admin** (`asInvoker`). Une fonction qui exige l'élévation reste visible, et explique ou propose `Elevation.Relaunch(Nav.CurrentId)`. Tester `Elevation.IsAdmin`.
+3. **Vigie tourne sans droits admin** (`asInvoker`). Une fonction qui exige l'élévation reste visible, et explique ou propose `Elevation.Relaunch(Nav.CurrentId)`. Tester `Elevation.IsAdmin`. La marque commune est le cadenas gris `Visual/AdminMark`, sous le bandeau de relance de `MainWindow`.
 4. **Aucune action destructive sans confirmation** (`Dlg.Confirm(..., Risk.Danger)`), et toute modification de la machine est tracée dans la Boîte noire (`Journal`).
 5. **Tolérance aux pannes** : une API absente (WMI cassé, Server, édition Famille, cmdlet manquante) doit donner un état « indisponible », jamais une exception.
 
@@ -14,10 +14,10 @@ Application WPF **.NET Framework 4.7.2**, C# 12, **aucun paquet NuGet**, un seul
 
 | Dossier | Rôle |
 | --- | --- |
-| `Core/` | Services sans UI : `Sh`, `Json`, `Row`, `Settings`, `Elevation`, `Telemetry`, `Journal`, `Health`, `ThemeManager`, `Nav`, `Toast`, `Dlg`, `ActionRunner`, `ActionCatalog`, `ActionNotes` (conséquences par action), `Fmt` |
-| `Core/` (métier) | `DebloatCatalog`, `DiskManager` (partitions et volumes), `ThreatIntel` et `ApiVault` (réputation, clés chiffrées), `SecurityAudit`, `ScanEngine`, `ToolFetcher` (outils téléchargés et signatures), `NetTools`, `SysTools`, `Drivers*` (repris de DriversVerifier) |
+| `Core/` | Services sans UI : `Sh`, `Json`, `Row`, `Settings`, `Elevation`, `ElevatedDrop` (dépôt de fichier sur une fenêtre élevée), `MacVendors` (fabricants d'après l'OUI, table locale), `Telemetry`, `Journal`, `Health`, `ThemeManager`, `Nav`, `Toast`, `Dlg`, `ActionRunner`, `ActionCatalog` (commandes, et `Essentials` : les tuiles d'accueil de l'Arsenal), `ActionNotes` (conséquences par action), `Fmt` |
+| `Core/` (métier) | `DebloatCatalog`, `DiskManager` (partitions et volumes), `ThreatIntel` et `ApiVault` (réputation, clés chiffrées), `SecurityAudit`, `ScanEngine`, `FirewallPlan` (validation et scripts du pare-feu : logique pure), `Firewall` (lecture et netsh), `ToolFetcher` (outils téléchargés et signatures), `NetTools`, `SysTools`, `Drivers*` (repris de DriversVerifier) |
 | `Core/Term/` | Terminal sans WPF : `ConPty` (processus et pseudo-console), `VtParser` (flux), `VtGrid` (écran et historique), `TermSession` (assemblage, filtre de collage) |
-| `Core/Virt/` | Virtualisation : `Wsl` (pilotage de wsl.exe), `HyperV` (état du moteur, cycle de vie, instantanés, création), `VirtElevation` (scripts élevés sans relancer Vigie), `OsCatalog` (systèmes et sources), `IsoFetcher` (téléchargement vérifié) |
+| `Core/Virt/` | Virtualisation : `Wsl` (pilotage de wsl.exe), `HyperV` (état du moteur, cycle de vie, instantanés, création), `VirtElevation` (scripts élevés sans relancer Vigie), `OsCatalog` (systèmes et sources), `IsoFetcher` (téléchargement vérifié), `VmNetPlan` (schéma réseau : logique pure), `VmNet` (lecture et application), `Hcn` (réseaux NAT de Windows), `LogonRestore` (option de recréation à l'ouverture de session), `DockerProbe` (Docker de l'hôte et des VM), `Pkg` (packs, scripts et lecture des gestionnaires de paquets : logique pure), `PkgTarget` (exécution dans une distribution WSL ou une VM), `VmKeys` (clé SSH propre à chaque VM) |
 | `Core/Licensing/` | Comptes et offres : `Entitlements` (la grille des offres), `Gate` (contrôle à l'usage), `LicenseManager` (état), `LicenseToken` (vérification), `AccountClient` (appels à l'API du site), `LicenseStore` (session DPAPI, empreinte d'appareil), `LicenseConfig` (valeurs publiques) |
 | `docs/MISE-EN-SERVICE-COMPTES.md` | Serveur : l'API de licence et de paiement vit dans le dépôt du site, guide de mise en service |
 | `Visual/` | Contrôles dessinés : `LivingBackground`, `Scenes`, `Constellation`, `Sparkline`, `Ring`, `TerminalView`, `VmConsole` |
@@ -68,7 +68,7 @@ Toast.Show("Message", ToastKind.Success);
 bool ok = await Dlg.Confirm("Titre", "Message", "Supprimer", Risk.Danger);
 string v = await Dlg.Prompt("Titre", "Libellé", "défaut");      // null si annulé
 
-Nav.Go("network");     // ids : home triage arsenal debloat clean disks files network system virt security events report account settings
+Nav.Go("network");     // ids : home triage arsenal debloat clean disks files network system virt security firewall events report account settings
 Fmt.Size(octets); Fmt.Rate(o); Fmt.Pct(ratio); Fmt.Span(timespan);
 Health.Machine; Health.Signals; Health.Score; Health.Query(wql, scope);   // WMI simple
 Telemetry.Cpu / Ram / RamUsed / RamTotal / NetDown / NetUp / Processes / Uptime; Telemetry.Tick (fil UI, 1 Hz)
@@ -92,17 +92,86 @@ Le flux d'un terminal vient de l'invité : il n'est pas digne de confiance. Règ
 - Sa sortie est en UTF-16 : toujours passer par `Wsl.Run`.
 - `TerminalView` redessine au plus 30 fois par seconde et seulement les lignes changées. Le texte arrive par `OnTextInput`, seul à gérer AZERTY et les touches mortes.
 - `Elevation.Relaunch` refuse tant qu'un terminal est ouvert (`ConPty.Active`).
+- UIPI bloque le dépôt OLE vers un processus élevé. `ElevatedDrop` passe par `WM_DROPFILES`, n'accepte que le premier chemin existant et ne le donne qu'à l'autopsie et à l'analyse hors ligne, en lecture seule.
 
 - VmConsole héberge mstscax en liaison tardive, sur localhost:2179, délégation d'identifiants coupée et aucune redirection. L'instance est unique et jamais détruite : Dispose fige le fil UI par intermittence, même session fermée.
 - L'écran se ferme quand on quitte l'onglet ou la page, car une fenêtre native supporte mal de sortir de l'arbre visuel, et revient au retour. La VM continue de tourner.
 - Une fenêtre native passe devant le WPF : VmConsole se masque seule quand Palette, DialogHost ou Drawer s'ouvre. Les actions Hyper-V utilisent Journal.Note, car Journal.Begin ouvrirait le tiroir.
 - Les VM sont désignées par GUID, jamais par leur nom. Les noms de VM et d'instantanés et les chemins passent par une liste blanche avant d'entrer dans un script.
-- Ajouter un système : une ligne dans OsCatalog.All. Le fichier d'empreintes doit venir de l'hôte officiel, sans redirection. IsoHosts ne protège pas l'intégrité, assurée par le SHA-256 : il limite seulement les serveurs contactés, miroirs compris.
-- IsoFetcher écrit dans un .part, le supprime en cas d'échec ou d'annulation et ne renomme qu'après contrôle de l'empreinte. ISO et disques vont dans un dossier choisi, jamais dans Vigie.data, effacé par le mode Fantôme.
+- Ajouter un système : une ligne dans OsCatalog.All. Le fichier d'empreintes doit venir de l'hôte officiel, sans redirection. IsoHosts ne protège pas l'intégrité, assurée par l'empreinte, SHA-256 ou SHA-512 selon ce que publie l'éditeur : il limite seulement les serveurs contactés, miroirs compris.
+- IsoFetcher écrit dans un .part, le supprime en cas d'échec ou d'annulation et ne renomme qu'après contrôle de l'empreinte. Un serveur muet pendant 20 s est relancé en HTTP Range, cinq fois au plus : le CDN de Rocky cale souvent en plein fichier. ISO et disques vont dans un dossier choisi, jamais dans Vigie.data, effacé par le mode Fantôme.
+
+### VM prêtes à l'emploi
+
+Les entrées `Cloud` d'OsCatalog partent d'une image cloud officielle, sans installateur (`CloudVm`). Testé sur Hyper-V génération 2 avec Secure Boot : Ubuntu 24.04, Debian 13, AlmaLinux 9, Rocky Linux 9.
+
+- `Qcow2` convertit l'image en VHD dynamique, puis `Convert-VHD` et `Resize-VHD` produisent le disque : le qcow2 est le seul format publié par les quatre éditeurs, et Vigie n'embarque pas qemu-img. Les offsets du fichier restent bornés, et les variantes inconnues (fichier de base, chiffrement, zstd, tout bit d'incompatibilité) sont refusées. La taille ne fait que grandir, cloud-init étend ensuite la partition.
+- `CloudSeed` écrit un ISO `cidata` (source NoCloud de cloud-init) par IMAPI2FS, le moteur de gravure de Windows. Il crée le compte `vigie`, verrouillé : aucun mot de passe n'existe, ni par défaut ni à retenir. Accès SSH par clé seulement, `sudo` sans mot de passe.
+- La clé d'hôte est générée par Vigie avant le premier démarrage. Sa partie publique entre dans `vm_known_hosts` sous l'alias `vm-<guid>` : `HostKeyAlias` identifie la VM quelle que soit l'adresse donnée par le DHCP, et aucune empreinte n'est acceptée à l'aveugle. `VmKeys.Options` donne les options ssh d'une VM.
+- L'ISO contient cette clé privée. Dossier de travail et ISO ne sont lisibles que par le compte courant et le système (Hyper-V ajoute la VM), et `CloudVm.Finish` retire l'ISO dès que la VM répond avec la bonne clé d'hôte. `StoredVm.FirstBoot` reprend ce retrait si Vigie a été fermée entre-temps. Le chemin est relu sur Hyper-V, jamais gardé.
+- En fin de premier démarrage, cloud-init se désactive (`/etc/cloud/cloud-init.disabled`), ce qui sert aussi de signal à `Finish`, et force l'écriture sur disque. Sinon, sans son ISO, cloud-init se croirait sur une nouvelle machine et remplacerait la clé d'hôte. Rocky (XFS) a montré l'autre piège : un reset juste après le provisionnement perd les écritures en attente.
+- Limite assumée : la clé du compte vaut root dans la VM, puisque `sudo` n'a pas de mot de passe. Elle reste sur le poste, où un administrateur Hyper-V contrôle déjà la VM. Sur la console, le compte n'a pas de mot de passe : le bouton **Terminal** du panneau Paquets ouvre une session, d'où `sudo passwd vigie` en crée un si besoin.
+- L'adresse vient de la table ARP de l'hôte, ces images n'ayant pas le service KVP de Hyper-V. Sur le Default Switch, l'hôte fait DHCP et la connaît. Sur un commutateur externe, elle peut rester inconnue tant que la VM n'a pas parlé à l'hôte : `Finish` échoue alors sans dommage et Paquets réessaie.
+
+### Paquets des machines
+
+`PkgPanel` sert aux deux onglets, WSL et VM : packs, recherche, paquets installés, mises à jour. apt, dnf, zypper, pacman et apk ; les VM Windows ne sont pas prises en charge.
+
+- `PkgScripts` ne lit rien du système : il se teste sans machine. Ajouter un pack : une ligne dans `PkgCatalog.All`, avec les noms de chaque famille.
+- Le script voyage en base64 (`echo … | base64 -d | sh`) : ni guillemet ni caractère spécial ne traverse la ligne de commande Windows ou le shell de l'invité. La sortie d'un invité est en UTF-8, pas en UTF-16 comme les messages de wsl.exe.
+- WSL : `-u root --exec`, sans sudo. Sans `--exec`, wsl.exe passe par le shell de l'utilisateur, qui développerait les variables du script.
+- `VmKeys` : une clé ed25519 par VM dans `Vigie.data\cles-vm`, accès limité au compte courant, refusée hors NTFS et ReFS locaux, retirée avec la VM. Le bouton **Autoriser Vigie** l'installe dans `authorized_keys` par une session `ssh -tt` sans `BatchMode` : ssh montre l'empreinte d'une machine inconnue (`StrictHostKeyChecking=ask`) et lit lui-même le mot de passe dans le terminal. Le reste du panneau tourne en `StrictHostKeyChecking=yes` : avec `accept-new`, la tentative automatique retiendrait l'empreinte avant que l'utilisateur ne la voie. Seule la lecture de Docker garde `accept-new`. La clé porte `no-port-forwarding`, `no-agent-forwarding` et `no-X11-forwarding`. Vigie ne touche pas à sudo.
+- VM : SSH par clé (`DockerProbe.Stream`), à l'adresse lue par `VmNet.Read`. Si sudo exige un mot de passe, l'action tourne dans un `TerminalView` (`ssh -tt`) : l'utilisateur répond à sudo, Vigie ne demande ni ne garde aucun mot de passe. Le code de sortie ne remonte pas d'un terminal : on relit la liste des paquets.
+- Noms de paquets par `PkgScripts.IsValidName`, jamais de tiret initial, même quand ils viennent de la machine, et sorties d'invité passées par `PkgScripts.Trim`.
+- Pacman : installation par `-Syu`, car Arch ne prend pas en charge les mises à niveau partielles.
+- Une image neuve n'a pas d'index de dépôts : la détection le signale (`INDEX=none`) et le panneau le lit tout de suite, sinon la recherche serait vide sans explication.
+
+### Schéma réseau des VM
+
+Le schéma relit toujours l'état réel (`NetSnapshot`). Les gestes s'accumulent dans un `NetDraft`, dessiné en pointillés, et `NetPlanner.Build` en tire le plan montré avant d'agir. `NetPlanner` ne lit rien du système : il se teste sans Hyper-V ni Docker.
+
+- Un commutateur Hyper-V créé à la main n'a pas de DHCP : relier des VM ne leur donnerait aucune adresse. Le réseau NAT est donc un réseau ICS de HCN, comme le Default Switch, qui fournit DHCP, DNS et NAT sans service Vigie ni UAC.
+- `Hcn.OwnSwitchFlag` vaut 0x20 et ne se change pas sans essai sur de vraies VM. Sans lui, le réseau se greffe sur le commutateur du Default Switch. 0x100 donne aussi un commutateur dédié, mais avec le filtre VFP : DHCP écoute, aucune trame des VM ne passe.
+- Windows force ces réseaux en non persistants. `VmNet.Restore` les recrée sous le même GUID au démarrage de Vigie et à l'ouverture de l'onglet : les cartes des VM s'y rattachent seules. L'option `LogonRestore`, désactivée par défaut, ajoute une valeur HKCU `Run` qui lance `Vigie.exe --restore-vmnet` à l'ouverture de session : `App` passe alors directement à la recréation, sans fenêtre, sans télémétrie ni accès au serveur de licence, et s'arrête. Le résultat reste dans `Vigie.data\reseaux-vm-ouverture.txt`, relu par l'onglet, car le Journal meurt avec ce processus. Cette valeur est la seule écriture de Vigie dans le registre : le mode Fantôme la retire, et un Vigie élevé refuse de la poser, son HKCU pouvant être celui d'un autre compte. Une VM lancée par l'hôte avant l'ouverture de session reste hors de portée. Supprimer le réseau sous une VM en marche laisse son port incohérent jusqu'au prochain démarrage de la VM : le plan débranche toujours avant de supprimer.
+- L'adresse d'un invité vient de la table ARP de l'hôte quand Hyper-V l'ignore, cas d'un Linux sans composants d'intégration.
+- Docker : les plages proposées évitent ce qui est lu sur l'hôte et dans les VM, et toujours les pools par défaut (`DockerDefaults`). Une VM au Docker non lu compte pour ces pools. macvlan demande l'usurpation MAC, posée carte par carte, et une tranche `/29` par VM pour que deux moteurs ne distribuent pas les mêmes adresses.
+- L'usurpation MAC fait oublier à Hyper-V le port de la VM jusqu'à sa prochaine trame sortante : le réseau Docker part par SSH avant elle, jamais après.
+- SSH : clé uniquement (`BatchMode`), aucun agent ni tunnel prêté, empreintes dans `Vigie.data\vm_known_hosts` et non dans celui de l'utilisateur, car les adresses DHCP se réemploient. Une clé à phrase secrète demande ssh-agent.
+- Ce qui revient d'un invité n'entre jamais dans un script : plages par `Cidr`, interfaces par liste blanche, le reste est seulement affiché. Le nom du réseau macvlan dérive du GUID. `reseaux-vm.json` sert à recréer des réseaux sans confirmation : il se revalide au chargement.
+- `docker.exe` se lance par chemin connu, jamais par le PATH. Un Vigie élevé refuse celui du profil, écrivable sans droits.
+- `NetCanvas.Press`, `Drag` et `Release` sont séparés de la souris : le banc passe par eux sur un bureau caché, où WPF ne peut pas lire de position de curseur.
+
+## Hangar
+
+`Core/Virt/Hangar.cs` et `Views/Pages/HangarPanel` réunissent WSL et VM : un catalogue, une flotte, un dossier.
+
+- Le catalogue fusionne le manifeste de Microsoft (`DistributionInfo.json`), l'image Alpine et `OsCatalog`. `Twins` associe les deux formes d'un même système.
+- Un manifeste ne désigne que les hôtes de `PublisherHosts`. Les redirections sont libres, Fedora passant par des miroirs variables : c'est l'empreinte qui prouve le contenu. Pas d'empreinte, pas de téléchargement.
+- `Hangar.Folder` : réglage, sinon dossier `Hangar` à côté de Vigie, sinon disque de données. `Images`, `ISO` et `Points` y vivent. Une image gardée est recontrôlée à chaque usage.
+- Le nom local d'une image est construit par `WslImage.File`, jamais repris d'Internet.
+- `DefaultUid` s'écrit par `wsl --manage --set-default-user` : une écriture directe au registre est ignorée par le service WSL.
+- `Hangar.Move` passe par export et import : `wsl --manage --move` échoue en `ERROR_SHARING_VIOLATION` tant qu'une autre distribution garde WSL actif.
+- Un point de restauration se prend avant toute destruction. Sans lui, `Restore` ne touche à rien.
+
+## Pare-feu
+
+Module à part (`FirewallPage`) et non onglet de Sécurité : il est gratuit, consultation et modification comprises, alors que Sécurité est en Premium. Après chaque geste, l'affichage revient de Windows et non du geste. `FwPlan` ne lit rien du système : il se teste sans droits.
+
+- Une règle ne se désigne jamais par `-Name`, qui accepte les jokers alors que les identifiants réels contiennent des chemins : `*`, `?` et `[` y toucheraient d'autres règles. `Pick` compare les `InstanceID` à l'égalité et échoue si le compte n'y est pas. Le `Set-` passe par le pipeline, qui garde le magasin d'origine.
+- La lecture vient du magasin actif, stratégies et règles dynamiques comprises. L'écriture va au magasin persistant : ce qui ne vient pas de `Source == "Local"` n'est pas modifiable d'ici.
+- Les filtres se lisent en une fois et se recollent par identifiant. Sans élévation, Windows interrompt l'énumération de certains filtres (112 règles sur 715 mesurées) : la règle reste affichée, `Known` à faux, et n'est pas modifiable. Le magasin RSOP n'étant pas lisible sans élévation, les réglages imposés se lisent dans `HKLM\SOFTWARE\Policies\Microsoft\WindowsFirewall`.
+- `Update` n'écrit que ce qui a changé et `Check(d, before)` ne valide que cela : une règle de Windows porte des formes que le formulaire ne produit pas. Les ports d'une règle ICMP n'ont pas de sens, Windows y laisse parfois `RPC`.
+- Le lien d'une règle à son application du Store n'est visible que par `Owner`, `Package` restant vide en lecture. Il ne se recrée pas : la copie d'une telle règle vaudrait pour tous les programmes, Dupliquer est donc grisé.
+- Restaurer et Réinitialiser imposent une sauvegarde `.wfw` avant d'agir, et l'abandonnent si elle échoue. `netsh advfirewall export` exige lui aussi l'élévation.
+- Les cartes `Not Present` sont refusées comme cartes exclues : elles ne sont pas proposées. `DeferToUser` n'est accepté par Windows que sur une règle de programme TCP ou UDP, sans autre condition : le message de Windows remonte tel quel.
+- Une ligne du journal ne devient jamais une règle sans passer par le formulaire, puis par `Check`.
+- Non couvert, renvoyé vers la console Windows : création de règles IPsec (identifiants), restrictions par utilisateur ou par machine (SDDL), emplacement du journal (le service exige des droits sur le dossier), pare-feu Hyper-V de WSL.
 
 ## Comptes et offres
 
 Trois offres : Gratuite sans compte, Premium, Pro. Sans session, Vigie ne contacte aucun serveur.
+
+Règle commerciale : ce que Windows donne reste gratuit, et chaque fonction se vend par ce qu'elle change (`FeatureValue`, `ModulePitch`, `Comparison`). Une ligne du comparatif correspond toujours à une fonction livrée.
 
 - Réserver un module : une ligne dans `Entitlements.Modules`. `MainWindow` affiche alors `LockedPage` sans instancier le module, et le cadenas orange du dock, de la constellation et de la palette suit seul.
 - Réserver une fonction : une valeur de `Feature`, sa ligne dans `Entitlements.Features`, puis `if (!await Gate.Pass(Feature.X)) return;` en tête du gestionnaire. Tout chemin qui mène à la fonction doit passer par ce contrôle, palette `Ctrl+K` comprise. Ajouter un `<v:LockMark Feature="X" />` à côté du libellé, ou `LockMark.With(texte, Feature.X)` en code : le cadenas apparaît et disparaît selon l'offre en cours.
@@ -117,7 +186,8 @@ Trois offres : Gratuite sans compte, Premium, Pro. Sans session, Vigie ne contac
 Vigie.exe --ghost --shots=<dossier> --only=<id,id> [--theme=<id>]
 ```
 
-Ouvre chaque page, attend 3,5 s, écrit `<theme>-<id>.png` et `journal.txt`, puis quitte. Thèmes : `aurore abysse neon84 phosphore nebuleuse magma ruche sobre aube`.
+Ouvre chaque page, attend 3,5 s, écrit `<theme>-<id>.png` et `journal.txt`, puis quitte. Thèmes : `aurore abysse neon84 phosphore nebuleuse magma ruche anneau sobre aube`.
+`--tab=rules`, `log` ou `ipsec` ouvre directement ce sous-onglet de la page Pare-feu.
 `--smoke` exerce en plus la palette, la Boîte noire et les dialogues avec une action en lecture seule.
 
 Pour lire le niveau d'animation, passer par `Settings.Motion` (tient compte du bureau à distance), jamais `Settings.Current.Motion`.

@@ -853,7 +853,7 @@ namespace Vigie.Views.Pages
             foreach (var item in OpsFor(d, _dmSlot))
             {
                 var v = DiskPolicy.Check(item.Op, d, p, _admin);
-                var b = new Button { Content = item.Caption, IsEnabled = v.Allowed && !_dmBusy, ToolTip = v.Reason ?? v.Warning };
+                var b = new Button { Content = !_admin && !v.Allowed ? (object)Vigie.Visual.AdminMark.With(item.Label) : item.Caption, IsEnabled = v.Allowed && !_dmBusy, ToolTip = v.Reason ?? v.Warning };
                 b.SetResourceReference(StyleProperty, item.Danger ? "Btn.Danger" : "Btn");
                 b.Padding = new Thickness(10, 4, 10, 4);
                 b.FontSize = 12;

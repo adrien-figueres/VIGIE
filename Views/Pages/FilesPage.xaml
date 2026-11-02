@@ -42,12 +42,12 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="0,0,0,10">
-            <TextBlock Text="Fichiers" Style="{StaticResource T.Page}" />
-            <TextBlock Text="Autopsie d'un fichier sans jamais l'exécuter, chasse aux doublons." Style="{StaticResource T.Sub}" />
+            <TextBlock Text="Autopsie" Style="{StaticResource T.Page}" />
+            <TextBlock Text="Inspecter un fichier sans jamais l'exécuter : glissez-le n'importe où sur cette page. Chasse aux doublons." Style="{StaticResource T.Sub}" />
         </StackPanel>
 
         <TabControl x:Name="Tabs" Grid.Row="1">
-            <TabItem Header="Autopsie">
+            <TabItem Header="Fichier">
                 <Grid>
                     <!-- État vide : la zone de dépôt occupe tout -->
                     <Border x:Name="DropZone" Style="{StaticResource Glass}" Padding="30">

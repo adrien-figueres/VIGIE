@@ -55,7 +55,7 @@ namespace Vigie.Views.Pages
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
-    public partial class FilesPage : UserControl, IPage
+    public partial class FilesPage : UserControl, IPage, IFileDrop
     {
         /// <summary>Fichier à ouvrir au prochain affichage de la page (depuis la carte des disques).</summary>
         public static string PendingFile;
@@ -75,8 +75,6 @@ namespace Vigie.Views.Pages
             _tick.Tick += (s, e) => PushPass(false);
             BuildIntelSources();
             BuildKeyCards();
-            if (Elevation.IsAdmin)
-                DropHint.Text += "\nEn administrateur, Windows bloque le glisser-déposer depuis l'Explorateur : utilisez Parcourir.";
         }
 
         public void OnEnter()
@@ -116,7 +114,12 @@ namespace Vigie.Views.Pages
             DropOverlay.Visibility = Visibility.Collapsed;
             e.Handled = true;
             var p = Dropped(e);
-            if (p == null) return;
+            if (p != null) AcceptFile(p);
+        }
+
+        /// <summary>Un dossier part à la chasse aux doublons, un fichier à l'autopsie.</summary>
+        public void AcceptFile(string p)
+        {
             if (Directory.Exists(p))
             {
                 DupRoot.Text = p;

@@ -33,6 +33,14 @@
     <SolidColorBrush x:Key="B.Lock" Color="#FB923C" />
     <SolidColorBrush x:Key="B.LockBack" Color="#E6160D06" />
 
+    <!-- Cadenas administrateur : même gris sur tous les thèmes -->
+    <SolidColorBrush x:Key="B.AdminLock" Color="#AEB6C2" />
+    <SolidColorBrush x:Key="B.AdminLockBack" Color="#E61A1E25" />
+
+    <!-- Provenance douteuse : violet fixe, pour ne pas le confondre avec l'ambre et le rouge de la consommation -->
+    <SolidColorBrush x:Key="B.Trust" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="B.TrustSoft" Color="#2E8B5CF6" />
+
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="{DynamicResource B.Bg}" />
         <Setter Property="Foreground" Value="{DynamicResource B.Text}" />

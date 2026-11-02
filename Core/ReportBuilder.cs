@@ -183,9 +183,9 @@ namespace Vigie.Core
 
         private static ReportSection TriageSection()
         {
-            var s = new ReportSection { Title = "Triages effectués" };
+            var s = new ReportSection { Title = "Diagnostics effectués" };
             var h = Runbooks.Snapshot();
-            if (h.Count == 0) { s.Intro = "Aucun triage lancé pendant cette session."; return s; }
+            if (h.Count == 0) { s.Intro = "Aucun diagnostic lancé pendant cette session."; return s; }
             foreach (var r in h)
             {
                 var t = new ReportTable
@@ -221,8 +221,8 @@ namespace Vigie.Core
             var s = new ReportSection { Title = "Actions réalisées", Intro = "Issues de la Boîte noire. Sorties tronquées ; clés et secrets masqués." };
             var list = new List<JournalEntry>();
             RunOnUi(() => list.AddRange(Journal.Entries.Reverse()));
-            // Les triages ont leur propre section : inutile de les répéter ici.
-            if (o.Triage) list = list.Where(e => !e.Title.StartsWith("Triage : ", StringComparison.Ordinal)).ToList();
+            // Les diagnostics ont leur propre section : inutile de les répéter ici.
+            if (o.Triage) list = list.Where(e => !e.Title.StartsWith("Diagnostic : ", StringComparison.Ordinal)).ToList();
             if (list.Count == 0) { s.Intro = "Aucune action enregistrée pendant cette session."; return s; }
 
             var t = new ReportTable { Head = new[] { "Heure", "Action", "Résultat", "Sortie" } };

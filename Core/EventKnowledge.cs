@@ -414,7 +414,7 @@ namespace Vigie.Core
             E("User Profiles Service", 1530, N, "Registre du profil encore utilisé à la fermeture", "Une application garde le registre du profil ouvert à la fermeture de session. Windows le libère seul.", "Sans conséquence.");
 
             // --- Réseau et domaine
-            E("DNS-Client", 1014, L, "Résolution DNS sans réponse", "Le délai a expiré pour un nom : aucun serveur DNS n'a répondu à temps.", "Quelques cas au réveil sont normaux. En nombre, tester le DNS avec le Triage réseau.");
+            E("DNS-Client", 1014, L, "Résolution DNS sans réponse", "Le délai a expiré pour un nom : aucun serveur DNS n'a répondu à temps.", "Quelques cas au réveil sont normaux. En nombre, tester le DNS avec le Diagnostic réseau.");
             E("Tcpip", 4199, H, "Conflit d'adresse IP", "Une autre machine du réseau utilise la même adresse IP.", "Identifier l'adresse MAC citée, corriger l'adresse statique ou réserver le bail DHCP.");
             E("intel-lan", 27, L, "Liaison réseau Intel perdue", "La carte réseau Intel signale la perte de la liaison.", "Normal à l'arrêt ou au retrait du câble. Répété en usage, vérifier câble, prise et pilote de la carte.");
             E("Schannel", 36871, M, "Erreur fatale TLS", "Une erreur fatale est survenue lors de la création d'informations d'identification TLS, souvent à cause d'une clé de certificat inaccessible ou d'un protocole désactivé.", "Si tout fonctionne, ne pas s'inquiéter. Sinon vérifier le certificat machine et les protocoles TLS activés.");
@@ -427,7 +427,7 @@ namespace Vigie.Core
             E("Security-Kerberos", 4, M, "Ticket Kerberos refusé", "Un ticket a été reçu, déchiffré sous un autre compte que prévu : erreur KRB_AP_ERR_MODIFIED. Typique d'un doublon DNS ou d'un SPN mal placé.", "Vérifier les enregistrements DNS du poste cité, puis les SPN.");
 
             // --- Mises à jour, licences, secure boot
-            E("WindowsUpdateClient", 20, M, "Échec d'installation d'une mise à jour", "Windows Update n'a pas réussi à installer un correctif. Le message contient le code d'erreur.", "Si la mise à jour passe ensuite, ignorer. Sinon lancer le Triage Windows Update et noter le code.");
+            E("WindowsUpdateClient", 20, M, "Échec d'installation d'une mise à jour", "Windows Update n'a pas réussi à installer un correctif. Le message contient le code d'erreur.", "Si la mise à jour passe ensuite, ignorer. Sinon lancer le Diagnostic Windows Update et noter le code.");
             E("TPM-WMI", 1796, M, "Échec de mise à jour Secure Boot", "La mise à jour d'une variable Secure Boot a échoué.", "Mettre à jour le BIOS. Le message donne le code d'erreur.");
             E("TPM-WMI", 1801, L, "Certificats Secure Boot à mettre à jour", "Des certificats Secure Boot mis à jour sont disponibles pour ce poste mais pas encore appliqués.", "Windows les applique avec ses mises à jour. Si cela persiste, mettre à jour le BIOS.");
             E("Security-SPP", 8198, L, "Échec d'activation de licence", "Le service de protection logicielle n'a pas pu lancer le processus d'activation, souvent faute de réseau.", "Vérifier l'état de l'activation.");

@@ -18,6 +18,9 @@ namespace Vigie.Core.Virt
         public string Title { get; set; }
         public string Hint { get; set; }
 
+        /// <summary>Image prête à démarrer, configurée par cloud-init : pas d'installateur, compte et clé SSH posés par Vigie.</summary>
+        public bool Cloud { get; set; }
+
         /// <summary>Pas de téléchargement : l'utilisateur fournit l'ISO.</summary>
         public bool LocalIso { get; set; }
 
@@ -47,7 +50,9 @@ namespace Vigie.Core.Virt
     public sealed class OsRelease
     {
         public string File { get; set; }
-        public string Sha256 { get; set; }
+
+        /// <summary>SHA-256 ou SHA-512 en hexadécimal : Debian ne publie que le second pour ses images cloud.</summary>
+        public string Hash { get; set; }
         public string Url { get; set; }
     }
 
@@ -57,8 +62,39 @@ namespace Vigie.Core.Virt
 
         private const string AlpineRoot = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/";
 
+        /// <summary>Absente du manifeste de Microsoft : Alpine publie son système de base avec son empreinte, importable tel quel.</summary>
+        public static readonly OsEntry AlpineWsl = new OsEntry
+        {
+            Id = "alpine-wsl", Title = "Alpine Linux", Sums = AlpineRoot + "latest-releases.yaml", File = Rx(@"^alpine-minirootfs-\d+\.\d+\.\d+-x86_64\.tar\.gz$"),
+            IsoHosts = new[] { "dl-cdn.alpinelinux.org" }
+        };
+
         public static readonly IReadOnlyList<OsEntry> All = new[]
         {
+            new OsEntry
+            {
+                Id = "ubuntu-cloud", Title = "Ubuntu Server 24.04 LTS (prête à l'emploi)", Hint = "Image cloud officielle : aucune installation, SSH par clé dès le démarrage. Environ 600 Mo.",
+                Sums = "https://cloud-images.ubuntu.com/releases/noble/release/SHA256SUMS", File = Rx(@"^ubuntu-24\.04-server-cloudimg-amd64\.img$"),
+                IsoHosts = new[] { "cloud-images.ubuntu.com" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25, Cloud = true
+            },
+            new OsEntry
+            {
+                Id = "debian-cloud", Title = "Debian 13 (prête à l'emploi)", Hint = "Image cloud officielle : aucune installation, SSH par clé dès le démarrage. Environ 350 Mo.",
+                Sums = "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS", File = Rx(@"^debian-13-genericcloud-amd64\.qcow2$"),
+                IsoHosts = new[] { "cloud.debian.org", ".acc.umu.se" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25, Cloud = true
+            },
+            new OsEntry
+            {
+                Id = "alma-cloud", Title = "AlmaLinux 9 (prête à l'emploi)", Hint = "Image cloud officielle : aucune installation, SSH par clé dès le démarrage. Environ 600 Mo.",
+                Sums = "https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/CHECKSUM", File = Rx(@"^AlmaLinux-9-GenericCloud-9\.\d+-\d{8}\.x86_64\.qcow2$"),
+                IsoHosts = new[] { "repo.almalinux.org" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25, Cloud = true
+            },
+            new OsEntry
+            {
+                Id = "rocky-cloud", Title = "Rocky Linux 9 (prête à l'emploi)", Hint = "Image cloud officielle : aucune installation, SSH par clé dès le démarrage. Environ 650 Mo.",
+                Sums = "https://download.rockylinux.org/pub/rocky/9/images/x86_64/CHECKSUM", File = Rx(@"^Rocky-9-GenericCloud-Base-9\.\d+-\d{8}\.\d+\.x86_64\.qcow2$"),
+                IsoHosts = new[] { "download.rockylinux.org" }, Boot = VmBoot.Linux, Cores = 2, MemoryGb = 2, DiskGb = 25, Cloud = true
+            },
             new OsEntry
             {
                 Id = "ubuntu", Title = "Ubuntu 24.04 LTS", Hint = "Bureau complet, le plus simple pour débuter. Environ 6 Go.",
@@ -117,14 +153,14 @@ namespace Vigie.Core.Virt
 
         // ---------- Lecture des fichiers d'empreintes ----------
 
-        private static readonly Regex Gnu = new Regex(@"^(?:- )?([0-9a-fA-F]{64})\s+\*?(\S+)\s*$", RegexOptions.Compiled | RegexOptions.Multiline);
+        private static readonly Regex Gnu = new Regex(@"^(?:- )?([0-9a-fA-F]{64}(?:[0-9a-fA-F]{64})?)\s+\*?(\S+)\s*$", RegexOptions.Compiled | RegexOptions.Multiline);
         private static readonly Regex Bsd = new Regex(@"^(?:- )?SHA256 \((\S+)\) = ([0-9a-fA-F]{64})\s*$", RegexOptions.Compiled | RegexOptions.Multiline);
-        private static readonly Regex SafeName = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._\-]{0,127}\.iso\z", RegexOptions.Compiled);
+        private static readonly Regex SafeName = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._\-]{0,127}\.(iso|wsl|tar\.gz|img|qcow2)\z", RegexOptions.Compiled);
 
         /// <summary>Le nom vient d'Internet et devient un chemin local : aucun séparateur ni remontée ne doit passer.</summary>
         public static bool IsSafeFile(string name) => name != null && SafeName.IsMatch(name) && !name.Contains("..");
 
-        /// <summary>Formats GNU (Ubuntu, Debian, Kali) et BSD (Rocky, AlmaLinux, dont le fichier est un message PGP signé en clair).</summary>
+        /// <summary>SHA-256 ou SHA-512. Formats GNU (Ubuntu, Debian, Kali) et BSD (Rocky, AlmaLinux, dont le fichier est un message PGP signé en clair).</summary>
         public static Dictionary<string, string> ParseSums(string text)
         {
             text = (text ?? "").Replace("\r", "");
@@ -158,7 +194,7 @@ namespace Vigie.Core.Virt
         {
             var sums = os.Sums.EndsWith(".yaml", StringComparison.Ordinal) ? ParseAlpine(sumsText) : ParseSums(sumsText);
             var name = sums.Keys.Where(k => os.File.IsMatch(k) && IsSafeFile(k)).OrderBy(VersionKey, VersionOrder).LastOrDefault();
-            return name == null ? null : new OsRelease { File = name, Sha256 = sums[name], Url = os.BaseUrl + name };
+            return name == null ? null : new OsRelease { File = name, Hash = sums[name], Url = os.BaseUrl + name };
         }
 
         private static int[] VersionKey(string name) => Regex.Matches(name, @"\d+").Cast<Match>().Select(m => int.TryParse(m.Value, out var n) ? n : 0).ToArray();

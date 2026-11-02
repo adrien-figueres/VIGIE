@@ -15,7 +15,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="PasswordBox">
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
-                            <ScrollViewer x:Name="PART_ContentHost" Height="19" Margin="{TemplateBinding Padding}" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden" />
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -38,7 +38,22 @@
                 </DockPanel>
             </Border>
 
+            <Border Style="{StaticResource Glass}" Background="{DynamicResource B.AccentSoft}" BorderBrush="{DynamicResource B.Accent}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Vous ne payez pas ce que Windows offre déjà" Style="{StaticResource T.H2}" FontSize="18" />
+                    <TextBlock x:Name="Promise" Style="{StaticResource T.Body}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
             <UniformGrid x:Name="Offers" Columns="3" />
+
+            <Border Style="{StaticResource Glass}" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="Comparer en détail" Style="{StaticResource T.H2}" />
+                    <TextBlock Text="La première colonne montre ce que Windows permet seul : c'est là que se voit ce que vous achetez." Style="{StaticResource T.Sub}" TextWrapping="Wrap" Margin="0,2,0,10" />
+                    <Grid x:Name="Compare" />
+                </StackPanel>
+            </Border>
 
             <Grid Margin="0,12,0,0">
                 <Grid.ColumnDefinitions>

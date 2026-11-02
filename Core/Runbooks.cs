@@ -152,7 +152,7 @@ namespace Vigie.Core
             Conclude(res, outcomes);
             lock (History) History.Add(res);
             HistoryChanged?.Invoke();
-            Journal.Note("Triage : " + book.Title, Summary(res),
+            Journal.Note("Diagnostic : " + book.Title, Summary(res),
                 res.Worst == CheckStatus.Bad ? JournalLevel.Error : res.Worst == CheckStatus.Warn ? JournalLevel.Warning : JournalLevel.Success);
             return res;
         }
@@ -570,7 +570,7 @@ namespace Vigie.Core
             if (events > 0) msg += " " + events + " bridage(s) firmware en 30 jours (événement 37).";
             if (t.limit == 0 && events == 0) return Na(msg);
             if (t.limit > 0 && t.limit < 100) return Bad(msg).Because("le processeur est bridé en ce moment, chaleur ou alimentation", 3).With(RunFix.Act("energy"));
-            if (events >= 5) return Warn(msg).Because("bridages répétés du processeur par le firmware", 2).With(RunFix.Go("events", "Ouvrir la Chronique"));
+            if (events >= 5) return Warn(msg).Because("bridages répétés du processeur par le firmware", 2).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
             return Ok(msg);
         }
 
@@ -879,10 +879,10 @@ namespace Vigie.Core
                 var status = long.TryParse(fast[0].D("BootAppStatus"), out var v) ? " (0x" + v.ToString("X8") + ")" : "";
                 msg += " " + fast.Count + " accompagnent un échec de la reprise du démarrage rapide" + status + " : ce ne sont pas des plantages en cours d'usage.";
                 return Warn(msg).Because("le démarrage rapide échoue au rallumage, ce qui crée de faux arrêts inattendus", 2)
-                    .With(RunFix.Go("events", "Ouvrir la Chronique"), RunFix.Act("hiber-off", "Désactive aussi le démarrage rapide : à essayer pour confirmer la piste"));
+                    .With(RunFix.Go("events", "Ouvrir le Journal d'événement"), RunFix.Act("hiber-off", "Désactive aussi le démarrage rapide : à essayer pour confirmer la piste"));
             }
-            if (silent >= 3) return Bad(msg).Because("coupures sans écran bleu : alimentation, chaleur ou arrêt forcé", 3).With(RunFix.Go("events", "Ouvrir la Chronique"));
-            return Warn(msg).With(RunFix.Go("events", "Ouvrir la Chronique"));
+            if (silent >= 3) return Bad(msg).Because("coupures sans écran bleu : alimentation, chaleur ou arrêt forcé", 3).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
+            return Warn(msg).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
         }
 
         private static CheckResult Whea()
@@ -892,8 +892,8 @@ namespace Vigie.Core
             if (l.Count == 0) return Ok("Aucune erreur matérielle signalée en 30 jours.");
             var fatal = l.Count(e => e.Id == 1 || e.Id == 18 || e.Id == 20 || e.Id == 46);
             var msg = l.Count + " événement(s) WHEA en 30 jours, dont " + fatal + " fatal(s). Ids : " + string.Join(", ", l.GroupBy(e => e.Id).Select(g => g.Key + " (" + g.Count() + ")")) + ".";
-            if (fatal > 0) return Bad(msg).Because("le matériel signale des erreurs fatales", 6).With(RunFix.Go("events", "Ouvrir la Chronique"), RunFix.Act("memdiag"));
-            if (l.Count >= 5) return Warn(msg).Because("erreurs matérielles corrigées répétées", 2).With(RunFix.Go("events", "Ouvrir la Chronique"));
+            if (fatal > 0) return Bad(msg).Because("le matériel signale des erreurs fatales", 6).With(RunFix.Go("events", "Ouvrir le Journal d'événement"), RunFix.Act("memdiag"));
+            if (l.Count >= 5) return Warn(msg).Because("erreurs matérielles corrigées répétées", 2).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
             return Ok(msg + " Trop peu pour être significatif.");
         }
 
@@ -975,7 +975,7 @@ namespace Vigie.Core
             var serious = l.Where(e => new[] { 7, 11, 51, 52, 55, 129, 153 }.Contains(e.Id)).ToList();
             if (serious.Count == 0) return Ok("Pas d'erreur de disque ni de contrôleur en 30 jours.");
             var msg = serious.Count + " erreur(s) de stockage en 30 jours : " + string.Join(", ", serious.GroupBy(e => e.Provider + " " + e.Id).Select(g => g.Key + " (" + g.Count() + ")")) + ".";
-            return (serious.Count >= 5 ? Bad(msg) : Warn(msg)).Because("erreurs du stockage dans les journaux", 3).With(RunFix.Go("disks", "Voir la santé des disques"), RunFix.Go("events", "Ouvrir la Chronique"));
+            return (serious.Count >= 5 ? Bad(msg) : Warn(msg)).Because("erreurs du stockage dans les journaux", 3).With(RunFix.Go("disks", "Voir la santé des disques"), RunFix.Go("events", "Ouvrir le Journal d'événement"));
         }
 
         // ---------- Windows Update ----------
@@ -1024,7 +1024,7 @@ namespace Vigie.Core
             var codes = sys.Select(Code).Where(c => c.Length > 0).GroupBy(c => c).OrderByDescending(g => g.Count()).ToList();
             var msg = sys.Count + " échec(s) d'installation en 30 jours" + (codes.Count > 0 ? ", code le plus fréquent " + codes[0].Key : "") + ", dernier le " + sys[0].Time.ToString("dd/MM/yyyy") + (store.Count > 0 ? ". " + store.Count + " autre(s) sur le Store." : ".");
             var f = (sys.Count >= 3 ? Bad(msg) : Warn(msg)).Because("des mises à jour échouent" + (codes.Count > 0 ? " avec le code " + codes[0].Key : ""), 3);
-            return f.With(RunFix.Act("wu-reset"), RunFix.Act("wu-history"), RunFix.Go("events", "Ouvrir la Chronique"));
+            return f.With(RunFix.Act("wu-reset"), RunFix.Act("wu-history"), RunFix.Go("events", "Ouvrir le Journal d'événement"));
         }
 
         private static CheckResult WuReboot()

@@ -168,7 +168,7 @@ namespace Vigie.Core
             var r = rows[0];
             if (r.B("HasDef") && !r.B("Rt")) Add(l, SignalLevel.Warn, "Protection temps réel de Defender inactive", "Normal si un autre antivirus est en place, à vérifier sinon.", "security");
             if (r.B("HasDef") && r.N("Age") > 7) Add(l, SignalLevel.Warn, "Signatures antivirus âgées de " + r.L("Age") + " jours", "Les définitions Defender ne se mettent plus à jour.", "security");
-            if (r.N("FwOff") > 0) Add(l, SignalLevel.Bad, r.L("FwOff") + " profil(s) de pare-feu désactivé(s)", "La machine est moins protégée sur ces réseaux.", "security");
+            if (r.N("FwOff") > 0) Add(l, SignalLevel.Bad, r.L("FwOff") + " profil(s) de pare-feu désactivé(s)", "La machine est moins protégée sur ces réseaux.", "firewall");
             if (r.N("Patch") > 60) Add(l, SignalLevel.Warn, "Dernier correctif il y a " + r.L("Patch") + " jours", "Windows Update semble ne plus s'appliquer.", "triage");
         }
     }

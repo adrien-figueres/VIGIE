@@ -6,7 +6,7 @@ using System.Windows.Media;
 
 namespace Vigie.Core
 {
-    public enum SceneKind { Aurora, Waves, Synthwave, Rain, Warp, Magma, Hive, Contours, Plain }
+    public enum SceneKind { Aurora, Waves, Synthwave, Rain, Warp, Magma, Hive, Blades, Contours, Plain }
 
     public sealed class ThemeDef
     {
@@ -36,6 +36,7 @@ namespace Vigie.Core
             T("nebuleuse","Nébuleuse", "Saut en hyperespace, vitesse liée au CPU",    SceneKind.Warp,      "#0A0716", "#B18CFF", "#FF7AD9"),
             T("magma",    "Magma",     "Roche en fusion sous la croûte",              SceneKind.Magma,     "#140604", "#FF7A2F", "#FFC83D"),
             T("ruche",    "Ruche",     "Alvéoles qui s'allument à chaque onde",       SceneKind.Hive,      "#0F0C05", "#FFC02E", "#FF8A1E"),
+            T("anneau",   "Anneau",    "Lames de console et anneau de lumière",       SceneKind.Blades,    "#07140B", "#84D21F", "#DCEBD2"),
             T(FreeTheme,  "Sobre",     "Fond uni, sans animation",                    SceneKind.Plain,     "#14171C", "#8FA3BF", "#B7C3D4"),
             new ThemeDef
             {

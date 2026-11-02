@@ -30,6 +30,7 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="52" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -38,12 +39,14 @@
             <Grid Margin="16,0,6,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
+                    <!-- Plafonnée, la palette reste collée à gauche : le reste de la largeur va à la colonne vide. -->
+                    <ColumnDefinition Width="4*" MaxWidth="420" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="VIGIE" FontFamily="{StaticResource FontNum}" FontWeight="Bold" FontSize="17" Foreground="{DynamicResource B.Gradient}" VerticalAlignment="Center" />
+                    <TextBlock Text="VIGIE" FontFamily="{StaticResource FontNum}" FontWeight="Bold" FontSize="21" Foreground="{DynamicResource B.Gradient}" VerticalAlignment="Center" />
                     <TextBlock x:Name="HostText" Margin="12,1,0,0" Style="{StaticResource T.Sub}" VerticalAlignment="Center" TextWrapping="NoWrap" />
                     <Button x:Name="ServerBtn" Style="{StaticResource Btn}" Padding="9,3" Margin="12,0,0,0" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
                         <StackPanel Orientation="Horizontal">
@@ -53,7 +56,7 @@
                     </Button>
                 </StackPanel>
 
-                <Button x:Name="SearchBtn" Grid.Column="1" Style="{StaticResource Btn}" MaxWidth="380" Margin="16,0" Padding="12,6" WindowChrome.IsHitTestVisibleInChrome="True"
+                <Button x:Name="SearchBtn" Grid.Column="1" Style="{StaticResource Btn}" Margin="12,0,16,0" Padding="12,6" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"
                         HorizontalContentAlignment="Stretch" Click="OnSearch" ToolTip="Palette de commandes">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -69,7 +72,7 @@
                     </Grid>
                 </Button>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="AccountBtn" Style="{StaticResource Btn.Primary}" Padding="11,5" Margin="0,0,10,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE77B;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -112,15 +115,36 @@
                 </StackPanel>
             </Grid>
 
+            <!-- Sans élévation : avertissement refermable, le temps de la session seulement (rien n'est écrit sur le disque) -->
+            <Border x:Name="AdminBanner" Grid.Row="1" Margin="20,0,20,4" CornerRadius="10" Background="{DynamicResource B.Bg}" Visibility="Collapsed">
+                <Border CornerRadius="10" Background="{DynamicResource B.WarnSoft}" BorderBrush="{DynamicResource B.Warn}" BorderThickness="1" Padding="12,6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icon}" FontSize="15" Foreground="{DynamicResource B.Warn}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource T.Body}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                            <Run Text="Vigie tourne sans droits administrateur." FontWeight="SemiBold" />
+                            <Run Text="Les fonctions marquées d'un cadenas gris sont verrouillées jusqu'à la relance." />
+                        </TextBlock>
+                        <Button Grid.Column="2" Style="{StaticResource Btn.Primary}" Content="Redémarrer en administrateur" Padding="12,5" FontSize="12" Margin="12,0,4,0" Click="OnElevate" />
+                        <Button Grid.Column="3" Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" FontSize="10" ToolTip="Masquer jusqu'au prochain lancement" Click="OnAdminBannerClose" />
+                    </Grid>
+                </Border>
+            </Border>
+
             <!-- Scène des pages -->
-            <Grid x:Name="Stage" Grid.Row="1" Margin="20,8,20,4" RenderTransformOrigin=".5,.5">
+            <Grid x:Name="Stage" Grid.Row="2" Margin="20,8,20,4" RenderTransformOrigin=".5,.5">
                 <Grid.RenderTransform><ScaleTransform x:Name="StageScale" /></Grid.RenderTransform>
             </Grid>
 
-            <TextBlock Grid.Row="2" Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Label}" FontWeight="Normal" Margin="20,0,0,16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity=".75" />
+            <TextBlock Grid.Row="3" Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Label}" FontWeight="Normal" Margin="20,0,0,16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity=".75" />
 
             <!-- Dock orbital -->
-            <Border Grid.Row="2" HorizontalAlignment="Center" Margin="0,4,0,12" Style="{StaticResource Glass}" Padding="8,6" CornerRadius="20">
+            <Border Grid.Row="3" HorizontalAlignment="Center" Margin="0,4,0,12" Style="{StaticResource Glass}" Padding="8,6" CornerRadius="20">
                 <ItemsControl x:Name="Dock">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -203,7 +227,7 @@
 
         <!-- Palette de commandes -->
         <Grid x:Name="Palette" Visibility="Collapsed" Background="{DynamicResource B.Overlay}" MouseDown="OnPaletteBackdrop">
-            <Border Width="660" VerticalAlignment="Top" Margin="0,84,0,0" Style="{StaticResource Glass}" Background="{DynamicResource B.Bg}" Padding="10" MouseDown="OnStopBubble">
+            <Border x:Name="PaletteCard" Width="660" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,56,0,0" Style="{StaticResource Glass}" Background="{DynamicResource B.Bg}" Padding="10" MouseDown="OnStopBubble">
                 <StackPanel>
                     <TextBox x:Name="PaletteInput" FontSize="16" Padding="12,10" TextChanged="OnPaletteText" PreviewKeyDown="OnPaletteKey" />
                     <ListBox x:Name="PaletteList" MaxHeight="430" Margin="0,8,0,0" MouseUp="OnPalettePick">
@@ -220,15 +244,23 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}" />
-                                    <StackPanel Grid.Column="1">
+                                    <TextBlock x:Name="Icon" Text="{Binding Glyph}" Style="{StaticResource T.Icon}" Foreground="{DynamicResource B.Accent}" />
+                                    <StackPanel x:Name="Texts" Grid.Column="1">
                                         <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Sub}" Style="{StaticResource T.Sub}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <v:LockMark Grid.Column="2" Feature="{Binding Gated}" Module="{Binding Module}" Margin="10,0,0,0" />
-                                    <TextBlock Grid.Column="3" Text="{Binding Kind}" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    <v:AdminMark Grid.Column="3" Needed="{Binding NeedsAdmin}" Margin="6,0,0,0" />
+                                    <TextBlock Grid.Column="4" Text="{Binding Kind}" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding NeedsAdmin}" Value="True">
+                                        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource B.Dim}" />
+                                        <Setter TargetName="Texts" Property="Opacity" Value=".55" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

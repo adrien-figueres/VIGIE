@@ -8,6 +8,7 @@ using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Vigie.Core.Virt
@@ -60,6 +61,9 @@ namespace Vigie.Core.Virt
         public int Cores, MemoryGb, DiskGb;
         public Guid? Switch;
         public VmBoot Boot;
+
+        /// <summary>Le disque existe déjà, issu d'une image cloud : pas d'ISO à brancher.</summary>
+        public bool FromImage;
     }
 
     public sealed class VmSnapshot
@@ -140,14 +144,14 @@ namespace Vigie.Core.Virt
 
         public static bool IsValidLabel(string s) => s != null && LabelRx.IsMatch(s);
 
-        private static Task<ShResult> Ps(string script)
+        internal static Task<ShResult> Ps(string script)
         {
             var full = "$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + script;
             return Sh.Run(PsExe, "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(full)),
                 null, default, new UTF8Encoding(false));
         }
 
-        private static async Task<List<Row>> Rows(string script)
+        internal static async Task<List<Row>> Rows(string script)
         {
             var r = await Ps("@(" + script + ") | ConvertTo-Json -Compress -Depth 2").ConfigureAwait(false);
             if (!r.Ok) Journal.Note("Lecture Hyper-V impossible", r.Err, JournalLevel.Error);
@@ -233,7 +237,7 @@ namespace Vigie.Core.Virt
             catch (IOException) { return system + "VM"; }
         }
 
-        private static string DiskOf(string folder, string name) => Path.Combine(folder, name, "disque.vhdx");
+        internal static string DiskOf(string folder, string name) => Path.Combine(folder, name, "disque.vhdx");
 
         /// <summary>Supprimer une VM garde ses disques, et Hyper-V refuse de créer un disque par-dessus.</summary>
         public static bool DiskExists(string folder, string name)
@@ -248,15 +252,20 @@ namespace Vigie.Core.Virt
             var b = new StringBuilder();
             b.AppendLine("$vm = $null");
             b.AppendLine("try {");
-            b.AppendLine("$vm = New-VM -Name '" + s.Name + "' -Generation 2 -MemoryStartupBytes " + ((long)s.MemoryGb << 30) + " -NewVHDPath '" + disk + "' -NewVHDSizeBytes " + ((long)s.DiskGb << 30) + " -Path '" + s.Folder + "'");
+            var source = s.FromImage ? "-VHDPath '" + disk + "'" : "-NewVHDPath '" + disk + "' -NewVHDSizeBytes " + ((long)s.DiskGb << 30);
+            b.AppendLine("$vm = New-VM -Name '" + s.Name + "' -Generation 2 -MemoryStartupBytes " + ((long)s.MemoryGb << 30) + " " + source + " -Path '" + s.Folder + "'");
             b.AppendLine("Set-VMProcessor -VM $vm -Count " + s.Cores);
             // Mémoire fixe : un installateur n'a pas encore les pilotes qui font fonctionner la mémoire dynamique.
             b.AppendLine("Set-VMMemory -VM $vm -DynamicMemoryEnabled $false");
             b.AppendLine("Set-VM -VM $vm -AutomaticCheckpointsEnabled $false");
             if (s.Switch is Guid sw) b.AppendLine("Connect-VMNetworkAdapter -VMNetworkAdapter (Get-VMNetworkAdapter -VM $vm) -VMSwitch (Get-VMSwitch -Id '" + sw + "')");
-            b.AppendLine("$dvd = Add-VMDvdDrive -VM $vm -Path '" + s.Iso + "' -Passthru");
-            // Disque d'abord : vide, il passe la main à l'ISO ; installé, il évite de relancer l'installateur à chaque démarrage.
-            b.AppendLine("Set-VMFirmware -VM $vm -BootOrder (Get-VMHardDiskDrive -VM $vm), $dvd, (Get-VMNetworkAdapter -VM $vm)");
+            if (s.FromImage) b.AppendLine("Set-VMFirmware -VM $vm -BootOrder (Get-VMHardDiskDrive -VM $vm), (Get-VMNetworkAdapter -VM $vm)");
+            else
+            {
+                b.AppendLine("$dvd = Add-VMDvdDrive -VM $vm -Path '" + s.Iso + "' -Passthru");
+                // Disque d'abord : vide, il passe la main à l'ISO ; installé, il évite de relancer l'installateur à chaque démarrage.
+                b.AppendLine("Set-VMFirmware -VM $vm -BootOrder (Get-VMHardDiskDrive -VM $vm), $dvd, (Get-VMNetworkAdapter -VM $vm)");
+            }
             switch (s.Boot)
             {
                 case VmBoot.Off: b.AppendLine("Set-VMFirmware -VM $vm -EnableSecureBoot Off"); break;
@@ -276,12 +285,63 @@ namespace Vigie.Core.Virt
             return b.ToString();
         }
 
-        /// <summary>Retourne l'identifiant de la nouvelle VM, ou null en cas d'échec, tracé dans <paramref name="log"/>.</summary>
-        public static async Task<Guid?> Create(VmSpec s, Action<string> log)
+        private static void Check(VmSpec s)
         {
             if (!IsValidLabel(s.Name) || s.Name.EndsWith(".") || s.Name.EndsWith(" ")) throw new ArgumentException("Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.");
             if (!IsSafePath(s.Folder)) throw new ArgumentException("Dossier refusé.");
-            if (!IsSafePath(s.Iso)) throw new ArgumentException("Chemin de l'ISO refusé : il contient un caractère spécial.");
+            if (!s.FromImage && !IsSafePath(s.Iso)) throw new ArgumentException("Chemin de l'ISO refusé : il contient un caractère spécial.");
+        }
+
+        /// <summary>
+        /// Convertit une image cloud en disque de la VM. Le disque ne fait que grandir : la partition suit au premier démarrage,
+        /// et une taille plus petite que l'image la tronquerait.
+        /// </summary>
+        public static async Task BuildDisk(VmSpec s, string image, Action<string> log, IProgress<double> progress, CancellationToken ct)
+        {
+            s.FromImage = true;
+            Check(s);
+            var disk = DiskOf(s.Folder, s.Name);
+            var vhd = Path.ChangeExtension(disk, ".vhd");
+            Directory.CreateDirectory(Path.GetDirectoryName(disk));
+            try
+            {
+                await Task.Run(() => Qcow2.ToVhd(image, vhd, progress.Report, ct), ct);
+                var script = "Convert-VHD -Path '" + vhd + "' -DestinationPath '" + disk + "' -VHDType Dynamic -BlockSizeBytes 1MB;"
+                    + "if ((Get-VHD -Path '" + disk + "').Size -lt " + ((long)s.DiskGb << 30) + ") { Resize-VHD -Path '" + disk + "' -SizeBytes " + ((long)s.DiskGb << 30) + " }";
+                log(script);
+                var r = await Ps(script);
+                if (!r.Ok)
+                {
+                    log(r.Err);
+                    if (File.Exists(disk)) File.Delete(disk);
+                    throw new IOException("La préparation du disque a échoué, voir la Boîte noire.");
+                }
+            }
+            finally
+            {
+                if (File.Exists(vhd)) File.Delete(vhd);
+            }
+        }
+
+        /// <summary>Branche le disque de premier démarrage. Hyper-V ajoute lui-même le droit de lecture de la VM.</summary>
+        public static Task<bool> AttachSeed(Guid vm, string iso)
+        {
+            if (!IsSafePath(iso)) throw new ArgumentException("Chemin refusé.");
+            return Act("Disque de premier démarrage", "Add-VMDvdDrive -VM " + string.Format(ByVm, vm) + " -Path '" + iso + "'");
+        }
+
+        /// <summary>Débranche et efface le disque de premier démarrage, qui contient la clé privée d'hôte. Le chemin est relu sur Hyper-V, jamais gardé.</summary>
+        public static Task<bool> DropSeed(Guid vm) => Act("Retrait du disque de premier démarrage",
+            "Get-VMDvdDrive -VM " + string.Format(ByVm, vm) + " | Where-Object { $_.Path -and (Split-Path -Leaf $_.Path) -eq '" + CloudSeed.FileName + "' } | ForEach-Object { $p = $_.Path; $_ | Set-VMDvdDrive -Path $null; Remove-Item -LiteralPath $p -Force }");
+
+        /// <summary>Annule une création restée à mi-chemin : VM et disque, qui n'a encore jamais servi.</summary>
+        public static Task<bool> Discard(Guid vm, VmSpec s) => Act("Annulation de la création de " + s.Name,
+            "$v = " + string.Format(ByVm, vm) + ";Remove-VM -VM $v -Force;Remove-Item -LiteralPath '" + DiskOf(s.Folder, s.Name) + "' -Force -ErrorAction SilentlyContinue");
+
+        /// <summary>Retourne l'identifiant de la nouvelle VM, ou null en cas d'échec, tracé dans <paramref name="log"/>.</summary>
+        public static async Task<Guid?> Create(VmSpec s, Action<string> log)
+        {
+            Check(s);
             var script = Script(s);
             log(script);
             var r = await Ps(script);

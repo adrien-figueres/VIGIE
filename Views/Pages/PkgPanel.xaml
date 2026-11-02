@@ -1,0 +1,156 @@
+<UserControl x:Class="Vigie.Views.Pages.PkgPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="PkgRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <DataTemplate x:Key="PkgItemRow">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                <TextBlock Grid.Column="1" Text="{Binding Line}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock x:Name="Title" Style="{StaticResource T.H2}" />
+                <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" TextTrimming="CharacterEllipsis" Margin="0,0,130,0" />
+            </StackPanel>
+            <Button x:Name="ShellBtn" Content="Terminal" Style="{StaticResource Btn}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,44,0" Visibility="Collapsed" ToolTip="Ouvre une session dans la VM avec sa clé SSH." Click="OnShell" />
+            <Button Content="&#xE711;" Style="{StaticResource Btn.Icon}" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip="Fermer" Click="OnClose" />
+        </Grid>
+
+        <!-- Connexion ou échec -->
+        <StackPanel x:Name="StatePane" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+            <TextBlock x:Name="StateTitle" Style="{StaticResource T.H2}" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,0,0,6" />
+            <TextBlock x:Name="StateText" Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" />
+            <StackPanel x:Name="StateActions" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0" Visibility="Collapsed">
+                <Button x:Name="AuthorizeBtn" Content="Autoriser Vigie" Style="{StaticResource Btn.Primary}" Margin="0,0,8,0" ToolTip="Installe dans ce compte une clé propre à cette VM. Le mot de passe se tape une seule fois, dans un terminal." Click="OnAuthorize" />
+                <Button x:Name="AccountBtn" Content="Changer de compte SSH" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnAccount" />
+                <Button Content="Réessayer" Style="{StaticResource Btn}" Click="OnRetry" />
+            </StackPanel>
+        </StackPanel>
+
+        <TabControl x:Name="Body" Grid.Row="1" Visibility="Collapsed">
+            <TabItem Header="Packs">
+                <ListBox x:Name="Bundles" ItemContainerStyle="{StaticResource PkgRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Hint}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding NamesText}" Style="{StaticResource T.Mono}" Foreground="{DynamicResource B.Dim}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Button x:Name="Add" Grid.Column="1" Content="Installer" Style="{StaticResource Btn}" VerticalAlignment="Center" Click="OnBundle" />
+                                <Border x:Name="Done" Grid.Column="1" Style="{StaticResource Chip}" Background="{DynamicResource B.GoodSoft}" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <TextBlock Text="{Binding StateText}" Style="{StaticResource T.Label}" Foreground="{DynamicResource B.Good}" />
+                                </Border>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Installed}" Value="True">
+                                    <Setter TargetName="Add" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Done" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </TabItem>
+
+            <TabItem Header="Rechercher">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="Term" ToolTip="Un mot : nom ou description du paquet." KeyDown="OnTermKey" />
+                        <Button x:Name="SearchBtn" Grid.Column="1" Content="Rechercher" Style="{StaticResource Btn}" Margin="8,0,0,0" Click="OnSearch" />
+                    </Grid>
+                    <ListBox x:Name="Found" Grid.Row="1" SelectionMode="Extended" ItemContainerStyle="{StaticResource PkgRow}" ItemTemplate="{StaticResource PkgItemRow}" SelectionChanged="OnFoundPicked" />
+                    <TextBlock x:Name="FoundEmpty" Grid.Row="1" Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16" Text="Cherchez un paquet dans les dépôts de la machine." />
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <TextBlock Text="Ctrl+clic pour en choisir plusieurs." Style="{StaticResource T.Label}" VerticalAlignment="Center" />
+                        <Button x:Name="InstallBtn" Content="Installer la sélection" Style="{StaticResource Btn.Primary}" HorizontalAlignment="Right" IsEnabled="False" Click="OnInstallFound" />
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem x:Name="InstalledTab" Header="Installés">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="Filter" Margin="0,0,0,8" ToolTip="Filtrer par nom ou description." TextChanged="OnFilter" />
+                    <ListBox x:Name="Present" Grid.Row="1" SelectionMode="Extended" VirtualizingPanel.IsVirtualizing="True" ItemContainerStyle="{StaticResource PkgRow}" ItemTemplate="{StaticResource PkgItemRow}" SelectionChanged="OnPresentPicked" />
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <TextBlock x:Name="PresentCount" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
+                        <Button x:Name="RemoveBtn" Content="Désinstaller la sélection" Style="{StaticResource Btn.Danger}" HorizontalAlignment="Right" IsEnabled="False" Click="OnRemove" />
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem x:Name="UpdatesTab" Header="Mises à jour">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ListBox x:Name="Updates" SelectionMode="Single" ItemContainerStyle="{StaticResource PkgRow}" ItemTemplate="{StaticResource PkgItemRow}" />
+                    <TextBlock x:Name="UpdatesEmpty" Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16" Text="Aucune mise à jour connue. Actualisez les dépôts pour vérifier." />
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button x:Name="RefreshBtn" Content="Actualiser les dépôts" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnRefreshRepos" />
+                        <Button x:Name="UpgradeBtn" Content="Tout mettre à jour" Style="{StaticResource Btn.Primary}" IsEnabled="False" Click="OnUpgrade" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <StackPanel Grid.Row="2">
+            <CheckBox x:Name="SnapFirst" Content="Créer un instantané de la VM avant chaque modification" IsChecked="True" Margin="2,8,0,0" Visibility="Collapsed" />
+            <Grid x:Name="RunPane" Margin="0,8,0,0" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="2,0,0,4">
+                    <TextBlock x:Name="RunTitle" Style="{StaticResource T.Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,180,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="StopBtn" Content="Interrompre" Style="{StaticResource Btn}" Margin="0,0,6,0" ToolTip="Coupe l'opération. Le gestionnaire de paquets peut rester à moitié configuré : relancez-le pour réparer." Click="OnStop" />
+                        <Button x:Name="HideRunBtn" Content="Masquer" Style="{StaticResource Btn}" Click="OnHideRun" />
+                    </StackPanel>
+                </Grid>
+                <TextBox x:Name="Log" Grid.Row="1" Height="170" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="{StaticResource FontMono}" FontSize="11"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                <Grid x:Name="TermHost" Grid.Row="1" Height="260" Visibility="Collapsed" />
+            </Grid>
+        </StackPanel>
+    </Grid>
+</UserControl>

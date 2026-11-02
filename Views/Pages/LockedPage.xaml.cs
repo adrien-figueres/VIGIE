@@ -13,7 +13,7 @@ namespace Vigie.Views.Pages
         public void Show(Module module)
         {
             ModuleTitle.Text = module.Title;
-            Message.Text = module.Tagline + ". Ce module fait partie de l'offre " + Entitlements.PlanName(Entitlements.Required(module.Id)) + ".";
+            Message.Text = Entitlements.ModulePitch(module.Id) + "\n\nCe module fait partie de l'offre " + Entitlements.PlanName(Entitlements.Required(module.Id)) + ".";
         }
 
         private void OnOffers(object s, RoutedEventArgs e) => Nav.Go("account");

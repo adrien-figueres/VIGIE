@@ -17,7 +17,7 @@
 
         <Grid>
             <StackPanel>
-                <TextBlock Text="Chronique" Style="{StaticResource T.Page}" />
+                <TextBlock Text="Journal d'événement" Style="{StaticResource T.Page}" />
                 <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" Text="Les journaux Windows, regroupés et expliqués." />
             </StackPanel>
             <StackPanel x:Name="Tools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

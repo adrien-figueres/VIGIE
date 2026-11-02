@@ -46,7 +46,7 @@ namespace Vigie.Views.Pages
         private void Raise(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
     }
 
-    public partial class SecurityPage : UserControl, IPage
+    public partial class SecurityPage : UserControl, IPage, IFileDrop
     {
         private const int MaxLines = 600;
 
@@ -76,7 +76,6 @@ namespace Vigie.Views.Pages
             Engines.ItemsSource = _cards;
             DriveBox.ItemsSource = DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType != DriveType.CDRom).Select(d => d.RootDirectory.FullName).ToList();
             DriveBox.SelectedIndex = 0;
-            if (Elevation.IsAdmin) DropHint.Text = "Le glisser-déposer depuis l'Explorateur est bloqué par Windows quand Vigie est élevé : utilisez Choisir.";
             OfflineHint.Text += Elevation.IsAdmin ? "" : " Exige Vigie élevé.";
             OfflineBtn.IsEnabled = Elevation.IsAdmin;
 
@@ -215,10 +214,10 @@ namespace Vigie.Views.Pages
 
         private async void OnFix(object s, RoutedEventArgs e)
         {
-            if (!await Gate.Pass(Feature.SecurityFixes)) return;
             var item = (AuditItem)((Button)s).Tag;
             var f = item.Fix;
             if (f == null) return;
+            if (item.FixFeature is Feature need && !await Gate.Pass(need)) return;
 
             if (!f.User && !Elevation.IsAdmin)
             {
@@ -354,10 +353,15 @@ namespace Vigie.Views.Pages
 
         private void OnDrop(object s, DragEventArgs e)
         {
-            if (!(e.Data.GetData(DataFormats.FileDrop) is string[] f) || f.Length == 0) return;
-            if (Directory.Exists(f[0])) TFolder.IsChecked = true;
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] f && f.Length > 0) AcceptFile(f[0]);
+        }
+
+        public void AcceptFile(string path)
+        {
+            Tabs.SelectedItem = ScanTab;
+            if (Directory.Exists(path)) TFolder.IsChecked = true;
             else TFile.IsChecked = true;
-            PathBox.Text = f[0];
+            PathBox.Text = path;
         }
 
         // ---------- Téléchargement ----------

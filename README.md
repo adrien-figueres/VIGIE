@@ -26,28 +26,31 @@ Sans signature de code, SmartScreen peut avertir au premier lancement sur un pos
 ## Ce qu'il y a dedans
 
 - **Pont** : la machine dessinée en constellation vivante, avec score de santé et signaux détectés.
-- **Triage** : partir du symptôme. 8 parcours de contrôles automatiques, un verdict, une cause probable, des correctifs.
-- **Arsenal** : 160 commandes classées, expliquées, avec niveau de risque.
+- **Diagnostic** : partir du symptôme. 8 parcours de contrôles automatiques, un verdict, une cause probable, des correctifs.
+- **Arsenal** : les outils Windows du quotidien en un clic, et plus de 160 commandes classées, expliquées, avec niveau de risque.
 - **Épuration** : 123 applications connues, 66 réglages de confidentialité et de confort, 18 services. Tout est réversible sauf le retrait d'application, qui se répare par le Store.
 - **Nettoyage** : 43 cibles, mesure préalable, suppression qui ne suit jamais les liens ni les jonctions.
 - **Disques** : santé, SMART (en admin), test de débit, carte d'occupation interactive, gestion complète : initialiser, partitionner, formater, étendre, réduire, changer de lettre, avec garde-fous sur le disque système.
-- **Fichiers** : autopsie sans exécution (empreintes, vrai type, signature, structure PE, entropie, flux NTFS, verrous, chaînes), doublons, réputation via VirusTotal, MetaDefender et MalwareBazaar avec vos clés gratuites.
+- **Autopsie** : examen de fichier sans exécution, par glisser-déposer, y compris en administrateur (empreintes, vrai type, signature, structure PE, entropie, flux NTFS, verrous, chaînes), doublons, réputation via VirusTotal, MetaDefender et MalwareBazaar avec vos clés gratuites.
 - **Réseau** : cartes, IP, DNS, ping multi-cibles, traceroute, DNS comparé, débit descendant et montant avec serveur affiché, voisinage LAN avec menu contextuel, connexions.
 - **Système** : processus triés par mémoire, services, démarrage réversible, pilotes et matériel repris de DriversVerifier : inventaire, recherche de mises à jour, catalogue, téléchargement.
-- **Virtualisation** : distributions WSL (installation depuis le catalogue Microsoft, export, import, suppression) et terminaux intégrés à onglets, avec défilement, sélection, copier-coller protégé, vim et top. VM Hyper-V avec écran intégré : création guidée, téléchargement vérifié d'Ubuntu, Debian, Alpine, Rocky, AlmaLinux et Kali, ou ISO Windows fourni, démarrer, arrêter, enregistrer, couper, instantanés, Ctrl+Alt+Suppr, activation de Hyper-V depuis Vigie.
+- **Virtualisation** : **Hangar**, un seul catalogue pour installer le même système en WSL ou en VM, avec images et ISO vérifiés par SHA-256, gardés dans un dossier portable et réutilisables hors ligne ; flotte WSL et VM sur une seule liste ; clones et points de retour pour WSL, déplacement vers un autre disque. Distributions WSL (installation depuis le catalogue Microsoft, export, import, suppression) et terminaux intégrés à onglets, avec défilement, sélection, copier-coller protégé, vim et top. VM Hyper-V avec écran intégré : création guidée, téléchargement vérifié d'Ubuntu, Debian, Alpine, Rocky, AlmaLinux et Kali, ou ISO Windows fourni, et VM prêtes à l'emploi depuis les images cloud d'Ubuntu, Debian, AlmaLinux et Rocky : aucune installation, aucun mot de passe, SSH par clé dès le premier démarrage ; démarrer, arrêter, enregistrer, couper, instantanés, Ctrl+Alt+Suppr, activation de Hyper-V depuis Vigie. Schéma réseau des VM : reliez les machines à la souris, Vigie crée le réseau et ses adresses, tient compte de Docker sur l'hôte et dans les VM, et montre le plan avant d'agir. En option, ces réseaux sont recréés à l'ouverture de session, sans ouvrir Vigie. Paquets des distributions WSL et des VM Linux (apt, dnf, zypper, pacman, apk) : packs prêts à l'emploi, recherche dans les dépôts, installation, désinstallation et mises à jour, avec instantané automatique des VM.
 - **Sécurité** : audit de 52 contrôles avec score et correctifs confirmés ; analyses Defender, ClamAV, MSERT et Sysinternals, avec choix de conserver ou supprimer les traces de scan.
-- **Chronique** : journaux regroupés et expliqués (78 événements commentés), écrans bleus, historique des démarrages.
+- **Pare-feu** : le pare-feu Windows au complet, dans toutes les offres : profils, type de réseau, cartes exclues, règles (création, modification, activation, suppression), journal des blocages, IPsec, sauvegarde et réinitialisation.
+- **Journal d'événement** : journaux regroupés et expliqués (78 événements commentés), écrans bleus, historique des démarrages.
 - **Rapport** : fiche d'intervention HTML autonome, secrets filtrés.
-- **8 thèmes** à scène animée : Aurore, Abysse, Néon 84, Phosphore, Nébuleuse, Magma, Ruche, Aube (clair). L'animation réagit à la charge CPU et au réseau. Le thème **Sobre**, à fond uni, accompagne l'offre Gratuite.
+- **9 thèmes** à scène animée : Aurore, Abysse, Néon 84, Phosphore, Nébuleuse, Magma, Ruche, Anneau, Aube (clair). L'animation réagit à la charge CPU et au réseau. Le thème **Sobre**, à fond uni, accompagne l'offre Gratuite.
 - **Compte** : connexion, offres et appareils.
 
 ## Offres
 
 | Offre | Prix | Contenu |
 | --- | --- | --- |
-| Gratuite | 0 € | Sans compte. Pont, Triage, Nettoyage, Disques en lecture seule, Chronique, thème Sobre |
-| Premium | 9,99 € / mois | Tous les modules, thèmes animés, WSL, 2 appareils |
-| Pro | 19,99 € / mois | Tout Premium, VM Hyper-V, gestion des partitions, réputation des fichiers, correctifs d'audit, 5 appareils |
+| Gratuite | 0 € | Sans compte. Pont, Diagnostic, Nettoyage, Disques en lecture seule, Pare-feu, Journal d'événement, distributions WSL et terminal, thème Sobre |
+| Premium | 9,99 € / mois | Hangar WSL (images gardées, copies multiples, clones, points de retour, déplacement), tous les modules, thèmes animés, 2 appareils |
+| Pro | 19,99 € / mois | Tout Premium, flotte WSL et VM, VM Hyper-V, ISO gardés, schéma réseau, gestion des partitions, réputation des fichiers, correctifs d'audit, 5 appareils |
+
+Règle commerciale : on ne fait pas payer ce que Windows fournit déjà. Le comparatif de la page Compte l'affiche avec une colonne « Windows seul ».
 
 La grille se règle dans `Core/Licensing/Entitlements.cs`. La mise en service des comptes et des paiements est décrite dans [docs/MISE-EN-SERVICE-COMPTES.md](docs/MISE-EN-SERVICE-COMPTES.md).
 

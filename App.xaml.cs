@@ -18,6 +18,11 @@ namespace Vigie
 
             Settings.Load(e.Args);
             LicenseManager.LoadCached(e.Args);
+            if (Array.IndexOf(e.Args, Core.Virt.LogonRestore.Argument) >= 0)
+            {
+                RestoreAndExit();
+                return;
+            }
             ThemeManager.Apply(Settings.Current.Theme);
             Telemetry.Start();
 
@@ -25,7 +30,14 @@ namespace Vigie
             MainWindow = win;
             win.Show();
             LicenseManager.Start();
+            _ = Core.Virt.VmNet.Restore(); // Windows efface les réseaux NAT au redémarrage, les VM doivent les retrouver
             ShotMode.RunIfAsked(e.Args, win);
+        }
+
+        private async void RestoreAndExit()
+        {
+            await Core.Virt.LogonRestore.Run();
+            Shutdown();
         }
 
         // Un outil de dépannage ne doit jamais tomber pour une exception d'un module : on la trace et on continue.

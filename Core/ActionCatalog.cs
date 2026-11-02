@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using Microsoft.Win32;
 using static Vigie.Core.ActKind;
 using static Vigie.Core.Risk;
 
@@ -11,18 +13,83 @@ namespace Vigie.Core
     public static class ActionCatalog
     {
         public static readonly List<ToolAction> All = new List<ToolAction>();
+        public static readonly List<ActionCategory> Categories = new List<ActionCategory>();
+
+        /// <summary>Les outils mis en avant à l'ouverture de l'Arsenal. Le premier groupe passe en grand.</summary>
+        public static readonly List<EssentialGroup> Essentials = new List<EssentialGroup>();
+
+        // Consoles absentes des éditions Famille : Comptes d'utilisateurs reste leur porte d'entrée.
+        private static readonly HashSet<string> NotOnHome = new HashSet<string> { "lusrmgr", "gpedit", "secpol" };
 
         private static string _cat;
-        private static void Cat(string c) => _cat = c;
+        private static void Cat(string c, string glyph)
+        {
+            _cat = c;
+            Categories.Add(new ActionCategory { Name = c, Glyph = glyph });
+        }
 
         private static void A(string id, string title, string desc, string script, ActKind kind = Cmd, Risk risk = Safe, bool admin = false, params ActParam[] ps)
             => All.Add(new ToolAction { Id = id, Category = _cat, Title = title, Desc = desc, Script = script, Kind = kind, Risk = risk, Admin = admin, Params = ps });
+
+        private static void E(string group, params (string Id, string Glyph)[] tools)
+        {
+            var home = IsHomeEdition();
+            var items = new List<ToolAction>();
+            foreach (var (id, glyph) in tools)
+            {
+                if (home && NotOnHome.Contains(id)) continue;
+                var a = All.Find(x => x.Id == id);
+                a.Glyph = glyph;
+                items.Add(a);
+            }
+            Essentials.Add(new EssentialGroup { Name = group, Items = items });
+        }
+
+        private static bool IsHomeEdition()
+        {
+            try
+            {
+                using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+                return (k?.GetValue("EditionID") as string ?? "").StartsWith("Core", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
 
         private static ActParam Host(string def = "1.1.1.1") => new ActParam("host", "Hôte ou adresse IP", def);
 
         static ActionCatalog()
         {
-            Cat("Réparation Windows");
+            Cat("Outils Windows", "\uE71D");
+            A("taskmgr", "Gestionnaire des tâches", "Processus, performances et démarrage, en temps réel.", "taskmgr.exe", Launch);
+            A("devmgmt", "Gestionnaire de périphériques", "Matériel détecté, pilotes, périphériques en erreur.", "devmgmt.msc", Launch);
+            A("control", "Panneau de configuration", "Les réglages classiques : matériel, comptes, programmes, réseau.", "control.exe", Launch);
+            A("settings", "Paramètres Windows", "L'application Paramètres, sur sa page d'accueil.", "ms-settings:", Launch);
+            A("netplwiz", "Comptes d'utilisateurs", "Créer un compte et choisir son groupe, sur toutes les éditions.", "netplwiz.exe", Launch);
+            A("otherusers", "Ajouter un utilisateur", "Page Paramètres des comptes : ajouter une personne, changer son type de compte.", "ms-settings:otherusers", Launch);
+            A("winupdate", "Windows Update", "Page Paramètres des mises à jour : rechercher, reprendre, consulter l'historique.", "ms-settings:windowsupdate", Launch);
+            A("printers-ui", "Imprimantes et scanners", "Page Paramètres des périphériques d'impression : ajouter, retirer, choisir celle par défaut.", "ms-settings:printers", Launch);
+            A("eventvwr", "Observateur d'événements", "Journaux bruts de Windows, au-delà du Journal d'événement.", "eventvwr.msc", Launch);
+            A("services", "Services", "Console des services Windows : état, type de démarrage, comptes.", "services.msc", Launch);
+            A("compmgmt", "Gestion de l'ordinateur", "Console réunissant tâches, journaux, partages, disques et services.", "compmgmt.msc", Launch);
+            A("taskschd", "Planificateur de tâches", "Tâches automatiques de Windows et des applications.", "taskschd.msc", Launch);
+            A("gpedit", "Stratégie de groupe locale", "Absente des éditions Famille.", "gpedit.msc", Launch);
+            A("lusrmgr", "Utilisateurs et groupes locaux", "Créer des comptes et des groupes. Absente des éditions Famille.", "lusrmgr.msc", Launch);
+            A("secpol", "Stratégie de sécurité locale", "Mots de passe, audit, droits : règles de sécurité de ce poste. Absente des éditions Famille.", "secpol.msc", Launch);
+            A("wf", "Pare-feu avancé", "Règles entrantes et sortantes détaillées, par profil réseau.", "wf.msc", Launch);
+            A("regedit", "Éditeur du registre", "Accès direct à la configuration de Windows. Aucune annulation : exportez la clé avant de modifier.", "regedit.exe", Launch);
+            A("msconfig", "Configuration du système", "Options de démarrage, services et mode de diagnostic.", "msconfig.exe", Launch);
+            A("certlm", "Certificats machine", "Magasin des certificats de l'ordinateur. Nécessite des droits administrateur pour modifier.", "certlm.msc", Launch);
+            A("certmgr", "Certificats utilisateur", "Magasin des certificats du compte courant.", "certmgr.msc", Launch);
+            A("appwiz", "Programmes et fonctionnalités", "Désinstaller un logiciel classique, activer une fonctionnalité Windows.", "appwiz.cpl", Launch);
+            A("sysdm", "Propriétés système", "Nom, performances, variables d'environnement.", "sysdm.cpl", Launch);
+            A("rstrui", "Restauration du système", "Revenir à un point de restauration. Les documents ne sont pas touchés, les logiciels récents peuvent l'être.", "rstrui.exe", Launch);
+            A("mstsc", "Bureau à distance", "Se connecter à un autre poste en RDP.", "mstsc.exe", Launch);
+            A("quickassist", "Assistance rapide", "Aider un utilisateur à distance, ou recevoir de l'aide, avec un code à usage unique.", "quickassist.exe", Launch);
+            A("psr", "Enregistreur d'actions", "Capture les manipulations d'un utilisateur.", "psr.exe", Launch);
+            A("cmd", "Invite de commandes", "Console cmd classique, avec les droits actuels de Vigie.", "cmd.exe", Launch);
+            A("ps", "PowerShell", "Console PowerShell, avec les droits actuels de Vigie.", "powershell.exe", Launch);
+
+            Cat("Réparation Windows", "\uE90F");
             A("sfc", "Vérifier les fichiers système", "SFC analyse et restaure les fichiers Windows protégés. Comptez 5 à 15 minutes.", "sfc /scannow", Cmd, Caution, true);
             A("dism-check", "Santé de l'image : contrôle rapide", "Indique si l'image Windows est marquée corrompue.", "DISM /Online /Cleanup-Image /CheckHealth", Cmd, Safe, true);
             A("dism-scan", "Santé de l'image : analyse complète", "Recherche les corruptions dans le magasin de composants.", "DISM /Online /Cleanup-Image /ScanHealth", Cmd, Safe, true);
@@ -44,7 +111,7 @@ namespace Vigie.Core
             A("winre", "État de l'environnement de récupération", "Indique si WinRE est activé et où il se trouve.", "reagentc /info", Cmd, Safe, true);
             A("bcd", "Afficher la configuration de démarrage", "Contenu du magasin BCD.", "bcdedit /enum", Cmd, Safe, true);
 
-            Cat("Mises à jour");
+            Cat("Mises à jour", "\uE895");
             A("wu-history", "Derniers correctifs installés", "Les 20 derniers KB et leur date.", "Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 20 HotFixID,Description,InstalledOn | Format-Table -AutoSize | Out-String -Width 200", Ps);
             A("wu-reset", "Réinitialiser Windows Update", "Arrête les services, renomme SoftwareDistribution et catroot2, relance. Le remède classique aux mises à jour bloquées.", "net stop wuauserv /y & net stop bits /y & net stop cryptsvc /y & rd /s /q \"%WINDIR%\\SoftwareDistribution.old\" 2>nul & rd /s /q \"%WINDIR%\\System32\\catroot2.old\" 2>nul & ren \"%WINDIR%\\SoftwareDistribution\" SoftwareDistribution.old & ren \"%WINDIR%\\System32\\catroot2\" catroot2.old & net start cryptsvc & net start bits & net start wuauserv", Cmd, Danger, true);
             A("wu-log", "Générer WindowsUpdate.log", "Fusionne les traces ETW en journal lisible sur le Bureau.", "Get-WindowsUpdateLog -LogPath \"$env:USERPROFILE\\Desktop\\WindowsUpdate.log\"", Ps, Caution);
@@ -53,7 +120,7 @@ namespace Vigie.Core
             A("winget-all", "Mettre à jour tous les logiciels", "Met à jour via winget tout ce qui peut l'être, sans interaction.", "winget upgrade --all --silent --accept-package-agreements --accept-source-agreements", Cmd, Danger);
             A("winget-list", "Inventaire winget", "Toutes les applications connues de winget.", "winget list --accept-source-agreements", Cmd);
 
-            Cat("Matériel");
+            Cat("Matériel", "\uE950");
             A("msinfo", "Informations système", "Inventaire matériel et logiciel complet.", "msinfo32.exe", Launch);
             A("dxdiag", "Diagnostic DirectX", "Pilotes graphiques et audio, fonctionnalités DirectX.", "dxdiag.exe", Launch);
             A("memdiag", "Test mémoire au redémarrage", "Planifie le diagnostic RAM de Windows.", "mdsched.exe", Launch, Danger, true);
@@ -78,7 +145,7 @@ namespace Vigie.Core
             A("oem-key", "Clé de licence OEM (BIOS)", "Clé Windows inscrite dans le firmware, si elle existe.", "(Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey", Ps, Safe, true);
             A("thermal", "Température ACPI", "Sonde thermique exposée par le firmware (pas toujours disponible).", "Get-CimInstance -Namespace root/wmi MSAcpi_ThermalZoneTemperature | ForEach-Object { '{0} : {1:N1} °C' -f $_.InstanceName, (($_.CurrentTemperature / 10) - 273.15) }", Ps, Safe, true);
 
-            Cat("Réseau");
+            Cat("Réseau", "\uE839");
             A("ipconfig", "Configuration IP complète", "Adresses, passerelles, DNS, baux DHCP de toutes les cartes.", "ipconfig /all");
             A("flushdns", "Vider le cache DNS", "Oublie les résolutions en cache.", "ipconfig /flushdns", Cmd, Caution);
             A("displaydns", "Afficher le cache DNS", "Ce que la machine a résolu récemment.", "ipconfig /displaydns");
@@ -108,7 +175,7 @@ namespace Vigie.Core
             A("smb-mapped", "Lecteurs réseau", "Lecteurs mappés de la session.", "net use");
             A("ncpa", "Connexions réseau", "Le panneau classique des cartes.", "ncpa.cpl", Launch);
 
-            Cat("Disques");
+            Cat("Disques", "\uEDA2");
             A("volumes", "Volumes et espace", "Système de fichiers, taille, espace libre.", "Get-Volume | Sort-Object DriveLetter | Format-Table DriveLetter,FileSystemLabel,FileSystem,HealthStatus,@{n='Go';e={[math]::Round($_.Size/1GB,1)}},@{n='Libre Go';e={[math]::Round($_.SizeRemaining/1GB,1)}} -AutoSize | Out-String -Width 200", Ps);
             A("physdisks", "Disques physiques", "Type, bus, santé, firmware.", "Get-PhysicalDisk | Format-Table FriendlyName,MediaType,BusType,HealthStatus,OperationalStatus,FirmwareVersion,@{n='Go';e={[math]::Round($_.Size/1GB)}} -AutoSize | Out-String -Width 200", Ps);
             A("partitions", "Partitions", "Style GPT/MBR et partitions de chaque disque.", "Get-Disk | Format-Table Number,FriendlyName,PartitionStyle,ProvisioningType -AutoSize | Out-String -Width 200; Get-Partition | Format-Table DiskNumber,PartitionNumber,DriveLetter,Type,@{n='Go';e={[math]::Round($_.Size/1GB,2)}} -AutoSize | Out-String -Width 200", Ps);
@@ -120,7 +187,7 @@ namespace Vigie.Core
             A("storage", "Assistant de stockage", "Page Paramètres dédiée.", "ms-settings:storagesense", Launch);
             A("diskmgmt", "Gestion des disques", "Console de partitionnement.", "diskmgmt.msc", Launch);
 
-            Cat("Sécurité");
+            Cat("Sécurité", "\uEA18");
             A("defender-scan", "Analyse rapide Defender", "Analyse rapide des zones critiques.", "& \"$env:ProgramFiles\\Windows Defender\\MpCmdRun.exe\" -Scan -ScanType 1", Ps, Caution);
             A("defender-full", "Analyse complète Defender", "Analyse tout le disque, plusieurs heures possibles.", "& \"$env:ProgramFiles\\Windows Defender\\MpCmdRun.exe\" -Scan -ScanType 2", Ps, Caution);
             A("defender-update", "Mettre à jour les signatures", "Force la récupération des définitions.", "& \"$env:ProgramFiles\\Windows Defender\\MpCmdRun.exe\" -SignatureUpdate", Ps, Caution);
@@ -140,7 +207,7 @@ namespace Vigie.Core
             A("sigcheck-sys", "Pilotes non signés", "Vérifie la signature des fichiers système (interface native).", "sigverif.exe", Launch);
             A("verifier", "Pilotes chargés", "Pilotes en mémoire avec leur date.", "driverquery /v /fo table");
 
-            Cat("Domaine et stratégies");
+            Cat("Domaine et stratégies", "\uE716");
             A("gpresult", "Stratégies appliquées", "Résumé des GPO pour l'ordinateur et l'utilisateur.", "gpresult /r", Cmd, Safe, true);
             A("gpresult-html", "Rapport GPO détaillé", "Rapport HTML complet sur le Bureau.", "gpresult /h \"%USERPROFILE%\\Desktop\\gpo.html\" /f", Cmd, Caution, true);
             A("gpupdate", "Forcer les stratégies", "Réapplique toutes les GPO.", "gpupdate /force", Cmd, Caution);
@@ -154,7 +221,7 @@ namespace Vigie.Core
             A("klist-purge", "Purger les tickets Kerberos", "Force un nouvel échange avec le DC.", "klist purge", Cmd, Caution);
             A("credman", "Identifiants enregistrés", "Noms des cibles du Gestionnaire d'identifiants.", "cmdkey /list");
 
-            Cat("Processus et système");
+            Cat("Processus et système", "\uE9D9");
             A("tasklist", "Processus en cours", "Liste complète avec mémoire.", "tasklist /v");
             A("task-svc", "Services par processus", "Les services hébergés par chaque svchost.", "tasklist /svc");
             A("tasks-sched", "Tâches planifiées actives", "Tâches hors Microsoft avec leur programme.", "Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' -and $_.TaskPath -notlike '\\Microsoft\\*' } | Select-Object TaskPath,TaskName,State,@{n='Action';e={$_.Actions.Execute}} | Format-Table -AutoSize | Out-String -Width 220", Ps);
@@ -172,35 +239,19 @@ namespace Vigie.Core
             A("reboot-uefi", "Redémarrer vers le BIOS/UEFI", "Ouvre le firmware au prochain démarrage.", "shutdown /r /fw /t 10", Cmd, Danger, true);
             A("reboot-advanced", "Redémarrer vers les options avancées", "Ouvre WinRE : réparation, invite de commandes, restauration.", "shutdown /r /o /t 10", Cmd, Danger, true);
 
-            Cat("Impression");
+            Cat("Impression", "\uE749");
             A("spool-restart", "Redémarrer le spouleur", "Débloque l'impression sans toucher à la file.", "net stop spooler /y & net start spooler", Cmd, Caution, true);
             A("spool-purge", "Vider la file d'impression", "Supprime tous les travaux en attente.", "net stop spooler /y & del /q /f \"%WINDIR%\\System32\\spool\\PRINTERS\\*\" & net start spooler", Cmd, Danger, true);
             A("printers", "Imprimantes installées", "Pilote, port et état.", "Get-Printer | Format-Table Name,DriverName,PortName,PrinterStatus,Shared -AutoSize | Out-String -Width 200", Ps);
             A("printui", "Pilotes d'impression", "Serveur d'impression local.", "printui.exe /s /t2", Launch);
 
-            Cat("Consoles");
-            A("taskmgr", "Gestionnaire des tâches", "Processus, performances, utilisateurs et démarrage, en temps réel.", "taskmgr.exe", Launch);
-            A("devmgmt", "Gestionnaire de périphériques", "Matériel détecté, pilotes, périphériques en erreur.", "devmgmt.msc", Launch);
-            A("eventvwr", "Observateur d'événements", "Journaux bruts de Windows, pour aller plus loin que la Chronique.", "eventvwr.msc", Launch);
-            A("services", "Services", "Console des services Windows : état, type de démarrage, comptes.", "services.msc", Launch);
-            A("compmgmt", "Gestion de l'ordinateur", "Console réunissant tâches, journaux, partages, disques et services.", "compmgmt.msc", Launch);
-            A("taskschd", "Planificateur de tâches", "Tâches automatiques de Windows et des applications.", "taskschd.msc", Launch);
-            A("gpedit", "Stratégie de groupe locale", "Absente des éditions Famille.", "gpedit.msc", Launch);
-            A("lusrmgr", "Utilisateurs et groupes locaux", "Absente des éditions Famille.", "lusrmgr.msc", Launch);
-            A("secpol", "Stratégie de sécurité locale", "Mots de passe, audit, droits : règles de sécurité de ce poste. Absente des éditions Famille.", "secpol.msc", Launch);
-            A("wf", "Pare-feu avancé", "Règles entrantes et sortantes détaillées, par profil réseau.", "wf.msc", Launch);
-            A("regedit", "Éditeur du registre", "Accès direct à la configuration de Windows. Aucune annulation : exportez la clé avant de modifier.", "regedit.exe", Launch);
-            A("msconfig", "Configuration du système", "Options de démarrage, services et mode de diagnostic.", "msconfig.exe", Launch);
-            A("certlm", "Certificats machine", "Magasin des certificats de l'ordinateur. Nécessite des droits administrateur pour modifier.", "certlm.msc", Launch);
-            A("certmgr", "Certificats utilisateur", "Magasin des certificats du compte courant.", "certmgr.msc", Launch);
-            A("appwiz", "Programmes et fonctionnalités", "Désinstaller un logiciel classique, activer une fonctionnalité Windows.", "appwiz.cpl", Launch);
-            A("sysdm", "Propriétés système", "Nom, performances, variables d'environnement.", "sysdm.cpl", Launch);
-            A("rstrui", "Restauration du système", "Revenir à un point de restauration. Les documents ne sont pas touchés, les logiciels récents peuvent l'être.", "rstrui.exe", Launch);
-            A("mstsc", "Bureau à distance", "Se connecter à un autre poste en RDP.", "mstsc.exe", Launch);
-            A("quickassist", "Assistance rapide", "Aider un utilisateur à distance, ou recevoir de l'aide, avec un code à usage unique.", "quickassist.exe", Launch);
-            A("psr", "Enregistreur d'actions", "Capture les manipulations d'un utilisateur.", "psr.exe", Launch);
-            A("cmd", "Invite de commandes", "Console cmd classique, avec les droits actuels de Vigie.", "cmd.exe", Launch);
-            A("ps", "PowerShell", "Console PowerShell, avec les droits actuels de Vigie.", "powershell.exe", Launch);
+            E("Les plus utilisés", ("taskmgr", "\uE9D9"), ("devmgmt", "\uE950"), ("control", "\uE8A9"), ("settings", "\uE713"),
+                ("lusrmgr", "\uE716"), ("netplwiz", "\uE77B"), ("services", "\uE9F5"), ("eventvwr", "\uE7C3"));
+            E("Système", ("compmgmt", "\uE770"), ("sysdm", "\uE772"), ("msconfig", "\uE9E9"), ("regedit", "\uE943"));
+            E("Matériel et disques", ("diskmgmt", "\uEDA2"), ("cleanmgr", "\uE74D"), ("msinfo", "\uE946"), ("printers-ui", "\uE749"));
+            E("Comptes et sécurité", ("otherusers", "\uE8FA"), ("gpedit", "\uE8D7"), ("secpol", "\uE72E"), ("wf", "\uEA18"));
+            E("Dépannage", ("winupdate", "\uE895"), ("appwiz", "\uE7B8"), ("rstrui", "\uE777"), ("quickassist", "\uE897"));
+            E("Réseau et consoles", ("ncpa", "\uE839"), ("mstsc", "\uE7F4"), ("cmd", "\uE756"), ("ps", "\uE756"));
         }
     }
 }

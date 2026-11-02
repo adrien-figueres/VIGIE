@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -30,10 +31,31 @@ namespace Vigie.Core
         public bool Admin { get; set; }
         public ActParam[] Params { get; set; } = new ActParam[0];
 
-        public string RiskLabel => Risk == Risk.Safe ? "Lecture seule" : Risk == Risk.Caution ? "Modifie le système" : "Sensible";
+        /// <summary>Grisée et cadenassée : le clic reste possible, il propose la relance en administrateur.</summary>
+        public bool Locked => Admin && !Elevation.IsAdmin;
+
+        /// <summary>Icône de la tuile, pour les outils mis en avant.</summary>
+        public string Glyph { get; set; }
+
+        // Une console ouverte n'est pas « lecture seule » : on peut tout y modifier, hors de Vigie.
+        public string RiskLabel => Risk == Risk.Safe ? (Kind == ActKind.Launch ? "Outil Windows" : "Lecture seule") : Risk == Risk.Caution ? "Modifie le système" : "Sensible";
+
+        public string Verb => Kind == ActKind.Launch ? "Ouvrir" : "Lancer";
 
         /// <summary>Conséquences concrètes de l'action, pour l'info-bulle à côté du bouton Lancer.</summary>
         public string Impact => ActionNotes.Impact(this);
+    }
+
+    public sealed class ActionCategory
+    {
+        public string Name { get; set; }
+        public string Glyph { get; set; }
+    }
+
+    public sealed class EssentialGroup
+    {
+        public string Name { get; set; }
+        public List<ToolAction> Items { get; set; }
     }
 
     /// <summary>Point d'entrée unique pour lancer une action : paramètres, confirmation, élévation, traçage.</summary>

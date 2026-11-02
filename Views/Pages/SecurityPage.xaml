@@ -30,7 +30,8 @@
                         Margin="10,0,0,0" VerticalAlignment="Top" Visibility="{Binding HasFix, Converter={StaticResource Vis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding FixLabel}" VerticalAlignment="Center" />
-                        <v:LockMark Feature="SecurityFixes" Margin="6,0,0,0" />
+                        <v:LockMark Feature="{Binding FixFeature}" Margin="6,0,0,0" />
+                        <v:AdminMark Needed="{Binding FixLocked}" Margin="6,0,0,0" />
                     </StackPanel>
                 </Button>
             </Grid>
@@ -240,7 +241,12 @@
                                         </StackPanel>
                                         <StackPanel x:Name="DefenderBox" Margin="0,8,0,0">
                                             <Button Style="{StaticResource Btn}" Content="Historique Defender" Click="OnHistory" HorizontalAlignment="Left" />
-                                            <Button x:Name="OfflineBtn" Style="{StaticResource Btn.Danger}" Content="Analyse hors ligne…" Click="OnOffline" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                                            <Button x:Name="OfflineBtn" Style="{StaticResource Btn.Danger}" Click="OnOffline" HorizontalAlignment="Left" Margin="0,6,0,0" ToolTipService.ShowOnDisabled="True">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Analyse hors ligne…" VerticalAlignment="Center" />
+                                                    <v:AdminMark Margin="6,0,0,0" />
+                                                </StackPanel>
+                                            </Button>
                                             <TextBlock x:Name="OfflineHint" Style="{StaticResource T.Sub}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"
                                                        Text="Redémarre le poste et analyse avant Windows, utile contre ce qui se cache une fois le système lancé." />
                                         </StackPanel>

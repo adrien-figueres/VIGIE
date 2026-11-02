@@ -50,7 +50,7 @@ namespace Vigie.Core.Virt
 
         public static bool IsValidName(string name) => name != null && NameRx.IsMatch(name);
 
-        private static string CheckName(string name)
+        internal static string CheckName(string name)
         {
             if (!IsValidName(name)) throw new ArgumentException("Nom de distribution refusé : " + name);
             return name;
@@ -136,6 +136,34 @@ namespace Vigie.Core.Virt
             return sizes;
         }
 
+        private static readonly Regex UserRx = new Regex(@"^[A-Za-z_][A-Za-z0-9_.\-]{0,31}\z", RegexOptions.Compiled);
+
+        private static T FromKey<T>(string name, Func<RegistryKey, T> read)
+        {
+            using var root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
+            if (root == null) return default;
+            foreach (var id in root.GetSubKeyNames())
+            {
+                using var k = root.OpenSubKey(id);
+                if (string.Equals(k?.GetValue("DistributionName") as string, name, StringComparison.OrdinalIgnoreCase)) return read(k);
+            }
+            return default;
+        }
+
+        public static string BasePath(string name) => FromKey(name, k => (k.GetValue("BasePath") as string)?.Replace(@"\\?\", ""));
+
+        /// <summary>Utilisateur par défaut de la distribution, null pour root. Démarre la distribution pour lire son fichier passwd.</summary>
+        public static async Task<string> DefaultUser(string name)
+        {
+            var uid = FromKey<int?>(name, k => k.GetValue("DefaultUid") as int?);
+            if (uid == null || uid == 0) return null;
+            var r = await Sh.Run(Exe, "-d " + CheckName(name) + " -u root -- cat /etc/passwd", null, default, new UTF8Encoding(false)).ConfigureAwait(false);
+            return Lines(r.Out).Select(l => l.Split(':')).Where(f => f.Length > 2 && f[2] == uid.ToString() && UserRx.IsMatch(f[0])).Select(f => f[0]).FirstOrDefault();
+        }
+
+        public static async Task<bool> SetDefaultUser(string name, string user) =>
+            user == null || await Quick("Utilisateur par défaut de " + name, "--manage " + CheckName(name) + " --set-default-user " + user);
+
         // ---------- Terminal ----------
 
         public static TermSession OpenTerminal(string name, int cols, int rows)
@@ -174,12 +202,27 @@ namespace Vigie.Core.Virt
             return Tracked("Installation WSL : " + name, args);
         }
 
+        /// <summary>Installe depuis une image gardée : plusieurs distributions peuvent naître du même fichier.</summary>
+        public static Task<bool> InstallFile(string name, string folder, string file) =>
+            Tracked("Installation WSL : " + name, "--install --from-file " + CheckPath(file) + " --name " + CheckName(name) + " --location " + Prepared(folder) + " --no-launch");
+
+        public static Task<bool> Snapshot(string name, string file) =>
+            Tracked("Point de restauration de " + name, "--export " + CheckName(name) + " " + CheckPath(file) + " --format tar.gz");
+
+        /// <summary>WSL refuse un dossier dont le parent n'existe pas.</summary>
+        private static string Prepared(string folder)
+        {
+            var quoted = CheckPath(folder);
+            Directory.CreateDirectory(folder);
+            return quoted;
+        }
+
         public static Task<bool> Stop(string name) => Quick("Arrêt de " + name, "--terminate " + CheckName(name));
         public static Task<bool> StopAll() => Quick("Arrêt de WSL", "--shutdown");
         public static Task<bool> SetDefault(string name) => Quick("Distribution par défaut : " + name, "--set-default " + CheckName(name));
         public static Task<bool> Export(string name, string file) => Tracked("Export de " + name, "--export " + CheckName(name) + " " + CheckPath(file));
         public static Task<bool> Import(string name, string folder, string file) =>
-            Tracked("Import de " + name, "--import " + CheckName(name) + " " + CheckPath(folder) + " " + CheckPath(file));
+            Tracked("Import de " + name, "--import " + CheckName(name) + " " + Prepared(folder) + " " + CheckPath(file));
         public static Task<bool> Remove(string name) => Tracked("Suppression de " + name, "--unregister " + CheckName(name));
     }
 }

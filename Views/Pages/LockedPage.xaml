@@ -7,7 +7,7 @@
                 <TextBlock Text="&#xE72E;" Style="{StaticResource T.Icon}" FontSize="30" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Center" />
                 <TextBlock x:Name="ModuleTitle" Style="{StaticResource T.Page}" HorizontalAlignment="Center" Margin="0,10,0,0" />
                 <TextBlock x:Name="Message" Style="{StaticResource T.Sub}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,16" />
-                <Button Content="Voir les offres" Style="{StaticResource Btn.Primary}" HorizontalAlignment="Center" Click="OnOffers" />
+                <Button Content="Comparer les offres" Style="{StaticResource Btn.Primary}" HorizontalAlignment="Center" Click="OnOffers" />
             </StackPanel>
         </Border>
     </Grid>

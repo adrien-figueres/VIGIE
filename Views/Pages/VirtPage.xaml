@@ -14,7 +14,7 @@
                 <TextBlock Text="Virtualisation" Style="{StaticResource T.Page}" />
                 <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" />
             </StackPanel>
-            <StackPanel x:Name="WslTools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <StackPanel x:Name="WslTools" Visibility="Collapsed" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button x:Name="InstallBtn" Content="Installer une distribution" Style="{StaticResource Btn.Primary}" Margin="0,0,8,0" Click="OnShowCatalog" />
                 <Button x:Name="ImportBtn" Content="Importer" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnImport" />
                 <Button Content="Tout arrêter" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnStopAll" />
@@ -23,6 +23,9 @@
         </Grid>
 
         <TabControl x:Name="Sections" Grid.Row="1" SelectionChanged="OnSection">
+            <TabItem Header="Hangar">
+                <pages:HangarPanel x:Name="Hub" />
+            </TabItem>
             <TabItem Header="Sous-systèmes WSL">
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -70,6 +73,7 @@
 
                     <StackPanel x:Name="Actions" Grid.Row="1" Margin="2,8,2,2" IsEnabled="False">
                         <Button x:Name="OpenBtn" Content="Ouvrir un terminal" Style="{StaticResource Btn.Primary}" Margin="0,0,0,6" Click="OnOpen" />
+                        <Button x:Name="PkgBtn" Content="Paquets" Style="{StaticResource Btn}" Margin="0,0,0,6" ToolTip="Installer, retirer et mettre à jour les paquets de cette distribution." Click="OnPackages" />
                         <UniformGrid Columns="2">
                             <Button x:Name="StopBtn" Content="Arrêter" Style="{StaticResource Btn}" Margin="0,0,3,6" Click="OnStop" />
                             <Button x:Name="DefaultBtn" Content="Par défaut" Style="{StaticResource Btn}" Margin="3,0,0,6" Click="OnDefault" />
@@ -159,6 +163,8 @@
                             <Button x:Name="ConfirmInstall" Grid.Column="2" Content="Installer" Style="{StaticResource Btn.Primary}" Margin="10,0,0,0" IsEnabled="False" Click="OnInstall" />
                         </Grid>
                     </Grid>
+
+                    <pages:PkgPanel x:Name="Packages" Visibility="Collapsed" Closed="OnPackagesClosed" />
                 </Grid>
             </Border>
         </Grid>
@@ -171,6 +177,15 @@
                     </StackPanel>
                 </TabItem.Header>
                 <pages:VmPanel x:Name="Vms" />
+            </TabItem>
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Réseau des VM" VerticalAlignment="Center" />
+                        <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
+                    </StackPanel>
+                </TabItem.Header>
+                <pages:NetPanel x:Name="Nets" />
             </TabItem>
         </TabControl>
     </Grid>

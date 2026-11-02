@@ -28,17 +28,18 @@ namespace Vigie.Core.Virt
         private const long MaxIsoBytes = 20L * 1024 * 1024 * 1024;
         // Timeout et ReadWriteTimeout n'agissent pas sur les appels asynchrones : un serveur muet bloquerait sans fin.
         private const int AnswerMs = 30000;
-        private const int StallMs = 60000;
+        private const int StallMs = 20000;
+        private const int MaxResumes = 5;
         private const int ReportMs = 250;
 
-        /// <summary>HTTPS, port standard, sans identifiants, et hôte exact ou sous-domaine d'une entrée à point initial.</summary>
+        /// <summary>HTTPS, port standard, sans identifiants, et hôte exact ou sous-domaine d'une entrée à point initial. « * » admet tout hôte, réservé à un fichier dont l'empreinte est déjà connue.</summary>
         public static bool IsAllowed(Uri u, string[] hosts) =>
             u != null && u.IsAbsoluteUri && u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo)
-            && hosts.Any(h => h.StartsWith(".")
+            && hosts.Any(h => h == "*" || (h.StartsWith(".")
                 ? u.IdnHost.EndsWith(h, StringComparison.OrdinalIgnoreCase) && u.IdnHost.Length > h.Length
-                : string.Equals(u.IdnHost, h, StringComparison.OrdinalIgnoreCase));
+                : string.Equals(u.IdnHost, h, StringComparison.OrdinalIgnoreCase)));
 
-        private static async Task<HttpWebResponse> Follow(string url, string[] hosts, CancellationToken ct)
+        private static async Task<HttpWebResponse> Follow(string url, string[] hosts, CancellationToken ct, long from = 0)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var u = new Uri(url);
@@ -49,6 +50,7 @@ namespace Vigie.Core.Virt
                 var q = (HttpWebRequest)WebRequest.Create(u);
                 q.AllowAutoRedirect = false;
                 q.UserAgent = UserAgent;
+                if (from > 0) q.AddRange(from);
                 HttpWebResponse a;
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 limit.CancelAfter(AnswerMs);
@@ -71,9 +73,14 @@ namespace Vigie.Core.Virt
         }
 
         /// <summary>Lit le fichier d'empreintes, uniquement depuis son hôte officiel, et en déduit la dernière version.</summary>
-        public static async Task<OsRelease> Resolve(OsEntry os, CancellationToken ct)
+        public static async Task<OsRelease> Resolve(OsEntry os, CancellationToken ct) =>
+            OsCatalog.Pick(os, await ReadText(os.Sums, ct).ConfigureAwait(false))
+                ?? throw new IsoRefused("Aucune empreinte publiée pour " + os.Title + " : téléchargement refusé.");
+
+        /// <summary>Petit fichier de référence, lu sur son hôte exact, sans redirection vers un tiers.</summary>
+        internal static async Task<string> ReadText(string url, CancellationToken ct)
         {
-            using var a = await Follow(os.Sums, new[] { new Uri(os.Sums).Host }, ct).ConfigureAwait(false);
+            using var a = await Follow(url, new[] { new Uri(url).Host }, ct).ConfigureAwait(false);
             using var s = a.GetResponseStream();
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(AnswerMs);
@@ -90,8 +97,7 @@ namespace Vigie.Core.Virt
                 if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
                 throw new IsoRefused("Lecture des empreintes interrompue : " + ex.Message);
             }
-            return OsCatalog.Pick(os, Encoding.UTF8.GetString(buf, 0, got))
-                ?? throw new IsoRefused("Aucune empreinte publiée pour " + os.Title + " : téléchargement refusé.");
+            return Encoding.UTF8.GetString(buf, 0, got);
         }
 
         /// <summary>Retourne le chemin de l'ISO vérifié. Un fichier déjà présent et conforme est réutilisé.</summary>
@@ -103,49 +109,69 @@ namespace Vigie.Core.Virt
             if (File.Exists(path))
             {
                 log("Fichier déjà présent, contrôle de l'empreinte.");
-                if (await HashOf(path, ct).ConfigureAwait(false) == r.Sha256) return path;
+                if (await HashOf(path, r.Hash, ct).ConfigureAwait(false) == r.Hash) return path;
                 throw new IsoRefused("Le fichier " + path + " existe mais ne correspond pas à l'empreinte officielle. Supprimez-le puis recommencez.");
             }
 
             var part = path + ".part";
-            using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var stalled = false;
             try
             {
-                using var a = await Follow(r.Url, os.IsoHosts, ct).ConfigureAwait(false);
-                if ((int)a.StatusCode >= 400) throw new IsoRefused("Le serveur répond " + (int)a.StatusCode + ".");
-                var size = a.ContentLength;
-                if (size > MaxIsoBytes) throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
-                if (size > 0 && new DriveInfo(Path.GetPathRoot(folder)).AvailableFreeSpace < size + (1L << 30))
-                    throw new IsoRefused("Espace disque insuffisant pour " + r.File + ".");
-                log("Source : " + a.ResponseUri.Host);
-
                 string hash;
-                using (var input = a.GetResponseStream())
                 using (var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
-                using (var sha = SHA256.Create())
-                using (stall.Token.Register(a.Close))
+                using (var sha = Hasher(r.Hash))
                 {
                     var buf = new byte[1 << 20];
                     var clock = Stopwatch.StartNew();
-                    long total = 0, nextLog = 0, nextReport = 0;
-                    int n;
-                    stall.CancelAfter(StallMs);
-                    while ((n = await input.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
+                    long size = 0, total = 0, nextLog = 0, nextReport = 0;
+                    // Un serveur peut se taire en plein fichier, comme le CDN de Rocky : la suite est redemandée, et l'empreinte finale couvre le tout.
+                    for (var resumes = 0; ; resumes++)
                     {
-                        stall.CancelAfter(StallMs);
-                        sha.TransformBlock(buf, 0, n, null, 0);
-                        await output.WriteAsync(buf, 0, n, ct).ConfigureAwait(false);
-                        total += n;
-                        if (total > MaxIsoBytes) throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
-                        if (size > 0 && total >= nextLog)
+                        stalled = false;
+                        using var a = await Follow(r.Url, os.IsoHosts, ct, total).ConfigureAwait(false);
+                        if ((int)a.StatusCode >= 400) throw new IsoRefused("Le serveur répond " + (int)a.StatusCode + ".");
+                        if (resumes == 0)
                         {
-                            log((total * 100 / size) + " % de " + (size >> 20) + " Mo");
-                            nextLog = total + size / 10;
+                            size = a.ContentLength;
+                            if (size > MaxIsoBytes) throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
+                            if (size > 0 && new DriveInfo(Path.GetPathRoot(folder)).AvailableFreeSpace < size + (1L << 30))
+                                throw new IsoRefused("Espace disque insuffisant pour " + r.File + ".");
+                            log("Source : " + a.ResponseUri.Host);
                         }
-                        if (clock.ElapsedMilliseconds >= nextReport)
+                        else if (total > 0 && a.StatusCode != HttpStatusCode.PartialContent) throw new IsoRefused("Le serveur ne répond plus et ne sait pas reprendre : téléchargement abandonné.");
+
+                        using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        try
                         {
-                            progress?.Report((total, size));
-                            nextReport = clock.ElapsedMilliseconds + ReportMs;
+                            using var input = a.GetResponseStream();
+                            using (stall.Token.Register(() => { stalled = !ct.IsCancellationRequested; a.Close(); }))
+                            {
+                                int n;
+                                stall.CancelAfter(StallMs);
+                                while ((n = await input.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
+                                {
+                                    stall.CancelAfter(StallMs);
+                                    await output.WriteAsync(buf, 0, n, ct).ConfigureAwait(false);
+                                    sha.TransformBlock(buf, 0, n, null, 0);
+                                    total += n;
+                                    if (total > MaxIsoBytes) throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
+                                    if (size > 0 && total >= nextLog)
+                                    {
+                                        log((total * 100 / size) + " % de " + (size >> 20) + " Mo");
+                                        nextLog = total + size / 10;
+                                    }
+                                    if (clock.ElapsedMilliseconds >= nextReport)
+                                    {
+                                        progress?.Report((total, size));
+                                        nextReport = clock.ElapsedMilliseconds + ReportMs;
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                        catch (Exception ex) when ((ex is IOException || ex is WebException || ex is ObjectDisposedException) && stalled && resumes < MaxResumes)
+                        {
+                            log("Le serveur ne répond plus à " + (total >> 20) + " Mo : reprise.");
                         }
                     }
                     if (size > 0 && total != size) throw new IsoRefused("Téléchargement incomplet.");
@@ -153,15 +179,15 @@ namespace Vigie.Core.Virt
                     hash = Hex(sha.Hash);
                 }
 
-                if (hash != r.Sha256) throw new IsoRefused("L'empreinte du fichier ne correspond pas à celle publiée : fichier supprimé.");
-                log("Empreinte SHA-256 conforme : " + hash);
+                if (hash != r.Hash) throw new IsoRefused("L'empreinte du fichier ne correspond pas à celle publiée : fichier supprimé.");
+                log("Empreinte conforme : " + hash);
                 File.Move(part, path);
                 return path;
             }
             catch (Exception ex) when (ex is IOException || ex is WebException || ex is ObjectDisposedException)
             {
                 if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
-                throw new IsoRefused(stall.IsCancellationRequested ? "Le serveur ne répond plus : téléchargement abandonné." : "Téléchargement interrompu : " + ex.Message);
+                throw new IsoRefused(stalled ? "Le serveur ne répond plus : téléchargement abandonné." : "Téléchargement interrompu : " + ex.Message);
             }
             finally
             {
@@ -170,10 +196,12 @@ namespace Vigie.Core.Virt
             }
         }
 
-        private static Task<string> HashOf(string path, CancellationToken ct) => Task.Run(() =>
+        private static HashAlgorithm Hasher(string expected) => expected.Length == 128 ? SHA512.Create() : (HashAlgorithm)SHA256.Create();
+
+        private static Task<string> HashOf(string path, string expected, CancellationToken ct) => Task.Run(() =>
         {
             using var f = File.OpenRead(path);
-            using var sha = SHA256.Create();
+            using var sha = Hasher(expected);
             return Hex(sha.ComputeHash(f));
         }, ct);
 
