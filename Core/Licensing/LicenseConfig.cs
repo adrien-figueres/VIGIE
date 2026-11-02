@@ -27,7 +27,7 @@ namespace Vigie.Core.Licensing
     public static class LicenseConfig
     {
         /// <summary>Sans barre finale.</summary>
-        public const string ApiUrl = "https://raxolyth.com/api/vigie/v1";
+        public const string ApiUrl = "https://api.raxolyth.com/vigie/v1";
 
         /// <summary>Base64 de X puis Y (P-256). Sans clé, aucun jeton n'est accepté : Vigie reste en Gratuite.</summary>
         public const string PublicKey = "6kAdb9deBdIA4fmzv1IufXZgReKdnJFZEb7Th724E4WfF0Zlpw7cJ2hS30XEbwl2aCJVa0NrJIoDWWidkaWy3w==";
@@ -38,7 +38,7 @@ namespace Vigie.Core.Licensing
         {
             new LicenseServer("", "Production", ApiUrl, PublicKey),
 #if VIGIE_TEST
-            new LicenseServer("local", "Local", "http://localhost:8082/api/vigie/v1", "5xV0TH8adwjUO0+n1Tb5q9GuzfsRGZm4hbNE0zxZWj3wMh9E+o8alpfzveGOHbTb9sIUZZ3YnrIIxOB0l5NDaA=="),
+            new LicenseServer("local", "Local", "http://localhost:8082/vigie/v1", "5xV0TH8adwjUO0+n1Tb5q9GuzfsRGZm4hbNE0zxZWj3wMh9E+o8alpfzveGOHbTb9sIUZZ3YnrIIxOB0l5NDaA=="),
 #endif
         };
 
