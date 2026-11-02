@@ -1,0 +1,179 @@
+{
+ "id": "settings",
+ "title": "Réglages",
+ "tagline": "Thèmes, animations, mode Fantôme",
+ "plan": "Gratuite et Pro",
+ "summary": "Le module Réglages choisit le thème, le niveau d'animation du fond, la réaction du fond à la charge de la machine, et active le mode Fantôme. Les réglages sont portables : ils vivent dans un fichier JSON à côté de l'exécutable, jamais dans le profil ni le registre, et restent en mémoire si cet emplacement n'est pas accessible. Le thème Sobre est gratuit, les neuf autres thèmes animés font partie de l'offre Pro. Le fond vivant est dessiné par WPF à cadence limitée et ralentit de lui-même pour ne jamais peser sur la machine qu'on diagnostique.",
+ "fundamentals": [
+  {
+   "title": "Ressources WPF statiques et dynamiques",
+   "text": "En WPF, une ressource est un objet nommé par une clé, rangé dans un dictionnaire (ici celui de l'application). Une référence StaticResource est résolue une fois, au chargement de l'élément. Une référence DynamicResource garde le lien vers la clé : si l'objet rangé sous cette clé est remplacé, tous les éléments qui y font référence se mettent à jour. C'est ce qui permet de changer de thème sans recharger les pages : ThemeManager remplace les pinceaux B.Text, B.Accent, B.Panel et les autres, et toute l'interface suit. En code, l'équivalent est SetResourceReference."
+  },
+  {
+   "title": "Pinceaux figés (Freezable)",
+   "text": "Les pinceaux WPF dérivent de Freezable. Un objet figé par Freeze ne peut plus changer : WPF n'a plus besoin de surveiller ses modifications, il peut être partagé entre fils et coûte moins cher au rendu. ThemeManager fige chaque SolidColorBrush et le dégradé B.Gradient avant de les publier. Changer de thème ne modifie donc pas un pinceau existant, il en publie un nouveau sous la même clé."
+  },
+  {
+   "title": "Boucle de rendu par CompositionTarget.Rendering",
+   "text": "WPF compose l'écran sur un fil de rendu, en suivant la synchronisation verticale de l'écran. L'événement CompositionTarget.Rendering est levé une fois avant chaque composition, ce qui en fait une boucle d'animation naturelle. Le coût est réel : chaque image redessinée oblige à recomposer la fenêtre. Vigie s'abonne seulement quand une animation est utile, découpe le temps en créneaux à cadence fixe (FrameClock) et ignore les créneaux en trop, si bien que le fond et la constellation partagent les mêmes recompositions."
+  },
+  {
+   "title": "Niveaux de rendu matériel et bureau à distance",
+   "text": "RenderCapability.Tier indique ce que la carte graphique sait accélérer : sa valeur décalée de 16 bits vaut 0 (rendu logiciel), 1 (accélération partielle) ou 2 (accélération complète). En dessous du niveau 2, Vigie plafonne l'animation au mode éco. En session de bureau à distance (SystemParameters.IsRemoteSession), chaque image animée traverserait le réseau : l'animation est alors figée. Settings.Motion applique ces règles, et c'est lui qu'il faut lire, jamais le réglage brut."
+  },
+  {
+   "title": "Application portable",
+   "text": "Une application portable ne laisse rien dans le profil utilisateur, le registre ou le dossier temporaire pour son propre fonctionnement. Vigie range ses réglages dans Vigie.data\\settings.json, à côté de l'exécutable. Avant d'écrire, il vérifie qu'il en a le droit en créant puis supprimant un petit fichier d'essai : sur une clé en lecture seule ou dans Program Files sans droits, le test échoue et les réglages restent en mémoire."
+  }
+ ],
+ "how_it_works": [
+  {
+   "title": "Les réglages et leur stockage",
+   "text": "SettingsData contient le thème (aurore par défaut), le niveau d'animation (0 figé, 1 éco à 15 images par seconde, 2 fluide à 30), le mode Fantôme, la réaction du fond (activée par défaut) et le dossier du Hangar. Settings.Load relit le JSON au démarrage, avec un retour aux valeurs par défaut si le fichier est illisible. Chaque changement appelle Settings.Save, qui revérifie d'abord que l'emplacement est inscriptible. La page indique où les réglages sont enregistrés, ou qu'ils restent en mémoire."
+  },
+  {
+   "title": "Galerie des thèmes",
+   "text": "La galerie présente les dix thèmes : Aurore, Abysse, Néon 84, Phosphore, Nébuleuse, Magma, Ruche, Anneau, Sobre et Aube, ce dernier étant clair. Chaque vignette est un fond vivant forcé sur sa scène, animé seulement au survol de la souris. Un clic passe par Gate.PickTheme : Sobre est libre, les autres exigent la fonction Pro « thèmes animés », sinon le dialogue propose les offres. ThemeManager.Apply refuse d'ailleurs lui-même tout thème non autorisé et applique Sobre à la place."
+  },
+  {
+   "title": "Application d'un thème",
+   "text": "ThemeManager.Apply publie dans les ressources de l'application les pinceaux du thème : fond, texte, accents, couleurs d'état et leurs versions adoucies à 16 %, panneaux de verre opaques à environ 80 % pour rester lisibles sur un fond qui bouge, survol, contours et dégradé. Il lève ensuite l'événement Changed, que les dessins personnalisés écoutent. Le fond principal passe par un fondu au noir de 160 ms puis réapparaît en 420 ms, pour que le changement de scène se lise comme une transition. Quand l'offre change, la fenêtre principale réapplique le thème enregistré."
+  },
+  {
+   "title": "Le fond vivant",
+   "text": "LivingBackground écrit chaque image dans un DrawingGroup déjà placé dans l'arbre visuel : aucune passe de mise en page n'a lieu par image. La partie fixe de la scène est dessinée à part et mise en cache bitmap sur le GPU, et n'est redessinée que si la taille ou la scène change. La cadence tombe à 10 images par seconde quand la fenêtre est inactive, à 20 au plus quand une page outil voile le fond, et rien n'est dessiné fenêtre réduite. Le thème Sobre et le mode figé ne s'abonnent pas du tout à la boucle de rendu."
+  },
+  {
+   "title": "Réaction à la machine",
+   "text": "Quand le réglage est actif, chaque image reçoit une énergie égale à la charge processeur lissée et une impulsion tirée du débit réseau, plafonnée à 5 Mo/s. Le temps de la scène accélère avec l'énergie, et la position de la souris est transmise quand la fenêtre est active. Sans réaction, l'énergie se cale sur une valeur fixe et l'impulsion reste nulle. Les mesures viennent de Telemetry, échantillonnées une fois par seconde hors du fil de l'interface."
+  },
+  {
+   "title": "Les scènes, en résumé",
+   "text": "Scenes associe une scène à chaque thème. Aurore, Magma et Aube reposent sur un champ scalaire calculé en basse résolution puis agrandi, avec des calculs précalculés par ligne et par colonne ; Aube trace des courbes de niveau. Abysse dessine une houle et du plancton plus dense quand le réseau travaille, Néon 84 un soleil strié et une grille en perspective, Phosphore une pluie de glyphes à raison d'un GlyphRun par colonne, Nébuleuse un champ d'étoiles dont les traînées suivent le processeur, Anneau des lames de console et un anneau dont la rotation suit le processeur, et Ruche des alvéoles allumées par des ondes. Chaque scène peut annoncer une cadence utile maximale."
+  },
+  {
+   "title": "Mode Fantôme",
+   "text": "Le mode Fantôme s'active dans la page ou au lancement par l'argument --ghost. Son activation supprime le dossier Vigie.data s'il existe et retire l'option de recréation des réseaux de VM à l'ouverture de session, puis plus rien n'est écrit : réglages, session de compte et choix du serveur restent en mémoire. Une puce Fantôme s'affiche dans la barre du haut, et une relance élevée transmet l'argument --ghost. La désactivation réécrit simplement les réglages en cours."
+  }
+ ],
+ "files": [
+  {
+   "path": "Views/Pages/SettingsPage.xaml(.cs)",
+   "role": "Page Réglages : galerie des thèmes, animation, réaction du fond, mode Fantôme, version et raccourcis."
+  },
+  {
+   "path": "Core/Settings.cs",
+   "role": "Réglages portables, test d'écriture, niveau d'animation effectif, mode Fantôme, et classe Elevation."
+  },
+  {
+   "path": "Core/ThemeManager.cs",
+   "role": "Définition des dix thèmes et publication de leurs pinceaux dans les ressources."
+  },
+  {
+   "path": "Core/Licensing/Gate.cs",
+   "role": "PickTheme : contrôle de l'offre avant d'adopter un thème animé."
+  },
+  {
+   "path": "Visual/LivingBackground.cs",
+   "role": "Fond animé : boucle de rendu, cadence, couche fixe en cache, entrées des scènes."
+  },
+  {
+   "path": "Visual/Scenes.cs",
+   "role": "Les dix scènes dessinées, une par thème."
+  }
+ ],
+ "system_calls": [
+  {
+   "what": "Lecture et écriture de Vigie.data\\settings.json à côté de l'exécutable",
+   "why": "Conserver les réglages sans toucher au profil ni au registre."
+  },
+  {
+   "what": "Création puis suppression d'un fichier d'essai dans le dossier de l'exécutable",
+   "why": "Savoir si l'emplacement est inscriptible avant d'écrire."
+  },
+  {
+   "what": "Directory.Delete de Vigie.data",
+   "why": "Effacer ce que Vigie avait déjà écrit au passage en mode Fantôme."
+  },
+  {
+   "what": "LogonRestore.Disable",
+   "why": "Retirer en mode Fantôme la valeur HKCU Run de recréation des réseaux de VM et le repère d'heure de la licence."
+  },
+  {
+   "what": "SystemParameters.IsRemoteSession et RenderCapability.Tier",
+   "why": "Figer ou modérer l'animation en bureau à distance ou sans accélération graphique."
+  },
+  {
+   "what": "CompositionTarget.Rendering",
+   "why": "Boucle d'animation du fond, active seulement quand elle sert."
+  },
+  {
+   "what": "Application.Current.Resources",
+   "why": "Publier les pinceaux du thème suivis par les références dynamiques."
+  },
+  {
+   "what": "Telemetry.Cpu, NetDown et NetUp",
+   "why": "Faire réagir le fond à la charge processeur et au réseau."
+  }
+ ],
+ "safeguards": [
+  "Rien n'est écrit dans le profil, le registre ou le dossier temporaire pour les réglages.",
+  "Un emplacement en lecture seule ou un fichier illisible ne provoque pas d'erreur : les réglages restent en mémoire ou reprennent leurs valeurs par défaut.",
+  "Le thème est contrôlé deux fois : par Gate.PickTheme à l'adoption, et par ThemeManager.Apply qui retombe sur Sobre sans l'offre.",
+  "L'animation se fige en bureau à distance et se modère sans accélération graphique complète.",
+  "La cadence baisse fenêtre inactive ou voilée, et s'arrête fenêtre réduite, pour rendre le processeur à la machine diagnostiquée.",
+  "Les vignettes de la galerie ne s'animent qu'au survol.",
+  "Le mode Fantôme efface Vigie.data et la valeur de démarrage à l'ouverture de session, puis bloque toute écriture.",
+  "Le mode Fantôme est conservé lors d'une relance en administrateur."
+ ],
+ "limits": [
+  "Le mode Fantôme n'efface pas les traces que Windows garde lui-même, comme le Prefetch ou le journal d'élévation UAC.",
+  "En mode Fantôme, il faut se reconnecter au compte à chaque lancement.",
+  "Le repère d'heure de la licence, sous HKCU\\Software\\Vigie, est une seconde écriture au registre, assumée : le mode Fantôme le retire avec la valeur de LogonRestore.",
+  "Un réglage changé en mode Fantôme est perdu à la fermeture.",
+  "Sans l'offre Pro, seul le thème Sobre, uni et sans animation, est disponible.",
+  "En bureau à distance, le fond reste figé quel que soit le réglage choisi."
+ ],
+ "glossary": [
+  {
+   "term": "DynamicResource",
+   "def": "Référence WPF qui suit le remplacement de la ressource désignée par sa clé."
+  },
+  {
+   "term": "StaticResource",
+   "def": "Référence WPF résolue une seule fois, au chargement."
+  },
+  {
+   "term": "Freezable",
+   "def": "Objet WPF qu'on peut figer pour le rendre immuable, partageable et moins coûteux."
+  },
+  {
+   "term": "DrawingGroup",
+   "def": "Conteneur de dessins WPF qu'on peut réécrire sans reconstruire l'arbre visuel."
+  },
+  {
+   "term": "BitmapCache",
+   "def": "Mode de cache qui garde le rendu d'un visuel sous forme de texture sur le GPU."
+  },
+  {
+   "term": "CompositionTarget.Rendering",
+   "def": "Événement levé avant chaque composition de l'écran par WPF."
+  },
+  {
+   "term": "Niveau de rendu",
+   "def": "Valeur de RenderCapability.Tier qui indique l'accélération graphique disponible."
+  },
+  {
+   "term": "GlyphRun",
+   "def": "Suite de glyphes dessinée en un seul appel, très économique."
+  },
+  {
+   "term": "Mode Fantôme",
+   "def": "Fonctionnement sans aucune écriture de Vigie sur le disque."
+  },
+  {
+   "term": "Vigie.data",
+   "def": "Dossier de données de Vigie, à côté de l'exécutable."
+  }
+ ]
+}

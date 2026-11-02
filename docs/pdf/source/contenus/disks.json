@@ -1,0 +1,111 @@
+{
+  "id": "disks",
+  "title": "Disques",
+  "tagline": "Santé SMART, volumes et carte de l'occupation",
+  "plan": "Gratuite",
+  "summary": "Le module Disques réunit trois onglets : Santé (volumes, disques physiques, compteurs de fiabilité et verdict, mesure de débit), Carte d'occupation (carte proportionnelle de ce qui remplit un volume ou un dossier) et Gestion (partitions et volumes). Il sert à savoir si un disque doit être surveillé ou remplacé, à retrouver ce qui occupe la place, puis à partitionner avec des garde-fous. La consultation est ouverte à l'offre Gratuite ; les opérations de gestion autres que l'ouverture d'un volume sont réservées à l'offre Pro (fonction DiskManagement) et exigent les droits administrateur.",
+  "fundamentals": [
+    {
+      "title": "Disque, partition, volume",
+      "text": "Un disque physique est découpé en partitions, des zones contiguës repérées par leur position (offset) et leur taille. Une partition formatée porte un volume, c'est-à-dire un système de fichiers (NTFS, exFAT, FAT32, ReFS) auquel Windows peut donner une lettre comme C:. Un même disque peut aussi contenir de l'espace non alloué, qui n'appartient à aucune partition. Vigie aligne l'espace libre au Mio, car New-Partition refuse un décalage mal aligné, et ignore les trous de moins de 2 Mo, qui ne sont que de l'alignement."
+    },
+    {
+      "title": "Tables de partitions GPT et MBR",
+      "text": "La table de partitions décrit où commence et finit chaque partition. MBR, le format historique, est limité à quatre partitions principales et utilise une partition « active » pour le démarrage. GPT, le format des machines UEFI, identifie chaque type de partition par un GUID et garde une copie de sa table en fin de disque. Sur GPT, Windows crée des partitions particulières : la partition système EFI, nécessaire au démarrage, la partition réservée Microsoft (MSR) et la partition de récupération (WinRE)."
+    },
+    {
+      "title": "SMART et compteurs de fiabilité",
+      "text": "Les disques durs et SSD tiennent des statistiques internes sur leur propre santé, connues sous le nom de SMART. Windows en expose une partie par la cmdlet Get-StorageReliabilityCounter : température et température maximale, usure d'un SSD en pourcentage, heures de fonctionnement, erreurs de lecture et d'écriture (corrigées et non corrigées), cycles de démarrage et latence maximale. Ces compteurs ne sont lisibles qu'en administrateur, et beaucoup de boîtiers USB ne les transmettent pas. Le contrôleur fournit aussi un état global (HealthStatus : Healthy, Warning, Unhealthy)."
+    },
+    {
+      "title": "SSD, HDD, NVMe et lecture sans cache",
+      "text": "Un disque dur (HDD) lit des plateaux en rotation : multiplier les lectures en parallèle y déplace la tête et ralentit l'ensemble, c'est pourquoi Vigie n'y utilise que deux fils d'analyse. Un SSD ou un NVMe (SSD branché directement sur le bus PCIe) supporte bien plusieurs lectures simultanées. Pour mesurer le débit réel, Windows permet d'ouvrir un fichier sans passer par son cache mémoire (FILE_FLAG_NO_BUFFERING) : chaque lecture va alors réellement jusqu'au disque."
+    },
+    {
+      "title": "Fichiers spéciaux de NTFS",
+      "text": "Certains éléments d'un volume ne doivent pas être comptés comme des fichiers ordinaires. Les jonctions et liens symboliques (points de réanalyse) renvoient vers un autre dossier : les suivre compterait deux fois la même place, voire bouclerait. Les fichiers OneDrive à la demande apparaissent avec leur taille mais ne sont pas présents sur le disque (attributs hors ligne et rappel). Enfin les chemins de plus de 260 caractères ne sont lisibles qu'avec le préfixe \\\\?\\, que Vigie ajoute systématiquement."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Volumes et disques",
+      "text": "Les volumes fixes et amovibles prêts sont lus par DriveInfo : système de fichiers, taille, espace libre, avec un niveau d'alerte à 85 % puis 95 % d'occupation. Les disques physiques sont lus par Get-PhysicalDisk, complété pour chacun par Get-StorageReliabilityCounter et par Get-Partition pour savoir quelles lettres il porte."
+    },
+    {
+      "title": "Verdict de santé",
+      "text": "Le critère le plus grave décide du verdict. Remplacer : état Unhealthy, erreurs non corrigées, ou usure d'au moins 90 %. À surveiller : état Warning, usure d'au moins 70 %, température d'au moins 55 °C pour un HDD ou 70 °C pour un SSD, ou erreurs corrigées par le disque. Sain : état Healthy sans anomalie, en précisant si le verdict repose sur ce seul état faute de compteurs. Sinon : Indéterminé."
+    },
+    {
+      "title": "Mesure de débit",
+      "text": "En administrateur, Vigie lit le volume brut (\\\\.\\C:). Sinon, il cherche pendant 3 s au plus un fichier d'au moins 256 Mo lisible par l'utilisateur. La lecture est séquentielle, par blocs de 1 Mio, sans cache, et s'arrête à 1 Gio ou 5 s. Rien n'est écrit, et le débit obtenu est noté dans la Boîte noire."
+    },
+    {
+      "title": "Analyse de l'occupation",
+      "text": "DiskScanner parcourt l'arborescence avec FindFirstFileExW, sur deux à quatre fils de priorité basse (deux seulement sur un disque à plateaux), qui se partagent une pile de dossiers à visiter. Il ignore les points de réanalyse, met à part les fichiers présents seulement dans le cloud et compte les dossiers refusés. Chaque fichier est classé par extension en neuf familles (dossier, vidéo, image, audio, archive et image disque, exécutable, document, système, autre). Dans un dossier, les petits fichiers au-delà des plus gros sont regroupés en une tuile « petits fichiers » pour limiter la mémoire, puis les tailles sont cumulées de bas en haut sans récursion."
+    },
+    {
+      "title": "Carte squarifiée",
+      "text": "Treemap dessine la carte selon l'algorithme squarifié de Bruls, Huizing et van Wijk : chaque dossier ou fichier devient un rectangle dont l'aire est proportionnelle à sa taille, avec des proportions proches du carré. La couleur suit la famille de contenu. On plonge dans un dossier par clic, avec un fil d'Ariane pour remonter, et un panneau montre la répartition par type et les 30 plus gros fichiers de la vue."
+    },
+    {
+      "title": "Actions sur la carte",
+      "text": "Depuis une tuile, on peut ouvrir l'élément dans l'Explorateur, copier son chemin, envoyer un fichier à l'Autopsie ou mettre l'élément à la Corbeille par SHFileOperation avec annulation possible. Après la mise à la Corbeille, Vigie vérifie que le chemin a disparu et retire la tuile de la carte."
+    },
+    {
+      "title": "Gestion des partitions",
+      "text": "DiskManager lit en une fois Get-Disk, Get-Partition, Get-Volume, Get-BitLockerVolume et l'emplacement du fichier d'échange (Win32_PageFileUsage). Chaque opération (initialiser, convertir GPT/MBR, effacer, en ligne ou hors ligne, lecture seule, nouvelle partition, formater, renommer, changer ou retirer la lettre, étendre, réduire, marquer active, vérifier, optimiser, supprimer) passe par un même chemin : contrôle par DiskPolicy, relecture de l'état réel, confirmation, nouvelle relecture, puis exécution d'un script PowerShell construit par DiskScripts et tracé dans la Boîte noire."
+    }
+  ],
+  "files": [
+    { "path": "Views/Pages/DisksPage.xaml", "role": "Les trois onglets Santé, Carte d'occupation et Gestion." },
+    { "path": "Views/Pages/DisksPage.xaml.cs", "role": "Lecture des volumes et disques, verdict, débit, pilotage de la carte et chemin unique Exec des opérations de gestion." },
+    { "path": "Core/DiskScanner.cs", "role": "Parcours multi-fil de l'arborescence, classement par type, mesure de débit sans cache, refus de chemins essentiels et mise à la Corbeille." },
+    { "path": "Visual/Treemap.cs", "role": "Contrôle de dessin de la carte squarifiée, zoom animé, sélection et menu contextuel." },
+    { "path": "Core/DiskManager.cs", "role": "DiskPolicy (règles de refus), DiskScripts (scripts validés) et DiskManager (lecture des disques, partitions et volumes)." },
+    { "path": "Core/FileForensics.cs", "role": "FolderPicker, le dialogue natif de choix du dossier à cartographier." },
+    { "path": "Core/Actions.cs", "role": "ActionRunner.Stream qui exécute et trace les scripts de gestion." },
+    { "path": "Core/Licensing/Entitlements.cs", "role": "Fonction DiskManagement, qui réserve la gestion des partitions à l'offre Pro." }
+  ],
+  "system_calls": [
+    { "what": "System.IO.DriveInfo", "why": "Lister les volumes fixes et amovibles avec leur système de fichiers, taille et espace libre." },
+    { "what": "Get-PhysicalDisk et Get-StorageReliabilityCounter", "why": "Type, bus, firmware, état de santé et compteurs de fiabilité de chaque disque." },
+    { "what": "Get-Disk, Get-Partition, Get-Volume, Get-BitLockerVolume, Get-CimInstance Win32_PageFileUsage", "why": "État complet des disques, partitions, volumes, verrouillage BitLocker et fichier d'échange pour la gestion." },
+    { "what": "Get-PartitionSupportedSize et Get-CimInstance Win32_Process", "why": "Bornes d'un redimensionnement, et processus lancés depuis un volume avant une opération destructrice." },
+    { "what": "Initialize-Disk, Set-Disk, Clear-Disk, New-Partition, Format-Volume, Set-Volume, Set-Partition, Remove-PartitionAccessPath, Resize-Partition, Remove-Partition", "why": "Opérations de gestion des disques et partitions, en administrateur." },
+    { "what": "Repair-Volume -Scan et Optimize-Volume", "why": "Vérifier un volume et l'optimiser (TRIM ou défragmentation)." },
+    { "what": "FindFirstFileExW, FindNextFileW, FindClose (kernel32)", "why": "Parcourir rapidement les dossiers pour la carte d'occupation." },
+    { "what": "CreateFileW avec FILE_FLAG_NO_BUFFERING et FILE_FLAG_SEQUENTIAL_SCAN, ReadFile, VirtualAlloc", "why": "Mesurer le débit de lecture réel, sans cache, dans un tampon alloué par VirtualAlloc." },
+    { "what": "SHFileOperationW (shell32) avec FOF_ALLOWUNDO et FOF_WANTNUKEWARNING", "why": "Mettre un élément à la Corbeille, Windows demandant avant de détruire ce qu'il ne peut pas recycler." },
+    { "what": "Registre HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion, EditionID", "why": "Savoir si l'édition permet de formater en ReFS." },
+    { "what": "explorer.exe", "why": "Ouvrir un volume ou montrer un élément sélectionné." }
+  ],
+  "safeguards": [
+    "Le disque système, le disque de démarrage, celui du fichier d'échange, celui d'où Vigie s'exécute et tout disque portant une partition EFI ou de démarrage sont refusés aux opérations destructrices.",
+    "Les partitions EFI, MSR et de récupération, reconnues par leur type ou leur GUID, ne sont touchées sous aucune forme ; une partition masquée est refusée aux opérations destructrices.",
+    "Une opération destructrice est refusée si le disque n'a ni identifiant unique ni numéro de série, ou si le volume BitLocker est verrouillé.",
+    "L'état est relu avant la confirmation puis juste avant d'agir, et le script lui-même revérifie l'identifiant, le numéro de série et la taille du disque, ainsi que la position et la taille de la partition.",
+    "Une opération destructrice demande une confirmation qui liste ce qui sera perdu et les processus en cours d'usage sur le volume, puis la saisie exacte de la lettre du volume ou du numéro du disque.",
+    "Les valeurs insérées dans les scripts sont validées (entiers, lettre A-Z, listes blanches de styles, systèmes de fichiers et tailles d'unité, chaînes entre apostrophes doublées) ; une entrée invalide lève une exception au lieu d'être nettoyée.",
+    "La mise à la Corbeille refuse la racine d'un volume, tout chemin sous le dossier Windows et les dossiers essentiels (Program Files, profil utilisateur, ProgramData), et demande une confirmation.",
+    "La mesure de débit n'écrit rien et se limite à 1 Gio ou 5 s.",
+    "L'analyse de la carte ne suit pas les jonctions et liens symboliques, s'exécute en priorité basse et s'annule à la demande."
+  ],
+  "limits": [
+    "Les compteurs de fiabilité exigent l'élévation, et beaucoup de disques USB ne les exposent pas : le verdict repose alors sur le seul état du contrôleur.",
+    "Les dossiers refusés ne sont pas comptés dans la carte ; l'écart affiché avec l'espace occupé inclut aussi les métadonnées NTFS et le cliché instantané.",
+    "Windows ne redimensionne que NTFS, et ReFS seulement en extension ; FAT32 n'est pas formatable au-delà de 32 Go, et ReFS seulement sur certaines éditions.",
+    "Un disque MBR est limité à quatre partitions principales ; la conversion GPT/MBR exige un disque vide.",
+    "La Corbeille de Windows n'accepte pas les chemins de 260 caractères ou plus.",
+    "Sans élévation, la mesure de débit dépend de la présence d'un fichier de 256 Mo lisible trouvé en 3 s."
+  ],
+  "glossary": [
+    { "term": "Partition", "def": "Zone contiguë d'un disque, définie par sa position et sa taille dans la table de partitions." },
+    { "term": "Volume", "def": "Partition formatée avec un système de fichiers, accessible par une lettre ou un chemin." },
+    { "term": "GPT / MBR", "def": "Formats de table de partitions : GPT pour l'UEFI, MBR pour le démarrage historique limité à quatre partitions principales." },
+    { "term": "Partition EFI", "def": "Partition système d'un disque GPT sans laquelle la machine ne démarre plus, reconnue par son type System ou son GUID." },
+    { "term": "SMART", "def": "Statistiques de santé tenues par le disque lui-même : erreurs, usure, température, heures de fonctionnement." },
+    { "term": "Point de réanalyse", "def": "Attribut NTFS des jonctions et liens symboliques, qui renvoient vers un autre emplacement." },
+    { "term": "Treemap squarifiée", "def": "Carte où chaque élément est un rectangle d'aire proportionnelle à sa taille, de forme proche du carré." },
+    { "term": "TRIM", "def": "Signal par lequel le système indique au SSD les blocs libérés, déclenché par l'optimisation du volume." }
+  ]
+}

@@ -187,6 +187,21 @@
                 </TabItem.Header>
                 <pages:NetPanel x:Name="Nets" />
             </TabItem>
+            <TabItem Header="Conteneurs">
+                <pages:DockerPanel x:Name="Boxes" />
+            </TabItem>
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Projets" VerticalAlignment="Center" />
+                        <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
+                    </StackPanel>
+                </TabItem.Header>
+                <pages:ComposePanel x:Name="Projects" />
+            </TabItem>
+            <TabItem Header="Ressources">
+                <pages:ResourcePanel x:Name="Res" />
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

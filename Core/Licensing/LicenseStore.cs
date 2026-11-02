@@ -8,7 +8,7 @@ using Microsoft.Win32;
 
 namespace Vigie.Core.Licensing
 {
-    public sealed class StoredSession
+    internal sealed class StoredSession
     {
         public string UserId { get; set; }
         public string Email { get; set; }
@@ -21,9 +21,12 @@ namespace Vigie.Core.Licensing
     /// Session chiffrée par DPAPI pour le compte Windows courant, comme ApiVault : copiée ailleurs, elle est illisible.
     /// En mode Fantôme ou sur support en lecture seule, rien n'est écrit et il faut se reconnecter à chaque lancement.
     /// </summary>
-    public static class LicenseStore
+    internal static class LicenseStore
     {
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Vigie.License.v1");
+        private static readonly byte[] SeenEntropy = Encoding.UTF8.GetBytes("Vigie.Seen.v1");
+        private const string SeenKey = @"Software\Vigie";
+        private static string SeenName => LicenseConfig.Current.Id.Length == 0 ? "vu" : "vu-" + LicenseConfig.Current.Id;
         // Un fichier par serveur : les jetons de l'un ne valent rien sur l'autre, et en changer ne déconnecte pas.
         private static string FilePath => Path.Combine(Settings.DataDir, LicenseConfig.Current.Id.Length == 0 ? "compte.dpapi" : "compte-" + LicenseConfig.Current.Id + ".dpapi");
 
@@ -58,9 +61,40 @@ namespace Vigie.Core.Licensing
                 // Pas de File.Replace : il échoue sur certains supports amovibles.
                 File.Delete(FilePath);
                 File.Move(temp, FilePath);
+                SaveSeen(s.LastSeenTicks);
             }
             catch (Exception ex) when (ex is CryptographicException || ex is IOException || ex is UnauthorizedAccessException) { }
             finally { if (plain != null) Array.Clear(plain, 0, plain.Length); }
+        }
+
+        /// <summary>
+        /// Dernière heure vue, gardée aussi hors du fichier de session : remettre une ancienne copie de ce fichier
+        /// ne suffit plus à faire passer un recul d'horloge. Le repère n'est jamais effacé, il ne fait que monter.
+        /// </summary>
+        public static long LoadSeen()
+        {
+            if (Settings.Current.Ghost) return 0;
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(SeenKey);
+                if (!(key?.GetValue(SeenName) is byte[] cipher)) return 0;
+                var plain = ProtectedData.Unprotect(cipher, SeenEntropy, DataProtectionScope.CurrentUser);
+                return plain.Length == 8 ? BitConverter.ToInt64(plain, 0) : 0;
+            }
+            catch (Exception ex) when (ex is CryptographicException || ex is IOException || ex is UnauthorizedAccessException
+                || ex is System.Security.SecurityException) { return 0; }
+        }
+
+        private static void SaveSeen(long ticks)
+        {
+            if (ticks <= LoadSeen()) return;
+            try
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(SeenKey);
+                key?.SetValue(SeenName, ProtectedData.Protect(BitConverter.GetBytes(ticks), SeenEntropy, DataProtectionScope.CurrentUser), RegistryValueKind.Binary);
+            }
+            catch (Exception ex) when (ex is CryptographicException || ex is IOException || ex is UnauthorizedAccessException
+                || ex is System.Security.SecurityException) { }
         }
 
         public static void Clear()
@@ -69,9 +103,26 @@ namespace Vigie.Core.Licensing
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+
+        /// <summary>Mode Fantôme : retire les repères de tous les serveurs. Sans session gardée, ils ne protègent plus rien.</summary>
+        public static void ClearSeen()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(SeenKey, true))
+                {
+                    if (key == null) return;
+                    foreach (var name in key.GetValueNames().Where(n => n == "vu" || n.StartsWith("vu-", StringComparison.Ordinal)))
+                        key.DeleteValue(name, false);
+                    if (key.ValueCount > 0 || key.SubKeyCount > 0) return;
+                }
+                Registry.CurrentUser.DeleteSubKey(SeenKey, false);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException) { }
+        }
     }
 
-    public static class DeviceIdentity
+    internal static class DeviceIdentity
     {
         /// <summary>
         /// Empreinte de la machine, propre à chaque compte : le serveur ne peut pas relier deux comptes par leur poste,

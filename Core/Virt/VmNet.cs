@@ -31,6 +31,9 @@ namespace Vigie.Core.Virt
         public List<StoredNet> Nets { get; set; } = new List<StoredNet>();
         public Dictionary<string, double[]> Layout { get; set; } = new Dictionary<string, double[]>();
         public Dictionary<string, StoredVm> Vms { get; set; } = new Dictionary<string, StoredVm>();
+
+        /// <summary>VM visée par chaque redirection de port créée par Vigie, pour la reconnaître quand son adresse change.</summary>
+        public Dictionary<string, string> Forwards { get; set; } = new Dictionary<string, string>();
     }
 
     /// <summary>Lecture de l'état réseau des VM, application d'un plan et recréation des réseaux NAT au démarrage.</summary>
@@ -52,6 +55,8 @@ namespace Vigie.Core.Virt
                 s.Nets = s.Nets?.Where(Valid).ToList() ?? new List<StoredNet>();
                 s.Layout ??= new Dictionary<string, double[]>();
                 s.Vms ??= new Dictionary<string, StoredVm>();
+                s.Forwards = (s.Forwards ?? new Dictionary<string, string>()).Where(f => ForwardKeyRx.IsMatch(f.Key ?? "") && Guid.TryParse(f.Value, out _))
+                    .ToDictionary(f => f.Key, f => f.Value);
                 return s;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException)
@@ -60,9 +65,11 @@ namespace Vigie.Core.Virt
             }
         }
 
+        private static readonly Regex ForwardKeyRx = new Regex(@"^\d{1,3}(\.\d{1,3}){3}/\d{1,5}\z", RegexOptions.Compiled);
+
         private static bool Valid(StoredNet n) => n != null && Guid.TryParse(n.Id, out _) && HyperV.IsValidLabel(n.Name)
-            && (n.Kind == nameof(NetKind.Nat) || n.Kind == nameof(NetKind.Private))
-            && Cidr.TryParse(n.Subnet, out var c) && c.IsPrivateRange;
+            && (n.Kind == nameof(NetKind.External) && n.Subnet == null
+                || (n.Kind == nameof(NetKind.Nat) || n.Kind == nameof(NetKind.Private)) && Cidr.TryParse(n.Subnet, out var c) && c.IsPrivateRange);
 
         public static void Save()
         {
@@ -98,7 +105,12 @@ namespace Vigie.Core.Virt
         private const string ReadScript =
             "Get-VM | ForEach-Object { $m = $_; @{ T = 'V'; Vm = $m.Id.ToString(); Nested = [bool](Get-VMProcessor -VM $m).ExposeVirtualizationExtensions };" +
             " Get-VMNetworkAdapter -VM $m | ForEach-Object { @{ T = 'N'; Vm = $m.Id.ToString(); Id = $_.Id; Name = $_.Name; Sw = $(if ($_.SwitchId) { $_.SwitchId.ToString() } else { '' });" +
-            " Mac = $_.MacAddress; Spoof = $_.MacAddressSpoofing.ToString(); Ips = (@($_.IPAddresses) -join ',') } } };" +
+            " Mac = $_.MacAddress; Spoof = $_.MacAddressSpoofing.ToString(); Ips = (@($_.IPAddresses) -join ',');" +
+            " Vlan = [int](Get-VMNetworkAdapterVlan -VMNetworkAdapter $_).AccessVlanId; Max = $(if ($_.BandwidthSetting) { [long]$_.BandwidthSetting.MaximumBandwidth } else { 0 }); Guard = $_.DhcpGuard.ToString() } } };" +
+            "Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object { @{ T = 'P'; Ix = [int]$_.ifIndex; Name = $_.Name; Desc = $_.InterfaceDescription; Up = [bool]($_.Status -eq 'Up'); Wifi = [bool]($_.NdisPhysicalMedium -eq 9) } };" +
+            "Get-VMSwitch -SwitchType External -ErrorAction SilentlyContinue | ForEach-Object { @{ T = 'X'; Desc = $_.NetAdapterInterfaceDescription } };" +
+            "Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort -Unique | ForEach-Object { @{ T = 'L'; Port = [int]$_ } };" +
+            "Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -notlike 'vEthernet*' } | ForEach-Object { @{ T = 'C'; Cat = [string]$_.NetworkCategory } };" +
             "Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { @{ T = 'H'; Ip = $_.IPAddress; Len = [int]$_.PrefixLength } };" +
             // Sans composants d'intégration, Hyper-V ignore l'adresse d'un invité Linux : la table ARP de l'hôte la connaît quand même.
             "Get-NetNeighbor -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -like 'vEthernet*' -and $_.State -ne 'Unreachable' -and $_.LinkLayerAddress } | ForEach-Object { @{ T = 'A'; Ip = $_.IPAddress; Mac = $_.LinkLayerAddress } }";
@@ -111,7 +123,10 @@ namespace Vigie.Core.Virt
             var hcn = Task.Run(Hcn.List);
             await Task.WhenAll(vms, switches, rows, hcn).ConfigureAwait(false);
 
-            var s = new NetSnapshot { Vms = vms.Result };
+            var s = new NetSnapshot { Vms = vms.Result, Forwards = PortProxy.Read() };
+            var bridged = new HashSet<string>(rows.Result.Where(r => r.S("T") == "X").Select(r => r.S("Desc") ?? ""));
+            var categories = rows.Result.Where(r => r.S("T") == "C").Select(r => r.S("Cat")).ToList();
+            s.LanPublic = categories.Count > 0 && categories.All(c => c == "Public" || c == "0");
             foreach (var vm in s.Vms) s.Choices[vm.Id] = Choice(vm.Id);
             var arp = rows.Result.Where(r => r.S("T") == "A").GroupBy(r => NormalizeMac(r.S("Mac"))).ToDictionary(g => g.Key, g => g.Select(r => r.S("Ip")).ToList());
 
@@ -129,11 +144,19 @@ namespace Vigie.Core.Virt
                         var nic = ToNic(r, arp);
                         if (nic != null) s.Nics.Add(nic);
                         break;
+                    case "P":
+                        if (r.N("Ix") > 0) s.Adapters.Add(new HostAdapter { Index = (int)r.N("Ix"), Name = r.S("Name"), Description = r.S("Desc"), Up = r.B("Up"), Wifi = r.B("Wifi"), Bridged = bridged.Contains(r.S("Desc") ?? "") });
+                        break;
+                    case "L":
+                        s.Listening.Add((int)r.N("Port"));
+                        break;
                 }
 
             s.Nets = ToNets(switches.Result, hcn.Result);
             DropStaleAddresses(s);
             ForgetVanished(s);
+            foreach (var f in s.Forwards)
+                f.Vm = s.Nics.FirstOrDefault(n => n.Ip == f.To)?.Vm ?? (Store.Forwards.TryGetValue(f.Key, out var vm) && Guid.TryParse(vm, out var g) && s.Vms.Any(v => v.Id == g) ? g : (Guid?)null);
             return s;
         }
 
@@ -160,7 +183,10 @@ namespace Vigie.Core.Virt
                 Mac = mac,
                 Ip = ips.FirstOrDefault(),
                 Switch = Guid.TryParse(r.S("Sw"), out var sw) ? sw : (Guid?)null,
-                Spoofing = r.S("Spoof") == "On"
+                Spoofing = r.S("Spoof") == "On",
+                Vlan = (int)r.N("Vlan"),
+                MaxMbps = r.L("Max") / 1000000,
+                Guards = r.S("Guard") == "On"
             };
         }
 
@@ -193,24 +219,102 @@ namespace Vigie.Core.Virt
         // Un réseau isolé retiré à la main n'a plus lieu d'être suivi. Un réseau NAT absent est seulement en attente de recréation.
         private static void ForgetVanished(NetSnapshot s)
         {
-            if (Store.Nets.RemoveAll(n => n.Kind == nameof(NetKind.Private) && s.Nets.All(x => x.Id != Guid.Parse(n.Id))) > 0) Save();
+            if (Store.Nets.RemoveAll(n => n.Kind != nameof(NetKind.Nat) && s.Nets.All(x => x.Id != Guid.Parse(n.Id))) > 0) Save();
         }
 
         // ---------- Application ----------
 
         /// <summary>S'arrête au premier échec : la suite du plan suppose les étapes précédentes faites.</summary>
-        public static async Task<bool> Apply(NetSnapshot s, NetDraft d, List<NetStep> steps)
+        public static async Task<bool> Apply(NetSnapshot s, NetDraft d, List<NetStep> steps, Action<string> progress = null)
         {
-            foreach (var step in steps)
+            for (var i = 0; i < steps.Count; i++)
             {
+                var step = steps[i];
                 if (step.Kind == StepKind.Manual) continue;
-                var error = await Run(s, d, step);
-                Journal.Note(step.Title, (step.Script ?? step.Subnet) + (error == null ? "" : "\n" + error), error == null ? JournalLevel.Success : JournalLevel.Error);
+                // Étapes élevées voisines : une seule demande d'élévation pour toutes.
+                var batch = new List<NetStep> { step };
+                while (step.Kind == StepKind.Elevated && i + 1 < steps.Count && steps[i + 1].Kind == StepKind.Elevated) batch.Add(steps[++i]);
+                progress?.Invoke(step.Title);
+                var error = step.Kind == StepKind.Elevated ? await RunElevated(d, batch) : await Run(s, d, step);
+                foreach (var x in batch)
+                    Journal.Note(x.Title, (x.Kind == StepKind.Guest ? x.Ip?.Text : x.Script ?? x.Subnet) + (error == null ? "" : "\n" + error), error == null ? JournalLevel.Success : JournalLevel.Error);
                 if (error == null) continue;
                 Toast.Show(step.Title + " : échec, voir la Boîte noire.", ToastKind.Error);
                 return false;
             }
             return true;
+        }
+
+        /// <summary>La sortie d'un script élevé ne revient pas : les commutateurs créés se retrouvent ensuite par leur nom.</summary>
+        private static async Task<string> RunElevated(NetDraft d, List<NetStep> batch)
+        {
+            var script = "$ErrorActionPreference = 'Stop'\n" + string.Concat(batch.Select(x => x.Script));
+            var r = await VirtElevation.Run(script);
+            if (r == ElevatedResult.Refused) return "Élévation refusée.";
+            if (r != ElevatedResult.Done) return "Le script élevé a échoué : rien de ce qui suit n'a été fait.";
+
+            var switches = batch.Any(x => x.SwitchName != null) ? await HyperV.Switches() : new List<VmSwitch>();
+            foreach (var x in batch)
+            {
+                if (x.SwitchName != null && switches.FirstOrDefault(w => w.Name == x.SwitchName)?.Id is Guid id) Remember(d.NewNets.First(n => n.Id == x.Net), id);
+                else if (x.SwitchName == null && x.Net != Guid.Empty) Forget(x.Net);
+                if (x.Forward == null) continue;
+                if (x.Removes) Store.Forwards.Remove(x.Forward.Key);
+                else if (x.Forward.Vm is Guid vm) Store.Forwards[x.Forward.Key] = vm.ToString();
+                Save();
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Lance le réglage dans l'invité puis vient le confirmer, à la nouvelle adresse si la carte porte SSH. Sans confirmation,
+        /// la garde de l'invité rétablit l'ancienne configuration : une erreur de saisie ne laisse jamais une VM injoignable.
+        /// </summary>
+        private static async Task<string> RunGuest(NetSnapshot s, NetStep step)
+        {
+            var nic = s.Nics.FirstOrDefault(n => n.Id == step.Nic);
+            var card = nic == null ? null : NetPlanner.GuestCard(s, nic);
+            if (card == null || !s.GuestNets.TryGetValue(step.Vm, out var g)) return "Carte introuvable dans la VM.";
+            // En mode Fantôme, aucune empreinte n'est gardée : un script root ne part pas vers une machine qui n'a pas pu être reconnue.
+            if (!Settings.Writable) return "Mode Fantôme : l'empreinte de la VM ne peut pas être vérifiée.";
+            var user = SshUser(step.Vm);
+            var auth = VmKeys.Options(step.Vm);
+            // Adresse d'accès : de préférence celle d'une autre carte, qui ne bougera pas.
+            var via = s.Nics.Where(n => n.Vm == step.Vm && n.Ip != null).OrderBy(n => n.Id == nic.Id).Select(n => n.Ip).FirstOrDefault();
+            if (via == null) return "Aucune adresse connue pour joindre la VM.";
+
+            var token = GuestNet.NewToken();
+            var r = await DockerProbe.RunPinned(via, user, GuestNet.Remote(GuestNet.ApplyScript(g.Manager, card.Name, step.Ip, token), true), auth, 25);
+            if (!r.Out.Contains("VIGIE_STARTED")) return (r.Err + r.Out).Trim();
+
+            var moves = via == nic.Ip;
+            // Sans alias de clé d'hôte, l'empreinte est rangée sous l'adresse : on la reconnaît à l'ancienne.
+            var pinned = auth != null && auth.Contains("HostKeyAlias") ? auth : (auth + " -o HostKeyAlias=" + via).Trim();
+            var until = DateTime.UtcNow.AddSeconds(GuestNet.GuardSeconds - 30);
+            await Task.Delay(5000);
+            while (DateTime.UtcNow < until)
+            {
+                var target = !moves ? via : !step.Ip.Dhcp ? Cidr.Format(step.Ip.Ip) : await NewAddress(step.Vm, nic.Id, via);
+                if (target != null)
+                {
+                    var ok = await DockerProbe.RunPinned(target, user, GuestNet.Remote(GuestNet.ConfirmScript(token), true), pinned, 8);
+                    if (ok.Out.Contains("VIGIE_KEPT"))
+                    {
+                        if (target != via && !pinned.Equals(auth)) DockerProbe.AliasHost(via, target);
+                        return null;
+                    }
+                }
+                await Task.Delay(4000);
+            }
+            return "Vigie n'a pas pu joindre la VM après le changement : elle reprend d'elle-même sa configuration précédente d'ici deux minutes.";
+        }
+
+        // DHCP sur la carte qui porte SSH : la nouvelle adresse se lit dans la table ARP de l'hôte.
+        private static async Task<string> NewAddress(Guid vm, string nic, string old)
+        {
+            var snap = await Read();
+            var ip = snap.Nics.FirstOrDefault(n => n.Id == nic)?.Ip;
+            return ip == old ? null : ip;
         }
 
         private static async Task<string> Run(NetSnapshot s, NetDraft d, NetStep step)
@@ -227,6 +331,10 @@ namespace Vigie.Core.Virt
                     var deleted = await Task.Run(() => Hcn.Delete(step.Net));
                     if (deleted == null) Forget(step.Net);
                     return deleted;
+
+                case StepKind.Guest:
+                    try { return await RunGuest(s, step); }
+                    catch (ArgumentException ex) { return ex.Message; }
 
                 case StepKind.Ssh:
                     var nic = s.Nics.FirstOrDefault(n => n.Vm == step.Vm && n.Ip != null);

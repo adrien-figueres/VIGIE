@@ -1,0 +1,124 @@
+{
+  "id": "system",
+  "title": "Système",
+  "tagline": "Processus, services, démarrage, pilotes",
+  "plan": "Pro",
+  "summary": "Le module Système réunit ce qui tourne sur la machine et ce qui se lance avec elle : processus, services Windows, programmes de démarrage, puis pilotes et matériel. Chaque ligne indique son éditeur et, à la demande, sa signature numérique, pour repérer ce qui consomme trop ou dont la provenance est douteuse. Il sert au technicien qui cherche la cause d'une lenteur, d'un démarrage chargé ou d'un périphérique en panne. Les lectures se font sans élévation ; agir sur un service ou sur certaines entrées de démarrage exige les droits administrateur.",
+  "fundamentals": [
+    {
+      "title": "Processus, PID et arbre",
+      "text": "Un processus est un programme en cours d'exécution, identifié par un numéro, le PID. Chaque processus a un parent, ce qui forme un arbre. Les PID sont recyclés : un numéro libéré peut être réattribué à un autre programme, d'où la nécessité de comparer aussi l'heure de création. Certains processus sont vitaux pour Windows (csrss, wininit, smss, lsass, services, winlogon) : les terminer provoque un arrêt du système. La mémoire affichée est le Working Set privé, la même mesure que le Gestionnaire des tâches."
+    },
+    {
+      "title": "Services Windows",
+      "text": "Un service est un programme qui tourne en arrière-plan, sans fenêtre, sous un compte système, et que le Gestionnaire de contrôle des services démarre selon un type : Automatique, Automatique différé, Manuel ou Désactivé. Un service peut aussi démarrer sur déclencheur (TriggerInfo), par exemple à l'arrivée d'un périphérique, et s'arrêter ensuite : un service automatique arrêté n'est donc pas toujours en panne. Beaucoup de services de Windows partagent un même hôte, svchost.exe, et sont en réalité une DLL déclarée dans la valeur ServiceDll du registre. Le code de sortie d'un service arrêté indique s'il a échoué."
+    },
+    {
+      "title": "Démarrage automatique et StartupApproved",
+      "text": "Un programme peut se lancer à l'ouverture de session par plusieurs voies : les clés Run et RunOnce du registre (HKLM pour tous, HKCU pour l'utilisateur, avec leur variante 32 bits Wow6432Node), les dossiers Démarrage, les tâches planifiées à l'ouverture de session et les services automatiques. Windows désactive une entrée Run ou Démarrage sans la supprimer, en écrivant un état dans la clé Explorer\\StartupApproved : 02 pour activé, 03 pour désactivé suivi de l'horodatage. RunOnce ne passe pas par ce mécanisme."
+    },
+    {
+      "title": "Signature Authenticode",
+      "text": "Un exécutable signé porte un certificat qui identifie son éditeur et garantit que le fichier n'a pas été modifié depuis la signature. Presque tous les fichiers de Windows sont signés par catalogue : la signature est dans un fichier .cat séparé, que seul Get-AuthenticodeSignature prend en compte. Les états possibles sont : signé, non signé, signataire non approuvé, ou signature altérée (empreinte qui ne correspond plus au fichier). Une signature altérée est un signal fort ; un fichier non signé ou d'éditeur inconnu mérite seulement une vérification."
+    },
+    {
+      "title": "Pilotes, identifiants matériels et codes d'erreur",
+      "text": "Un pilote est le logiciel qui permet à Windows de piloter un périphérique. Chaque appareil s'annonce par des identifiants matériels (par exemple PCI\\VEN_xxxx&DEV_xxxx), du plus précis au plus général ; Windows choisit le pilote dont l'INF correspond, en classant d'abord par date puis par version. Les pilotes tiers sont copiés dans le magasin de pilotes (Driver Store). Quand un appareil ne fonctionne pas, le Gestionnaire de périphériques affiche un code : 28 pilote non installé, 43 arrêté suite à une erreur, 52 signature du pilote invalide, 22 désactivé, par exemple."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Instantané des processus",
+      "text": "Toutes les 2 secondes, Vigie prend un instantané de la machine par NtQuerySystemInformation : un seul appel, sans droit sur chaque processus, qui donne PID, parent, session, temps CPU, Working Set privé et heure de création. Le chemin de l'image est obtenu sans ouvrir de handle sur le processus, puis converti du chemin NT en lettre de lecteur. Le compte propriétaire est lu par le jeton du processus quand Windows l'autorise, l'éditeur par les informations de version du fichier. Un top 5 CPU et un top 5 mémoire résument la charge, et les lignes sont colorées selon des seuils (5 % CPU ou 400 Mo, 25 % ou 1,5 Go)."
+    },
+    {
+      "title": "Actions sur un processus",
+      "text": "Le menu contextuel permet de terminer un processus ou tout son arbre, d'ouvrir son emplacement, de l'envoyer à l'Autopsie de fichiers, de vérifier sa signature et de changer sa priorité. Avant de terminer, Vigie vérifie que le PID correspond toujours au même processus (heure de création) et refuse les processus critiques de Windows. L'arbre est parcouru feuilles d'abord, en écartant les enfants plus anciens que leur parent (PID recyclé)."
+    },
+    {
+      "title": "Inventaire des services",
+      "text": "Les services sont lus par WMI (Win32_Service) : état, type de démarrage, compte, chemin et codes de sortie. Le registre complète ce que WMI masque sans élévation (ImagePath), signale les services à déclencheur et donne la DLL réelle des services hébergés par svchost, pour attribuer le bon éditeur. Chaque service reçoit un signal : échec au démarrage (automatique arrêté avec un code de sortie autre que 0 ou 1077), automatique arrêté sans déclencheur, ou arrêt normal pour un service différé ou à déclencheur."
+    },
+    {
+      "title": "Pilotage des services",
+      "text": "En administrateur, un service peut être démarré, arrêté ou redémarré (Start-Service, Stop-Service, Restart-Service) et son type de démarrage changé par sc.exe config. Chaque action passe par une confirmation, renforcée en niveau Danger pour les services essentiels (RpcSs, DcomLaunch, EventLog, Winmgmt, BFE, mpssvc, Dhcp, Dnscache…), et son exécution est diffusée dans la Boîte noire."
+    },
+    {
+      "title": "Inventaire du démarrage",
+      "text": "Vigie lit les clés Run et RunOnce (HKLM, HKCU, 64 et 32 bits), les deux dossiers Démarrage (raccourcis résolus vers leur cible), les tâches planifiées hors \\Microsoft\\ déclenchées à l'ouverture de session et les services automatiques non Microsoft. La commande de chaque entrée est résolue vers son fichier pour signaler une cible introuvable. L'impact (Faible, Moyen, Élevé) vient des mesures de démarrage de Windows dans System32\\wdi\\LogFiles\\StartupInfo, lisibles seulement en administrateur, avec les seuils du Gestionnaire des tâches. Activer ou désactiver une entrée écrit uniquement l'état StartupApproved, jamais l'entrée elle-même."
+    },
+    {
+      "title": "Inventaire des pilotes",
+      "text": "L'onglet Pilotes et matériel énumère les appareils par SetupAPI, la même base que le Gestionnaire de périphériques, qui voit aussi les appareils déconnectés et donne des propriétés typées indépendantes de la langue. Chaque appareil reçoit un état de santé d'après son code de problème (manquant, en erreur, désactivé, déconnecté). Les paquets tiers du magasin de pilotes sont listés par pnputil /enum-drivers, y compris ceux qu'aucun appareil n'utilise. Cet inventaire est local et se lit à l'ouverture de l'onglet."
+    },
+    {
+      "title": "Vérification en ligne, téléchargement et installation",
+      "text": "Sur clic seulement, Vigie interroge Windows Update (agent COM Microsoft.Update.Session, serveur Microsoft explicite plutôt que WSUS), le Microsoft Update Catalog (recherches une par une, espacées, réponses valides mises en cache) et, pour les cartes Radeon, la page officielle d'AMD. Un paquet du Catalogue n'est retenu qu'après lecture de sa fiche, qui prouve qu'il vise l'identifiant matériel exact et cette version de Windows. Le téléchargement va dans Téléchargements\\Vigie, n'accepte que des hôtes windowsupdate.com ou microsoft.com et ne garde le fichier que si son SHA-256 égale celui publié par Microsoft ; le .cab est extrait par expand.exe. L'installation, confirmée en niveau Danger, passe par pnputil /add-driver /install, puis la version est relue sur l'appareil : seule elle fait foi."
+    }
+  ],
+  "files": [
+    {"path": "Views/Pages/SystemPage.xaml", "role": "Interface : onglets Processus, Services, Démarrage et Pilotes et matériel."},
+    {"path": "Views/Pages/SystemPage.xaml.cs", "role": "Rafraîchissement des processus, confirmations, actions sur processus, services et démarrage."},
+    {"path": "Views/Pages/DriversView.xaml", "role": "Interface de l'onglet Pilotes et matériel : synthèse, liste, magasin de pilotes et détail avec preuves."},
+    {"path": "Views/Pages/DriversView.xaml.cs", "role": "Lancement de l'inventaire, de la vérification en ligne, des téléchargements et des installations."},
+    {"path": "Core/SysTools.cs", "role": "Instantané des processus, signatures, services, démarrage, StartupApproved et table des codes du Gestionnaire de périphériques."},
+    {"path": "Core/DriversInventory.cs", "role": "Énumération SetupAPI des appareils, lecture du système et du magasin de pilotes."},
+    {"path": "Core/DriversModels.cs", "role": "Modèles : versions de pilote comparées numériquement, appareils, verdicts et états de mise à jour."},
+    {"path": "Core/DriversRules.cs", "role": "Règles de santé, dates de pilote significatives, identifiants matériels, catégories et liens fabricants."},
+    {"path": "Core/DriversAnalyzer.cs", "role": "Verdict par appareil à partir de Windows Update et des fiches du Catalogue."},
+    {"path": "Core/DriversCatalog.cs", "role": "Client HTTP et lecture des pages du Microsoft Update Catalog, avec cache."},
+    {"path": "Core/DriversScan.cs", "role": "Orchestration de l'inventaire et des vérifications en ligne."},
+    {"path": "Core/DriversVendors.cs", "role": "Comparaison des cartes Radeon avec la page AMD et client Windows Update."},
+    {"path": "Core/DriversDownload.cs", "role": "Téléchargement vérifié par SHA-256, extraction des .cab et installation par pnputil."}
+  ],
+  "system_calls": [
+    {"what": "ntdll NtQuerySystemInformation (classes 5 et 88)", "why": "Instantané de tous les processus et chemin de leur image sans ouvrir de handle."},
+    {"what": "kernel32 QueryDosDevice, OpenProcess ; advapi32 OpenProcessToken", "why": "Traduire les chemins NT en lettres de lecteur et lire le compte propriétaire d'un processus."},
+    {"what": "Get-AuthenticodeSignature", "why": "Vérifier les signatures, y compris de catalogue, par lots."},
+    {"what": "WMI Win32_Service", "why": "État, type de démarrage, compte, chemin et codes de sortie des services."},
+    {"what": "Registre HKLM\\SYSTEM\\CurrentControlSet\\Services", "why": "ImagePath, TriggerInfo et ServiceDll des services."},
+    {"what": "Start-Service, Stop-Service, Restart-Service, sc.exe config", "why": "Piloter un service et changer son type de démarrage."},
+    {"what": "Registre Run, RunOnce et Explorer\\StartupApproved", "why": "Lire le démarrage et l'activer ou le désactiver de façon réversible."},
+    {"what": "Get-ScheduledTask", "why": "Lister les tâches tierces déclenchées à l'ouverture de session."},
+    {"what": "WScript.Shell CreateShortcut", "why": "Résoudre la cible des raccourcis des dossiers Démarrage."},
+    {"what": "setupapi SetupDiGetClassDevsW, SetupDiEnumDeviceInfo, SetupDiGetDevicePropertyW", "why": "Énumérer tous les appareils et leurs propriétés de pilote."},
+    {"what": "pnputil.exe /enum-drivers et /add-driver /subdirs /install", "why": "Lire le magasin de pilotes et installer un paquet."},
+    {"what": "Microsoft.Update.Session (COM)", "why": "Chercher les pilotes proposés par Windows Update, visibles et masqués."},
+    {"what": "expand.exe", "why": "Extraire l'INF d'un paquet .cab téléchargé."},
+    {"what": "HTTPS vers www.catalog.update.microsoft.com et amd.com", "why": "Comparer les versions installées aux publications."}
+  ],
+  "safeguards": [
+    "Terminaison refusée pour les processus critiques de Windows, y compris s'ils figurent dans un arbre à terminer.",
+    "Avant de terminer, l'heure de création est recomparée pour ne pas tuer un autre programme ayant repris le même PID.",
+    "Confirmation Danger pour terminer un processus ou un arbre, et pour arrêter un service essentiel de Windows.",
+    "Les noms de services et chemins insérés dans PowerShell passent par l'échappement NetCmd.Q ; le type de démarrage vient d'une liste fermée.",
+    "Sans élévation, les actions sur les services sont grisées et un bandeau propose la relance en administrateur.",
+    "La désactivation d'un démarrage n'écrit que StartupApproved : l'entrée n'est jamais supprimée et se réactive à l'identique.",
+    "Une commande dont le fichier ne peut pas être résolu n'est pas signalée comme manquante, pour éviter les fausses alertes.",
+    "Les sources de pilotes en ligne ne partent que sur clic ; une source muette donne « non vérifiable », jamais « à jour ».",
+    "Une page du Catalogue ou d'AMD sans les marqueurs attendus lève une erreur au lieu de renvoyer « aucun résultat ».",
+    "Un paquet n'est retenu qu'après lecture de sa fiche, et un produit Windows inconnu est refusé.",
+    "Téléchargement limité aux hôtes windowsupdate.com et microsoft.com, redirections contrôlées une à une, fichier en .part renommé seulement si son SHA-256 égale celui publié ; sans SHA-256 publié, téléchargement refusé.",
+    "Le SHA-256 est revérifié juste avant l'installation, et l'issue de pnputil n'est validée qu'en relisant la version sur l'appareil.",
+    "Les outils système (pnputil, expand) sont lancés par chemin absolu dans System32."
+  ],
+  "limits": [
+    "Le compte propriétaire et certaines informations restent vides sans élévation.",
+    "L'impact au démarrage n'est connu qu'en administrateur, et reste « — » sans les mesures de Windows.",
+    "Les entrées RunOnce, les tâches planifiées et les services ne se désactivent pas depuis l'onglet Démarrage (renvoi vers le Planificateur ou l'onglet Services).",
+    "Les tâches planifiées sous \\Microsoft\\ et celles signées Microsoft ne sont pas listées au démarrage.",
+    "Les sites de certains fabricants refusent les accès automatisés : leurs versions ne sont pas comparées, Vigie renvoie vers leurs pages officielles.",
+    "Un paquet installé peut ne pas s'appliquer si Windows préfère un autre pilote (classement par date).",
+    "Les pilotes intégrés à Windows en bon état ne sont pas vérifiés, sauf classes graphique, réseau, Bluetooth et multimédia sur bus PCI ou HDAUDIO, où un pilote générique peut masquer celui du constructeur."
+  ],
+  "glossary": [
+    {"term": "PID", "def": "Numéro d'identification d'un processus, réattribuable après sa fin."},
+    {"term": "Working Set privé", "def": "Mémoire physique utilisée par un processus seul, hors pages partagées."},
+    {"term": "svchost.exe", "def": "Hôte générique qui fait tourner des services Windows écrits sous forme de DLL."},
+    {"term": "StartupApproved", "def": "Clé du registre où Windows note si une entrée de démarrage est activée ou désactivée."},
+    {"term": "Signature de catalogue", "def": "Signature Authenticode rangée dans un fichier .cat séparé, utilisée par la plupart des fichiers de Windows."},
+    {"term": "Identifiant matériel", "def": "Chaîne par laquelle un appareil s'annonce (bus, fabricant, modèle) et qui sert à choisir son pilote."},
+    {"term": "Driver Store", "def": "Magasin de Windows où sont copiés les paquets de pilotes installés."},
+    {"term": "INF", "def": "Fichier de description d'un pilote : appareils visés, version, date et fichiers à installer."}
+  ]
+}

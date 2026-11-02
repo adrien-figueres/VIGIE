@@ -29,6 +29,25 @@ namespace Vigie.Core.Licensing
             return new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
         });
 
+        /// <summary>Null tant qu'aucun appel n'a eu lieu : Vigie ne sonde pas le serveur de lui-même.</summary>
+        public static bool? Reachable { get; private set; }
+
+        /// <summary>Levé hors du fil UI.</summary>
+        public static event Action ReachableChanged;
+
+        private static void Mark(bool? up)
+        {
+            if (Reachable == up) return;
+            Reachable = up;
+            ReachableChanged?.Invoke();
+        }
+
+        /// <summary>Oublie l'état connu, par exemple après un changement de serveur.</summary>
+        public static void Forget() => Mark(null);
+
+        /// <summary>Toute réponse HTTP, même une erreur, prouve que le serveur répond.</summary>
+        public static Task Probe() => Send(HttpMethod.Get, "", null);
+
         public static async Task<ApiReply> Send(HttpMethod method, string path, object body, string bearer = null)
         {
             if (!LicenseConfig.Configured) return new ApiReply();
@@ -38,10 +57,11 @@ namespace Vigie.Core.Licensing
                 if (bearer != null) q.Headers.TryAddWithoutValidation("Authorization", "Bearer " + bearer);
                 if (body != null) q.Content = new StringContent(Json.Write(body), Encoding.UTF8, "application/json");
                 using var r = await Http.Value.SendAsync(q).ConfigureAwait(false);
+                Mark(true);
                 return new ApiReply { Status = (int)r.StatusCode, Body = await r.Content.ReadAsStringAsync().ConfigureAwait(false) };
             }
-            catch (HttpRequestException) { return new ApiReply(); }
-            catch (TaskCanceledException) { return new ApiReply(); }
+            catch (HttpRequestException) { Mark(false); return new ApiReply(); }
+            catch (TaskCanceledException) { Mark(false); return new ApiReply(); }
         }
 
         public static Task<ApiReply> SignIn(string email, string password) =>
@@ -79,8 +99,7 @@ namespace Vigie.Core.Licensing
                 case "email_not_confirmed": return "Confirmez d'abord votre adresse avec le lien reçu par e-mail.";
                 case "weak_password": return "Mot de passe trop faible : 12 caractères minimum, avec lettres et chiffres.";
                 case "validation_failed": return "Adresse e-mail invalide.";
-                case "already_subscribed": return "Vous avez déjà cette offre.";
-                case "no_subscription": return "Aucun abonnement en cours.";
+                case "already_owned": return "Ce compte possède déjà Vigie Pro. Cliquez sur « Actualiser la licence ».";
                 default: return "Le service a refusé la demande (" + r.Status + ").";
             }
         }

@@ -1,0 +1,118 @@
+{
+  "id": "security",
+  "title": "Sécurité",
+  "tagline": "Audit de durcissement et analyses antivirus",
+  "plan": "Pro",
+  "summary": "Le module Sécurité évalue l'exposition du poste et lance des analyses antivirus. L'onglet Audit passe en revue une cinquantaine de réglages de protection, de comptes, de réseau, de chiffrement et de durcissement, en tire une note sur 100 et propose pour certains un correctif confirmé un par un. L'onglet Analyses pilote Microsoft Defender et, à la demande, des outils externes vérifiés (Safety Scanner, ClamAV, Autoruns, Sigcheck), puis montre les traces qu'ils laissent. Il s'adresse au technicien qui doit établir un état des lieux de sécurité ou obtenir un second avis sur une infection.",
+  "fundamentals": [
+    {
+      "title": "Microsoft Defender et le Centre de sécurité",
+      "text": "Defender est l'antivirus intégré à Windows. Sa protection en temps réel analyse un fichier avant qu'il ne s'exécute ; ses signatures, mises à jour régulièrement, décrivent les menaces connues, et la protection cloud (MAPS) identifie les menaces récentes. La protection contre les falsifications empêche un maliciel de le couper, les règles de réduction de la surface d'attaque (ASR) bloquent des comportements typiques d'attaque, et le blocage des applications indésirables (PUA) vise les logiciels douteux. Quand un autre antivirus est installé, il se déclare au Centre de sécurité (classe WMI AntiVirusProduct) et Defender passe en mode passif ou s'arrête. Une exclusion crée une zone que Defender ne regarde plus."
+    },
+    {
+      "title": "Comptes, UAC et identifiants",
+      "text": "Le contrôle de compte d'utilisateur (UAC) fait tourner les programmes sans droits administrateur tant que l'utilisateur n'a pas validé une invite d'élévation. Le compte Administrateur intégré (identifiant de sécurité finissant par -500) et le compte Invité (-501) sont des cibles connues et doivent rester désactivés. Windows peut garder en mémoire des secrets d'authentification : WDigest en clair, s'il est activé, et les identifiants de domaine en cache. Le mode LSA protégé (RunAsPPL) et Credential Guard protègent le processus lsass qui détient ces secrets."
+    },
+    {
+      "title": "Protocoles réseau hérités",
+      "text": "Plusieurs protocoles anciens restent présents par compatibilité et facilitent les attaques de voisinage. SMBv1, la première version du partage de fichiers, est obsolète ; la signature SMB empêche de modifier les échanges en transit. LLMNR et NetBIOS sur TCP/IP permettent de résoudre un nom par diffusion sur le réseau local, ce qu'un attaquant peut usurper pour capter des identifiants. Côté authentification, n'accepter que NTLMv2 écarte les variantes plus faibles. Le Bureau à distance doit exiger l'authentification au niveau du réseau (NLA)."
+    },
+    {
+      "title": "Démarrage sécurisé, TPM et BitLocker",
+      "text": "Secure Boot, propre au micrologiciel UEFI, n'accepte au démarrage que des chargeurs signés. Le TPM est une puce qui conserve des clés à l'abri du système ; la version 2.0 est celle qu'attend Windows 11. BitLocker chiffre le volume système, et ses protecteurs (TPM, code PIN, clé de récupération) déterminent comment il se déverrouille. La sécurité basée sur la virtualisation (VBS) isole des fonctions critiques dans un environnement protégé par l'hyperviseur, dont l'intégrité mémoire (HVCI), qui contrôle le code chargé dans le noyau."
+    },
+    {
+      "title": "Signature des outils et second avis",
+      "text": "Un antivirus unique peut manquer une menace : un moteur indépendant comme ClamAV ou le Microsoft Safety Scanner donne un avis distinct. Ces outils sont des exécutables téléchargés ; leur authenticité repose sur la signature Authenticode de l'éditeur, vérifiée par WinVerifyTrust, et sur une chaîne de certificats qui doit remonter à une racine de confiance. Un fichier non signé ne peut être contrôlé que par son empreinte SHA-256. Autoruns et Sigcheck, de Sysinternals, ne cherchent pas de virus : ils relèvent ce qui démarre seul et les fichiers dont la signature n'est pas vérifiée."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Collecte en une passe",
+      "text": "L'audit lance un seul script PowerShell en lecture seule qui rassemble tout l'état du poste : Get-MpComputerStatus et Get-MpPreference pour Defender, la classe AntiVirusProduct du Centre de sécurité, les profils du pare-feu, le dernier correctif (Get-HotFix), les comptes locaux et le groupe Administrateurs, net accounts, les fonctionnalités SMB1 et PowerShell v2, la configuration SMB, le Bureau à distance, les cartes et partages, les ports sensibles à l'écoute, BitLocker, Secure Boot, TPM, Device Guard, TLS, LSA, SmartScreen, le fichier hosts, AutoRun, la journalisation PowerShell et le spouleur d'impression. Certaines lectures (exclusions Defender, BitLocker détaillé, TPM, audit des connexions) ne sont tentées qu'en administrateur."
+    },
+    {
+      "title": "Évaluation et score",
+      "text": "L'évaluation est faite en C# sur le résultat de la collecte, en cinq groupes : Protection, Comptes, Réseau, Chiffrement et démarrage, Durcissement. Chaque contrôle reçoit un état (Conforme, À revoir, En défaut, Sans objet, Non vérifiable sans élévation, Indisponible), un poids, un constat, une explication et souvent un conseil. La note sur 100 est la moyenne pondérée des seuls contrôles mesurés, Conforme valant 1 et À revoir 0,5 : une mesure absente n'est ni un bon ni un mauvais point. Les priorités affichées sont les défauts d'abord, puis les poids les plus forts, puis ce qui a un correctif direct. Le résultat est noté dans la Boîte noire."
+    },
+    {
+      "title": "Correctifs confirmés",
+      "text": "Une partie des contrôles porte un correctif sûr et réversible : mise à jour des signatures, protection cloud, blocage des applications indésirables, réactivation de l'UAC, NLA pour le Bureau à distance, désactivation de SMBv1, de LLMNR, de WDigest, d'AutoRun ou du compte Invité, NTLMv2 seul, journalisation PowerShell, chiffrement RPC du spouleur, retrait de PowerShell v2, activation d'un profil de pare-feu. Avant d'agir, Vigie affiche les effets de bord et demande confirmation ; un correctif système sans élévation propose la relance. Le script est diffusé dans la Boîte noire, puis l'audit est relancé."
+    },
+    {
+      "title": "Analyses Defender",
+      "text": "Vigie pilote Defender par MpCmdRun.exe, pris dans la plateforme installée la plus récente : analyse rapide, complète, ou d'un fichier, dossier ou disque, avec option de mise à jour préalable des signatures et option de détection seule. Avant chaque lancement, MpCmdRun est ouvert et sa signature vérifiée (éditeur Microsoft). Les détections sont lues dans la sortie de l'outil et dans l'historique de Defender. En administrateur, l'analyse hors ligne (Start-MpWDOScan) redémarre le poste pour analyser avant le chargement de Windows."
+    },
+    {
+      "title": "Outils externes à la demande",
+      "text": "Safety Scanner, ClamAV, Autoruns et Sigcheck ne sont téléchargés qu'après une confirmation qui indique la taille réelle, obtenue par une requête HEAD. Le téléchargement ne contacte qu'une liste blanche d'hôtes exacts en HTTPS, contrôlée à chaque redirection. Les fichiers vont dans un dossier Vigie-outils-xxxx de %TEMP% créé sans hériter de son ACL. Les archives zip sont extraites par un lecteur intégré, et le zip de ClamAV, non signé, est contrôlé par l'empreinte publiée par GitHub. La base de ClamAV est téléchargée par freshclam, depuis le miroir officiel."
+    },
+    {
+      "title": "Vérification avant chaque lancement",
+      "text": "Juste avant chaque exécution, tous les exécutables du dossier de l'outil sont verrouillés en écriture et en suppression, puis vérifiés : signature Authenticode valide et éditeur attendu (Microsoft ou Cisco), avec une chaîne remontant à une racine Microsoft pour un outil Microsoft. Un fichier non signé n'est accepté que si l'outil l'autorise et que son SHA-256 est identique à celui pris à l'extraction, gardé en mémoire seulement. Le verrou dure jusqu'à la fin du processus : personne ne peut échanger l'exécutable ou une DLL entre la vérification et l'exécution."
+    },
+    {
+      "title": "Traces laissées par les analyses",
+      "text": "Chaque moteur déclare à l'avance ce qu'il laisse : journaux de MpCmdRun, historique Defender, journal de Safety Scanner, base et configuration de ClamAV, clé de licence Sysinternals dans HKCU, outils téléchargés. Vigie mesure ces emplacements avant et après l'analyse et ne présente que ce qui a réellement changé, avec taille et chemin. Rien n'est supprimé d'office : l'utilisateur coche ce qu'il veut effacer, et les éléments qui servent de preuve, comme l'historique Defender, restent décochés par défaut."
+    }
+  ],
+  "files": [
+    {"path": "Views/Pages/SecurityPage.xaml", "role": "Interface : onglets Audit (score, priorités, groupes) et Analyses (cartes des moteurs, cible, résultats, traces)."},
+    {"path": "Views/Pages/SecurityPage.xaml.cs", "role": "Lancement de l'audit, application des correctifs, téléchargements, analyses, analyse hors ligne et suppression des traces."},
+    {"path": "Core/SecurityAudit.cs", "role": "Script de collecte, évaluation des contrôles, calcul du score et correctifs."},
+    {"path": "Core/ScanEngine.cs", "role": "Moteurs Defender, Safety Scanner, ClamAV, Autoruns et Sigcheck, lecture de leurs résultats et mesure des traces."},
+    {"path": "Core/ToolFetcher.cs", "role": "Liste blanche des hôtes, téléchargement, extraction, vérification Authenticode et verrouillage des outils avant lancement."},
+    {"path": "Core/Licensing/Gate.cs", "role": "Contrôle de l'offre avant un correctif réservé (Feature.SecurityFixes)."}
+  ],
+  "system_calls": [
+    {"what": "Get-MpComputerStatus, Get-MpPreference, Get-MpThreatDetection", "why": "État de Defender, préférences, exclusions et détections des 30 derniers jours."},
+    {"what": "WMI root\\SecurityCenter2 AntiVirusProduct", "why": "Antivirus déclarés au Centre de sécurité et leur état."},
+    {"what": "Get-NetFirewallProfile -PolicyStore ActiveStore", "why": "État des profils du pare-feu."},
+    {"what": "Get-HotFix", "why": "Date du dernier correctif Windows installé."},
+    {"what": "Get-LocalUser, Get-LocalGroupMember, net accounts", "why": "Comptes, administrateurs locaux, longueur minimale du mot de passe et verrouillage."},
+    {"what": "Win32_OptionalFeature, Get-SmbServerConfiguration", "why": "Présence de SMBv1 et PowerShell v2, signature SMB."},
+    {"what": "Get-NetTCPConnection -State Listen", "why": "Ports sensibles à l'écoute (21, 23, 445, 3389, 5900, 5985)."},
+    {"what": "Shell.Application (propriété BitLockerProtection), Get-BitLockerVolume", "why": "État de BitLocker, types de protecteurs seulement en administrateur."},
+    {"what": "WMI Win32_Tpm, Win32_DeviceGuard, Win32_PnPEntity", "why": "TPM, VBS, intégrité mémoire et Credential Guard."},
+    {"what": "auditpol /get", "why": "Audit des ouvertures de session, en administrateur."},
+    {"what": "Registre HKLM (Policies\\System, Winlogon, Lsa, SCHANNEL, WDigest, Terminal Server, Print…)", "why": "Réglages de durcissement lus et, pour les correctifs, écrits."},
+    {"what": "Set-MpPreference, Set-NetFirewallProfile", "why": "Correctifs de Defender et activation d'un profil de pare-feu."},
+    {"what": "MpCmdRun.exe -Scan et Start-MpWDOScan", "why": "Analyses Defender à la demande et hors ligne."},
+    {"what": "msert.exe, clamscan, freshclam, autorunsc64.exe, sigcheck", "why": "Analyses et relevés des outils externes."},
+    {"what": "wintrust WinVerifyTrust", "why": "Vérifier la signature Authenticode d'un fichier ouvert."}
+  ],
+  "safeguards": [
+    "L'audit est en lecture seule ; aucun correctif n'est appliqué sans confirmation qui expose ses effets de bord.",
+    "Les contrôles non mesurables (élévation manquante, API absente) sont exclus du score au lieu de le fausser.",
+    "Les clés BitLocker ne sont jamais lues : seuls les types de protecteurs le sont.",
+    "Un correctif qui touche au système sans élévation propose la relance plutôt qu'un échec.",
+    "Le correctif d'activation du pare-feu reste libre, le même geste étant gratuit dans le module Pare-feu.",
+    "Téléchargements limités à une liste blanche d'hôtes exacts en HTTPS sur le port standard, chaque redirection recontrôlée, six au plus.",
+    "Le dossier de travail est créé sans hériter de l'ACL de %TEMP% ; si un autre compte peut y écrire, téléchargement et lancement sont refusés.",
+    "Tout échec d'installation efface ce qui a été récupéré : rien de douteux ne reste prêt à lancer.",
+    "Avant chaque lancement, les exécutables sont verrouillés et revérifiés (signature, éditeur, racine Microsoft) ; un fichier signé par un autre ou à la signature abîmée n'est jamais rattrapé par l'empreinte.",
+    "MpCmdRun.exe est lui aussi vérifié avant usage.",
+    "La licence Sysinternals n'est jamais acceptée à la place de l'utilisateur : -accepteula n'est passé qu'après son accord dans la session, et l'option VirusTotal d'Autoruns n'est jamais utilisée.",
+    "ClamAV détecte sans agir : Vigie ne lui demande ni suppression ni déplacement.",
+    "L'analyse hors ligne exige l'élévation et une confirmation Danger qui annonce le redémarrage immédiat.",
+    "Les traces ne sont supprimées que sur choix explicite, les preuves restent décochées par défaut."
+  ],
+  "limits": [
+    "Sans élévation, plusieurs contrôles restent « Non vérifiables » (exclusions Defender, détail BitLocker, TPM, audit des connexions).",
+    "Defender ne peut pas analyser quand un autre antivirus a pris la main et l'a arrêté : il faut alors utiliser cet antivirus ou un autre moteur.",
+    "Safety Scanner choisit lui-même le type d'analyse dans sa fenêtre, peut retirer ce qu'il trouve selon ses règles, exige l'élévation et expire 10 jours après le téléchargement.",
+    "Autoruns et Sigcheck ne recherchent pas de virus ; un fichier non signé n'est pas une menace.",
+    "Les traces d'exécution que Windows note pour tout programme (Prefetch, Amcache) et le journal d'événements Defender ne sont pas touchés.",
+    "Les règles ASR ne sont pas déployées par Vigie : leur déploiement est conseillé d'abord en audit, par stratégie."
+  ],
+  "glossary": [
+    {"term": "Protection en temps réel", "def": "Analyse d'un fichier par l'antivirus au moment où il est ouvert ou exécuté."},
+    {"term": "Protection contre les falsifications", "def": "Verrou de Defender qui empêche un programme de modifier ses réglages."},
+    {"term": "UAC", "def": "Contrôle de compte d'utilisateur : invite qui valide l'élévation d'un programme vers les droits administrateur."},
+    {"term": "SMBv1", "def": "Première version du protocole de partage de fichiers de Windows, obsolète."},
+    {"term": "LLMNR", "def": "Résolution de noms par multidiffusion sur le réseau local, usurpable par un voisin."},
+    {"term": "TPM", "def": "Puce de sécurité qui conserve des clés et mesure le démarrage."},
+    {"term": "HVCI", "def": "Intégrité mémoire : contrôle, sous l'hyperviseur, du code chargé dans le noyau."},
+    {"term": "Authenticode", "def": "Signature numérique des exécutables Windows, qui identifie l'éditeur et garantit l'intégrité du fichier."}
+  ]
+}

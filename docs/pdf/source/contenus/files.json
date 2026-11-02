@@ -1,0 +1,114 @@
+{
+  "id": "files",
+  "title": "Autopsie",
+  "tagline": "Autopsie d'un fichier, doublons",
+  "plan": "Pro",
+  "summary": "Autopsie inspecte un fichier sans jamais l'exécuter ni le charger : empreintes MD5, SHA-1 et SHA-256, vrai type d'après le contenu, signature Authenticode, structure PE, flux NTFS cachés et origine de téléchargement, processus qui le verrouillent, chaînes lisibles et empreinte visuelle de l'entropie. Sur demande explicite, l'empreinte SHA-256 peut être confrontée à VirusTotal, MetaDefender Cloud et MalwareBazaar avec les clés API personnelles de l'utilisateur. Un second onglet retrouve les fichiers en double et les met à la Corbeille avec garde-fous. Le module s'adresse à qui doit juger un fichier suspect ou libérer de la place sans risque.",
+  "fundamentals": [
+    {
+      "title": "Empreintes cryptographiques",
+      "text": "Une fonction de hachage transforme un contenu de n'importe quelle taille en une empreinte de taille fixe : SHA-256 donne 64 caractères hexadécimaux. Le moindre octet modifié change complètement l'empreinte, si bien que deux fichiers de même SHA-256 sont considérés identiques. C'est ce qui permet de rechercher un fichier dans une base de réputation sans l'envoyer : seule l'empreinte voyage. MD5 et SHA-1 sont aussi calculés et affichés, mais Vigie ne s'appuie que sur SHA-256 pour prouver qu'un doublon est identique."
+    },
+    {
+      "title": "Signatures magiques et vrai type",
+      "text": "L'extension d'un fichier n'est qu'une partie de son nom, que n'importe qui peut changer. Le format réel se reconnaît aux premiers octets, appelés signature magique : MZ pour un exécutable Windows, %PDF pour un PDF, 89 50 4E 47 pour un PNG, 7F 45 4C 46 pour un exécutable Linux. Vigie lit l'en-tête du fichier, le compare à sa table de signatures et à l'analyse du texte, puis confronte le résultat à l'extension. Un contenu exécutable déguisé sous une autre extension déclenche une alerte."
+    },
+    {
+      "title": "Format PE : en-têtes, sections, imports",
+      "text": "Les .exe, .dll et .sys de Windows suivent le format PE (Portable Executable). Un en-tête DOS commence par MZ et indique, à l'offset 0x3C, où se trouve l'en-tête PE marqué PE\\0\\0. Celui-ci décrit le processeur cible, la date de compilation, le point d'entrée, le sous-système et des protections comme ASLR, DEP ou CFG. Le code et les données sont rangés en sections (.text, .data...) avec des droits de lecture, d'écriture et d'exécution. La table d'imports liste les DLL et fonctions de Windows que le programme appellera."
+    },
+    {
+      "title": "Entropie de Shannon",
+      "text": "L'entropie mesure le désordre des octets, de 0 (tous identiques) à 8 bits par octet (parfaitement aléatoires). Un texte ou du code machine reste bien en dessous du maximum, alors que des données compressées ou chiffrées s'en approchent. Une section exécutable à très haute entropie suggère un programme compressé ou chiffré par un packer, qui ne se déballe qu'à l'exécution. Vigie calcule l'entropie par section PE et le long du fichier, ce qui donne son empreinte visuelle."
+    },
+    {
+      "title": "Authenticode et Mark of the Web",
+      "text": "Authenticode est la signature numérique des éditeurs de logiciels Windows : un certificat atteste qui a signé le fichier, et toute modification ultérieure casse la signature. Certains fichiers système ne sont pas signés eux-mêmes mais via un catalogue de Windows. Par ailleurs, quand un navigateur télécharge un fichier, Windows lui ajoute un flux de données alternatif NTFS nommé Zone.Identifier, la marque du Web, qui indique la zone d'origine (Internet, Intranet...) et souvent l'adresse de téléchargement."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Ouverture en lecture seule",
+      "text": "Le fichier arrive par glisser-déposer, par le bouton de choix, depuis la carte d'occupation du module Disques ou par un dépôt sur une fenêtre élevée (ElevatedDrop). Il est toujours ouvert en lecture seule et en partage, sans aucun LoadLibrary : rien n'est exécuté ni chargé. Le nom du fichier analysé est noté dans la Boîte noire."
+    },
+    {
+      "title": "Passe d'octets unique",
+      "text": "Une seule lecture séquentielle alimente en parallèle MD5, SHA-1, SHA-256, l'histogramme des 256 valeurs d'octets, l'entropie par bloc (1024 blocs au plus) et l'extraction des chaînes. L'interface lit l'état partiel pendant le calcul, si bien que l'empreinte visuelle se dessine au fil de la lecture. Les chaînes ne sont extraites que sur les 256 premiers Mo."
+    },
+    {
+      "title": "Identité, type et structure PE",
+      "text": "Vigie lit les dates, attributs et propriétaire NTFS du fichier, et les informations de version (éditeur, produit, nom d'origine). ParsePe décode à la main les en-têtes, les sections avec leur entropie et la table d'imports. Identify compare la signature magique à l'extension. Des indices sont produits, présentés comme indices et non comme verdict : entropie d'au moins 7,2 dans une section, nom de section de packer connu (UPX, Themida, VMProtect...), section à la fois inscriptible et exécutable, point d'entrée hors section exécutable, très peu d'imports, combinaison d'imports d'injection, données après la dernière section, date de compilation invraisemblable."
+    },
+    {
+      "title": "Signature, flux et verrous",
+      "text": "Get-AuthenticodeSignature donne l'état de la signature (valide, non signé, cassée, signataire non reconnu), le signataire, l'émetteur, la période de validité, l'horodateur, le type (intégrée ou catalogue) et le caractère binaire de l'OS. La date de signature est extraite directement du bloc PKCS#7. FindFirstStreamW liste les flux NTFS, Zone.Identifier est lu pour l'origine, et le Restart Manager indique quels processus ou services verrouillent le fichier."
+    },
+    {
+      "title": "Chaînes et indicateurs",
+      "text": "Les suites d'au moins 6 caractères lisibles sont extraites en ASCII et en UTF-16 petit-boutiste, dans la limite de 2000 chaînes. Des expressions régulières en tirent des indicateurs : adresses URL (http, https, ftp, ws), adresses IPv4 et chemins de fichiers ou clés de registre, 300 au plus par catégorie."
+    },
+    {
+      "title": "Réputation en ligne",
+      "text": "Sur clic, après contrôle de l'offre (FileReputation), Vigie interroge les services cochés avec l'empreinte SHA-256 : VirusTotal (API v3, files/<hash>), MetaDefender Cloud (API v4, hash/<hash>) et MalwareBazaar (requête get_info). Chaque réponse est classée : détecté, aucune détection, inconnu, clé manquante ou refusée, quota atteint, service injoignable. La synthèse ne dit jamais qu'un fichier est sain. Si VirusTotal ne connaît pas le fichier, l'envoi du fichier lui-même est proposé, jusqu'à 200 Mo, puis l'analyse est suivie toutes les 30 s."
+    },
+    {
+      "title": "Doublons en trois passes",
+      "text": "FindDuplicates parcourt un dossier et regroupe d'abord les fichiers par taille, à partir d'un seuil choisi (1 Ko à 100 Mo), en écartant par défaut le dossier Windows et les fichiers système. Il compare ensuite les 64 premiers Ko des fichiers de même taille, puis calcule le SHA-256 complet des candidats restants : seul ce hachage complet prouve l'identité. Deux liens durs vers le même contenu sont reconnus par l'identifiant de fichier NTFS, car les supprimer ne libérerait rien. Un bouton coche automatiquement toutes les copies sauf la plus récente de chaque groupe."
+    }
+  ],
+  "files": [
+    { "path": "Views/Pages/FilesPage.xaml", "role": "Onglets Fichier, Doublons et Clés API, zone de dépôt et volets d'analyse." },
+    { "path": "Views/Pages/FilesPage.xaml.cs", "role": "Orchestration de l'autopsie, réputation, envoi à VirusTotal, gestion des clés et des doublons." },
+    { "path": "Core/FileForensics.cs", "role": "Identité, signatures magiques, analyse PE, entropie, Authenticode, flux NTFS, Zone.Identifier, Restart Manager, passe d'octets, chaînes, doublons et FolderPicker." },
+    { "path": "Core/ThreatIntel.cs", "role": "Appels HTTPS à VirusTotal, MetaDefender Cloud et MalwareBazaar, test de clé, envoi de fichier et synthèse prudente." },
+    { "path": "Core/ApiVault.cs", "role": "Clés API en mémoire ou chiffrées par DPAPI pour le compte courant, et filtrage des clés dans les textes tracés." },
+    { "path": "Visual/ByteMap.cs", "role": "Empreinte visuelle : onde d'entropie le long du fichier et spectre des 256 valeurs d'octets." },
+    { "path": "Core/DiskScanner.cs", "role": "Parcours des dossiers pour les doublons, refus des chemins essentiels et mise à la Corbeille." },
+    { "path": "Core/ElevatedDrop.cs", "role": "Réception d'un fichier déposé sur une fenêtre élevée, transmis à l'autopsie en lecture seule." }
+  ],
+  "system_calls": [
+    { "what": "FileStream en lecture partagée, FileInfo, File.GetAccessControl, FileVersionInfo", "why": "Lire contenu, dates, attributs, propriétaire et informations de version sans exécuter le fichier." },
+    { "what": "MD5Cng, SHA1Cng, SHA256Cng", "why": "Calculer les empreintes du fichier, et le SHA-256 des candidats doublons." },
+    { "what": "Get-AuthenticodeSignature -LiteralPath", "why": "Lire l'état et le certificat de la signature Authenticode." },
+    { "what": "FindFirstStreamW, FindNextStreamW (kernel32)", "why": "Lister les flux de données alternatifs NTFS du fichier." },
+    { "what": "CreateFileW sur <fichier>:Zone.Identifier", "why": "Lire la marque du Web : zone, adresse de téléchargement et référent." },
+    { "what": "RmStartSession, RmRegisterResources, RmGetList, RmEndSession (rstrtmgr.dll)", "why": "Savoir quels processus ou services verrouillent le fichier." },
+    { "what": "GetFileInformationByHandle (kernel32)", "why": "Identifier les liens durs dans la recherche de doublons." },
+    { "what": "https://www.virustotal.com/api/v3/ (files, files/upload_url, analyses)", "why": "Recherche par empreinte, envoi d'un fichier et suivi de son analyse." },
+    { "what": "https://api.metadefender.com/v4/ (hash, apikey)", "why": "Recherche par empreinte et test de la clé MetaDefender Cloud." },
+    { "what": "https://mb-api.abuse.ch/api/v1/ (query get_info)", "why": "Recherche par empreinte dans MalwareBazaar." },
+    { "what": "ProtectedData.Protect et Unprotect (DPAPI, CurrentUser)", "why": "Chiffrer une clé API mémorisée pour le seul compte courant sur ce PC." },
+    { "what": "SHFileOperationW (via DiskScanner.Recycle)", "why": "Mettre les doublons choisis à la Corbeille." },
+    { "what": "IFileOpenDialog (FolderPicker)", "why": "Choisir le dossier où chercher les doublons." }
+  ],
+  "safeguards": [
+    "Le fichier examiné n'est jamais exécuté ni chargé : l'analyse PE se fait à la main sur un flux en lecture seule, sans LoadLibrary.",
+    "Rien ne quitte le poste sans clic : la réputation n'envoie que l'empreinte SHA-256, validée comme 64 caractères hexadécimaux, et l'ouverture de VirusTotal dans le navigateur ne met que l'empreinte dans l'adresse.",
+    "L'envoi d'un fichier à VirusTotal demande une confirmation de niveau Danger qui rappelle que le fichier devient accessible à des tiers et ne se retire pas ; le nom d'origine n'est pas transmis, remplacé par sample et une extension filtrée.",
+    "Toute requête non HTTPS est refusée, les redirections automatiques sont désactivées et l'adresse d'envoi de VirusTotal n'est acceptée que sur virustotal.com, pour qu'une clé ne parte jamais vers un autre hôte. TLS 1.2 ou 1.3 est imposé.",
+    "Les appels à VirusTotal sont limités à 4 par minute, le plafond de la clé gratuite.",
+    "Les clés API restent en mémoire par défaut ; mémorisées, elles sont chiffrées par DPAPI pour le compte courant, refusées en mode Fantôme ou sur support en lecture seule, et retirées de tout texte tracé dans le Journal.",
+    "La synthèse de réputation ne déclare jamais un fichier sain et signale les sources qui n'ont pas répondu.",
+    "Pour les doublons, un groupe doit garder au moins une copie ; chaque fichier est revérifié (existence, taille, date de modification, chemin non protégé, moins de 260 caractères) avant une mise à la Corbeille confirmée.",
+    "Les liens durs ne sont pas présentés comme des doublons à supprimer, puisque leur suppression ne libère rien."
+  ],
+  "limits": [
+    "Les indices de structure ne sont pas un verdict : un installeur légitime peut avoir une forte entropie ou des données après sa dernière section.",
+    "L'absence de détection ne prouve pas qu'un fichier est sain : un logiciel malveillant récent ou ciblé peut passer inaperçu, et une empreinte inconnue n'est ni bon ni mauvais signe.",
+    "La réputation exige des clés API personnelles et dépend des quotas de chaque service ; Hybrid Analysis et le dépôt de fichiers sur MetaDefender ne sont pas pris en charge.",
+    "L'envoi de fichier n'existe que vers VirusTotal et est limité à 200 Mo.",
+    "Les chaînes ne sont extraites que sur les 256 premiers Mo du fichier, dans la limite de 2000.",
+    "Une clé mémorisée ne suit pas Vigie sur une clé USB : elle n'est lisible que par le compte et le PC qui l'ont chiffrée.",
+    "Le propriétaire NTFS peut être illisible faute de droits."
+  ],
+  "glossary": [
+    { "term": "SHA-256", "def": "Fonction de hachage qui produit une empreinte de 256 bits, servant à identifier un contenu de façon unique." },
+    { "term": "Signature magique", "def": "Premiers octets caractéristiques d'un format de fichier, indépendants de son extension." },
+    { "term": "PE", "def": "Portable Executable, format des exécutables, DLL et pilotes de Windows." },
+    { "term": "Table d'imports", "def": "Liste des DLL et fonctions que l'exécutable appellera au chargement." },
+    { "term": "Entropie", "def": "Mesure du désordre des octets, de 0 à 8 bits par octet ; élevée pour du compressé ou du chiffré." },
+    { "term": "Packer", "def": "Outil qui compresse ou chiffre un exécutable, déballé seulement à l'exécution." },
+    { "term": "Authenticode", "def": "Signature numérique Microsoft qui atteste l'éditeur d'un fichier et son intégrité." },
+    { "term": "Zone.Identifier", "def": "Flux NTFS ajouté aux fichiers téléchargés, qui indique leur zone et souvent leur adresse d'origine." }
+  ]
+}

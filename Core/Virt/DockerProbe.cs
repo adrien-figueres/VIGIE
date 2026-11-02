@@ -65,7 +65,7 @@ namespace Vigie.Core.Virt
         /// Jamais par le PATH, voir <see cref="Sh.Locate"/>. Le dossier du profil est écrivable sans droits :
         /// un Vigie élevé ne l'exécute pas, sinon n'importe quel programme du compte y gagnerait l'élévation.
         /// </summary>
-        private static string HostExe()
+        internal static string HostExe()
         {
             var system = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Docker\Docker\resources\bin\docker.exe");
             if (File.Exists(system)) return system;
@@ -110,6 +110,23 @@ namespace Vigie.Core.Virt
             return Path.Combine(Settings.DataDir, "vm_known_hosts").Replace('\\', '/');
         }
 
+        /// <summary>Recopie l'empreinte d'une VM de son ancienne adresse vers la nouvelle, après un changement confirmé avec cette même empreinte.</summary>
+        internal static void AliasHost(string from, string to)
+        {
+            if (!IPAddress.TryParse(from, out _) || !IPAddress.TryParse(to, out _) || !Settings.Writable) return;
+            try
+            {
+                var file = KnownHosts().Replace('/', '\\');
+                if (!File.Exists(file)) return;
+                var lines = File.ReadAllLines(file).ToList();
+                var known = lines.Where(l => l.StartsWith(from + " ", StringComparison.Ordinal)).Select(l => to + l.Substring(from.Length)).ToList();
+                lines.RemoveAll(l => l.StartsWith(to + " ", StringComparison.Ordinal));
+                lines.AddRange(known);
+                File.WriteAllLines(file, lines);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+        }
+
         // Arguments ssh, sans shell Windows : BatchMode interdit toute demande de mot de passe, aucun agent ni tunnel n'est prêté à l'invité.
         // Known : une machine inconnue est refusée, pour que son empreinte ne soit pas retenue avant d'avoir été montrée. Sans fichier d'empreintes (mode Fantôme), rien ne peut être connu.
         private enum HostCheck { AcceptNew, Known, Ask }
@@ -133,17 +150,26 @@ namespace Vigie.Core.Virt
             if (!IPAddress.TryParse(ip, out _) || !IsValidUser(user)) return new DockerState { Problem = "Adresse ou compte refusé" };
             if (!SshAvailable) return new DockerState { Problem = "Client OpenSSH absent de Windows" };
 
-            var r = await Timed(SshExe, SshArgs(ip, user, Remote, false, auth), 12).ConfigureAwait(false);
+            // Empreinte exigée, comme pour tout le reste : une lecture de fond ne doit pas retenir en silence la clé d'une machine qui aurait pris l'adresse.
+            if (IPAddress.IsLoopback(IPAddress.Parse(ip))) return new DockerState { Problem = "Adresse refusée" };
+            var r = await Timed(SshExe, SshArgs(ip, user, Remote, false, auth, Pinned), 12).ConfigureAwait(false);
             if (r.Code == 255 || r.Canceled)
-                return new DockerState { Problem = "SSH refusé pour " + user + " : clé non autorisée, ou protégée par une phrase secrète sans ssh-agent" };
+                return new DockerState { Problem = "SSH refusé pour " + user + " : empreinte inconnue (autorisez Vigie depuis Paquets), clé non autorisée, ou protégée par une phrase secrète sans ssh-agent" };
             return ParseGuest(r.Out, r.Err);
         }
 
         /// <summary>Commande fixe construite par <see cref="NetPlanner"/> à partir de valeurs contrôlées.</summary>
         public static Task<ShResult> Exec(string ip, string user, string command, string auth = null)
         {
-            if (!IPAddress.TryParse(ip, out _) || !IsValidUser(user)) throw new ArgumentException("Adresse ou compte SSH refusé.");
-            return Timed(SshExe, SshArgs(ip, user, command, false, auth), 20);
+            return Timed(SshExe, Checked(ip, user, command, false, auth, Pinned), 20);
+        }
+
+        /// <summary>Commande courte, empreinte exigée : une machine inconnue ou changée est refusée.</summary>
+        public static async Task<ShResult> RunPinned(string ip, string user, string command, string auth, int seconds)
+        {
+            if (!SshAvailable) throw new ArgumentException("Client OpenSSH absent de Windows.");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+            return await Sh.Run(SshExe, Checked(ip, user, command, false, auth, Pinned), null, cts.Token, new UTF8Encoding(false)).ConfigureAwait(false);
         }
 
         /// <summary>Sans limite de durée, avec sortie en flux : une installation dure ce qu'elle dure, l'arrêt passe par <paramref name="ct"/>.</summary>
@@ -153,6 +179,9 @@ namespace Vigie.Core.Virt
             return Sh.Run(SshExe, Checked(ip, user, command, false, auth, Pinned), onLine, ct, new UTF8Encoding(false));
         }
 
+        /// <summary>Arguments d'une commande sans terminal, empreinte exigée, pour un appel dont Vigie gère lui-même les flux.</summary>
+        public static string PinnedArgs(string ip, string user, string command, string auth) => Checked(ip, user, command, false, auth, Pinned);
+
         /// <summary>Arguments d'une session avec terminal, pour que sudo puisse demander le mot de passe directement à l'utilisateur.</summary>
         public static string TtyArgs(string ip, string user, string command, string auth) => Checked(ip, user, command, true, auth, Pinned);
 
@@ -161,7 +190,7 @@ namespace Vigie.Core.Virt
 
         private static string Checked(string ip, string user, string command, bool tty, string auth, HostCheck check)
         {
-            if (!IPAddress.TryParse(ip, out _) || !IsValidUser(user)) throw new ArgumentException("Adresse ou compte SSH refusé.");
+            if (!IPAddress.TryParse(ip, out var address) || IPAddress.IsLoopback(address) || !IsValidUser(user)) throw new ArgumentException("Adresse ou compte SSH refusé.");
             return SshArgs(ip, user, command, tty, auth, check);
         }
 

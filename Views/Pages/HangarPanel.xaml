@@ -67,7 +67,11 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid>
-                                    <StackPanel Margin="0,0,80,0">
+                                    <Grid HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip="{Binding KindText}">
+                                        <ContentControl Style="{StaticResource OsBadge}" Tag="{Binding Family}" />
+                                        <ContentControl Style="{StaticResource KindMark}" Tag="{Binding Kind}" />
+                                    </Grid>
+                                    <StackPanel Margin="44,0,80,0">
                                         <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Detail}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
@@ -144,18 +148,20 @@
                             <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
+                                    <ContentControl Style="{StaticResource OsBadge}" Tag="{Binding Family}" Margin="0,0,12,0" />
+                                    <StackPanel Grid.Column="1">
                                         <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Hint}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Border x:Name="Kept" Grid.Column="1" Style="{StaticResource Chip}" Background="{DynamicResource B.GoodSoft}" Margin="8,0,0,0" Visibility="Collapsed">
+                                    <Border x:Name="Kept" Grid.Column="2" Style="{StaticResource Chip}" Background="{DynamicResource B.GoodSoft}" Margin="8,0,0,0" Visibility="Collapsed">
                                         <TextBlock Text="{Binding StoreText}" Style="{StaticResource T.Label}" Foreground="{DynamicResource B.Good}" />
                                     </Border>
-                                    <Border Grid.Column="2" Style="{StaticResource Chip}" Margin="8,0,0,0">
+                                    <Border Grid.Column="3" Style="{StaticResource Chip}" Margin="8,0,0,0">
                                         <TextBlock Text="{Binding Forms}" Style="{StaticResource T.Label}" />
                                     </Border>
                                 </Grid>

@@ -29,6 +29,7 @@
                     <Button x:Name="LinkAllBtn" Content="Relier toutes les VM" Style="{StaticResource Btn.Primary}" Margin="0,0,8,0" ToolTip="Crée un réseau NAT et y branche chaque VM." Click="OnLinkAll" />
                     <Button Content="Réseau NAT" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Adresses automatiques et Internet par l'hôte. Fourni par Windows, aucun droit administrateur." Click="OnAddNat" />
                     <Button Content="Réseau isolé" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Les VM se voient entre elles, sans hôte ni Internet. Adresses à saisir dans chaque VM." Click="OnAddPrivate" />
+                    <Button Content="Pont" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Mode « bridged » : les VM rejoignent le réseau local par une carte physique, avec une adresse de votre box. Demande l'élévation." Click="OnAddBridge" />
                     <Button Content="&#xE740;" Style="{StaticResource Btn.Icon}" ToolTip="Tout cadrer" Click="OnFit" />
                     <Button Content="&#xE72C;" Style="{StaticResource Btn.Icon}" ToolTip="Relire Hyper-V et Docker" Click="OnRefresh" />
                 </StackPanel>
@@ -47,7 +48,7 @@
                         <TextBlock Text="Aucune machine virtuelle" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,4" />
                         <TextBlock Text="Créez une VM dans l'onglet Machines virtuelles : elle apparaîtra ici." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Text="Tirez le point d'une VM vers un réseau, ou vers une autre VM. Suppr retire la sélection."
+                    <TextBlock Text="Tirez le point d'une VM vers un réseau ou une autre VM, celui d'un réseau NAT vers l'hôte pour l'ouvrir au réseau local. Suppr retire la sélection."
                                Style="{StaticResource T.Label}" Margin="12,0,0,8" VerticalAlignment="Bottom" IsHitTestVisible="False" />
                 </Grid>
             </Border>

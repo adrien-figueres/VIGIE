@@ -14,9 +14,9 @@ namespace Vigie.Visual
         {
             switch (t.Scene)
             {
-                case SceneKind.Aurora: return new PlasmaScene(t, PlasmaScene.Aurora, new[] { 0, .35, .7, 1.0 }, 128, 72, 1 / 20.0);
-                case SceneKind.Magma: return new PlasmaScene(t, PlasmaScene.Magma, new[] { 0, .45, .75, 1.0 }, 128, 72, 1 / 20.0);
-                case SceneKind.Contours: return new PlasmaScene(t, PlasmaScene.Contours, null, 320, 180, 1 / 8.0);
+                case SceneKind.Aurora: return new PlasmaScene(t, new AuroraField(), new[] { 0, .35, .7, 1.0 }, 128, 72, 20);
+                case SceneKind.Magma: return new PlasmaScene(t, new MagmaField(), new[] { 0, .45, .75, 1.0 }, 128, 72, 20);
+                case SceneKind.Contours: return new PlasmaScene(t, new ContoursField(), null, 320, 180, 8);
                 case SceneKind.Plain: return new PlainScene(t);
                 case SceneKind.Waves: return new WavesScene(t);
                 case SceneKind.Synthwave: return new SynthwaveScene(t);
@@ -30,21 +30,139 @@ namespace Vigie.Visual
         internal static SolidColorBrush Frozen(Color c, double a) => Brush(c, a);
     }
 
+    /// <summary>
+    /// Champ scalaire évalué sur une grille. Tout ce qui ne dépend que de la colonne ou de la ligne
+    /// est précalculé une fois par image dans <see cref="Begin"/> : il ne reste presque rien à faire par pixel.
+    /// </summary>
+    internal abstract class PlasmaField
+    {
+        public abstract void Begin(int w, int h, double t, double e);
+        public abstract double At(int x, int y);
+
+        protected static void Ensure(ref double[] a, int n) { if (a == null || a.Length != n) a = new double[n]; }
+    }
+
+    internal sealed class AuroraField : PlasmaField
+    {
+        // Trois rideaux : phase, vitesse, hauteur, poids.
+        private static readonly double[] Phase = { 0, 2.4, 4.1 }, Speed = { .22, .17, .28 }, Height = { .42, .28, .56 }, Weight = { .95, .6, .35 };
+        private readonly double[][] _base = new double[3][], _rays = new double[3][];
+        private double _gain, _h;
+
+        public override void Begin(int w, int h, double t, double e)
+        {
+            _h = h;
+            _gain = .46 + e * .28;
+            for (var k = 0; k < 3; k++)
+            {
+                Ensure(ref _base[k], w);
+                Ensure(ref _rays[k], w);
+                var ph = Phase[k]; var sp = Speed[k];
+                for (var x = 0; x < w; x++)
+                {
+                    var u = (double)x / w;
+                    _base[k][x] = Height[k] + .10 * Math.Sin(u * 2.3 + t * sp + ph) + .06 * Math.Sin(u * 5.1 - t * sp * 1.4 + ph * 2);
+                    _rays[k][x] = Weight[k] * (.74 + .26 * Math.Sin(u * 61 + 3.5 * Math.Sin(u * 7 + t * .4 + ph)));
+                }
+            }
+        }
+
+        public override double At(int x, int y)
+        {
+            var v = y / _h;
+            double a = 0;
+            for (var k = 0; k < 3; k++)
+            {
+                var d = v - _base[k][x];
+                // Bord net en bas, longue traîne vers le haut : silhouette d'un rideau boréal.
+                var q = d * d * (d > 0 ? 260 : 18);
+                if (q < 12) a += Math.Exp(-q) * _rays[k][x];
+            }
+            return Math.Min(1, a * _gain);
+        }
+    }
+
+    internal sealed class MagmaField : PlasmaField
+    {
+        private double[] _colSin, _colX, _rowSin, _rowY, _rowGain;
+
+        public override void Begin(int w, int h, double t, double e)
+        {
+            Ensure(ref _colSin, w); Ensure(ref _colX, w);
+            Ensure(ref _rowSin, h); Ensure(ref _rowY, h); Ensure(ref _rowGain, h);
+            for (var x = 0; x < w; x++)
+            {
+                var X = 4.0 * x / w;
+                _colSin[x] = Math.Sin(X + t * .20);
+                _colX[x] = X * 1.7 - t * .12;
+            }
+            for (var y = 0; y < h; y++)
+            {
+                var v = (double)y / h; var Y = v * 3;
+                _rowSin[y] = Math.Sin(Y * 1.4 - t * .16);
+                _rowY[y] = Y * 1.2 + t * .10;
+                _rowGain[y] = (.38 + v * .62) * (.85 + e * .4);
+            }
+        }
+
+        public override double At(int x, int y)
+        {
+            var w1 = _colSin[x] + _rowSin[y];
+            var w2 = Math.Sin(_colX[x] + w1 * 1.3) * Math.Cos(_rowY[y] + w1 * .9);
+            var veins = 1 - Math.Abs(w2);
+            veins *= veins; veins *= veins;
+            return Math.Min(1, veins * _rowGain[y]);
+        }
+    }
+
+    /// <summary>Relief de sinus : sin(a ± b) se développe en produits séparables, aucun calcul trigonométrique par pixel.</summary>
+    internal sealed class ContoursField : PlasmaField
+    {
+        private double[] _c1, _c2s, _c2c, _c3s, _c3c, _r1, _r2s, _r2c, _r3s, _r3c;
+
+        public override void Begin(int w, int h, double t, double e)
+        {
+            var s = t * .05;
+            Ensure(ref _c1, w); Ensure(ref _c2s, w); Ensure(ref _c2c, w); Ensure(ref _c3s, w); Ensure(ref _c3c, w);
+            Ensure(ref _r1, h); Ensure(ref _r2s, h); Ensure(ref _r2c, h); Ensure(ref _r3s, h); Ensure(ref _r3c, h);
+            for (var x = 0; x < w; x++)
+            {
+                var X = 3.4 * x / w;
+                _c1[x] = Math.Sin(X + s);
+                _c2s[x] = Math.Sin(X * 1.9 + s * 2); _c2c[x] = Math.Cos(X * 1.9 + s * 2);
+                _c3s[x] = Math.Sin(X * .7 - s); _c3c[x] = Math.Cos(X * .7 - s);
+            }
+            for (var y = 0; y < h; y++)
+            {
+                var Y = 2.2 * y / h;
+                _r1[y] = Math.Cos(Y - s);
+                _r2s[y] = Math.Sin(Y * 1.3); _r2c[y] = Math.Cos(Y * 1.3);
+                _r3s[y] = Math.Sin(Y * 3.1); _r3c[y] = Math.Cos(Y * 3.1);
+            }
+        }
+
+        public override double At(int x, int y)
+        {
+            // sin(X+s)·cos(Y-s) + ½·sin(1,9X - 1,3Y + 2s) + ¼·sin(3,1Y + 0,7X - s)
+            var h = _c1[x] * _r1[y]
+                  + .5 * (_c2s[x] * _r2c[y] - _c2c[x] * _r2s[y])
+                  + .25 * (_c3s[x] * _r3c[y] + _c3c[x] * _r3s[y]);
+            return (h + 1.75) / 3.5;
+        }
+    }
+
     /// <summary>Champ scalaire calculé en basse résolution puis agrandi : donne une lumière douce pour très peu de calcul.</summary>
     internal sealed class PlasmaScene : Scene
     {
-        public delegate double Field(double u, double v, double t, double energy);
-
         private readonly WriteableBitmap _bmp;
-        private readonly Field _field;
+        private readonly PlasmaField _field;
         private readonly int[] _lut = new int[256];
         private readonly int _w, _h;
-        private readonly double _interval;
-        private double _wait;
+        private readonly double _fps;
 
-        public PlasmaScene(ThemeDef t, Field f, double[] stops, int w, int h, double interval)
+        public PlasmaScene(ThemeDef t, PlasmaField f, double[] stops, int w, int h, double fps)
         {
-            _field = f; _w = w; _h = h; _interval = interval;
+            _field = f; _w = w; _h = h; _fps = fps;
             _bmp = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
 
             for (var i = 0; i < 256; i++)
@@ -64,63 +182,28 @@ namespace Vigie.Visual
             }
         }
 
-        public static double Aurora(double u, double v, double t, double e)
-        {
-            double Curtain(double phase, double speed, double height)
-            {
-                var c = height + .10 * Math.Sin(u * 2.3 + t * speed + phase) + .06 * Math.Sin(u * 5.1 - t * speed * 1.4 + phase * 2);
-                var d = v - c;
-                // Bord net en bas, longue traîne vers le haut : silhouette d'un rideau boréal.
-                var fall = d > 0 ? Math.Exp(-d * d * 260) : Math.Exp(-d * d * 18);
-                var rays = .74 + .26 * Math.Sin(u * 61 + 3.5 * Math.Sin(u * 7 + t * .4 + phase));
-                return fall * rays;
-            }
-            var a = Curtain(0, .22, .42) * .95 + Curtain(2.4, .17, .28) * .6 + Curtain(4.1, .28, .56) * .35;
-            return Math.Min(1, a * (.46 + e * .28));
-        }
-
-        public static double Magma(double u, double v, double t, double e)
-        {
-            var x = u * 4; var y = v * 3;
-            var w1 = Math.Sin(x + t * .20) + Math.Sin(y * 1.4 - t * .16);
-            var w2 = Math.Sin(x * 1.7 + w1 * 1.3 - t * .12) * Math.Cos(y * 1.2 + w1 * .9 + t * .10);
-            var veins = 1 - Math.Abs(w2);
-            veins = veins * veins * veins * veins;
-            return Math.Min(1, veins * (.38 + v * .62) * (.85 + e * .4));
-        }
-
-        public static double Contours(double u, double v, double t, double e)
-        {
-            var x = u * 3.4; var y = v * 2.2; var s = t * .05;
-            var h = Math.Sin(x + s) * Math.Cos(y - s) + .5 * Math.Sin(x * 1.9 - y * 1.3 + s * 2) + .25 * Math.Sin(y * 3.1 + x * .7 - s);
-            return (h + 1.75) / 3.5;
-        }
+        // Le champ évolue lentement : l'afficher plus souvent qu'on ne le calcule recomposerait la fenêtre pour une image identique.
+        public override double MaxFps => _fps;
 
         public override void Draw(DrawingContext dc, in SceneInput i)
         {
-            // Le champ évolue lentement : le recalculer moins souvent que l'affichage ne se voit pas, et divise le coût.
-            _wait -= i.Dt;
-            if (_wait <= 0 || i.Dt == 0)
-            {
-                _wait = _interval;
-                Compute(i);
-            }
+            Compute(i);
             dc.DrawImage(_bmp, new Rect(0, 0, W, H));
         }
 
         private unsafe void Compute(in SceneInput i)
         {
+            _field.Begin(_w, _h, i.Time, i.Energy);
             _bmp.Lock();
             var p = (int*)_bmp.BackBuffer;
             var stride = _bmp.BackBufferStride / 4;
             for (var y = 0; y < _h; y++)
             {
                 var row = p + y * stride;
-                var v = (double)y / _h;
                 for (var x = 0; x < _w; x++)
                 {
-                    var f = _field((double)x / _w, v, i.Time, i.Energy);
-                    row[x] = _lut[(int)(Math.Max(0, Math.Min(1, f)) * 255)];
+                    var f = _field.At(x, y);
+                    row[x] = _lut[f <= 0 ? 0 : f >= 1 ? 255 : (int)(f * 255)];
                 }
             }
             _bmp.AddDirtyRect(new Int32Rect(0, 0, _w, _h));
@@ -194,6 +277,7 @@ namespace Vigie.Visual
         private readonly Brush _star;
         private readonly Point[] _stars = new Point[60];
         private readonly Brush _floor;
+        private Geometry _sunShape;
 
         public SynthwaveScene(ThemeDef t)
         {
@@ -213,18 +297,34 @@ namespace Vigie.Visual
             for (var i = 0; i < _stars.Length; i++) _stars[i] = new Point(r.NextDouble(), r.NextDouble() * .55);
         }
 
-        public override void Draw(DrawingContext dc, in SceneInput i)
+        // L'exclusion booléenne coûte cher : calculée une fois par taille, autour de l'origine, puis seulement déplacée.
+        protected override void OnResize()
+        {
+            var r = H * .23;
+            var shape = Geometry.Combine(new EllipseGeometry(new Point(0, -r * .55), r, r), Stripes(0, 0, r), GeometryCombineMode.Exclude, null);
+            shape.Freeze();
+            _sunShape = shape;
+        }
+
+        public override void DrawStill(DrawingContext dc)
         {
             var hz = H * .62;
             dc.DrawRectangle(_sky, null, new Rect(0, 0, W, hz));
             foreach (var s in _stars) dc.DrawRectangle(_star, null, new Rect(s.X * W, s.Y * H, 1.5, 1.5));
-
-            var cx = W * (.5 + (i.Mouse.X - .5) * .02);
-            var r = H * .23;
-            var sunGeo = new CombinedGeometry(GeometryCombineMode.Exclude, new EllipseGeometry(new Point(cx, hz - r * .55), r, r), Stripes(cx, hz, r));
-            dc.DrawGeometry(_sun, null, sunGeo);
-
             dc.DrawRectangle(_floor, null, new Rect(0, hz, W, H - hz));
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
+            var hz = H * .62;
+            var cx = W * (.5 + (i.Mouse.X - .5) * .02);
+            if (_sunShape != null)
+            {
+                dc.PushTransform(new TranslateTransform(cx, hz));
+                dc.DrawGeometry(_sun, null, _sunShape);
+                dc.Pop();
+            }
+
             for (var x = -14; x <= 14; x++)
             {
                 var pen = Math.Abs(x) > 7 ? _gridFar : _grid;
@@ -273,6 +373,7 @@ namespace Vigie.Visual
             public ushort[] Ids;
             public GlyphRun Run;
             public LinearGradientBrush Fade;
+            public TranslateTransform Shift;
             public int Ttl;
         }
 
@@ -304,12 +405,18 @@ namespace Vigie.Visual
                     Ids = new ushort[rows]
                 };
                 for (var j = 0; j < rows; j++) c.Ids[j] = _glyphs[_r.Next(_glyphs.Length)];
-                c.Fade = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(0, H) };
-                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, 0), 0));
-                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, 0), 0));
-                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, .55), 0));
-                c.Fade.GradientStops.Add(new GradientStop(Alpha(Colors.White, .85), 0));
-                c.Fade.GradientStops.Add(new GradientStop(Alpha(_t.Accent, 0), 0));
+                // Traînée figée, de la queue à la tête : seule sa translation bouge, un seul changement par colonne et par image.
+                var span = c.Len + H * .001;
+                var stops = new GradientStopCollection
+                {
+                    new GradientStop(Alpha(_t.Accent, 0), 0),
+                    new GradientStop(Alpha(_t.Accent, .55), (c.Len - H * .012) / span),
+                    new GradientStop(Alpha(Colors.White, .85), c.Len / span),
+                    new GradientStop(Alpha(_t.Accent, 0), 1)
+                };
+                stops.Freeze();
+                c.Shift = new TranslateTransform();
+                c.Fade = new LinearGradientBrush(stops, new Point(0, 0), new Point(0, span)) { MappingMode = BrushMappingMode.Absolute, Transform = c.Shift };
                 Build(c);
                 _cols[i] = c;
             }
@@ -326,9 +433,10 @@ namespace Vigie.Visual
             c.Ttl = 40 + _r.Next(120);
         }
 
+        public override void DrawStill(DrawingContext dc) => dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+
         public override void Draw(DrawingContext dc, in SceneInput i)
         {
-            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
             var speed = 1 + i.Energy * 2.5;
             foreach (var c in _cols)
             {
@@ -341,13 +449,9 @@ namespace Vigie.Visual
                     Build(c);
                 }
 
-                var head = Math.Max(0, Math.Min(1, c.Head / H));
-                var tail = Math.Max(0, Math.Min(1, (c.Head - c.Len) / H));
-                var s = c.Fade.GradientStops;
-                s[1].Offset = tail;
-                s[2].Offset = Math.Max(tail, head - .012);
-                s[3].Offset = head;
-                s[4].Offset = Math.Min(1, head + .001);
+                // Traînée entièrement hors champ : rien à dessiner.
+                if (c.Head < 0) continue;
+                c.Shift.Y = c.Head - c.Len;
                 dc.DrawGlyphRun(c.Fade, c.Run);
             }
         }
@@ -362,6 +466,8 @@ namespace Vigie.Visual
         private readonly Pen[] _pens = new Pen[3];
         private readonly Brush _bg;
         private readonly Brush _haze1, _haze2;
+        private readonly StreamGeometry[] _geos = new StreamGeometry[3];
+        private readonly StreamGeometryContext[] _ctx = new StreamGeometryContext[3];
 
         public WarpScene(ThemeDef t)
         {
@@ -372,7 +478,9 @@ namespace Vigie.Visual
             var a = new[] { .35, .6, .95 };
             for (var i = 0; i < 3; i++)
             {
-                _pens[i] = new Pen(Brush(i == 2 ? Colors.White : Mix(Colors.White, t.Accent, .5), a[i]), .7 + i * .35) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                // Bouts ronds seulement sur le trait épais : sur les fins ils ne se voient pas et alourdissent la tessellation.
+                var cap = i == 2 ? PenLineCap.Round : PenLineCap.Flat;
+                _pens[i] = new Pen(Brush(i == 2 ? Colors.White : Mix(Colors.White, t.Accent, .5), a[i]), .7 + i * .35) { StartLineCap = cap, EndLineCap = cap };
                 _pens[i].Freeze();
             }
             for (var i = 0; i < _s.Length; i++) { Spawn(ref _s[i]); _s[i].Z = _r.NextDouble(); _s[i].Pz = _s[i].Z; }
@@ -403,8 +511,8 @@ namespace Vigie.Visual
             dc.DrawEllipse(_haze2, null, new Point(W * .72, H * .68 + 50 * Math.Cos(i.Time * .06)), d1 * .8, d1 * .6);
 
             var speed = .05 + i.Energy * .55;
-            var geos = new[] { new StreamGeometry(), new StreamGeometry(), new StreamGeometry() };
-            var ctx = new[] { geos[0].Open(), geos[1].Open(), geos[2].Open() };
+            var geos = _geos; var ctx = _ctx;
+            for (var b = 0; b < 3; b++) { geos[b] = new StreamGeometry(); ctx[b] = geos[b].Open(); }
             var scale = Math.Max(W, H) * .55;
 
             for (var k = 0; k < _s.Length; k++)
@@ -599,6 +707,8 @@ namespace Vigie.Visual
         private readonly List<Ripple> _ripples = new List<Ripple>();
         private double _next;
         private sealed class Ripple { public Point C; public double Age; }
+        private readonly StreamGeometry[] _geos = new StreamGeometry[4];
+        private readonly StreamGeometryContext[] _ctx = new StreamGeometryContext[4];
 
         public HiveScene(ThemeDef t)
         {
@@ -633,10 +743,14 @@ namespace Vigie.Visual
             _outline.Freeze();
         }
 
-        public override void Draw(DrawingContext dc, in SceneInput i)
+        public override void DrawStill(DrawingContext dc)
         {
             dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
             if (_outline != null) dc.DrawGeometry(null, _line, _outline);
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
 
             _next -= i.Dt * (1 + i.Energy * 3);
             if (_next <= 0)
@@ -650,8 +764,7 @@ namespace Vigie.Visual
                 if (_ripples[k].Age > 5) _ripples.RemoveAt(k);
             }
 
-            var geos = new StreamGeometry[4];
-            var ctx = new StreamGeometryContext[4];
+            var geos = _geos; var ctx = _ctx;
             for (var b = 0; b < 4; b++) { geos[b] = new StreamGeometry(); ctx[b] = geos[b].Open(); }
 
             foreach (var p in _centers)

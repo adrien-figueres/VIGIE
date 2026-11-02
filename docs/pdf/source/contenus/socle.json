@@ -1,0 +1,277 @@
+{
+ "id": "socle",
+ "title": "Socle commun",
+ "tagline": "Démarrage, fenêtre, exécution, traçage et élévation partagés par tous les modules",
+ "plan": "Tous",
+ "summary": "Le socle regroupe ce que tous les modules de Vigie partagent : le démarrage de l'application, la fenêtre principale avec son dock, sa palette Ctrl+K et sa Boîte noire, l'exécution des commandes, le journal des actions et la gestion des droits administrateur. Vigie est une application WPF pour .NET Framework 4.7.2, compilée en un seul exécutable sans paquet NuGet, qui s'ouvre sans élévation (asInvoker). Toute action passe par un point d'entrée unique qui demande les paramètres, confirme ce qui est sensible, propose l'élévation et trace la sortie complète. Un banc d'essai intégré parcourt les pages et en écrit des captures, pour valider l'interface sans intervention.",
+ "fundamentals": [
+  {
+   "title": "WPF et .NET Framework 4.7.2",
+   "text": "WPF (Windows Presentation Foundation) décrit l'interface en XAML et la dessine par DirectX, avec un fil d'interface unique : un objet graphique ne se touche que depuis ce fil, les autres fils passent par le Dispatcher. .NET Framework 4.7.2 est présent d'origine sur Windows 10 1803 et suivants, Windows 11 et Windows Server 2019 et suivants, ce qui évite toute installation. Le projet utilise le format SDK de MSBuild avec C# 12, sans paquet NuGet, et ne s'appuie que sur des assemblies du Framework (System.Management pour WMI, System.Net.Http, System.Security, System.Web.Extensions pour le JSON, Windows Forms pour l'intégration de contrôles natifs)."
+  },
+  {
+   "title": "asInvoker, UAC et jeton filtré",
+   "text": "Avec le contrôle de compte d'utilisateur (UAC), un administrateur ouvre sa session avec un jeton filtré, sans ses droits d'administration. Le manifeste d'une application déclare le niveau voulu : asInvoker prend le jeton de l'appelant, sans invite, alors que requireAdministrator déclencherait l'UAC à chaque ouverture. Vigie se déclare asInvoker, donc s'ouvre même sur un compte standard. Pour une fonction qui exige l'élévation, il se relance lui-même avec le verbe runas, ce qui affiche l'invite UAC, et rouvre la même page."
+  },
+  {
+   "title": "Niveaux d'intégrité et UIPI",
+   "text": "Windows attribue à chaque processus un niveau d'intégrité : moyen pour un programme ordinaire comme l'Explorateur, élevé pour un programme administrateur. UIPI (User Interface Privilege Isolation) empêche un processus de niveau inférieur d'envoyer la plupart des messages de fenêtre à un processus de niveau supérieur, afin qu'il ne puisse pas le piloter. Conséquence pratique : le glisser-déposer OLE depuis l'Explorateur vers une fenêtre élevée est refusé. ChangeWindowMessageFilterEx permet à une fenêtre d'accepter explicitement quelques messages venus d'un niveau inférieur."
+  },
+  {
+   "title": "PowerShell encodé et recherche des exécutables",
+   "text": "Passer un script PowerShell par la ligne de commande expose aux guillemets et caractères spéciaux. L'option -EncodedCommand accepte le script encodé en Base64 à partir d'UTF-16LE : aucun caractère ne peut alors casser la ligne de commande. Par ailleurs, quand on lance un programme par son seul nom, Windows le cherche d'abord dans le dossier de l'application ou le dossier courant, et cmd cherche aussi ses commandes dans le dossier courant. Un fichier piégé posé à côté de Vigie serait alors exécuté à la place de l'outil Windows : Vigie lance donc toujours ses outils par chemin absolu et démarre ses processus dans System32."
+  },
+  {
+   "title": "ConPTY, la pseudo-console de Windows",
+   "text": "Depuis Windows 10 1809, CreatePseudoConsole crée une pseudo-console : un programme console y écrit comme dans une vraie fenêtre de terminal, et l'application hôte reçoit un flux de texte avec séquences VT par un tube, et renvoie les frappes par un autre. Le processus enfant est créé avec un attribut de démarrage qui le rattache à cette pseudo-console. Vigie s'en sert pour ses terminaux intégrés ; le socle en tient compte, car une relance élevée tuerait les shells ouverts. Chaque processus est placé dans un objet Job configuré pour tuer toute l'arborescence à la fermeture, ce qui évite les orphelins."
+  },
+  {
+   "title": "Prise en charge du DPI par écran",
+   "text": "Sur un poste à plusieurs écrans de densités différentes, une application doit redessiner à la bonne échelle quand on la déplace. Le manifeste de Vigie déclare PerMonitorV2, avec repli PerMonitor, ce qui laisse WPF adapter l'échelle par écran sans flou. Il active aussi longPathAware, qui autorise les chemins de plus de 260 caractères quand le système le permet."
+  }
+ ],
+ "how_it_works": [
+  {
+   "title": "Démarrage",
+   "text": "App.OnStartup branche d'abord un filet sur les exceptions du fil d'interface : elles sont tracées dans la Boîte noire et signalées par une notification, sans faire tomber l'outil ; les exceptions de tâches non observées sont absorbées. Viennent ensuite les réglages, la licence en cache, puis le thème. Avec l'argument --restore-vmnet, Vigie recrée seulement les réseaux de VM et quitte, sans fenêtre ni télémétrie. Sinon il démarre la télémétrie, ouvre la fenêtre, lance le suivi de licence, recrée les réseaux NAT des VM effacés par Windows au redémarrage, et démarre le banc d'essai s'il est demandé."
+  },
+  {
+   "title": "Fenêtre principale et dock",
+   "text": "MainWindow construit un dock à partir de la liste des modules de Nav, avec un cadenas d'offre par icône et un léger zoom au survol. Chaque page est créée à la première visite puis gardée ; un module hors offre est remplacé par LockedPage sans être instancié. En quittant une page, OnLeave lui permet d'arrêter son travail, et OnEnter est rappelé à chaque retour. La page arrive par un zoom depuis l'icône ou l'étoile cliquée, le fond est voilé hors de l'accueil, et un échec de création de module est tracé au lieu de planter la fenêtre."
+  },
+  {
+   "title": "Palette de commandes Ctrl+K",
+   "text": "La palette réunit modules, thèmes et toutes les actions du catalogue. La recherche ignore la casse et les accents, exige que chaque mot tapé apparaisse, met en tête les titres qui commencent par le premier mot et affiche 40 résultats au plus. Flèches et Entrée la pilotent au clavier. Les thèmes passent par le contrôle d'offre, et les commandes par Gate.Pass puis par ActionRunner, exactement comme depuis l'Arsenal. Dans un terminal intégré, Ctrl+K et Ctrl+J sont laissés au shell."
+  },
+  {
+   "title": "Boîte noire",
+   "text": "Journal garde en mémoire chaque action de Vigie sur la machine, avec l'heure, le niveau (info, en cours, succès, avertissement, erreur) et la sortie complète. Journal.Begin crée une entrée en cours, annulable si besoin, et ouvre le tiroir latéral sur elle ; Journal.Note trace sans l'ouvrir. La sortie est rafraîchie toutes les 120 ms et plafonnée à environ 400 000 caractères par entrée. Rien n'est écrit sur disque, sauf si l'utilisateur copie le journal ou génère une fiche d'intervention. Ctrl+J ouvre et ferme le tiroir, et un bouton arrête l'action en cours."
+  },
+  {
+   "title": "Exécution des commandes",
+   "text": "Sh.Run lance un processus sans fenêtre, sorties redirigées et lues ligne par ligne, avec l'encodage OEM de la console par défaut, dans le dossier System32. L'annulation tue toute l'arborescence par taskkill. Sh.Cmd passe par cmd.exe avec /d (sans AutoRun) et /s /c. Sh.Ps lance PowerShell 5.1 par son chemin complet, sans profil ni interaction, en commande encodée, avec sortie forcée en UTF-8. Sh.PsRows convertit la sortie en JSON compact, puis Json la lit avec le sérialiseur du Framework, et Row offre un accès tolérant aux champs absents (texte, nombre, booléen, sous-listes)."
+  },
+  {
+   "title": "ActionRunner, dialogues et élévation",
+   "text": "ActionRunner.Execute est le point d'entrée unique d'une action : si elle exige les droits administrateur et que Vigie ne les a pas, il propose la relance élevée. Chaque paramètre est demandé par un dialogue puis filtré par une liste blanche de caractères avant d'entrer dans le script. Une action sensible exige une confirmation, une action de lancement ouvre l'outil Windows par chemin absolu, et les autres partent dans la Boîte noire avec leur code de sortie et une notification. Les dialogues sont intégrés à la fenêtre, dans le thème. Elevation.Relaunch relance Vigie avec runas, transmet la page et le mode Fantôme, et refuse tant qu'un terminal est ouvert."
+  },
+  {
+   "title": "Dépôt de fichiers en mode élevé",
+   "text": "UIPI refuse le glisser-déposer OLE de l'Explorateur vers Vigie élevé. ElevatedDrop, actif seulement en administrateur, retire la cible OLE de la fenêtre, active l'ancien dépôt WM_DROPFILES et autorise ses messages venus d'un niveau inférieur. Seul le premier chemin déposé est retenu, et seulement s'il existe ; il est transmis hors du message, pour ne pas tenir l'Explorateur en attente. La page ouverte le reçoit si elle sait le traiter, sinon il part à l'Autopsie, en lecture seule."
+  },
+  {
+   "title": "Télémétrie, banc d'essai et publication",
+   "text": "Telemetry échantillonne chaque seconde, hors du fil d'interface, la charge processeur (GetSystemTimes), la mémoire (GlobalMemoryStatusEx), le débit réseau des cartes actives et, toutes les cinq secondes, le nombre de processus, avec un historique de 90 points. ShotMode, lancé par --shots, ouvre chaque page, attend 3,5 s, en écrit une capture PNG à la bonne densité, exerce la palette, la Boîte noire et un dialogue avec --smoke, écrit le journal puis quitte. publish.ps1 compile en Release et copie dist\\Vigie.exe ; sans -Public, la version garde le choix du serveur de test et ne doit pas être distribuée."
+  }
+ ],
+ "files": [
+  {
+   "path": "App.xaml.cs",
+   "role": "Ordre de démarrage et filet de sécurité sur les exceptions non gérées, et limite le chargement des DLL natives à System32."
+  },
+  {
+   "path": "Views/MainWindow.xaml(.cs)",
+   "role": "Fenêtre principale : dock, navigation, palette Ctrl+K, Boîte noire, dialogues, notifications et bandeau d'élévation."
+  },
+  {
+   "path": "Core/Nav.cs",
+   "role": "Liste des modules, navigation, contrats IPage et IFileDrop, notifications et dialogues."
+  },
+  {
+   "path": "Core/Sh.cs",
+   "role": "Exécution de cmd, PowerShell et binaires, lecture JSON et accès tolérant aux lignes."
+  },
+  {
+   "path": "Core/Journal.cs",
+   "role": "Boîte noire en mémoire : entrées, niveaux, sorties et export texte."
+  },
+  {
+   "path": "Core/Actions.cs",
+   "role": "Modèle des actions, niveaux de risque et ActionRunner."
+  },
+  {
+   "path": "Core/Settings.cs",
+   "role": "Contient aussi Elevation : détection des droits administrateur et relance élevée."
+  },
+  {
+   "path": "Core/ElevatedDrop.cs",
+   "role": "Dépôt de fichiers par WM_DROPFILES sur une fenêtre élevée."
+  },
+  {
+   "path": "Core/Telemetry.cs",
+   "role": "Pouls de la machine par API natives légères, une fois par seconde."
+  },
+  {
+   "path": "Core/ShotMode.cs",
+   "role": "Banc d'essai visuel par captures de chaque page."
+  },
+  {
+   "path": "Core/Term/ConPty.cs",
+   "role": "Pseudo-console des terminaux intégrés, dont le nombre bloque la relance élevée."
+  },
+  {
+   "path": "app.manifest",
+   "role": "Niveau asInvoker, systèmes pris en charge, DPI par écran et chemins longs."
+  },
+  {
+   "path": "Vigie.csproj",
+   "role": "Projet net472 WPF en un seul exécutable, et constante VIGIE_TEST hors version publique."
+  },
+  {
+   "path": "publish.ps1",
+   "role": "Compilation Release vers dist\\Vigie.exe, version publique avec -Public."
+  }
+ ],
+ "system_calls": [
+  {
+   "what": "cmd.exe /d /s /c par chemin System32",
+   "why": "Exécuter une ligne de commande sans AutoRun ni recherche dans le dossier de Vigie."
+  },
+  {
+   "what": "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand",
+   "why": "Exécuter un script PowerShell 5.1 sans profil et sans problème d'échappement."
+  },
+  {
+   "what": "ConvertTo-Json -Compress",
+   "why": "Ramener la sortie PowerShell en données structurées."
+  },
+  {
+   "what": "taskkill /T /F /PID",
+   "why": "Arrêter une commande annulée et tous ses processus enfants."
+  },
+  {
+   "what": "Process.Start avec le verbe runas",
+   "why": "Relancer Vigie élevé via l'invite UAC, sur la même page."
+  },
+  {
+   "what": "WindowsPrincipal.IsInRole(Administrator)",
+   "why": "Savoir si Vigie tourne avec les droits administrateur."
+  },
+  {
+   "what": "ChangeWindowMessageFilterEx, RevokeDragDrop, DragAcceptFiles, DragQueryFile, DragFinish",
+   "why": "Accepter un dépôt de fichier venu de l'Explorateur malgré UIPI."
+  },
+  {
+   "what": "GetSystemTimes, GlobalMemoryStatusEx, GetTickCount64",
+   "why": "Mesurer processeur, mémoire et durée de fonctionnement sans WMI."
+  },
+  {
+   "what": "NetworkInterface.GetIPv4Statistics",
+   "why": "Calculer le débit réseau des cartes actives."
+  },
+  {
+   "what": "Process.GetProcesses",
+   "why": "Compter les processus toutes les cinq secondes."
+  },
+  {
+   "what": "DwmSetWindowAttribute (coins arrondis)",
+   "why": "Arrondir la fenêtre sans cadre sous Windows 11, sans effet ailleurs."
+  },
+  {
+   "what": "CreatePseudoConsole, CreateProcess suspendu, CreateJobObject avec tuer à la fermeture",
+   "why": "Héberger un terminal intégré sans laisser d'orphelin."
+  },
+  {
+   "what": "RenderTargetBitmap et PngBitmapEncoder",
+   "why": "Écrire les captures du banc d'essai."
+  },
+  {
+   "what": "dotnet build Vigie.csproj -c Release -p:VigiePublic",
+   "why": "Produire l'exécutable, public ou de test, depuis publish.ps1."
+  }
+ ],
+ "safeguards": [
+  "Vigie s'ouvre sans élévation ; une fonction administrateur reste visible et propose la relance.",
+  "Les outils Windows se lancent par chemin absolu et les processus démarrent dans System32, pour qu'aucun fichier posé à côté de Vigie ne soit exécuté à leur place.",
+  "cmd est lancé avec /d, qui ignore les commandes AutoRun du registre.",
+  "Les scripts PowerShell voyagent encodés en Base64 et sans profil utilisateur.",
+  "Les paramètres saisis passent par une liste blanche (lettres, chiffres, espace et quelques signes de chemin) avant d'entrer dans une commande.",
+  "Toute action sensible demande une confirmation dans un dialogue intégré, et toute action est tracée dans la Boîte noire avec sa sortie.",
+  "Une commande annulée est arrêtée avec toute son arborescence.",
+  "Une exception d'un module est tracée et notifiée sans faire tomber l'application, et un module qui échoue à se créer n'empêche pas les autres.",
+  "La relance élevée est refusée tant qu'un terminal est ouvert, pour ne pas tuer le travail en cours.",
+  "Le dépôt en mode élevé n'accepte que le premier chemin, s'il existe, et ne le donne qu'à des analyses en lecture seule.",
+  "La Boîte noire reste en mémoire et plafonne la taille de chaque sortie.",
+  "La télémétrie n'utilise que des API natives légères, hors du fil d'interface.",
+  "Dans un terminal intégré, Ctrl+K et Ctrl+J restent au shell.",
+  "La version publique, produite par publish.ps1 -Public, ne contient ni le serveur de test ni sa clé de développement.",
+  "Toute DLL native appelée par DllImport est cherchée dans System32 seulement (DefaultDllImportSearchPaths) : une DLL déposée à côté de Vigie.exe n'est jamais chargée.",
+  "Élevé, Vigie vérifie qui peut modifier Vigie.exe et son dossier (Elevation.ExeWriters) et affiche un avertissement si ce n'est pas réservé aux administrateurs, à SYSTEM et à TrustedInstaller."
+ ],
+ "limits": [
+  "Le contenu de la Boîte noire disparaît à la fermeture, sauf copie ou fiche d'intervention.",
+  "La relance élevée ferme puis rouvre Vigie : l'état des pages en mémoire est perdu, seule la page courante est rouverte.",
+  "Le dépôt de fichiers en mode élevé ne prend qu'un seul élément.",
+  "Le débit réseau ne compte que les statistiques IPv4 des cartes actives hors bouclage.",
+  "Les terminaux intégrés exigent Windows 10 1809 ou plus récent (ConPTY).",
+  "Les coins arrondis ne s'appliquent que sous Windows 11.",
+  "Le banc d'essai attend des délais fixes : une page plus lente que 3,5 s est capturée avant d'avoir fini de charger.",
+  "Une version compilée sans -Public garde le choix du serveur de test et ne doit pas être distribuée."
+ ],
+ "glossary": [
+  {
+   "term": "WPF",
+   "def": "Windows Presentation Foundation, framework d'interface de .NET décrit en XAML."
+  },
+  {
+   "term": "Dispatcher",
+   "def": "File de travail du fil d'interface WPF, seul autorisé à toucher les contrôles."
+  },
+  {
+   "term": "UAC",
+   "def": "Contrôle de compte d'utilisateur, qui sépare les droits d'administration de la session courante."
+  },
+  {
+   "term": "asInvoker",
+   "def": "Niveau de manifeste qui lance l'application avec les droits de l'appelant, sans invite UAC."
+  },
+  {
+   "term": "runas",
+   "def": "Verbe de ShellExecute qui demande l'élévation par l'invite UAC."
+  },
+  {
+   "term": "Niveau d'intégrité",
+   "def": "Étiquette de confiance d'un processus : bas, moyen, élevé ou système."
+  },
+  {
+   "term": "UIPI",
+   "def": "Isolation qui empêche un processus moins privilégié d'envoyer des messages de fenêtre à un plus privilégié."
+  },
+  {
+   "term": "WM_DROPFILES",
+   "def": "Ancien message Windows de dépôt de fichiers, distinct du glisser-déposer OLE."
+  },
+  {
+   "term": "ConPTY",
+   "def": "Pseudo-console de Windows qui relie un programme console à un terminal hôte par des tubes."
+  },
+  {
+   "term": "Objet Job",
+   "def": "Regroupement de processus Windows qu'on peut tous terminer d'un coup."
+  },
+  {
+   "term": "EncodedCommand",
+   "def": "Option de PowerShell qui reçoit le script en Base64 d'UTF-16LE."
+  },
+  {
+   "term": "Code page OEM",
+   "def": "Encodage historique des consoles Windows, utilisé par défaut pour lire leurs sorties."
+  },
+  {
+   "term": "Boîte noire",
+   "def": "Journal en mémoire de toutes les actions de Vigie, avec leurs sorties."
+  },
+  {
+   "term": "Palette de commandes",
+   "def": "Recherche universelle ouverte par Ctrl+K, qui lance modules, thèmes et commandes."
+  },
+  {
+   "term": "PerMonitorV2",
+   "def": "Mode de prise en charge du DPI qui adapte l'échelle à chaque écran."
+  },
+  {
+   "term": "VIGIE_TEST",
+   "def": "Constante de compilation qui ajoute le serveur de test ; absente de la version publique."
+  }
+ ]
+}

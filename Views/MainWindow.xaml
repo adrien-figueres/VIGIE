@@ -27,7 +27,9 @@
         <!-- Voile : le fond reste spectaculaire sur le Pont, et s'efface derrière les pages outils -->
         <Rectangle x:Name="Scrim" Fill="{DynamicResource B.Bg}" Opacity="0" IsHitTestVisible="False" />
 
+        <!-- Interface gardée en texture : le fond animé la recompose sans la redessiner à chaque image -->
         <Grid>
+            <Grid.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Grid.CacheMode>
             <Grid.RowDefinitions>
                 <RowDefinition Height="52" />
                 <RowDefinition Height="Auto" />
@@ -77,6 +79,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE77B;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             <TextBlock x:Name="AccountText" Margin="7,0,0,0" MaxWidth="200" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock x:Name="OfflineMark" Text="&#xE871;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{DynamicResource B.Bad}" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
                             <!-- Couleurs fixes : l'or reste de l'or dans tous les thèmes, clairs comme sombres. -->
                             <Border x:Name="PlanBadge" Margin="9,0,0,0" Padding="8,2" CornerRadius="8" BorderBrush="#FFE9A8" BorderThickness="1" VerticalAlignment="Center" Visibility="Collapsed">
                                 <Border.Background>
@@ -127,10 +130,10 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="&#xE7BA;" Style="{StaticResource T.Icon}" FontSize="15" Foreground="{DynamicResource B.Warn}" Margin="0,0,10,0" />
                         <TextBlock Grid.Column="1" Style="{StaticResource T.Body}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
-                            <Run Text="Vigie tourne sans droits administrateur." FontWeight="SemiBold" />
-                            <Run Text="Les fonctions marquées d'un cadenas gris sont verrouillées jusqu'à la relance." />
+                            <Run x:Name="AdminTitle" Text="Vigie tourne sans droits administrateur." FontWeight="SemiBold" />
+                            <Run x:Name="AdminDetail" Text="Les fonctions marquées d'un cadenas gris sont verrouillées jusqu'à la relance." />
                         </TextBlock>
-                        <Button Grid.Column="2" Style="{StaticResource Btn.Primary}" Content="Redémarrer en administrateur" Padding="12,5" FontSize="12" Margin="12,0,4,0" Click="OnElevate" />
+                        <Button x:Name="AdminAction" Grid.Column="2" Style="{StaticResource Btn.Primary}" Content="Redémarrer en administrateur" Padding="12,5" FontSize="12" Margin="12,0,4,0" Click="OnElevate" />
                         <Button Grid.Column="3" Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" FontSize="10" ToolTip="Masquer jusqu'au prochain lancement" Click="OnAdminBannerClose" />
                     </Grid>
                 </Border>
@@ -157,6 +160,7 @@
         <Border x:Name="Drawer" Width="460" HorizontalAlignment="Right" Margin="0,52,0,0" Visibility="Collapsed" Background="{DynamicResource B.Bg}"
                 BorderBrush="{DynamicResource B.Stroke}" BorderThickness="1,1,0,0" CornerRadius="14,0,0,0">
             <Border.RenderTransform><TranslateTransform x:Name="DrawerShift" /></Border.RenderTransform>
+            <Border.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Border.CacheMode>
             <Grid Margin="14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

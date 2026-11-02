@@ -7,14 +7,18 @@ using System.Text;
 namespace Vigie.Core.Licensing
 {
     /// <summary>Jeton signé par le serveur (ES256). Vigie détient la clé publique : il vérifie, il ne peut pas fabriquer.</summary>
-    public sealed class LicenseToken
+    internal sealed class LicenseToken
     {
         // Tolérance d'horloge : un poste dépanné a souvent une heure approximative.
         private static readonly TimeSpan Skew = TimeSpan.FromDays(1);
+        // Le serveur émet pour 7 jours : un jeton plus long ne vient pas de lui, même bien signé.
+        private static readonly TimeSpan MaxLifetime = TimeSpan.FromDays(8);
 
-        public string UserId, Device;
-        public PlanTier Plan;
-        public DateTime IssuedUtc, ExpiresUtc;
+        public string UserId { get; private set; }
+        public string Device { get; private set; }
+        public PlanTier Plan { get; private set; }
+        public DateTime IssuedUtc { get; private set; }
+        public DateTime ExpiresUtc { get; private set; }
 
         /// <summary>Null si le jeton est faux, périmé, ou émis pour un autre compte ou un autre appareil.</summary>
         public static LicenseToken Verify(string token, string publicKey, string userId, string device, DateTime nowUtc)
@@ -50,14 +54,14 @@ namespace Vigie.Core.Licensing
                     IssuedUtc = FromUnix(c["iat"]),
                     ExpiresUtc = FromUnix(c["exp"])
                 };
-                var plan = c["plan"] as string;
-                if (plan == "pro") result.Plan = PlanTier.Pro;
-                else if (plan == "premium") result.Plan = PlanTier.Premium;
-                else return null;
+                // L'ancienne offre Premium n'existe plus : son jeton est refusé comme un autre.
+                if (!"pro".Equals(c["plan"])) return null;
+                result.Plan = PlanTier.Pro;
 
                 if (!"vigie".Equals(c["iss"])) return null;
                 if (result.UserId != userId || result.Device != device) return null;
                 if (nowUtc >= result.ExpiresUtc || result.IssuedUtc > nowUtc + Skew) return null;
+                if (result.ExpiresUtc - result.IssuedUtc > MaxLifetime) return null;
                 return result;
             }
             // Tout jeton illisible vaut un jeton refusé : l'application retombe simplement en Gratuite.

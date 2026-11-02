@@ -32,7 +32,8 @@ namespace Vigie.Visual
         private readonly List<Star> _stars = new List<Star>();
         private Star _hot;
         private TimeSpan _last;
-        private double _t, _since, _shownScore;
+        private long _slot;
+        private double _t, _shownScore;
         private double _dpi = 1;
         private FormattedText _scoreText, _scoreLabel, _lock;
         private int _lastScore = int.MinValue;
@@ -105,14 +106,13 @@ namespace Vigie.Visual
 
         private void Tick(object sender, EventArgs e)
         {
-            if (!IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized) return;
             var now = ((RenderingEventArgs)e).RenderingTime;
-            if (_last == TimeSpan.Zero || now == _last) { _last = now; return; }
-            var dt = (now - _last).TotalSeconds; _last = now;
-            _since += dt;
-            var fps = Settings.Motion == 2 ? 24 : Settings.Motion == 1 ? 12 : 2;
-            if (_since < 1.0 / fps - .002) return;
-            dt = Math.Min(_since, .1); _since = 0;
+            var w = Window.GetWindow(this);
+            if (!IsVisible || w?.WindowState == WindowState.Minimized || _last == TimeSpan.Zero) { _last = now; return; }
+            // Mêmes cadences que le fond, sur la même horloge : les deux tombent sur les mêmes images.
+            var fps = Settings.Motion == 0 ? 2 : w != null && !w.IsActive ? 10 : Settings.Motion == 1 ? 15 : 30;
+            if (!FrameClock.Due(now, fps, ref _slot)) return;
+            var dt = Math.Min((now - _last).TotalSeconds, .1); _last = now;
             _t += dt;
 
             Layout(dt);

@@ -1,0 +1,177 @@
+{
+  "id": "virt",
+  "title": "Virtualisation",
+  "tagline": "Hangar d'OS, flotte WSL et VM Hyper-V, écrans et terminaux intégrés",
+  "plan": "Gratuite et Pro",
+  "summary": "Le module Virtualisation réunit dans une seule page quatre onglets : Hangar, Sous-systèmes WSL, Machines virtuelles et Réseau des VM. Il pilote wsl.exe et Hyper-V sans console externe : terminal intégré par pseudo-console Windows, écran de VM intégré par le contrôle de bureau à distance, paquets installés par wsl.exe ou SSH, et schéma réseau dessiné à la souris puis appliqué après confirmation. Tout ce qui est téléchargé (images WSL, ISO, images cloud) est contrôlé par l'empreinte SHA-256 ou SHA-512 publiée par l'éditeur, et rien de ce qui vient d'Internet ou d'une machine invitée n'entre tel quel dans une commande. Dans l'offre Gratuite, on garde la liste des distributions WSL, leur terminal, leurs paquets, l'installation depuis le catalogue Microsoft, l'import, l'export et la consultation du catalogue du Hangar. L'offre Pro ajoute Feature.Hangar (images gardées et revérifiées, plusieurs copies d'un OS, clones, points de restauration WSL, déplacement vers un autre disque) et Feature.HyperV (VM Hyper-V guidées avec écran intégré, VM dans la flotte, ISO gardés, schéma réseau des VM).",
+  "fundamentals": [
+    {
+      "title": "WSL 2 et sa machine virtuelle légère",
+      "text": "WSL (Sous-système Windows pour Linux) fait tourner des distributions Linux pilotées par wsl.exe, que Vigie lance toujours par son chemin absolu dans System32. La commande wsl --list --verbose donne pour chaque distribution son nom, son état et sa version, 1 ou 2, que Vigie affiche. Une distribution WSL 2 tourne au-dessus de l'hyperviseur de Windows : le code note qu'un hyperviseur déjà actif, comme celui de WSL 2, masque au processeur le drapeau de virtualisation du BIOS. Son système de fichiers vit dans un disque virtuel, ext4.vhdx par défaut, dont Vigie lit la taille dans le registre HKCU Lxss sans démarrer WSL. WSL a aussi son propre commutateur réseau, que le schéma des VM laisse de côté car il appartient à WSL."
+    },
+    {
+      "title": "Hyper-V, ses états et ses générations",
+      "text": "Hyper-V est l'hyperviseur intégré à Windows Pro, Entreprise et Éducation, activé par la fonction facultative Microsoft-Hyper-V-All et servi par le service vmms. Avant toute VM, Vigie classe le poste en six états : édition sans Hyper-V, virtualisation coupée dans le BIOS/UEFI, fonction à activer, redémarrage attendu, compte non autorisé, ou prêt. Piloter les VM exige d'être administrateur ou membre du groupe Administrateurs Hyper-V (SID S-1-5-32-578), appartenance qui ne compte qu'après une nouvelle ouverture de session. Hyper-V distingue deux générations de VM, et Vigie affiche celle de chaque VM ; celles qu'il crée sont toujours de génération 2, dont le micrologiciel UEFI accepte le démarrage sécurisé (Secure Boot). Trois profils de démarrage existent : Secure Boot coupé, Secure Boot avec le modèle d'autorité UEFI tierce pour Linux, ou modèle Microsoft avec protecteur de clé local et TPM virtuel pour Windows 11."
+    },
+    {
+      "title": "VHD et VHDX, les disques virtuels",
+      "text": "Le disque d'une VM est un fichier : Vigie le nomme disque.vhdx et le place dans le dossier de la VM. Un VHDX dynamique ne grossit qu'à mesure que la VM écrit, ce qui permet d'annoncer 25 ou 64 Go sans les occuper d'emblée. Le format plus ancien VHD sert d'étape intermédiaire pour les images cloud : Vigie écrit d'abord un VHD dynamique, puis Convert-VHD le transforme en VHDX dynamique à blocs de 1 Mo, et Resize-VHD l'agrandit à la taille voulue. Le disque ne fait que grandir, car une taille plus petite que l'image la tronquerait. Hyper-V demande un volume NTFS ou ReFS sur un disque fixe, et supprimer une VM conserve ses disques."
+    },
+    {
+      "title": "Commutateurs virtuels, HCN et NAT",
+      "text": "Une carte réseau de VM se branche sur un commutateur virtuel Hyper-V : externe (relié à une carte physique), interne (relié à l'hôte) ou privé (entre VM seulement). Un commutateur créé à la main n'a pas de DHCP, si bien que des VM reliées n'y recevraient aucune adresse. Vigie crée donc ses réseaux NAT par le service HCN (Host Compute Network, celui du Default Switch), en type ICS avec proxy DNS, serveur DHCP et route par défaut vers la passerelle, sans service Vigie ni UAC. Le drapeau 0x20 donne à ce réseau son propre commutateur ; sans lui il se grefferait sur celui du Default Switch, et 0x100 activerait un filtre VFP qui ne laisse passer aucune trame des VM. Windows rend ces réseaux non persistants : Vigie les recrée sous le même GUID, auquel les cartes des VM restent attachées."
+    },
+    {
+      "title": "Images cloud, qcow2, cloud-init et NoCloud",
+      "text": "Une image cloud est un disque déjà installé, publié par l'éditeur, qui se configure seul au premier démarrage par cloud-init. Le format qcow2 (version 2 ou 3) est le seul publié par Ubuntu, Debian, AlmaLinux et Rocky ; Hyper-V ne le lit pas, et Vigie le convertit lui-même sans qemu-img, en refusant fichier de base, chiffrement, compression zstd et tout bit d'incompatibilité. cloud-init cherche sa configuration dans une source de données ; la source NoCloud est un ISO nommé cidata contenant deux fichiers, user-data (le #cloud-config : nom d'hôte, comptes, clés SSH, commandes) et meta-data (instance-id et nom local). Vigie écrit cet ISO avec IMAPI2FS, le moteur de gravure de Windows, en ISO 9660 et Joliet. En fin de premier démarrage, la configuration crée /etc/cloud/cloud-init.disabled pour que cloud-init ne se croie pas, ensuite, sur une nouvelle machine."
+    },
+    {
+      "title": "ConPTY et séquences VT",
+      "text": "ConPTY est la pseudo-console de Windows (Windows 10 1809 ou plus récent) : un programme console y écrit comme dans une vraie fenêtre, et Vigie reçoit par un tube un flux de texte UTF-8 mêlé de séquences d'échappement VT. Ces séquences commencent par ESC : CSI (ESC [) pour le curseur, les couleurs ou les modes, OSC pour le titre, DCS et autres chaînes ignorées. VtParser est une machine à états d'après le modèle de Paul Williams, qui plafonne à 16 paramètres et 4096 caractères de chaîne ; VtGrid tient l'écran principal, un historique de 10 000 lignes, l'écran alternatif (mode 1049, celui de vim ou less) et le collage encadré (mode 2004). Le flux vient de l'invité et n'est pas digne de confiance : la grille ne répond qu'aux requêtes DA et DSR, car toute réponse est une frappe injectée dans le shell."
+    },
+    {
+      "title": "SSH par clé, known_hosts et empreintes SHA-256",
+      "text": "SSH authentifie l'utilisateur par une paire de clés : la partie publique est posée dans ~/.ssh/authorized_keys de l'invité, la partie privée reste sur le poste. Vigie génère avec ssh-keygen une clé ed25519 par VM, jamais celle de l'utilisateur, et l'assortit des options no-agent-forwarding, no-port-forwarding et no-X11-forwarding. Inversement, la machine prouve son identité par sa clé d'hôte, dont l'empreinte est retenue dans un fichier known_hosts ; Vigie tient le sien à part (Vigie.data\\vm_known_hosts), car les adresses DHCP se réemploient. Pour les fichiers téléchargés, l'empreinte SHA-256 (ou SHA-512, que Debian publie seule pour ses images cloud) est calculée pendant le téléchargement et comparée à celle du fichier officiel de l'éditeur. Le code assume la limite : sans contrôle GPG, l'empreinte prouve que le fichier est celui publié par le domaine officiel, pas davantage."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Hangar : un seul catalogue WSL et VM",
+      "text": "Le catalogue fusionne le manifeste DistributionInfo.json de Microsoft (images .wsl), l'image Alpine minirootfs et les systèmes de OsCatalog. Twins associe les deux formes d'un même système (Ubuntu, Debian, Kali, AlmaLinux, Alpine) pour n'en afficher qu'une ligne, avec ses formes WSL, VM ou les deux. Une entrée du manifeste n'est retenue que si elle a une empreinte SHA-256 valide, une URL HTTPS vers un hôte de PublisherHosts et un fichier .wsl ; sinon elle est écartée. Le catalogue est copié dans catalogue.json pour rester utilisable hors ligne, et cette copie repasse par les mêmes contrôles au chargement. Le dossier du Hangar (réglage, sinon dossier Hangar à côté de Vigie, sinon disque de données) contient Images, ISO et Points ; une clé USB convient, et toute image gardée est recontrôlée par son empreinte à chaque usage."
+    },
+    {
+      "title": "Flotte, clones et points de restauration",
+      "text": "La flotte liste distributions WSL et VM Hyper-V sur une seule liste, avec état, taille du disque et nombre de vCPU ; les VM n'y figurent qu'avec l'offre Pro et un Hyper-V prêt. Un clone exporte la distribution en tar puis l'importe sous un autre nom, et reporte l'utilisateur par défaut, qu'un import oublierait, par wsl --manage --set-default-user. Un point de restauration est un export tar.gz horodaté dans Points\\<distribution>. Restaurer prend d'abord un point de sécurité de l'état actuel, puis détruit et réimporte la distribution, en conservant son utilisateur et son rôle par défaut ; sans ce point, rien n'est touché. Déplacer passe aussi par export et import, car wsl --manage --move échoue tant qu'une autre distribution garde WSL actif."
+    },
+    {
+      "title": "Sous-systèmes WSL",
+      "text": "L'onglet WSL liste les distributions, en marche ou arrêtées, celle par défaut et celles gérées par Docker Desktop, que Vigie refuse de supprimer ou d'exporter. Il propose arrêter (--terminate), tout arrêter (--shutdown), définir par défaut, exporter, importer, supprimer (--unregister, après saisie du nom) et installer depuis le catalogue en ligne (--install --no-launch). Le premier lancement d'une distribution installée s'ouvre dans un terminal intégré, pour que l'utilisateur crée son compte Linux. Noms et chemins passent par Wsl.CheckName et Wsl.CheckPath, et la sortie de wsl.exe, en UTF-16, est décodée par Wsl.Run. En mode Fantôme, toute action qui écrit sur le disque est désactivée."
+    },
+    {
+      "title": "Création d'une VM depuis un ISO",
+      "text": "Pour une installation classique, l'assistant propose sept systèmes téléchargés (Ubuntu bureau et serveur, Debian netinst, Alpine, Rocky, AlmaLinux, Kali), plus Windows 11 et tout autre ISO fournis par l'utilisateur, chacun avec ses vCPU, sa mémoire, sa taille de disque et son profil de démarrage. IsoFetcher lit le fichier d'empreintes sur son hôte exact, choisit la version la plus récente, puis télécharge dans un fichier .part, hache au fil de l'eau et ne renomme qu'après contrôle ; un serveur muet 20 s est relancé en HTTP Range, cinq fois au plus. Le script PowerShell crée une VM de génération 2 avec mémoire fixe, sans instantanés automatiques, ordre de démarrage disque puis DVD puis réseau, et le profil Secure Boot choisi. Si une étape échoue, le bloc catch supprime la VM et le disque à peine créés. Sur un disque amovible, l'ISO est copié à côté de la VM."
+    },
+    {
+      "title": "VM prêtes à l'emploi (images cloud)",
+      "text": "Pour Ubuntu 24.04, Debian 13, AlmaLinux 9 et Rocky Linux 9, CloudVm part de l'image cloud officielle : Qcow2 la convertit en VHD, puis Convert-VHD et Resize-VHD produisent disque.vhdx. Vigie génère alors la clé du compte et la clé d'hôte de la VM, inscrit la partie publique de celle-ci dans vm_known_hosts sous l'alias vm-<guid>, puis écrit l'ISO premier-demarrage.iso (cidata) et le branche. user-data crée le compte vigie verrouillé, sans mot de passe, avec sudo sans mot de passe, interdit la connexion par mot de passe et la connexion root, et impose la clé d'hôte ed25519. CloudVm.Finish interroge la VM toutes les 5 secondes, jusqu'à 300 secondes, par SSH signé par cette clé d'hôte, puis retire et efface l'ISO dès que /etc/cloud/cloud-init.disabled existe. L'adresse de la VM vient de la table ARP de l'hôte, ces images n'ayant pas le service KVP de Hyper-V."
+    },
+    {
+      "title": "Écran intégré de la VM",
+      "text": "VmConsole héberge le contrôle ActiveX de bureau à distance (mstscax, MsRdpClient9NotSafeForScripting) par liaison tardive, branché sur localhost port 2179, le service de console de Hyper-V, la VM étant désignée par son GUID. Délégation d'identifiants coupée, aucune redirection de lecteurs, imprimantes, ports, cartes à puce ou presse-papiers, aucune reconnexion automatique. Une fenêtre native passant toujours devant le WPF, l'écran se masque quand la palette, un dialogue ou le tiroir s'ouvre, et se ferme quand on quitte l'onglet ou la page, la VM continuant de tourner. L'instance est unique et jamais détruite, car Dispose figerait le fil UI. Ctrl+Alt+Suppr passe par WMI (Msvm_Keyboard.TypeCtrlAltDel), et si le contrôle ne se charge pas, VMConnect sert de repli."
+    },
+    {
+      "title": "Terminal intégré",
+      "text": "ConPty crée deux tubes, une pseudo-console, puis le processus en suspens avec la pseudo-console attachée, le place dans un Job tué à la fermeture et le relance ; lecture, écriture et attente ont chacune leur fil. TermSession décode le flux UTF-8 avec état, car un caractère peut être coupé entre deux lectures, et le confie à VtParser puis VtGrid. TerminalView redessine au plus 30 fois par seconde et seulement les lignes changées, une DrawingVisual par ligne ; le texte arrive par OnTextInput, seul à gérer AZERTY et les touches mortes. Un collage passe par PasteFilter, qui retire ESC et les caractères C1, et hors collage encadré Vigie prévient avant d'envoyer plusieurs lignes. Les onglets de terminal survivent au changement de page, et la fermeture suit un ordre imposé pour ne pas bloquer."
+    },
+    {
+      "title": "Schéma réseau des VM",
+      "text": "NetPanel relit toujours l'état réel (NetSnapshot) : VM, cartes, commutateurs, réseaux HCN, adresses de l'hôte, table ARP et Docker de l'hôte et des VM. Tirer une VM vers un réseau, ou vers une autre VM, ajoute un geste au brouillon NetDraft, dessiné en pointillés ; relier deux VM les pose sur un réseau de l'une ou sur un nouveau réseau NAT. NetPlanner, qui ne lit rien du système, analyse le brouillon (plage déjà utilisée par l'hôte, réseaux qui se recouvrent, collision avec Docker, Swarm) et en tire la liste ordonnée des étapes, montrée avant Appliquer. Les étapes sont des créations HCN, des scripts Hyper-V, des commandes SSH ou des commandes à copier dans la VM, et l'application s'arrête au premier échec. Les réseaux macvlan Docker reçoivent une tranche /29 par VM, et l'usurpation MAC est activée en dernier, car elle fait oublier à Hyper-V le port de la VM."
+    },
+    {
+      "title": "Recréation des réseaux après un redémarrage",
+      "text": "VmNet.Restore recrée, au démarrage de Vigie et à l'ouverture de l'onglet, les réseaux NAT disparus, sous le même GUID et la même plage. L'option LogonRestore, désactivée par défaut, ajoute la valeur VigieReseauxVM sous HKCU Run qui lance Vigie.exe --restore-vmnet à l'ouverture de session : Vigie recrée alors les réseaux sans fenêtre, sans télémétrie ni accès au serveur de licence, et s'arrête. Le résultat est écrit dans Vigie.data\\reseaux-vm-ouverture.txt, relu par l'onglet. C'est l'une des deux écritures de Vigie dans le registre, avec le repère d'heure de la licence ; le mode Fantôme la retire, et un Vigie élevé refuse de la poser."
+    },
+    {
+      "title": "Paquets des machines",
+      "text": "PkgPanel sert aux distributions WSL et aux VM Linux : packs (outils de base, compilation C/C++, Python, Node.js, Java, Docker, diagnostic réseau, Nginx, serveur SSH, intégration Hyper-V), recherche, paquets installés et mises à jour, pour apt, dnf, zypper, pacman et apk. Une détection identifie le système, le gestionnaire et l'absence d'index de dépôts (INDEX=none). Chaque script voyage en base64 (echo … | base64 -d | sh) : en WSL par wsl.exe -u root --exec, sur une VM par SSH avec la clé de la VM. Si sudo exige un mot de passe, l'action tourne dans un terminal ssh -tt où l'utilisateur répond lui-même à sudo, puis la liste des paquets est relue. Le bouton Autoriser Vigie installe la clé de la VM dans authorized_keys par une session où ssh montre lui-même l'empreinte et lit le mot de passe ; toute commande d'écriture est montrée avant d'être exécutée en root."
+    }
+  ],
+  "files": [
+    {"path": "Views/Pages/VirtPage.xaml(.cs)", "role": "Page du module : onglets Hangar, WSL, VM et Réseau, liste des distributions, catalogue Microsoft et onglets de terminal qui survivent au changement de page."},
+    {"path": "Views/Pages/HangarPanel.xaml(.cs)", "role": "Onglet Hangar : flotte, catalogue filtrable, images gardées, clones, points de restauration, déplacement et dossier du Hangar."},
+    {"path": "Views/Pages/VmPanel.xaml(.cs)", "role": "Onglet Machines virtuelles : mise en route de Hyper-V, liste, actions, instantanés, écran intégré, suivi du premier démarrage et accès aux paquets."},
+    {"path": "Views/Pages/VmWizard.xaml(.cs)", "role": "Assistant de création d'une VM : système, dossier, ressources, réseau, téléchargement vérifié et création."},
+    {"path": "Views/Pages/NetPanel.xaml(.cs)", "role": "Onglet Réseau des VM : schéma, gestes, analyse, plan d'étapes et application confirmée."},
+    {"path": "Views/Pages/PkgPanel.xaml(.cs)", "role": "Panneau Paquets commun à WSL et aux VM : packs, recherche, installés, mises à jour et exécution en terminal si sudo demande un mot de passe."},
+    {"path": "Core/Virt/Wsl.cs", "role": "Pilotage de wsl.exe par chemin absolu, lecture des distributions et du registre Lxss, contrôles des noms et chemins."},
+    {"path": "Core/Virt/Hangar.cs", "role": "Catalogue fusionné, dossier du Hangar, images et ISO gardés, flotte, clones, déplacements et points de restauration."},
+    {"path": "Core/Virt/HyperV.cs", "role": "Diagnostic de Hyper-V, scripts PowerShell désignant les VM par GUID, création, disques, instantanés et disque de premier démarrage."},
+    {"path": "Core/Virt/VirtElevation.cs", "role": "Scripts élevés fixes par UAC : activer Hyper-V et ajouter le compte au groupe Administrateurs Hyper-V sans relancer Vigie."},
+    {"path": "Core/Virt/OsCatalog.cs", "role": "Liste des systèmes, profils de démarrage et lecture des fichiers d'empreintes GNU, BSD et YAML d'Alpine."},
+    {"path": "Core/Virt/IsoFetcher.cs", "role": "Téléchargement HTTPS vérifié par empreinte, liste d'hôtes, redirections limitées, reprise en HTTP Range et fichier .part."},
+    {"path": "Core/Virt/Qcow2.cs", "role": "Conversion bornée d'une image qcow2 en VHD dynamique, sans qemu-img."},
+    {"path": "Core/Virt/CloudVm.cs", "role": "Création d'une VM depuis une image cloud et attente de la fin de son premier démarrage."},
+    {"path": "Core/Virt/CloudSeed.cs", "role": "Écriture du user-data, du meta-data et de l'ISO cidata NoCloud par IMAPI2FS."},
+    {"path": "Core/Virt/VmKeys.cs", "role": "Clé SSH ed25519 par VM, clé d'hôte choisie d'avance, droits d'accès restreints et script d'installation dans authorized_keys."},
+    {"path": "Core/Virt/Hcn.cs", "role": "Appels à computenetwork.dll pour lister, créer et supprimer les réseaux ICS de HCN."},
+    {"path": "Core/Virt/VmNet.cs", "role": "Lecture de l'état réseau des VM (cartes, ARP, HCN), application d'un plan et recréation des réseaux NAT."},
+    {"path": "Core/Virt/VmNetPlan.cs", "role": "Logique pure du schéma : plages CIDR, brouillon, analyse et construction des étapes, testable sans Hyper-V."},
+    {"path": "Core/Virt/LogonRestore.cs", "role": "Option de recréation des réseaux à l'ouverture de session par une valeur HKCU Run."},
+    {"path": "Core/Virt/DockerProbe.cs", "role": "Lecture de Docker sur l'hôte et dans les VM, arguments ssh et fichier vm_known_hosts propre à Vigie."},
+    {"path": "Core/Virt/Pkg.cs", "role": "Catalogue des packs et scripts des gestionnaires de paquets, avec validation des noms et lecture des sorties."},
+    {"path": "Core/Virt/PkgTarget.cs", "role": "Cible WSL ou VM : transport du script en base64 par wsl.exe ou par ssh."},
+    {"path": "Core/Term/ConPty.cs", "role": "Pseudo-console Windows, fils de lecture et d'écriture, Job tué à la fermeture et fermeture ordonnée."},
+    {"path": "Core/Term/TermSession.cs", "role": "Terminal complet : processus, décodage UTF-8 avec état et filtre de collage PasteFilter."},
+    {"path": "Core/Term/VtParser.cs", "role": "Machine à états du flux VT, longueurs plafonnées."},
+    {"path": "Core/Term/VtGrid.cs", "role": "État de l'écran : grille, historique, écran alternatif, attributs, réponses limitées à DA et DSR."},
+    {"path": "Visual/TerminalView.cs", "role": "Rendu et saisie du terminal : 30 images par seconde au plus, sélection, copie et collage."},
+    {"path": "Visual/VmConsole.cs", "role": "Écran de VM par le contrôle RDP mstscax sur localhost:2179, sans redirection."},
+    {"path": "Visual/NetCanvas.cs", "role": "Dessin du schéma réseau en coordonnées monde, zoom, déplacement et gestes Press, Drag, Release."}
+  ],
+  "system_calls": [
+    {"what": "wsl.exe (System32) : --list --verbose, --list --online, --install, --install --from-file, --import, --export, --terminate, --shutdown, --set-default, --unregister, --manage --set-default-user", "why": "Lire et piloter les distributions WSL, installer depuis une image gardée, cloner, déplacer et restaurer."},
+    {"what": "Registre HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss (lecture)", "why": "Connaître dossier, fichier de disque et utilisateur par défaut d'une distribution sans démarrer WSL."},
+    {"what": "powershell.exe -NoProfile -EncodedCommand avec Get-VM, New-VM, Set-VMFirmware, Add-VMDvdDrive, Start-VM, Stop-VM, Save-VM, Checkpoint-VM, Restore-VMSnapshot, Remove-VM", "why": "Créer et piloter les VM Hyper-V ; le script est encodé en base64 et chaque VM est désignée par son GUID."},
+    {"what": "Convert-VHD, Resize-VHD, Get-VHD", "why": "Transformer le VHD issu d'une image qcow2 en VHDX dynamique à la taille voulue."},
+    {"what": "WMI : Win32_OptionalFeature, Win32_ComputerSystem.HypervisorPresent, Win32_Processor.VirtualizationFirmwareEnabled ; service vmms", "why": "Diagnostiquer si Hyper-V est absent, coupé dans le BIOS, à activer, en attente de redémarrage ou prêt."},
+    {"what": "PowerShell élevé par runas : Enable-WindowsOptionalFeature Microsoft-Hyper-V-All, Add-LocalGroupMember S-1-5-32-578", "why": "Activer Hyper-V et autoriser le compte courant, sans relancer Vigie ni tuer les terminaux ouverts."},
+    {"what": "CIM root\\virtualization\\v2 Msvm_Keyboard.TypeCtrlAltDel", "why": "Envoyer Ctrl+Alt+Suppr à la VM sans que la frappe traverse Windows."},
+    {"what": "computenetwork.dll : HcnEnumerateNetworks, HcnOpenNetwork, HcnQueryNetworkProperties, HcnCreateNetwork, HcnDeleteNetwork", "why": "Créer des réseaux NAT de type ICS avec DHCP et DNS, et les recréer sous le même GUID après un redémarrage."},
+    {"what": "New-VMSwitch -SwitchType Private, Connect-VMNetworkAdapter, Set-VMNetworkAdapter -MacAddressSpoofing, Get-NetIPAddress, Get-NetNeighbor", "why": "Créer des réseaux isolés, brancher les cartes, autoriser les MAC des conteneurs et lire les adresses de l'hôte et la table ARP."},
+    {"what": "kernel32 : CreatePipe, CreatePseudoConsole, ResizePseudoConsole, ClosePseudoConsole, CreateProcessW, CreateJobObjectW, AssignProcessToJobObject", "why": "Héberger un shell dans une pseudo-console et garantir qu'aucun processus ne survive à Vigie."},
+    {"what": "Contrôle ActiveX mstscax sur localhost:2179 ; vmconnect.exe en repli", "why": "Afficher l'écran de la VM dans la fenêtre de Vigie."},
+    {"what": "IMAPI2FS.MsftFileSystemImage (COM)", "why": "Graver l'ISO cidata lu par cloud-init."},
+    {"what": "OpenSSH de Windows : ssh-keygen.exe et ssh.exe (System32\\OpenSSH)", "why": "Créer les clés ed25519 des VM et joindre les invités pour paquets, Docker et fin du premier démarrage."},
+    {"what": "docker.exe par chemin connu (Program Files, ou profil si Vigie n'est pas élevé)", "why": "Lire réseaux et conteneurs Docker de l'hôte pour éviter les collisions de plages."},
+    {"what": "HTTPS : manifeste WSL de Microsoft sur raw.githubusercontent.com, fichiers d'empreintes et images des éditeurs", "why": "Construire le catalogue et télécharger images et ISO vérifiés."},
+    {"what": "Registre HKCU\\...\\CurrentVersion\\Run, valeur VigieReseauxVM (écriture optionnelle)", "why": "Recréer les réseaux NAT à l'ouverture de session si l'utilisateur l'a demandé."}
+  ],
+  "safeguards": [
+    "Pas d'empreinte, pas de téléchargement : le fichier est haché pendant la réception, écrit dans un .part supprimé en cas d'échec ou d'annulation, et renommé seulement après comparaison avec l'empreinte officielle.",
+    "Le fichier d'empreintes est lu sur son hôte exact, sans redirection vers un tiers ; les images ne viennent que d'hôtes listés, en HTTPS, port standard, sans identifiants, avec six redirections au plus, 20 Go au plus et un contrôle d'espace libre.",
+    "Les noms de fichiers venus d'Internet passent par OsCatalog.IsSafeFile, et le nom local d'une image WSL est construit par WslImage.File, jamais repris d'Internet.",
+    "Une image gardée dans le Hangar est recontrôlée par son empreinte à chaque usage : un fichier modifié sur une clé USB est refusé.",
+    "Le lecteur qcow2 borne offsets, taille de bloc, taille de disque (256 Go) et tables, et refuse fichier de base, chiffrement et variantes inconnues.",
+    "wsl.exe, powershell.exe, ssh.exe, ssh-keygen.exe et vmconnect.exe se lancent par chemin absolu, jamais par le PATH ni le dossier courant ; un Vigie élevé refuse le docker.exe du profil, écrivable sans droits.",
+    "Les VM sont désignées par GUID ; noms de VM, d'instantanés, de distributions, de comptes et chemins passent par des listes blanches avant d'entrer dans un script.",
+    "Ce qui revient d'un invité n'entre jamais dans un script : plages par Cidr, interfaces par liste blanche, noms de paquets revalidés, sorties d'invité tronquées par PkgScripts.Trim.",
+    "Les scripts de paquets voyagent en base64, et en WSL par --exec, pour qu'aucun guillemet ni variable ne soit interprété en route.",
+    "SSH par clé seulement en BatchMode, sans agent, tunnel ni X11 ; empreintes dans un vm_known_hosts propre à Vigie, StrictHostKeyChecking=yes pour le panneau Paquets, et première connexion où ssh montre lui-même l'empreinte.",
+    "La clé d'hôte des VM cloud est choisie par Vigie avant le premier démarrage : aucune empreinte n'est acceptée à l'aveugle, et une autre machine à la même adresse ne peut pas faire croire que la VM est prête.",
+    "Les clés et l'ISO de premier démarrage ne sont lisibles que par le compte courant et le système ; la clé est refusée hors volume NTFS ou ReFS local, et l'ISO est effacé dès que la VM répond.",
+    "Vigie ne demande ni ne garde aucun mot de passe : les comptes des VM cloud sont verrouillés, et sudo lit lui-même le mot de passe dans le terminal.",
+    "Le terminal ne répond qu'à DA et DSR, ne renvoie jamais le titre, n'implémente pas OSC 52, filtre ESC et C1 au collage et prévient avant un collage de plusieurs lignes.",
+    "Un Job tué à la fermeture garantit qu'aucun processus de terminal ne reste orphelin, et Vigie refuse de se relancer élevé tant qu'un terminal est ouvert.",
+    "L'écran de VM ne joint que localhost, coupe la délégation d'identifiants et toute redirection.",
+    "Les destructions sont confirmées : saisie du nom pour supprimer une distribution ou une VM, point de sécurité pris avant toute restauration WSL, dialogues avant coupure ou restauration d'instantané.",
+    "Le schéma réseau ne touche à rien avant Appliquer, montre le plan complet, bloque les plages qui recouvrent l'hôte, débranche avant de supprimer et s'arrête au premier échec ; un réseau non créé par Vigie n'est jamais supprimé.",
+    "La création d'une VM qui échoue en route supprime la VM et le disque créés, ainsi que les clés d'une VM cloud.",
+    "En mode Fantôme, toutes les actions qui écrivent sur le disque sont désactivées, et ISO et disques ne vont jamais dans Vigie.data."
+  ],
+  "limits": [
+    "Les VM demandent Windows Pro, Entreprise ou Éducation ; le terminal intégré et HCN demandent Windows 10 1809 ou plus récent.",
+    "Vigie ne crée que des VM de génération 2 (UEFI) ; un système qui ne démarre pas en UEFI n'est pas pris en charge.",
+    "L'empreinte prouve que le fichier est celui du domaine officiel, pas davantage : aucune signature GPG n'est vérifiée.",
+    "Les réseaux NAT de HCN sont non persistants : ils disparaissent au redémarrage de Windows, et une VM lancée par l'hôte avant l'ouverture de session reste hors de portée de la recréation.",
+    "Supprimer un réseau sous une VM en marche laisse son port incohérent jusqu'au prochain démarrage de la VM.",
+    "Un commutateur Hyper-V privé n'a pas de DHCP : Vigie fournit une fiche d'adresses à saisir dans chaque VM.",
+    "Sur un commutateur externe, l'adresse d'une VM cloud peut rester inconnue tant qu'elle n'a pas parlé à l'hôte : la fin du premier démarrage échoue alors sans dommage et Paquets réessaie.",
+    "La clé du compte vigie vaut root dans la VM cloud, puisque sudo n'a pas de mot de passe ; sur la console, ce compte n'a pas de mot de passe et il faut passer par le terminal pour en créer un.",
+    "Les VM Windows ne sont pas prises en charge par le panneau Paquets, et le code de sortie d'une action jouée dans un terminal ne remonte pas.",
+    "Une clé SSH à phrase secrète demande ssh-agent.",
+    "La sortie des scripts élevés n'est pas capturable : seul le code de retour renseigne.",
+    "WSL ne sait pas remplacer une distribution en place : restaurer et déplacer passent par destruction et réimport, et un ajout au groupe Administrateurs Hyper-V ne compte qu'après déconnexion."
+  ],
+  "glossary": [
+    {"term": "WSL", "def": "Sous-système Windows pour Linux, piloté par wsl.exe ; une distribution WSL 2 tourne sur l'hyperviseur de Windows et range ses fichiers dans un disque ext4.vhdx."},
+    {"term": "Hyper-V", "def": "Hyperviseur intégré à Windows Pro, Entreprise et Éducation, qui exécute les machines virtuelles ; ses VM de génération 2 démarrent en UEFI."},
+    {"term": "VHDX", "def": "Format de disque virtuel de Hyper-V ; en mode dynamique, le fichier ne grossit qu'à mesure que la VM écrit."},
+    {"term": "qcow2", "def": "Format de disque des images cloud publiées par les distributions, organisé en tables L1 et L2 de blocs, que Vigie convertit en VHD."},
+    {"term": "cloud-init et NoCloud", "def": "Outil qui configure une image cloud au premier démarrage ; la source NoCloud lui fournit user-data et meta-data sur un ISO nommé cidata."},
+    {"term": "HCN", "def": "Host Compute Network, service réseau de Windows qui sert au Default Switch ; un réseau de type ICS y fournit DHCP, DNS et NAT."},
+    {"term": "Commutateur virtuel", "def": "Équipement réseau logiciel de Hyper-V sur lequel se branchent les cartes des VM : externe, interne ou privé."},
+    {"term": "ConPTY", "def": "Pseudo-console de Windows qui fait croire à un programme console qu'il écrit dans une fenêtre et renvoie son affichage en séquences VT."},
+    {"term": "Séquence VT", "def": "Suite de caractères commençant par ESC qui déplace le curseur, change les couleurs ou les modes du terminal."},
+    {"term": "known_hosts", "def": "Fichier des empreintes de clés d'hôte déjà reconnues par ssh ; Vigie tient le sien pour les VM, vm_known_hosts, à l'écart de celui de l'utilisateur."}
+  ]
+}

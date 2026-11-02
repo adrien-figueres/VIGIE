@@ -71,7 +71,7 @@ Pare-feu. Les scripts d'écriture ont tourné sur un vrai poste, sur des règles
 | Règle IPsec créée dans la console, puis Connexions sécurisées | Listée, activable, supprimable |
 | VM en domaine avec une stratégie qui impose le pare-feu | Interrupteurs grisés, bandeau, règle de stratégie non modifiable |
 | Offre Gratuite (`--plan=free`), en administrateur | Aucun verrou d'offre : créer, modifier et supprimer une règle fonctionnent ; Sécurité reste verrouillé |
-| Offre Premium (`--plan=premium`), un profil coupé, audit de la page Sécurité | « Activer le pare-feu » s'applique sans cadenas d'offre, les autres correctifs mènent à l'offre Pro |
+| Offre Pro (Debug), un profil coupé, audit de la page Sécurité | « Activer le pare-feu » et les autres correctifs s'appliquent sans cadenas d'offre |
 | Couper un profil, puis cliquer le signal de santé du Pont | Le signal mène à la page Pare-feu, même en offre Gratuite |
 
 Outils téléchargés, pour la première fois :
@@ -246,6 +246,19 @@ Déjà validé sur Windows 11 Pro avec Ubuntu 24.04 et un cycle complet sur une 
 | Paquets : VM Windows, ou serveur SSH absent | Message explicite, bouton pour changer de compte |
 | Paquets : mode Fantôme | Lecture possible, installation refusée avec explication |
 | Volume FAT32 ou clé USB comme dossier de VM | Refus expliqué |
+| Réseau des VM : **Pont** sur la carte Ethernet ou Wi-Fi, Appliquer, une VM reliée | Une seule UAC, coupure de quelques secondes, VM avec une adresse du réseau de la box |
+| Réseau des VM : supprimer le pont | Réseau de l'hôte rétabli sur la carte physique |
+| Réseau des VM : adresse fixe dans une Ubuntu (Netplan), une Debian ifupdown, une Rocky (NetworkManager) | Nouvelle adresse confirmée, schéma à jour, SSH toujours possible |
+| Réseau des VM : adresse fixe hors du réseau (passerelle fausse) | Retour à l'ancienne configuration au bout de 2 min, message dans le plan |
+| Réseau des VM : redirection 8080 → VM:80 limitée à la machine, puis ouverte au réseau | `curl 127.0.0.1:8080` répond ; depuis un autre appareil seulement dans le second cas, règle « Vigie VM » visible dans le Pare-feu |
+| Réseau des VM : carte ajoutée, VLAN 10, débit 100 Mbit/s | Réglages relus identiques dans le Gestionnaire Hyper-V |
+| Conteneurs : hôte, WSL et une VM avec Docker cochés | Trois colonnes, moteur partagé de Docker Desktop signalé une fois |
+| Projets : Nouveau, PostgreSQL + Adminer, Démarrer sur l'hôte | Adminer sur 127.0.0.1, connexion à `db` avec le secret du .env, base absente des ports publiés |
+| Projets : même projet sur une VM | Dossier copié dans `~/vigie-projets`, `.env` en 600 sur la VM, conteneurs visibles dans l'onglet Conteneurs |
+| Projets : Propriétés du `.env` dans l'Explorateur | Seuls votre compte et SYSTEM |
+| Projets : ouvrir un dossier Compose écrit à la main avec un mot de passe en clair | Signalé dans Contrôle, fichier non réécrit |
+| Ressources : VM arrêtée, **Proposer des réglages**, Appliquer | Mémoire dynamique active, valeurs relues dans le Gestionnaire Hyper-V |
+| Ressources : VM en marche, baisser le minimum et monter le maximum | Appliqué sans arrêt ; changer les processeurs est refusé avec explication |
 
 ## Ensuite, sur d'autres systèmes
 

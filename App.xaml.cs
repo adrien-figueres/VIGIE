@@ -1,10 +1,15 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Vigie.Core;
 using Vigie.Core.Licensing;
 using Vigie.Views;
+
+// Les DLL appelées par leur seul nom ne se cherchent que dans System32 : Windows regarderait sinon d'abord à côté de
+// Vigie.exe, et une DLL déposée là (Téléchargements, clé USB) tournerait dans Vigie, avec ses droits s'il est élevé.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace Vigie
 {

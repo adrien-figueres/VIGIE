@@ -7,6 +7,7 @@ namespace Vigie.Core.Licensing
     {
         public static async Task<bool> Pass(Feature f)
         {
+            LicenseManager.Recheck();
             if (Entitlements.Allows(f)) return true;
             var plan = Entitlements.PlanName(Entitlements.Required(f));
             if (await Dlg.Confirm("Offre " + plan, Entitlements.FeatureValue(f) + "\n\nCette fonction (" + Entitlements.FeatureName(f) + ") fait partie de l'offre " + plan + ".", "Voir les offres", Risk.Safe))

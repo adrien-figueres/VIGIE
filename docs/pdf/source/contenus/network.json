@@ -1,0 +1,116 @@
+{
+  "id": "network",
+  "title": "Réseau",
+  "tagline": "Cartes, IP, DNS, outils et balayage LAN",
+  "plan": "Pro",
+  "summary": "Le module Réseau réunit sur une seule page l'inventaire des cartes réseau, leur configuration (IP, DNS, MTU, liaisons), une batterie de tests de connectivité et une vue du voisinage local. Il s'adresse au technicien ou à l'utilisateur averti qui doit comprendre pourquoi une machine n'accède pas au réseau, à Internet ou à un appareil voisin. Les lectures se font sans droits administrateur ; la modification d'une carte exige l'élévation. Il est organisé en quatre onglets : Cartes, Diagnostic, Voisinage et Connexions.",
+  "fundamentals": [
+    {
+      "title": "Adresse IPv4, masque et passerelle",
+      "text": "Une adresse IPv4 est un nombre de 32 bits écrit en quatre octets (192.168.1.20). Le masque, écrit en bits contigus (255.255.255.0, soit /24), sépare la partie réseau de la partie hôte : deux machines dont la partie réseau est identique se parlent directement. La première adresse d'un sous-réseau est celle du réseau, la dernière celle de diffusion : aucune des deux ne s'attribue à une carte. La passerelle est le routeur qui fait sortir le trafic du sous-réseau ; elle doit appartenir au même sous-réseau que la carte. Les plages 10.0.0.0/8, 172.16.0.0/12 et 192.168.0.0/16 sont privées (RFC 1918) et ne circulent pas sur Internet."
+    },
+    {
+      "title": "DHCP et bail",
+      "text": "DHCP permet à une carte de recevoir automatiquement son adresse, son masque, sa passerelle et ses DNS d'un serveur du réseau, souvent la box. L'adresse est prêtée pour une durée limitée, le bail, avec une date d'obtention et une date d'expiration. Renouveler le bail redemande une adresse au serveur, qui peut en donner une différente. Une configuration statique, à l'inverse, est saisie à la main et ne change pas."
+    },
+    {
+      "title": "DNS : traduire un nom en adresse",
+      "text": "Le DNS transforme un nom (exemple.com) en adresses IP. Windows interroge les serveurs DNS configurés sur la carte ; c'est le résolveur système. Des résolveurs publics (Cloudflare 1.1.1.1, Google 8.8.8.8, Quad9, AdGuard, OpenDNS) peuvent être interrogés directement, sur le port 53. Comparer leurs réponses à celle du système révèle un filtrage (réponse 0.0.0.0 ou 127.x), un DNS interne (adresse privée) ou un port 53 sortant bloqué. Des adresses différentes restent normales pour un site servi par un CDN."
+    },
+    {
+      "title": "ARP, adresse MAC et voisinage",
+      "text": "Sur un réseau local, une trame est adressée à une adresse MAC de six octets, propre à la carte. ARP fait le lien entre une IP du sous-réseau et la MAC correspondante ; Windows garde ces correspondances dans sa table ARP. Un appareil qui ignore le ping a tout de même répondu en ARP, d'où l'intérêt de lire cette table après un balayage. Les trois premiers octets de la MAC (OUI) désignent le fabricant ; le bit « administrée localement » signale une MAC aléatoire, que Windows, Android et iOS tirent par réseau."
+    },
+    {
+      "title": "ICMP, TTL, ports TCP et UDP",
+      "text": "Le ping envoie une requête ICMP Echo et mesure le temps d'aller-retour. Chaque paquet porte un TTL, décrémenté par chaque routeur : à zéro, le routeur renvoie « TTL expiré », ce que le traceroute exploite en augmentant le TTL d'un cran à chaque saut. Le TTL initial diffère selon les systèmes (64 pour Linux et macOS, 128 pour Windows), ce qui donne un indice sur l'OS d'un voisin. Au-dessus d'IP, TCP et UDP désignent un service par un numéro de port (22 SSH, 445 SMB, 3389 Bureau à distance) ; une connexion TCP refusée répond vite, un port filtré laisse expirer le délai."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Inventaire croisé des cartes",
+      "text": "Vigie lit les cartes par WMI (Win32_NetworkAdapter et Win32_NetworkAdapterConfiguration pour l'état, la MAC, la vitesse et le bail DHCP), puis par l'API .NET NetworkInterface pour les adresses et compteurs. Le croisement est nécessaire : NetworkInterface ne voit pas les cartes désactivées, WMI ne voit pas les tunnels. Une carte est classée virtuelle d'après son nom (Hyper-V, VMware, VPN, WireGuard, TAP…) ou un identifiant matériel en ROOT\\ ou SWD\\. Les compteurs d'octets reçus et envoyés sont relus à chaque battement de la télémétrie (1 Hz) tant que la page est visible."
+    },
+    {
+      "title": "Configuration d'une carte",
+      "text": "Avec les droits administrateur, l'onglet Cartes passe une carte en DHCP ou en IP statique, change ses DNS (préréglages ou saisie), renouvelle le bail, l'active ou la désactive, règle sa MTU (576 à 9216) et active ou coupe les liaisons IPv6 (ms_tcpip6) et pont réseau (ms_bridge). Chaque geste est un script PowerShell construit par NetCmd, exécuté et diffusé dans la Boîte noire, précédé d'une note qui garde la configuration d'avant. Une IP statique passe d'abord par CheckStatic : adresse attribuable, masque contigu de /8 à /30, adresse ni réseau ni diffusion, passerelle dans le même sous-réseau."
+    },
+    {
+      "title": "Diagnostic de connectivité",
+      "text": "L'onglet Diagnostic propose un ping continu sur une fenêtre glissante de 60 mesures (pertes affichées en pic), un traceroute par Ping à TTL croissant (trois sondes par saut, 30 sauts au plus, temps au chronomètre), la résolution DNS comparée (résolveur système puis nslookup direct vers 1.1.1.1 et 8.8.8.8, avec un verdict prudent), un test HTTPS qui décrit le certificat (sujet, émetteur, validité, erreurs de chaîne) et un test de port TCP. Deux tests contactent un service externe et ne partent que sur clic : le portail captif (sonde msftconnecttest.com de Windows) et l'IP publique (api.ipify.org)."
+    },
+    {
+      "title": "Test de débit",
+      "text": "Le test de débit contacte speed.cloudflare.com, après une confirmation qui annonce le serveur, la durée (10 s par sens au plus) et le volume estimé. Il passe par HttpWebRequest pour respecter le proxy système et monte en charge de deux en deux connexions tant que le débit progresse, jusqu'à 8. Les données envoyées sont aléatoires, pour qu'un proxy ou un VPN qui compresse ne gonfle pas le chiffre, et les 40 % initiaux de la mesure sont écartés. La latence est mesurée à vide et sous charge, et le résultat est consigné dans la Boîte noire."
+    },
+    {
+      "title": "Balayage du voisinage",
+      "text": "Seuls les sous-réseaux privés des cartes actives du poste sont proposés ; un masque plus large que /22 est ramené au /24 qui contient le poste. Vigie envoie un ping à chaque adresse (64 en parallèle, 800 ms), puis lit la table ARP par GetIpNetTable pour ajouter les hôtes muets au ping, marqués « muet ». Viennent ensuite la résolution inverse des noms et, en option, la détection de 13 ports d'administration (8 hôtes à la fois). Le rôle (imprimante, poste Windows, partage, serveur, interface web), l'OS probable d'après le TTL et le fabricant d'après l'OUI sont des déductions affichées comme telles."
+    },
+    {
+      "title": "Actions sur un voisin",
+      "text": "Le clic droit sur un hôte offre ping, traceroute, scan de ports, ouverture http ou https, Bureau à distance (mstsc), ouverture des partages, SSH et Wake-on-LAN. Le paquet magique (six octets FF puis seize fois la MAC) part en UDP sur le port 9, d'abord vers l'adresse de diffusion du sous-réseau de l'hôte, car 255.255.255.255 ne sort que par une seule carte. Un envoi réussi ne prouve pas le réveil."
+    },
+    {
+      "title": "Connexions actives",
+      "text": "L'onglet Connexions liste les connexions TCP et les ports UDP en écoute, IPv4 et IPv6, avec le processus propriétaire, via GetExtendedTcpTable et GetExtendedUdpTable. La liste se rafraîchit toutes les 3 secondes et se filtre par texte. Les états TCP sont traduits (Écoute, Établie, TIME-WAIT…)."
+    }
+  ],
+  "files": [
+    {"path": "Views/Pages/NetworkPage.xaml", "role": "Interface : onglets Cartes, Diagnostic, Voisinage et Connexions."},
+    {"path": "Views/Pages/NetworkPage.xaml.cs", "role": "Logique de page : sélection des cartes, confirmations, lancement des tests, balayage et menu des voisins."},
+    {"path": "Core/NetTools.cs", "role": "Modèles (NicInfo, LanHost, PingSeries…), scripts NetCmd, lanceurs NetLaunch, test de débit SpeedTest et services NetTools (inventaire, DNS, traceroute, balayage, ARP, connexions)."},
+    {"path": "Core/MacVendors.cs", "role": "Table locale et courte des préfixes OUI et détection des MAC privées."},
+    {"path": "Core/SysTools.cs", "role": "Fournit les noms de processus (ProcessNames) associés aux connexions."},
+    {"path": "Core/Sh.cs", "role": "Exécution des outils Windows par chemin absolu et des scripts PowerShell."}
+  ],
+  "system_calls": [
+    {"what": "WMI Win32_NetworkAdapter et Win32_NetworkAdapterConfiguration", "why": "État, MAC, vitesse, identifiant matériel, DHCP et dates du bail de chaque carte, y compris désactivée."},
+    {"what": "System.Net.NetworkInformation.NetworkInterface", "why": "Adresses, passerelles, DNS, MTU et compteurs d'octets des interfaces actives."},
+    {"what": "netsh interface ipv4 set address", "why": "Passer une carte en DHCP ou en IP statique."},
+    {"what": "Set-DnsClientServerAddress", "why": "Fixer ou réinitialiser les serveurs DNS d'une carte."},
+    {"what": "Enable-NetAdapter, Disable-NetAdapter", "why": "Activer ou désactiver une carte."},
+    {"what": "Set-NetIPInterface -NlMtuBytes", "why": "Régler la MTU IPv4 d'une carte."},
+    {"what": "Get-NetAdapterBinding, Enable/Disable-NetAdapterBinding", "why": "Lire et basculer les liaisons IPv6 (ms_tcpip6) et pont réseau (ms_bridge)."},
+    {"what": "ipconfig /renew", "why": "Renouveler le bail DHCP d'une carte."},
+    {"what": "netsh wlan show interfaces", "why": "Lire l'état Wi-Fi (sortie localisée analysée en français et en anglais)."},
+    {"what": "nslookup.exe", "why": "Interroger directement un serveur DNS public pour la comparaison."},
+    {"what": "iphlpapi GetBestInterface", "why": "Trouver la carte qui porte la route par défaut, sans générer de trafic."},
+    {"what": "iphlpapi GetIpNetTable", "why": "Lire la table ARP après le balayage."},
+    {"what": "iphlpapi GetExtendedTcpTable et GetExtendedUdpTable", "why": "Lister connexions et ports en écoute avec leur PID."},
+    {"what": "user32 GetSystemMetrics (SM_REMOTESESSION)", "why": "Savoir si la session est un Bureau à distance avant de couper une carte."},
+    {"what": "Ping, TcpClient, HttpWebRequest, Dns", "why": "Ping, traceroute, test de port, test HTTPS, portail captif, IP publique, débit et résolution inverse."},
+    {"what": "mstsc.exe, explorer.exe, ssh.exe", "why": "Ouvrir un Bureau à distance, les partages ou une session SSH vers un voisin."}
+  ],
+  "safeguards": [
+    "Toute valeur insérée dans un script PowerShell passe par NetCmd.Q, qui double aussi les apostrophes typographiques.",
+    "CheckStatic refuse une IP non attribuable (0.x, 127.x, multicast, 169.254.x), un masque non contigu ou hors /8 à /30, l'adresse réseau ou de diffusion, et une passerelle hors du sous-réseau ou égale à l'adresse.",
+    "Avant de couper ou reconfigurer une carte, Vigie avertit si elle porte la session Bureau à distance en cours ou la route par défaut.",
+    "La configuration d'avant est notée dans la Boîte noire avant chaque modification, et chaque geste passe par une confirmation (Danger pour la désactivation d'une carte).",
+    "Sans droits administrateur, le bloc Configuration est grisé et un bandeau propose la relance élevée.",
+    "Le balayage est limité aux sous-réseaux privés RFC 1918 des cartes du poste, jamais plus large que /22 ; CheckScan revérifie juste avant de balayer, et le scan de ports d'un hôte exige qu'il soit dans ces sous-réseaux ou en boucle locale.",
+    "Les IP n'atteignent une ligne de commande que sous forme canonique (SafeIp), les noms d'hôte passent par CleanHost (pas de tiret initial) et le nom d'utilisateur SSH par une liste blanche.",
+    "Les outils sont lancés par chemin absolu (System32) et le navigateur passe par Explorer pour ne pas hériter du jeton administrateur.",
+    "Les tests qui contactent un service externe (débit, portail captif, IP publique) ne partent que sur clic, et le test de débit est plafonné à 2 Go reçus et 1 Go envoyés.",
+    "La table des fabricants est locale : aucune MAC ne quitte le poste."
+  ],
+  "limits": [
+    "La table OUI est volontairement courte : un fabricant absent n'est pas affiché plutôt que deviné.",
+    "Rôle, OS et fabricant d'un voisin sont des déductions (ports, TTL, OUI), pas des certitudes.",
+    "Le balayage ne couvre que l'IPv4 et les sous-réseaux privés du poste ; un masque large est ramené au /24 du poste.",
+    "Le changement de DNS ne remplace que la famille saisie : des DNS IPv6 reçus du routeur peuvent rester actifs.",
+    "La configuration d'IP statique et la MTU ne portent que sur l'IPv4.",
+    "Un Wake-on-LAN parti ne prouve pas que la machine s'est réveillée.",
+    "Le verdict DNS signale ce qui ressemble à un filtrage ou une redirection sans l'affirmer."
+  ],
+  "glossary": [
+    {"term": "RFC 1918", "def": "Norme qui réserve les plages privées 10.0.0.0/8, 172.16.0.0/12 et 192.168.0.0/16 aux réseaux locaux."},
+    {"term": "CIDR (/24)", "def": "Notation du masque par son nombre de bits à 1 ; /24 équivaut à 255.255.255.0, soit 254 hôtes."},
+    {"term": "Table ARP", "def": "Cache de Windows associant les IP du réseau local aux adresses MAC."},
+    {"term": "OUI", "def": "Trois premiers octets d'une adresse MAC, attribués à un fabricant."},
+    {"term": "TTL", "def": "Compteur de sauts d'un paquet IP, décrémenté par chaque routeur ; base du traceroute et indice de l'OS."},
+    {"term": "MTU", "def": "Taille maximale d'un paquet sur une carte ; une valeur inadaptée empêche certaines pages de se charger."},
+    {"term": "Portail captif", "def": "Page d'accueil imposée par un réseau (hôtel, gare) qui intercepte le trafic web avant l'accès à Internet."},
+    {"term": "Paquet magique", "def": "Trame Wake-on-LAN contenant six octets FF puis seize fois la MAC de la machine à réveiller."}
+  ]
+}

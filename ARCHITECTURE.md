@@ -4,7 +4,7 @@ Application WPF **.NET Framework 4.7.2**, C# 12, **aucun paquet NuGet**, un seul
 
 ## Principes non négociables
 
-1. **Portable** : rien n'est écrit dans le profil, le registre ou `%TEMP%` pour le fonctionnement de Vigie. Seule exception : `Settings` (à côté de l'exe), et ce que l'utilisateur demande explicitement.
+1. **Portable** : rien n'est écrit dans le profil, le registre ou `%TEMP%` pour le fonctionnement de Vigie. Seule exception : `Settings` (à côté de l'exe), et ce que l'utilisateur demande explicitement. Deux écritures au registre, toutes deux sous HKCU et retirées par le mode Fantôme : l'option `LogonRestore`, et le repère d'horloge de la licence (voir Comptes et offres).
 2. **La machine diagnostiquée d'abord** : pas de polling lourd. Tout travail long part en tâche de fond, et s'arrête quand la page est quittée s'il n'a pas d'intérêt hors page (`IPage.OnLeave`).
 3. **Vigie tourne sans droits admin** (`asInvoker`). Une fonction qui exige l'élévation reste visible, et explique ou propose `Elevation.Relaunch(Nav.CurrentId)`. Tester `Elevation.IsAdmin`. La marque commune est le cadenas gris `Visual/AdminMark`, sous le bandeau de relance de `MainWindow`.
 4. **Aucune action destructive sans confirmation** (`Dlg.Confirm(..., Risk.Danger)`), et toute modification de la machine est tracée dans la Boîte noire (`Journal`).
@@ -76,6 +76,10 @@ Telemetry.Cpu / Ram / RamUsed / RamTotal / NetDown / NetUp / Processes / Uptime;
 
 Échappement : toute valeur issue de l'utilisateur ou de la machine (nom d'application, chemin, nom de carte) insérée dans un script doit être échappée. En PowerShell, la mettre entre apostrophes en doublant celles qu'elle contient (`'` devient `''`). En cmd, ne pas interpoler de valeur non contrôlée : préférer `Sh.Run(exe, args)` ou PowerShell.
 
+DLL natives : `[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]` (App.xaml.cs) limite tout `DllImport` à System32. Sans lui, une DLL déposée à côté de Vigie.exe serait chargée à la place de celle de Windows, avec les droits d'un Vigie élevé. Un `DllImport` vers une DLL hors System32 devra porter son propre attribut.
+
+Dossier de l'exe : élevé, Vigie appelle `Elevation.ExeWriters` et affiche un avertissement si un compte autre que SYSTEM, les administrateurs ou TrustedInstaller peut modifier Vigie.exe ou son dossier (utilisateur compris, propriétaire compris, support FAT ou partage réseau). Un programme lancé avec le compte de l'utilisateur pourrait sinon échanger l'exe juste avant une relance élevée.
+
 Lancement : jamais un outil Windows par son seul nom, Windows chercherait d'abord à côté de Vigie. Passer par `Sh.System32("outil.exe")`, `Sh.Explorer` ou `Sh.Locate`. `Sh.Run` démarre dans System32, car cmd cherche aussi ses commandes dans le dossier courant : les scripts n'utilisent donc que des chemins absolus.
 
 Le code garde le style existant : français pour l'UI et les commentaires, commentaires rares qui expliquent le pourquoi, noms de symboles en anglais, C# concis.
@@ -132,7 +136,7 @@ Le schéma relit toujours l'état réel (`NetSnapshot`). Les gestes s'accumulent
 
 - Un commutateur Hyper-V créé à la main n'a pas de DHCP : relier des VM ne leur donnerait aucune adresse. Le réseau NAT est donc un réseau ICS de HCN, comme le Default Switch, qui fournit DHCP, DNS et NAT sans service Vigie ni UAC.
 - `Hcn.OwnSwitchFlag` vaut 0x20 et ne se change pas sans essai sur de vraies VM. Sans lui, le réseau se greffe sur le commutateur du Default Switch. 0x100 donne aussi un commutateur dédié, mais avec le filtre VFP : DHCP écoute, aucune trame des VM ne passe.
-- Windows force ces réseaux en non persistants. `VmNet.Restore` les recrée sous le même GUID au démarrage de Vigie et à l'ouverture de l'onglet : les cartes des VM s'y rattachent seules. L'option `LogonRestore`, désactivée par défaut, ajoute une valeur HKCU `Run` qui lance `Vigie.exe --restore-vmnet` à l'ouverture de session : `App` passe alors directement à la recréation, sans fenêtre, sans télémétrie ni accès au serveur de licence, et s'arrête. Le résultat reste dans `Vigie.data\reseaux-vm-ouverture.txt`, relu par l'onglet, car le Journal meurt avec ce processus. Cette valeur est la seule écriture de Vigie dans le registre : le mode Fantôme la retire, et un Vigie élevé refuse de la poser, son HKCU pouvant être celui d'un autre compte. Une VM lancée par l'hôte avant l'ouverture de session reste hors de portée. Supprimer le réseau sous une VM en marche laisse son port incohérent jusqu'au prochain démarrage de la VM : le plan débranche toujours avant de supprimer.
+- Windows force ces réseaux en non persistants. `VmNet.Restore` les recrée sous le même GUID au démarrage de Vigie et à l'ouverture de l'onglet : les cartes des VM s'y rattachent seules. L'option `LogonRestore`, désactivée par défaut, ajoute une valeur HKCU `Run` qui lance `Vigie.exe --restore-vmnet` à l'ouverture de session : `App` passe alors directement à la recréation, sans fenêtre, sans télémétrie ni accès au serveur de licence, et s'arrête. Le résultat reste dans `Vigie.data\reseaux-vm-ouverture.txt`, relu par l'onglet, car le Journal meurt avec ce processus. Cette valeur est l'une des deux écritures de Vigie dans le registre, avec le repère d'horloge de la licence : le mode Fantôme la retire, et un Vigie élevé refuse de la poser, son HKCU pouvant être celui d'un autre compte. Une VM lancée par l'hôte avant l'ouverture de session reste hors de portée. Supprimer le réseau sous une VM en marche laisse son port incohérent jusqu'au prochain démarrage de la VM : le plan débranche toujours avant de supprimer.
 - L'adresse d'un invité vient de la table ARP de l'hôte quand Hyper-V l'ignore, cas d'un Linux sans composants d'intégration.
 - Docker : les plages proposées évitent ce qui est lu sur l'hôte et dans les VM, et toujours les pools par défaut (`DockerDefaults`). Une VM au Docker non lu compte pour ces pools. macvlan demande l'usurpation MAC, posée carte par carte, et une tranche `/29` par VM pour que deux moteurs ne distribuent pas les mêmes adresses.
 - L'usurpation MAC fait oublier à Hyper-V le port de la VM jusqu'à sa prochaine trame sortante : le réseau Docker part par SSH avant elle, jamais après.
@@ -140,6 +144,22 @@ Le schéma relit toujours l'état réel (`NetSnapshot`). Les gestes s'accumulent
 - Ce qui revient d'un invité n'entre jamais dans un script : plages par `Cidr`, interfaces par liste blanche, le reste est seulement affiché. Le nom du réseau macvlan dérive du GUID. `reseaux-vm.json` sert à recréer des réseaux sans confirmation : il se revalide au chargement.
 - `docker.exe` se lance par chemin connu, jamais par le PATH. Un Vigie élevé refuse celui du profil, écrivable sans droits.
 - `NetCanvas.Press`, `Drag` et `Release` sont séparés de la souris : le banc passe par eux sur un bureau caché, où WPF ne peut pas lire de position de curseur.
+- Pont : tirer un réseau vers l'hôte, ou le bouton **Pont**, crée un commutateur externe sur la carte physique choisie (`New-VMSwitch -NetAdapterName … -AllowManagementOS $true`). La carte est désignée par son index, relu et contrôlé (`-Physical`) dans le script élevé, jamais par un nom tapé. La création coupe le réseau de l'hôte quelques secondes : les étapes élevées consécutives sont regroupées sous une seule UAC.
+- Cartes des VM : ajout forcé (`NewCards`), nom, VLAN, bande passante maximale et protections DHCP et routeur (`NicEdits`), appliqués par `Set-VMNetworkAdapter` sur la VM désignée par son GUID.
+- Adresse fixe dans l'invité (`GuestNet`) : la sonde SSH reconnaît NetworkManager, Netplan, systemd-networkd ou ifupdown. Le changement part détaché (systemd-run, sinon nohup) avec une garde : sans le fichier `/var/lib/vigie/net/ok-<jeton>` que Vigie pose par SSH à la nouvelle adresse, l'ancienne configuration revient au bout de 120 s. Un invité non lu reçoit une étape manuelle avec la commande à taper. Les redirections suivent la nouvelle adresse.
+- Redirections de ports (`PortForward`) : portproxy de Windows (service iphlpsvc) et règle de pare-feu `Vigie-VM-TCP-<port>` limitée au sous-réseau local et aux profils Privé et Domaine. L'état se relit dans `HKLM\SYSTEM\CurrentControlSet\Services\PortProxy`, sans élévation ; l'association port → VM est gardée dans `reseaux-vm.json`.
+
+### Conteneurs et projets Compose
+
+- Carte des conteneurs (`DockerMap`, `DockerCanvas`) : une colonne par moteur (hôte, distributions WSL 2 en marche, VM joignables par SSH), réseaux Docker en bus, projets Compose regroupés, ports publiés sur le réseau en orange. Docker Desktop partage un seul moteur avec ses distributions : l'identifiant du moteur évite de le montrer deux fois. Les modèles Go passent entre accents graves, sans guillemets, car la commande SSH est déjà entre guillemets. Ce que renvoie un moteur n'est qu'affiché ; un geste ne reprend que l'identifiant hexadécimal d'un conteneur ou un nom de projet validé.
+- Projets (`ComposeKit`, `ComposeFiles`) : catalogue de douze services aux images épinglées. Sûr par défaut : bases et caches sur un réseau `back` interne sans port publié, ports publiés sur 127.0.0.1, `no-new-privileges`, limites de CPU et de mémoire, rotation des journaux, healthchecks, `${VAR:?}` pour refuser un démarrage sans secret.
+- Secrets : 32 signes alphanumériques tirés sans biais. Le `.env` et `secrets/` naissent avec un ACL réservé au compte et au système (`VmKeys.SealedFile`) : jamais un instant lisibles par d'autres. En mode fichiers, les images qui l'acceptent lisent `*_FILE` dans `/run/secrets`. Une valeur saisie qui contient `$`, `#` ou une espace s'écrit entre apostrophes, pour que Compose ne l'interprète pas. `vigie-projet.json` ne garde aucun secret ; `.gitignore` reçoit `.env`, `secrets/` et `sauvegardes/`. Un fichier Compose écrit à la main s'ouvre aussi : Vigie le lance, contrôle ses secrets en clair, l'ACL et le `.gitignore` du `.env`, sans le réécrire.
+- Lancement : `docker compose -p` depuis le dossier sur l'hôte ; `wslpath` dans une distribution ; sur une VM, le dossier part par `tar.exe | ssh` dans `~/vigie-projets/<nom>`, sans fichier temporaire, puis `.env` et `secrets/` y sont refermés. Le Makefile généré refait la même chose sans Vigie.
+- La liste des projets connus est dans `Vigie.data\projets-compose.json`, le dossier par défaut sous le Hangar.
+
+### Ressources
+
+`HostResources` lit processeurs et mémoire des VM (`Get-VMMemory`) et contrôle un changement avant de l'appliquer : processeurs et mémoire au démarrage VM arrêtée, minimum à la baisse et maximum à la hausse en marche, multiples de 2 Mo, bornes de l'hôte. Le budget additionne le plus fort possible des VM en marche et le plafond de WSL, et prévient au-delà des trois quarts de la mémoire. Le plafond de WSL (`.wslconfig`) se règle dans `WslConfigPanel`, à droite du même onglet.
 
 ## Hangar
 
@@ -155,7 +175,7 @@ Le schéma relit toujours l'état réel (`NetSnapshot`). Les gestes s'accumulent
 
 ## Pare-feu
 
-Module à part (`FirewallPage`) et non onglet de Sécurité : il est gratuit, consultation et modification comprises, alors que Sécurité est en Premium. Après chaque geste, l'affichage revient de Windows et non du geste. `FwPlan` ne lit rien du système : il se teste sans droits.
+Module à part (`FirewallPage`) et non onglet de Sécurité : il est gratuit, consultation et modification comprises, alors que Sécurité est en Pro. Après chaque geste, l'affichage revient de Windows et non du geste. `FwPlan` ne lit rien du système : il se teste sans droits.
 
 - Une règle ne se désigne jamais par `-Name`, qui accepte les jokers alors que les identifiants réels contiennent des chemins : `*`, `?` et `[` y toucheraient d'autres règles. `Pick` compare les `InstanceID` à l'égalité et échoue si le compte n'y est pas. Le `Set-` passe par le pipeline, qui garde le magasin d'origine.
 - La lecture vient du magasin actif, stratégies et règles dynamiques comprises. L'écriture va au magasin persistant : ce qui ne vient pas de `Source == "Local"` n'est pas modifiable d'ici.
@@ -169,16 +189,18 @@ Module à part (`FirewallPage`) et non onglet de Sécurité : il est gratuit, co
 
 ## Comptes et offres
 
-Trois offres : Gratuite sans compte, Premium, Pro. Sans session, Vigie ne contacte aucun serveur.
+Deux offres : Gratuite sans compte, et Pro à 19,99 € payée une fois, sans abonnement. Sans session, Vigie ne contacte aucun serveur.
 
 Règle commerciale : ce que Windows donne reste gratuit, et chaque fonction se vend par ce qu'elle change (`FeatureValue`, `ModulePitch`, `Comparison`). Une ligne du comparatif correspond toujours à une fonction livrée.
 
-- Réserver un module : une ligne dans `Entitlements.Modules`. `MainWindow` affiche alors `LockedPage` sans instancier le module, et le cadenas orange du dock, de la constellation et de la palette suit seul.
-- Réserver une fonction : une valeur de `Feature`, sa ligne dans `Entitlements.Features`, puis `if (!await Gate.Pass(Feature.X)) return;` en tête du gestionnaire. Tout chemin qui mène à la fonction doit passer par ce contrôle, palette `Ctrl+K` comprise. Ajouter un `<v:LockMark Feature="X" />` à côté du libellé, ou `LockMark.With(texte, Feature.X)` en code : le cadenas apparaît et disparaît selon l'offre en cours.
-- Une version Debug est en Pro, et `--plan=free` ou `--plan=premium` y simule une autre offre. Ce code n'existe pas en Release, qui applique toujours le jeton : un banc lancé sur une version Release sans compte voit l'offre Gratuite.
+- Réserver un module : une ligne dans `Entitlements.ProModules`. `MainWindow` affiche alors `LockedPage` sans instancier le module, et le cadenas orange du dock, de la constellation et de la palette suit seul.
+- Réserver une fonction : une valeur de `Feature` (toute fonction réservée l'est à Pro), puis `if (!await Gate.Pass(Feature.X)) return;` en tête du gestionnaire. Tout chemin qui mène à la fonction doit passer par ce contrôle, palette `Ctrl+K` comprise. Ajouter un `<v:LockMark Feature="X" />` à côté du libellé, ou `LockMark.With(texte, Feature.X)` en code : le cadenas apparaît et disparaît selon l'offre en cours.
+- Une version Debug est en Pro, et `--plan=free` y simule l'offre Gratuite. Ce code n'existe pas en Release, qui applique toujours le jeton : un banc lancé sur une version Release sans compte voit l'offre Gratuite.
 - Le jeton est un ES256 signé par le serveur, lié au compte et à l'appareil, valable 7 jours. Vigie ne contient que la clé publique. Ne jamais y mettre la clé privée.
 - Ce contrôle empêche le partage et la falsification d'une licence, pas le patch de l'exécutable. Une protection forte d'une fonction exige qu'une partie de son travail reste sur le serveur.
 - En mode Fantôme, la session reste en mémoire : il faut se reconnecter à chaque lancement.
+- Garde-fous locaux (`Integrity.cs`) : l'offre se lit dans `Seal`, copie masquée avec contrôle ; `Gate.Pass` et la minuterie horaire revérifient le jeton signé ; un jeton de plus de 8 jours est refusé ; un débogueur ou un profileur CLR fait passer en Gratuite en Release. `SignerThumbprint` active le contrôle Authenticode une fois l'exe signé.
+- Repère d'horloge : la dernière heure vue est gardée dans la session et, chiffrée par DPAPI, sous `HKCU\Software\Vigie` (valeurs `vu`, `vu-<serveur>`). Exception assumée au principe portable : sans ce second endroit, restaurer une ancienne copie de `Vigie.data` suffirait à prolonger un jeton en reculant l'horloge. Il ne fait que monter et n'est jamais lu en mode Fantôme, qui le retire (`LicenseStore.ClearSeen`).
 
 ## Banc d'essai
 

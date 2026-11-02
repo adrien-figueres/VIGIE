@@ -28,12 +28,14 @@ namespace Vigie.Core
             var theme = args.FirstOrDefault(a => a.StartsWith("--theme=", StringComparison.OrdinalIgnoreCase));
             if (theme != null) ThemeManager.Apply(theme.Substring(8));
             var only = args.FirstOrDefault(a => a.StartsWith("--only=", StringComparison.OrdinalIgnoreCase))?.Substring(7).Split(',');
+            // --wait=<secondes> : pour une page qui lit des machines lentes à répondre (Docker, SSH).
+            var wait = int.TryParse(args.FirstOrDefault(a => a.StartsWith("--wait=", StringComparison.OrdinalIgnoreCase))?.Substring(7), out var w) ? Math.Max(1, Math.Min(60, w)) * 1000 : 3500;
 
             await Task.Delay(2500);
             foreach (var m in Nav.Modules.Where(m => only == null || only.Contains(m.Id)))
             {
                 Nav.Go(m.Id);
-                await Task.Delay(3500);
+                await Task.Delay(wait);
                 Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-" + m.Id + ".png"));
             }
             if (args.Any(a => a.Equals("--smoke", StringComparison.OrdinalIgnoreCase)))

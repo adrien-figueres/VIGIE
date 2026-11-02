@@ -1,0 +1,103 @@
+<UserControl x:Class="Vigie.Views.Pages.ComposePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="340" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Projets connus -->
+        <Border Style="{StaticResource Glass}" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Projets" Style="{StaticResource T.H2}" />
+                <UniformGrid Grid.Row="1" Columns="2" Margin="0,8,0,8">
+                    <Button Content="Nouveau" Style="{StaticResource Btn.Primary}" Margin="0,0,3,0" Click="OnNew" ToolTip="Projet Compose généré par Vigie, sûr par défaut" />
+                    <Button Content="Ouvrir…" Style="{StaticResource Btn}" Margin="3,0,0,0" Click="OnOpen" ToolTip="Dossier qui contient déjà un fichier Compose" />
+                </UniformGrid>
+                <ListBox x:Name="ProjectList" Grid.Row="2" SelectionChanged="OnPick" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,3">
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Folder}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- Éditeur -->
+        <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="Title" Text="Aucun projet ouvert" Style="{StaticResource T.H2}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="Folder" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel x:Name="EditTools" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Button Content="&#xE838;" Style="{StaticResource Btn.Icon}" ToolTip="Ouvrir le dossier" Click="OnExplore" />
+                        <Button Content="&#xE711;" Style="{StaticResource Btn.Icon}" ToolTip="Retirer de la liste (les fichiers restent)" Click="OnForget" />
+                        <Button x:Name="SaveBtn" Content="Enregistrer" Style="{StaticResource Btn.Primary}" Margin="8,0,0,0" Click="OnSave" />
+                    </StackPanel>
+                </Grid>
+                <TabControl x:Name="Parts" Grid.Row="1" Margin="0,10,0,0" Visibility="Collapsed" SelectionChanged="OnPart">
+                    <TabItem Header="Services">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="ServicesBox" Margin="0,8,6,0" />
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Secrets (.env)">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="EnvBox" Margin="0,8,6,0" />
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Fichiers">
+                        <Grid Margin="0,8,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox x:Name="FileChoice" Width="220" SelectionChanged="OnFileChoice" />
+                                <TextBlock x:Name="FileNote" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </StackPanel>
+                            <TextBox x:Name="FileView" Grid.Row="1" Margin="0,8,0,0" IsReadOnly="True" FontFamily="{StaticResource FontMono}" FontSize="12"
+                                     TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+                <StackPanel x:Name="Welcome" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+                    <TextBlock Text="&#xE7B8;" Style="{StaticResource T.Icon}" FontSize="34" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
+                    <TextBlock Text="Une infrastructure en quelques clics" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                    <TextBlock Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Choisissez des services dans le catalogue : Vigie écrit le docker-compose.yml, un .env aux secrets aléatoires lisible par vous seul, le Makefile et le .gitignore, puis lance le projet sur l'hôte, une distribution WSL ou une VM." />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Lancement et contrôle -->
+        <Border Grid.Column="4" Style="{StaticResource Glass}" Padding="12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Side" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

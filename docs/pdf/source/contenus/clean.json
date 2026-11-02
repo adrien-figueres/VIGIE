@@ -1,0 +1,72 @@
+{
+ "id": "clean",
+ "title": "Nettoyage",
+ "tagline": "Récupérer de l'espace, effacer les traces d'usage",
+ "plan": "Gratuite",
+ "summary": "Le Nettoyage mesure puis supprime les fichiers jetables de Windows et des applications (temporaires, caches, rapports d'erreurs, vidages, Corbeille) et, sur demande, les traces d'usage (documents récents, historique Exécuter, historique et cookies des navigateurs, presse-papiers, cache DNS). Chaque cible est d'abord mesurée, puis cochée ou non, et le total récupérable s'affiche avant toute suppression. La suppression passe par une confirmation et est tracée ligne à ligne dans la Boîte noire. Il s'adresse à l'utilisateur qui manque d'espace et au technicien qui doit effacer les traces d'une intervention.",
+ "fundamentals": [
+  {"title": "Fichiers temporaires et caches", "text": "Windows et les applications écrivent des fichiers de travail dans %TEMP% (AppData\\Local\\Temp du compte) et C:\\Windows\\Temp, ainsi que des caches reconstruits à la demande : miniatures et icônes de l'Explorateur (thumbcache_*.db, iconcache_*.db), shaders DirectX (D3DSCache) et caches des pilotes AMD, NVIDIA et Intel, INetCache, cache du client Bureau à distance. Les navigateurs Chromium (Chrome, Edge, Brave, Opera, Vivaldi) gardent dans chaque profil des dossiers comme Cache, Code Cache ou GPUCache ; Firefox utilise cache2, startupCache, thumbnails et shader-cache. Les supprimer libère de la place, au prix d'une reconstruction ultérieure."},
+  {"title": "Fichiers liés à la maintenance de Windows", "text": "SoftwareDistribution\\Download contient les mises à jour déjà téléchargées par Windows Update, et le cache de l'Optimisation de la distribution sert à les partager avec d'autres postes. Les journaux CBS et DISM (C:\\Windows\\Logs) gardent la trace de la maintenance des composants. Les rapports WER (Windows Error Reporting) décrivent les plantages d'applications. Windows.old contient l'installation précédente après une mise à niveau, et permet d'y revenir tant qu'il existe."},
+  {"title": "Liens, jonctions et points d'analyse", "text": "NTFS permet à une entrée de répertoire de pointer ailleurs : lien symbolique, jonction ou point de montage, regroupés sous l'attribut FILE_ATTRIBUTE_REPARSE_POINT. Un outil qui suivrait aveuglément ces liens pourrait effacer des fichiers hors du dossier visé. Vigie énumère les dossiers avec FindFirstFileExW, qui montre l'attribut sans traverser le lien, et ne supprime jamais que le lien lui-même, pas sa cible."},
+  {"title": "Traces d'usage", "text": "Windows mémorise ce que fait l'utilisateur : raccourcis du dossier Récents, listes de raccourcis (Jump Lists) dans AutomaticDestinations et CustomDestinations, commandes tapées dans Win+R (clé de registre RunMRU) et chemins tapés dans l'Explorateur (TypedPaths), sous HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer. Les navigateurs gardent l'historique (fichiers History, Visited Links, Top Sites) et les cookies, qui maintiennent les sessions ouvertes sur les sites. Le cache DNS de Windows conserve les noms récemment résolus."},
+  {"title": "Services et fichiers verrouillés", "text": "Un fichier ouvert par un processus est verrouillé et ne peut pas être supprimé : Vigie l'ignore et le compte comme tel. Certains dossiers appartiennent à un service en marche ; pour vider le cache de Windows Update, il faut arrêter wuauserv et bits, et dosvc pour l'Optimisation de la distribution, puis les relancer. Windows.old appartient à TrustedInstaller : il faut d'abord en prendre possession pour le supprimer."}
+ ],
+ "how_it_works": [
+  {"title": "Catalogue des cibles", "text": "CleanCatalog décrit chaque cible : groupe (Système, Applications et navigateurs, Traces d'usage), niveau de risque, cochée par défaut ou non, besoin d'administrateur, processus à fermer, services à arrêter, et racines à balayer (dossier, motif dans un dossier ou fichier unique, avec un âge minimal éventuel). Les traces d'usage sont décochées par défaut."},
+  {"title": "Contexte des profils", "text": "Par défaut, seul le profil courant est concerné. En administrateur, l'option tous les profils ajoute les dossiers de comptes trouvés sous le dossier des utilisateurs, hors Public, Default et All Users."},
+  {"title": "Analyse", "text": "Au premier affichage de la page, chaque cible est mesurée en tâche de fond à priorité inférieure à la normale. La mesure et la suppression partagent le même parcours de fichiers, pour que l'estimation dise la vérité. Une analyse interrompue en quittant la page sera refaite au retour."},
+  {"title": "Sélection et total", "text": "Chaque ligne affiche sa taille, ou vide, accès refusé, ou un nombre d'entrées pour les historiques du registre. Le total des lignes cochées est recalculé à chaque changement. Les cibles réservées à l'administrateur restent grisées sans élévation, et un bouton propose de relancer Vigie élevé."},
+  {"title": "Confirmation", "text": "Le bouton Nettoyer ne retient que les lignes cochées, disponibles et non vides. Un dialogue de risque élevé annonce le nombre d'éléments, la taille, le fait que les fichiers verrouillés seront ignorés et les avertissements propres à certaines cibles (Corbeille, Windows.old, historique, cookies). Si un navigateur ou une application concernée est ouvert, un second dialogue propose de demander la fermeture de ses fenêtres ; sinon la cible est laissée de côté."},
+  {"title": "Suppression", "text": "Pour chaque cible, CleanEngine.Clean arrête les services nécessaires, exécute l'étape préalable éventuelle (prise de possession de Windows.old), puis supprime le contenu des racines ou appelle la routine spécifique (vidage de la Corbeille, effacement des valeurs RunMRU et TypedPaths, presse-papiers, ipconfig /flushdns). Les services arrêtés sont toujours relancés, même en cas d'erreur ou d'annulation. Une cible en échec n'empêche pas les suivantes."},
+  {"title": "Compte rendu", "text": "Chaque cible écrit dans la Boîte noire la taille récupérée, le nombre de fichiers supprimés et ignorés. Un résumé final est affiché en notification, puis une nouvelle analyse remet les tailles à jour."}
+ ],
+ "files": [
+  {"path": "Core/CleanCatalog.cs", "role": "Catalogue des cibles, moteur de mesure et de suppression (CleanEngine), garde-fous de chemins, Corbeille par l'API du Shell."},
+  {"path": "Views/Pages/CleanPage.xaml", "role": "Total récupérable, trois listes de cibles, options de profils et boutons Analyser et Nettoyer."},
+  {"path": "Views/Pages/CleanPage.xaml.cs", "role": "Analyse en tâche de fond, calcul du total, confirmations, fermeture douce des applications et journalisation du nettoyage."},
+  {"path": "Core/Journal.cs", "role": "Boîte noire qui reçoit le détail de chaque nettoyage."},
+  {"path": "Core/Sh.cs", "role": "Lancement d'ipconfig, d'icacls et du script PowerShell du presse-papiers par chemin absolu."}
+ ],
+ "system_calls": [
+  {"what": "kernel32 FindFirstFileExW, FindNextFileW, FindClose", "why": "Énumérer les fichiers avec leurs attributs et leur taille, sans traverser les liens."},
+  {"what": "kernel32 DeleteFileW, RemoveDirectoryW, SetFileAttributesW, GetFileAttributesW", "why": "Supprimer fichiers et dossiers vides, lever l'attribut lecture seule, tester l'existence ; chemins préfixés par \\\\?\\ pour dépasser la limite de longueur."},
+  {"what": "shell32 SHQueryRecycleBinW et SHEmptyRecycleBinW", "why": "Mesurer puis vider la Corbeille du compte sur tous les lecteurs, sans dialogue ni son."},
+  {"what": "ServiceController (wuauserv, bits, dosvc)", "why": "Arrêter puis relancer les services qui verrouillent les caches de mises à jour."},
+  {"what": "icacls.exe /setowner *S-1-5-32-544 et /grant *S-1-5-32-544:F, avec /T /C /L /Q", "why": "Prendre possession de Windows.old pour le groupe Administrateurs, sans suivre les liens."},
+  {"what": "ipconfig.exe /flushdns", "why": "Purger le cache DNS."},
+  {"what": "Clipboard.Clear et WinRT Windows.ApplicationModel.DataTransfer.Clipboard.ClearHistory par PowerShell", "why": "Vider le presse-papiers courant et l'historique Win+V."},
+  {"what": "Registre HKCU ...\\Explorer\\RunMRU et TypedPaths", "why": "Compter puis effacer les commandes Exécuter et les chemins saisis."},
+  {"what": "Process.GetProcessesByName et CloseMainWindow", "why": "Détecter un navigateur ou une application ouverte et lui demander de se fermer comme par la croix."}
+ ],
+ "safeguards": [
+  "Aucune suppression sans analyse préalable et confirmation de niveau risque élevé, avec les avertissements spécifiques des cibles cochées.",
+  "IsSafeRoot refuse toute racine vide, réseau, relative, avec jokers, racine de lecteur, dossier système (Windows, System32, SysWOW64, WinSxS, Program Files, ProgramData, Users) ou dossier de profil et ses AppData.",
+  "Les liens, jonctions et points de montage ne sont jamais traversés : seul le lien est retiré, et une racine qui est elle-même un lien est ignorée.",
+  "Chaque chemin supprimé est vérifié comme situé sous la racine, sans segment remontant.",
+  "Les temporaires de moins de 24 h et les dossiers récents sont épargnés, pour ne pas casser une installation en cours.",
+  "Les fichiers verrouillés sont ignorés et comptés, jamais forcés.",
+  "Les applications ouvertes ne sont jamais tuées : Vigie demande la fermeture de leurs fenêtres ou laisse la cible de côté.",
+  "Les services arrêtés pour le nettoyage sont relancés dans un bloc finally, même sur erreur ou annulation.",
+  "Les cibles système sensibles exigent l'administrateur, et Windows.old, cookies, historique et Prefetch sont décochés par défaut.",
+  "Chaque nettoyage est tracé dans la Boîte noire : cibles laissées de côté, octets récupérés, fichiers supprimés et ignorés.",
+  "Ni le registre système ni les journaux d'événements ne sont nettoyés."
+ ],
+ "limits": [
+  "Les historiques RunMRU et TypedPaths, la Corbeille, le presse-papiers et le cache DNS ne concernent que le compte courant.",
+  "Pour Firefox, seul l'historique des formulaires est effacé, car son historique de navigation partage le fichier des favoris.",
+  "Sans élévation, les cibles marquées administrateur restent grisées et l'option tous les profils est indisponible.",
+  "Les fichiers verrouillés au moment du nettoyage restent en place, la taille récupérée peut donc être inférieure à l'estimation.",
+  "Vider Prefetch ralentit le démarrage suivant, et supprimer minidumps ou MEMORY.DMP empêche l'analyse d'un écran bleu passé.",
+  "Supprimer Windows.old rend impossible le retour à la version précédente de Windows."
+ ],
+ "glossary": [
+  {"term": "%TEMP%", "def": "Dossier temporaire du compte, AppData\\Local\\Temp."},
+  {"term": "Point d'analyse", "def": "Attribut NTFS (reparse point) des liens symboliques, jonctions et points de montage."},
+  {"term": "WER", "def": "Windows Error Reporting, service qui produit les rapports d'erreurs d'applications."},
+  {"term": "SoftwareDistribution", "def": "Dossier de Windows Update où sont stockées les mises à jour téléchargées."},
+  {"term": "Windows.old", "def": "Copie de l'installation précédente après une mise à niveau, nécessaire pour revenir en arrière."},
+  {"term": "RunMRU", "def": "Clé de registre listant les commandes tapées dans la boîte Exécuter (Win+R)."},
+  {"term": "Jump List", "def": "Liste d'éléments récents et épinglés affichée au clic droit sur une icône de la barre des tâches."},
+  {"term": "Prefetch", "def": "Fichiers .pf dont Windows se sert pour accélérer le lancement des programmes."}
+ ]
+}

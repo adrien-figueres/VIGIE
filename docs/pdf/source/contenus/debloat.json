@@ -1,0 +1,108 @@
+{
+  "id": "debloat",
+  "title": "Épuration",
+  "tagline": "Retirer applis, télémétrie et pubs de Windows",
+  "plan": "Pro",
+  "summary": "Épuration retire de Windows ce qui n'est pas indispensable : applications préinstallées, télémétrie, publicités et suggestions, fonctions d'IA, et quelques services rarement utiles. Le module travaille en trois onglets, Applications, Confidentialité et confort, Services, et propose trois préréglages (Sobre, Équilibré, Radical) qui cochent une sélection sans rien appliquer. Chaque réglage montre son effet, ce qu'il fait perdre et s'il demande un redémarrage, et se rétablit d'un clic. Il s'adresse à l'utilisateur qui veut un Windows plus sobre sans toucher aux composants qui le font fonctionner.",
+  "fundamentals": [
+    {
+      "title": "Paquets Appx et applications du Store",
+      "text": "Les applications modernes de Windows (Météo, Actualités, Xbox, Clipchamp...) sont distribuées sous forme de paquets Appx ou MSIX. Chaque paquet a un nom (par exemple Microsoft.BingNews), un nom complet qui inclut version et architecture (PackageFullName) et un éditeur. PowerShell les liste avec Get-AppxPackage et les retire pour le compte courant avec Remove-AppxPackage. Certains paquets sont des frameworks (bibliothèques partagées), des paquets de ressources ou sont marqués non retirables : ce sont des dépendances que d'autres applications utilisent."
+    },
+    {
+      "title": "Paquets provisionnés",
+      "text": "Un paquet provisionné est inscrit dans l'image de Windows elle-même : il est installé automatiquement dans chaque nouveau compte créé sur le poste. Retirer une application d'un compte ne la retire donc pas pour les comptes futurs. Remove-AppxProvisionedPackage -Online supprime ce provisionnement, ce qui exige les droits administrateur. Dans Vigie, cette option se coche à part, sous le libellé « Aussi pour les nouveaux comptes »."
+    },
+    {
+      "title": "Registre, HKCU et HKLM, stratégies",
+      "text": "Le registre est la base de configuration de Windows, organisée en ruches. HKEY_CURRENT_USER (HKCU) contient les réglages du compte courant et s'écrit sans élévation ; HKEY_LOCAL_MACHINE (HKLM) concerne tout le poste et exige les droits administrateur. Les clés placées sous Software\\Policies sont des stratégies, celles que pose normalement l'éditeur de stratégie de groupe : Windows les respecte en priorité sur le réglage de l'utilisateur. La plupart des réglages d'Épuration sont des valeurs DWORD posées dans ces emplacements, par exemple AllowTelemetry ou TurnOffWindowsCopilot."
+    },
+    {
+      "title": "Services Windows et type de démarrage",
+      "text": "Un service est un programme lancé par Windows en arrière-plan, hors session utilisateur. Son type de démarrage est stocké dans la valeur Start de sa clé HKLM\\SYSTEM\\CurrentControlSet\\Services : 2 automatique, 3 manuel, 4 désactivé, avec la valeur DelayedAutostart pour le démarrage automatique différé. Désactiver un service l'empêche de redémarrer ; Vigie l'arrête aussi immédiatement. Connaître le type d'origine permet de le rétablir exactement."
+    },
+    {
+      "title": "Tâches planifiées de collecte",
+      "text": "Le Planificateur de tâches déclenche des programmes à heure fixe ou sur événement. Plusieurs tâches de Windows collectent l'inventaire du poste ou des données d'usage, comme celles du programme d'amélioration (Consolidator, UsbCeip) ou d'Application Experience (Compatibility Appraiser, ProgramDataUpdater). Désactiver une tâche avec Disable-ScheduledTask la laisse en place mais l'empêche de s'exécuter ; Enable-ScheduledTask la réactive."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Inventaire des applications",
+      "text": "À la première ouverture, la page exécute Get-AppxPackage et regroupe les résultats par nom, plusieurs architectures pouvant partager le même nom. Chaque paquet est confronté au catalogue de Vigie, qui le classe en À retirer, Optionnel ou À garder avec une description ; un paquet inconnu est classé Optionnel avec le nom de son éditeur. La taille de chaque dossier d'installation est ensuite calculée en tâche de fond, interrompue quand on quitte la page."
+    },
+    {
+      "title": "Protection des composants système",
+      "text": "Un paquet est classé Protégé, donc jamais retirable, s'il est marqué non retirable, framework ou ressource, si sa signature est de type System, ou s'il figure dans la liste de protection : Microsoft Store, App Installer et winget, runtimes VCLibs, .NET, UI.Xaml et Windows App Runtime, Sécurité Windows, menu Démarrer, shell, Edge, écran de verrouillage, dialogues d'identification et d'impression, entre autres."
+    },
+    {
+      "title": "Préréglages",
+      "text": "Chaque réglage et chaque service porte un niveau : 1 Sobre, 2 Équilibré, 3 Radical, 0 pour une préférence personnelle qu'aucun préréglage ne coche. Choisir un préréglage coche les éléments de niveau inférieur ou égal, en ignorant ce qui est déjà appliqué ou hors de portée des droits actuels. Sobre ne retient que les applications de pure publicité ou préinstallation, Équilibré tout ce qui est À retirer, Radical y ajoute les applications Optionnelles connues. Rien n'est appliqué tant que l'utilisateur ne lance pas l'action."
+    },
+    {
+      "title": "Lecture de l'état des réglages",
+      "text": "TweakEngine lit chaque valeur de registre dans la vue 64 bits et compare à la valeur « appliquée » : le réglage est Appliqué si toutes ses valeurs correspondent, Partiel si une partie seulement, Par défaut sinon. Pour les réglages faits de tâches planifiées, Vigie lit l'état des tâches avec Get-ScheduledTask ; si aucune tâche n'est trouvée, l'état est Inconnu et le réglage n'est pas modifiable."
+    },
+    {
+      "title": "Application et rétablissement",
+      "text": "Appliquer écrit la valeur « On » de chaque entrée, puis exécute un éventuel complément PowerShell (arrêt du service DiagTrack, par exemple) ou désactive les tâches. Rétablir écrit la valeur d'origine de Windows, supprime la valeur ou la clé si elle n'existe pas d'origine, ou réactive les tâches. Chaque valeur est consignée dans la Boîte noire avec son état avant et après. Si un réglage demande de redémarrer l'Explorateur, un bouton le propose ; s'il demande un redémarrage de Windows, un bandeau le signale."
+    },
+    {
+      "title": "Retrait des applications",
+      "text": "Après confirmation, BuildRemoveScript produit un script PowerShell qui appelle Remove-AppxPackage pour chaque nom complet de paquet, puis, si l'option est cochée et Vigie élevé, Remove-AppxProvisionedPackage -Online pour chaque nom provisionné correspondant. Chaque succès ou échec est écrit dans la Boîte noire, et l'inventaire est relu à la fin."
+    },
+    {
+      "title": "Services",
+      "text": "L'état de chaque service du catalogue est lu par ServiceController (en cours ou arrêté) et par les valeurs Start et DelayedAutostart du registre. Désactiver appelle Set-Service -StartupType Disabled puis Stop-Service. Rétablir remet le type d'origine connu du catalogue ; pour un démarrage différé, Vigie complète par sc.exe config start= delayed-auto. Le bouton Rétablir ne relance pas le service."
+    }
+  ],
+  "files": [
+    { "path": "Views/Pages/DebloatPage.xaml", "role": "Mise en page : préréglages, bouton de point de restauration, onglets Applications, Confidentialité et confort, Services." },
+    { "path": "Views/Pages/DebloatPage.xaml.cs", "role": "Inventaire des paquets, préréglages, confirmations, retrait, application des réglages et gestion des services." },
+    { "path": "Core/DebloatCatalog.cs", "role": "Catalogue des applications, liste de protection, réglages de registre et de tâches, services, effets, moteur TweakEngine et SessionInfo." },
+    { "path": "Core/Actions.cs", "role": "ActionRunner.Stream pour exécuter et tracer les scripts PowerShell de retrait et de services." },
+    { "path": "Core/ActionCatalog.cs", "role": "Action restore-point, appelée par le bouton de création d'un point de restauration." },
+    { "path": "Core/CleanCatalog.cs", "role": "CleanEngine.DirSize, qui mesure le dossier d'installation de chaque application." }
+  ],
+  "system_calls": [
+    { "what": "Get-AppxPackage", "why": "Inventorier les paquets du compte avec leur nom complet, éditeur, attributs NonRemovable, IsFramework, IsResourcePackage et type de signature." },
+    { "what": "Remove-AppxPackage -Package", "why": "Retirer une application pour le compte qui exécute Vigie." },
+    { "what": "Get-AppxProvisionedPackage -Online et Remove-AppxProvisionedPackage -Online", "why": "Retirer l'application de l'image pour que les nouveaux comptes ne la reçoivent plus (administrateur)." },
+    { "what": "Microsoft.Win32.RegistryKey en vue Registry64 (HKCU et HKLM)", "why": "Lire, écrire ou supprimer les valeurs de chaque réglage." },
+    { "what": "Get-ScheduledTask, Disable-ScheduledTask, Enable-ScheduledTask", "why": "Lire et changer l'état des tâches planifiées de collecte." },
+    { "what": "System.ServiceProcess.ServiceController et HKLM\\SYSTEM\\CurrentControlSet\\Services", "why": "Lire l'état et le type de démarrage des services." },
+    { "what": "Set-Service, Stop-Service, sc.exe config start= delayed-auto", "why": "Désactiver, arrêter ou rétablir un service." },
+    { "what": "Stop-Process -Name explorer -Force", "why": "Redémarrer l'Explorateur après un réglage de la barre des tâches ou de l'Explorateur, sur confirmation." },
+    { "what": "Enable-ComputerRestore et Checkpoint-Computer (action restore-point)", "why": "Créer un point de restauration avant d'épurer." },
+    { "what": "WTSQuerySessionInformationW (wtsapi32.dll)", "why": "Connaître l'utilisateur de la session Windows pour avertir s'il diffère du compte qui exécute Vigie." }
+  ],
+  "safeguards": [
+    "La liste de protection et les attributs du paquet (non retirable, framework, ressource, signature System) rendent certains paquets impossibles à cocher, et la protection est revérifiée au moment du retrait, pas seulement à l'affichage.",
+    "Les noms de paquets passent par une liste blanche de caractères (lettres, chiffres, . _ - ~, moins de 260 caractères) puis sont placés entre apostrophes doublées avant d'entrer dans le script.",
+    "Le retrait d'applications exige une confirmation de niveau Danger qui liste les applications et rappelle qu'il faudra les réinstaller depuis le Microsoft Store.",
+    "Un préréglage coche une sélection mais n'applique rien : l'utilisateur relit chaque onglet puis lance lui-même l'action.",
+    "Chaque réglage se rétablit : Annuler remet la valeur d'origine de Windows ou réactive les tâches, et chaque service connaît son type de démarrage d'origine.",
+    "Les réglages HKLM, les tâches et les services sont grisés sans droits administrateur ; le retrait du provisionnement n'est possible qu'élevé.",
+    "Un bandeau avertit quand Vigie tourne sous un autre compte que celui de la session Windows, car HKCU et les applications listées sont alors ceux de ce compte.",
+    "Un bouton crée un point de restauration avant toute intervention, et chaque écriture est consignée dans la Boîte noire avec la valeur avant et après.",
+    "Le catalogue ne touche ni à Windows Update, seul le partage P2P des mises à jour étant concerné, ni à Defender."
+  ],
+  "limits": [
+    "Une application retirée ne revient que par une réinstallation depuis le Microsoft Store.",
+    "Rétablir un réglage remet la valeur d'origine de Windows, pas une éventuelle valeur personnalisée posée avant Vigie.",
+    "Le niveau de télémétrie AllowTelemetry à 0 ne coupe tout que sur Enterprise et Education ; Pro et Famille restent au niveau Requis.",
+    "Le bouton Rétablir d'un service ne le relance pas, et son retour à l'état normal peut demander un redémarrage.",
+    "Si Get-AppxPackage ne renvoie rien, l'inventaire des applications est indisponible.",
+    "Un réglage fait de tâches planifiées introuvables sur le poste reste à l'état Inconnu et n'est pas modifiable."
+  ],
+  "glossary": [
+    { "term": "Appx / MSIX", "def": "Formats de paquet des applications modernes de Windows, installées par compte." },
+    { "term": "PackageFullName", "def": "Nom complet d'un paquet, incluant version, architecture et identifiant d'éditeur." },
+    { "term": "Paquet provisionné", "def": "Paquet inscrit dans l'image de Windows et installé dans chaque nouveau compte." },
+    { "term": "HKCU / HKLM", "def": "Ruches du registre pour le compte courant et pour toute la machine." },
+    { "term": "Stratégie", "def": "Valeur de registre sous Software\\Policies que Windows applique en priorité sur le réglage de l'utilisateur." },
+    { "term": "Télémétrie", "def": "Données de diagnostic et d'usage envoyées à Microsoft, notamment par le service DiagTrack." },
+    { "term": "Type de démarrage", "def": "Façon dont Windows lance un service : automatique, automatique différé, manuel ou désactivé." },
+    { "term": "Préréglage", "def": "Sélection prédéfinie (Sobre, Équilibré, Radical) qui coche des éléments sans les appliquer." }
+  ]
+}

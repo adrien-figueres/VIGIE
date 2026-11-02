@@ -1,0 +1,114 @@
+{
+  "id": "firewall",
+  "title": "Pare-feu",
+  "tagline": "Profils, règles, journal et sauvegarde du pare-feu Windows",
+  "plan": "Gratuite",
+  "summary": "Le module Pare-feu donne accès au pare-feu Windows Defender sans passer par la console Windows : profils et réseaux, règles, journal des connexions et connexions sécurisées IPsec, avec sauvegarde, restauration et réinitialisation. Il est gratuit, consultation et modification comprises. Il s'adresse à l'utilisateur ou au technicien qui doit comprendre pourquoi une application est bloquée, ouvrir un port proprement ou remettre un pare-feu en état. Après chaque geste, l'affichage est relu depuis Windows et non déduit du geste ; la consultation se fait sans droits, la modification exige l'élévation.",
+  "fundamentals": [
+    {
+      "title": "Les trois profils et la catégorie du réseau",
+      "text": "Le pare-feu Windows tient trois profils de réglages : Domaine, Privé et Public. Chaque connexion réseau a une catégorie, et c'est elle qui choisit le profil appliqué : un réseau d'entreprise authentifié active le profil Domaine, un réseau de confiance le profil Privé, un réseau inconnu le profil Public, le plus strict. Changer la catégorie d'un réseau de Public à Privé change donc les règles qui s'y appliquent. La catégorie Domaine ne se choisit pas : elle vient de l'authentification auprès du domaine."
+    },
+    {
+      "title": "Comportement par défaut et règles",
+      "text": "Chaque profil a une action par défaut pour l'entrant et pour le sortant. Le comportement normal bloque l'entrant sans règle et autorise le sortant : seul ce qu'une règle autorise peut entrer. Une règle décrit un sens (entrant ou sortant), une action (autoriser ou bloquer), les profils concernés, un protocole et des ports, des adresses locales et distantes, et éventuellement un programme, un service ou un type de carte. Un blocage l'emporte sur toute autorisation. Le mode « Refuser tout l'entrant » ignore même les règles d'autorisation, pour un réseau peu sûr."
+    },
+    {
+      "title": "Magasins de règles et stratégies",
+      "text": "Windows range les règles dans plusieurs magasins. Le magasin persistant contient la configuration locale ; le magasin actif réunit ce qui s'applique vraiment : règles locales, règles imposées par stratégie de groupe et règles dynamiques ajoutées par des services. Une règle ou un réglage venant d'une stratégie ne se modifie pas localement : seules les règles de source Local le peuvent. Une règle se désigne de façon unique par son InstanceID, qui peut contenir un chemin ; son nom affiché n'est pas unique. Les réglages imposés par stratégie se lisent dans HKLM\\SOFTWARE\\Policies\\Microsoft\\WindowsFirewall."
+    },
+    {
+      "title": "Journal du pare-feu",
+      "text": "Le pare-feu peut consigner les paquets bloqués et les connexions autorisées dans un fichier texte au format W3C, dont l'en-tête #Fields indique l'ordre des colonnes : heure, action (DROP ou ALLOW), protocole, adresses et ports source et destination, sens, PID. La consignation est désactivée par défaut et le fichier n'est créé qu'au premier événement. Sa taille est plafonnée, jusqu'à 32 767 Ko. C'est l'outil qui montre ce que le pare-feu a réellement bloqué."
+    },
+    {
+      "title": "IPsec et traversée",
+      "text": "Les règles de sécurité de connexion (IPsec) exigent qu'un échange entre deux machines soit authentifié, voire chiffré ; une règle de pare-feu peut aussi exiger cette authentification ou ce chiffrement. La traversée de périphérie (EdgeTraversal) décide si une règle entrante accepte du trafic venu d'Internet à travers un NAT ; elle n'existe qu'en entrant. Une règle peut être liée à une application du Store par son propriétaire (Owner)."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Lecture de l'état",
+      "text": "Un script PowerShell lit l'état du service mpssvc, les trois profils dans le magasin actif (activation, actions par défaut, notifications, réponse au multicast, journal, cartes exclues), les réseaux et leur catégorie (Get-NetConnectionProfile), les cartes présentes et les pare-feu tiers déclarés au Centre de sécurité. Les clés de stratégie du registre indiquent quels réglages sont imposés : ils sont alors affichés verrouillés. Un service arrêté ou un autre pare-feu déclaré fait l'objet d'un avertissement, car les réglages faits ici peuvent rester sans effet."
+    },
+    {
+      "title": "Profils et réseaux",
+      "text": "L'onglet Profils et réseaux présente pour chaque profil six interrupteurs : pare-feu actif, bloquer l'entrant sans règle, bloquer le sortant sans règle, refuser tout l'entrant, prévenir d'un blocage, répondre au multicast. Il permet aussi d'exclure des cartes d'un profil et de passer un réseau en privé ou en public. Chaque changement s'écrit par Set-NetFirewallProfile ou Set-NetConnectionProfile dans le magasin persistant. Un état dangereux (pare-feu coupé, entrant ouvert, sortant bloqué, tout l'entrant refusé) demande une confirmation Danger qui explique ce qu'il coûte."
+    },
+    {
+      "title": "Lecture des règles",
+      "text": "Les règles sont lues dans le magasin actif par Get-NetFirewallRule. Leurs filtres (ports, programmes, services, adresses, type de carte, sécurité) sont demandés en une fois par type puis recollés par InstanceID, car les demander règle par règle prendrait des minutes. Sans élévation, Windows interrompt l'énumération de certains filtres : la règle reste affichée, marquée inconnue, et n'est pas modifiable. La liste se filtre et se trie, et chaque règle montre sens, action, profils, protocole, port et programme."
+    },
+    {
+      "title": "Création et modification",
+      "text": "Un formulaire crée ou modifie une règle, à partir de modèles (ouvrir un port, bloquer un programme, répondre au ping, bloquer une adresse). FwPlan.Check valide chaque champ : ports et plages, adresses, plages et masques IPv4 ou IPv6 ou mots-clés reconnus, chemin complet du programme, nom de service, types ICMP, protocole, action, type de carte, traversée, au moins un profil. En modification, seul ce qui a changé est validé et écrit. La création passe par New-NetFirewallRule, la modification par Set-NetFirewallRule sur la règle retrouvée par InstanceID, dans le magasin persistant. Une règle qui laisse tout entrer, bloque tout, ou bloque le Bureau à distance pendant une session à distance exige une confirmation Danger."
+    },
+    {
+      "title": "Activation, désactivation et suppression",
+      "text": "Plusieurs règles locales peuvent être activées, désactivées ou supprimées ensemble. Avant une suppression, la description complète de chaque règle (sens, action, profils, protocole, ports, adresses, programme, service) est tracée dans la Boîte noire, ce qui permet de la recréer à la main. Pour une règle de Windows ou d'une application, Vigie rappelle que la désactiver suffit le plus souvent. Les règles IPsec suivent le même principe."
+    },
+    {
+      "title": "Journal",
+      "text": "L'onglet Journal active la consignation des paquets bloqués et des connexions autorisées et fixe la taille du fichier. Vigie ne lit que les 512 derniers Ko du fichier, qui peut peser 32 Mo, en respectant l'ordre des colonnes de son en-tête, et affiche les événements du plus récent au plus ancien. Une ligne bloquée peut servir de point de départ à une règle d'autorisation, toujours en passant par le formulaire puis par la validation."
+    },
+    {
+      "title": "Sauvegarde, restauration et réinitialisation",
+      "text": "Sauvegarder exporte toute la configuration dans un fichier .wfw par netsh advfirewall export, en administrateur. Restaurer (netsh advfirewall import) et Réinitialiser (netsh advfirewall reset) remplacent toute la configuration : Vigie impose d'abord une sauvegarde de l'état actuel et abandonne si elle échoue. Le résultat de chaque opération est noté dans la Boîte noire."
+    }
+  ],
+  "files": [
+    {"path": "Views/Pages/FirewallPage.xaml", "role": "Interface : onglets Profils et réseaux, Règles, Journal et Connexions sécurisées."},
+    {"path": "Views/Pages/FirewallPage.xaml.cs", "role": "Logique de page : confirmations, élévation, application des scripts, formulaire de règle, journal et sauvegardes."},
+    {"path": "Core/Firewall.cs", "role": "Lecture de l'état, des règles, des règles IPsec et du journal ; export, import et réinitialisation par netsh."},
+    {"path": "Core/FirewallPlan.cs", "role": "Logique pure : modèles de règle et de journal, interrupteurs de profil, validation, alertes et génération des scripts PowerShell."},
+    {"path": "Core/NetTools.cs", "role": "Échappement NetCmd.Q et détection d'une session Bureau à distance."}
+  ],
+  "system_calls": [
+    {"what": "Get-NetFirewallProfile -PolicyStore ActiveStore", "why": "Réglages effectifs des trois profils."},
+    {"what": "Get-NetConnectionProfile, Get-NetAdapter", "why": "Réseaux, catégorie et cartes présentes."},
+    {"what": "Get-Service mpssvc", "why": "Savoir si le service du pare-feu tourne."},
+    {"what": "WMI root/SecurityCenter2 FirewallProduct", "why": "Repérer un pare-feu tiers déclaré à Windows."},
+    {"what": "Registre HKLM\\SOFTWARE\\Policies\\Microsoft\\WindowsFirewall", "why": "Réglages imposés par stratégie, lisibles sans élévation."},
+    {"what": "Get-NetFirewallRule et Get-NetFirewall*Filter (Port, Application, Service, Address, InterfaceType, Security)", "why": "Lire les règles et leurs conditions."},
+    {"what": "Get-NetIPsecRule, Enable/Disable/Remove-NetIPsecRule", "why": "Lire et piloter les règles de sécurité de connexion."},
+    {"what": "New-NetFirewallRule, Set-NetFirewallRule, Enable/Disable/Remove-NetFirewallRule -PolicyStore PersistentStore", "why": "Créer, modifier, activer, désactiver et supprimer des règles locales."},
+    {"what": "Set-NetFirewallProfile -PolicyStore PersistentStore", "why": "Changer un réglage de profil, les cartes exclues et la consignation."},
+    {"what": "Set-NetConnectionProfile -NetworkCategory", "why": "Passer un réseau en privé ou en public."},
+    {"what": "netsh advfirewall export, import, reset", "why": "Sauvegarder, restaurer et réinitialiser la configuration."},
+    {"what": "user32 GetSystemMetrics (via NetTools.IsRemoteSession)", "why": "Ajouter un avertissement quand la session est un Bureau à distance."}
+  ],
+  "safeguards": [
+    "Une règle n'est jamais désignée par -Name, qui accepte les jokers : le script compare les InstanceID à l'égalité stricte et échoue si le nombre de règles trouvées ne correspond pas.",
+    "Toute valeur passe par une liste blanche dans FwPlan, puis par l'échappement NetCmd.Q ; les profils et paramètres de profil viennent de listes fermées.",
+    "En modification, seuls les champs changés sont validés et écrits, pour ne pas figer ni casser une règle de Windows.",
+    "Les règles venant d'une stratégie ou d'une autre source que Local, ou dont les filtres sont inconnus, ne sont pas modifiables ; les réglages imposés par stratégie sont verrouillés.",
+    "Confirmation Danger pour couper le pare-feu, ouvrir l'entrant, bloquer le sortant, refuser tout l'entrant, exclure une carte, supprimer des règles et pour une règle trop large ou qui bloquerait le Bureau à distance en cours.",
+    "Un avertissement de session à distance s'ajoute à chaque confirmation quand Vigie tourne dans un Bureau à distance.",
+    "La description complète d'une règle est tracée dans la Boîte noire avant sa suppression.",
+    "Restaurer et Réinitialiser imposent une sauvegarde .wfw préalable et s'arrêtent si elle échoue.",
+    "Une ligne du journal ne devient une règle qu'après le formulaire et la validation : le journal n'est pas une source de confiance.",
+    "Les cartes absentes (Not Present) ne sont pas proposées comme cartes exclues, Windows les refusant.",
+    "La copie d'une règle d'application du Store est grisée : le lien au Store ne se recrée pas et la copie vaudrait pour tous les programmes.",
+    "netsh est lancé par chemin absolu, et un chemin de sauvegarde contenant un guillemet est refusé.",
+    "Sans élévation, Vigie propose la relance au lieu de tenter l'écriture."
+  ],
+  "limits": [
+    "Sans élévation, une partie des filtres n'est pas lisible : ces règles restent affichées mais non modifiables, et l'export par netsh est impossible.",
+    "La création de règles IPsec, qui exige des identifiants, n'est pas couverte : Vigie renvoie vers la console Windows.",
+    "Les restrictions par utilisateur ou par machine (SDDL), l'emplacement du journal et le pare-feu Hyper-V de WSL ne sont pas gérés ici.",
+    "La catégorie d'un réseau de domaine ne peut pas être changée.",
+    "Si un autre pare-feu a pris la main, les réglages faits ici peuvent rester sans effet.",
+    "Seule la fin du journal (512 Ko) est lue.",
+    "DeferToUser n'est accepté par Windows que sur une règle de programme TCP ou UDP sans autre condition ; le message de Windows est remonté tel quel."
+  ],
+  "glossary": [
+    {"term": "Profil", "def": "Jeu de réglages du pare-feu (Domaine, Privé, Public) appliqué selon la catégorie du réseau."},
+    {"term": "Règle entrante", "def": "Règle qui s'applique au trafic arrivant sur le poste depuis le réseau."},
+    {"term": "Magasin actif", "def": "Ensemble des règles réellement appliquées : locales, imposées par stratégie et dynamiques."},
+    {"term": "Magasin persistant", "def": "Configuration locale enregistrée du pare-feu, celle que Vigie modifie."},
+    {"term": "InstanceID", "def": "Identifiant unique d'une règle, distinct de son nom affiché."},
+    {"term": "Stratégie de groupe", "def": "Configuration imposée par un administrateur ou un domaine, prioritaire sur les réglages locaux."},
+    {"term": "Fichier .wfw", "def": "Export complet de la configuration du pare-feu produit par netsh advfirewall export."},
+    {"term": "IPsec", "def": "Protocole qui authentifie et peut chiffrer les échanges IP entre deux machines."}
+  ]
+}

@@ -54,12 +54,12 @@ namespace Vigie.Core.Virt
         /// <summary>Un réseau de VM en adresses publiques masquerait de vrais sites pour tout le poste.</summary>
         public bool IsPrivateRange => new Cidr(0x0A000000, 8).Contains(Addr) || new Cidr(0xAC100000, 12).Contains(Addr) || new Cidr(0xC0A80000, 16).Contains(Addr);
 
-        public string Host(uint index) => Ip(Addr + index);
+        public string Host(uint index) => Format(Addr + index);
         public string Gateway => Host(1);
 
-        private static string Ip(uint v) => (v >> 24) + "." + ((v >> 16) & 255) + "." + ((v >> 8) & 255) + "." + (v & 255);
+        public static string Format(uint v) => (v >> 24) + "." + ((v >> 16) & 255) + "." + ((v >> 8) & 255) + "." + (v & 255);
 
-        public override string ToString() => Ip(Addr) + "/" + Bits;
+        public override string ToString() => Format(Addr) + "/" + Bits;
     }
 
     public enum NetKind { Nat, Private, Internal, External }
@@ -72,6 +72,9 @@ namespace Vigie.Core.Virt
         public NetKind Kind;
         public Cidr? Subnet;
         public bool Dhcp, Managed;
+
+        /// <summary>Pont à créer : numéro d'interface de la carte physique, jamais son nom, qui est libre.</summary>
+        public int Adapter;
 
         public string KindText => Kind switch
         {
@@ -90,6 +93,30 @@ namespace Vigie.Core.Virt
         public string Id, Name, Mac, Ip;
         public Guid? Switch;
         public bool Spoofing;
+        public int Vlan;
+        public long MaxMbps;
+        public bool Guards;
+    }
+
+    /// <summary>Carte physique de l'hôte, candidate à un pont.</summary>
+    public sealed class HostAdapter
+    {
+        public int Index;
+        public string Name, Description;
+        public bool Up, Wifi, Bridged;
+
+        public string Text => Name + (Wifi ? " (Wi-Fi)" : "") + (Up ? "" : " · déconnectée");
+    }
+
+    /// <summary>Réglages Hyper-V d'une carte, appliqués à chaud. Null : inchangé.</summary>
+    public sealed class NicEdit
+    {
+        public string Rename;
+        public int? Vlan;
+        public long? MaxMbps;
+        public bool? Guards;
+
+        public bool Empty => Rename == null && Vlan == null && MaxMbps == null && Guards == null;
     }
 
     /// <summary>Ce qui existe vraiment sur le poste à l'instant de la lecture.</summary>
@@ -103,6 +130,11 @@ namespace Vigie.Core.Virt
         public DockerState HostDocker = new DockerState();
         public Dictionary<Guid, DockerState> Guests = new Dictionary<Guid, DockerState>();
         public Dictionary<Guid, DockerChoice> Choices = new Dictionary<Guid, DockerChoice>();
+        public List<HostAdapter> Adapters = new List<HostAdapter>();
+        public List<PortForward> Forwards = new List<PortForward>();
+        public HashSet<int> Listening = new HashSet<int>();
+        public Dictionary<Guid, GuestNetState> GuestNets = new Dictionary<Guid, GuestNetState>();
+        public bool LanPublic;
 
         public DockerChoice Choice(Guid vm) => Choices.TryGetValue(vm, out var c) ? c : DockerChoice.Auto;
         public DockerState Guest(Guid vm) => Guests.TryGetValue(vm, out var d) ? d : null;
@@ -119,8 +151,16 @@ namespace Vigie.Core.Virt
         public HashSet<string> RemoveNics = new HashSet<string>();
         public HashSet<Guid> DeleteNets = new HashSet<Guid>();
         public Dictionary<string, bool> Containers = new Dictionary<string, bool>(); // carte réseau, conteneurs posés dessus
+        public HashSet<string> NewCards = new HashSet<string>(); // VM|réseau : toujours une carte de plus, jamais une carte réemployée
+        public Dictionary<string, NicEdit> NicEdits = new Dictionary<string, NicEdit>();
+        public Dictionary<string, GuestIp> GuestIps = new Dictionary<string, GuestIp>(); // carte réseau, adresse voulue dans l'invité
+        public List<PortForward> AddForwards = new List<PortForward>();
+        public HashSet<string> RemoveForwards = new HashSet<string>();
 
-        public bool Empty => NewNets.Count == 0 && AddLinks.Count == 0 && RemoveNics.Count == 0 && DeleteNets.Count == 0 && Containers.Count == 0;
+        public bool Empty => NewNets.Count == 0 && AddLinks.Count == 0 && RemoveNics.Count == 0 && DeleteNets.Count == 0 && Containers.Count == 0
+            && NicEdits.Count == 0 && GuestIps.Count == 0 && AddForwards.Count == 0 && RemoveForwards.Count == 0;
+
+        public static string CardKey(Guid vm, Guid net) => vm + "|" + net;
     }
 
     public sealed class NetLink
@@ -143,7 +183,8 @@ namespace Vigie.Core.Virt
         public string Subject;
     }
 
-    public enum StepKind { Hcn, HcnDelete, Script, Ssh, Manual }
+    /// <summary>Elevated : script élevé par l'UAC, regroupé avec ses voisins pour une seule demande. Guest : adresse réglée dans l'invité par SSH.</summary>
+    public enum StepKind { Hcn, HcnDelete, Script, Ssh, Manual, Elevated, Guest }
 
     public sealed class NetStep
     {
@@ -152,6 +193,13 @@ namespace Vigie.Core.Virt
         public Guid Net, Vm;
         public string Subnet;
         public bool StoresSwitch;
+
+        /// <summary>Commutateur créé par un script élevé, dont la sortie ne revient pas : retrouvé ensuite par ce nom, passé par la liste blanche.</summary>
+        public string SwitchName;
+        public string Nic;
+        public GuestIp Ip;
+        public PortForward Forward;
+        public bool Removes;
     }
 
     /// <summary>Logique pure du schéma : aucune lecture du système ici, ce qui la rend testable sans Hyper-V ni Docker.</summary>
@@ -271,6 +319,10 @@ namespace Vigie.Core.Virt
                     });
             }
 
+            CheckBridges(s, d, found);
+            CheckForwards(s, d, found);
+            CheckGuestIps(s, d, nets, found);
+            CheckVlans(s, d, nets, found);
             CheckSwarm(s, links, found);
             return found;
         }
@@ -305,6 +357,116 @@ namespace Vigie.Core.Virt
                 }
         }
 
+        private static void CheckBridges(NetSnapshot s, NetDraft d, List<Finding> found)
+        {
+            foreach (var n in d.NewNets.Where(x => x.Kind == NetKind.External))
+            {
+                var card = s.Adapters.FirstOrDefault(a => a.Index == n.Adapter);
+                found.Add(new Finding
+                {
+                    Level = FindingLevel.Warn,
+                    Title = n.Name + " : coupure réseau de l'hôte",
+                    Text = "En créant le pont, Windows déplace sa propre connexion sur une carte virtuelle : quelques secondes sans réseau, téléchargements et appels en cours coupés. Demande l'élévation.",
+                    Subject = "net:" + n.Id
+                });
+                if (card?.Wifi == true)
+                    found.Add(new Finding
+                    {
+                        Level = FindingLevel.Info,
+                        Title = n.Name + " : pont sur le Wi-Fi",
+                        Text = "Le Wi-Fi n'accepte qu'une adresse MAC : Hyper-V la partage entre l'hôte et les VM. DHCP et IPv4 passent, certains réseaux d'entreprise refusent les VM.",
+                        Subject = "net:" + n.Id
+                    });
+            }
+        }
+
+        /// <summary>Adresses connues d'une VM, sur toutes ses cartes : celles lues et celles fixées dans le brouillon.</summary>
+        private static IEnumerable<string> VmIps(NetSnapshot s, NetDraft d, Guid vm) => s.Nics.Where(n => n.Vm == vm)
+            .SelectMany(n => new[] { n.Ip, d.GuestIps.TryGetValue(n.Id, out var g) && !g.Dhcp ? Cidr.Format(g.Ip) : null }).Where(x => x != null);
+
+        private static void CheckForwards(NetSnapshot s, NetDraft d, List<Finding> found)
+        {
+            var kept = s.Forwards.Where(f => !d.RemoveForwards.Contains(f.Key) && d.AddForwards.All(a => a.Key != f.Key)).ToList();
+            foreach (var f in d.AddForwards)
+            {
+                var subject = f.Vm != null ? "vm:" + f.Vm : null;
+                if (d.AddForwards.Count(x => x.Port == f.Port) > 1 || kept.Any(x => x.Port == f.Port))
+                    found.Add(new Finding { Level = FindingLevel.Block, Title = "Port " + f.Port + " déjà redirigé", Text = "Un port de l'hôte ne mène qu'à une seule VM.", Subject = subject });
+                else if (s.Listening.Contains(f.Port) && s.Forwards.All(x => x.Port != f.Port))
+                    found.Add(new Finding { Level = FindingLevel.Block, Title = "Port " + f.Port + " déjà ouvert sur l'hôte", Text = "Un programme de Windows écoute déjà sur ce port : choisissez-en un autre côté hôte.", Subject = subject });
+                if (f.Lan && s.LanPublic)
+                    found.Add(new Finding { Level = FindingLevel.Warn, Title = "Port " + f.Port + " : réseau public", Text = "La connexion de l'hôte est en profil Public : la règle, limitée aux profils Privé et Domaine, n'ouvrira rien tant que ce réseau n'est pas déclaré privé.", Subject = subject });
+            }
+
+            foreach (var f in kept.Where(x => x.Vm != null))
+            {
+                var vm = s.Vms.FirstOrDefault(v => v.Id == f.Vm);
+                var ips = VmIps(s, d, f.Vm.Value).ToList();
+                if (vm?.Running == true && ips.Count > 0 && !ips.Contains(f.To))
+                    found.Add(new Finding
+                    {
+                        Level = FindingLevel.Warn,
+                        Title = vm.Name + " : redirection périmée",
+                        Text = "Le port " + f.Port + " de l'hôte mène à " + f.To + ", mais la VM a maintenant " + string.Join(", ", ips) + ". Sélectionnez la VM pour la remettre à jour, et fixez son adresse.",
+                        Subject = "vm:" + vm.Id
+                    });
+            }
+
+            foreach (var f in d.AddForwards.Concat(kept).Where(x => x.Vm != null))
+            {
+                var nic = s.Nics.FirstOrDefault(n => n.Vm == f.Vm && n.Ip == f.To);
+                var net = nic?.Switch is Guid sw ? s.Nets.FirstOrDefault(n => n.Id == sw) : null;
+                if (net?.Dhcp == true && !d.GuestIps.ContainsKey(nic.Id))
+                    found.Add(new Finding
+                    {
+                        Level = FindingLevel.Info,
+                        Title = "Port " + f.Port + " : adresse distribuée par DHCP",
+                        Text = f.To + " peut changer au prochain démarrage de la VM. Fixez-la depuis le lien entre la VM et " + net.Name + ".",
+                        Subject = "nic:" + nic.Id
+                    });
+            }
+        }
+
+        private static void CheckGuestIps(NetSnapshot s, NetDraft d, List<NetInfo> nets, List<Finding> found)
+        {
+            foreach (var pair in d.GuestIps)
+            {
+                var nic = s.Nics.FirstOrDefault(n => n.Id == pair.Key);
+                if (nic == null || pair.Value.Dhcp) continue;
+                var net = nets.FirstOrDefault(n => n.Id == nic.Switch);
+                var vm = s.Vms.FirstOrDefault(v => v.Id == nic.Vm)?.Name;
+                var subject = "nic:" + nic.Id;
+                var error = pair.Value.Check(net?.Subnet);
+                if (error != null) { found.Add(new Finding { Level = FindingLevel.Block, Title = vm + " : adresse refusée", Text = error, Subject = subject }); continue; }
+
+                var ip = Cidr.Format(pair.Value.Ip);
+                var other = s.Nics.FirstOrDefault(n => n.Id != nic.Id && n.Switch == nic.Switch && (d.GuestIps.TryGetValue(n.Id, out var g) && !g.Dhcp ? Cidr.Format(g.Ip) : n.Ip) == ip);
+                if (other != null)
+                    found.Add(new Finding { Level = FindingLevel.Block, Title = vm + " : " + ip + " déjà prise", Text = "Cette adresse est celle de " + s.Vms.FirstOrDefault(v => v.Id == other.Vm)?.Name + " sur le même réseau.", Subject = subject });
+                else if (net?.Dhcp == true)
+                    found.Add(new Finding { Level = FindingLevel.Info, Title = vm + " : adresse fixe sur un réseau DHCP", Text = "Le DHCP de Windows distribue toute la plage : prenez une adresse haute (au-delà de .200), il commence par le bas.", Subject = subject });
+                if (net != null && net.Subnet != null && pair.Value.Gateway == 0 && net.HostOnIt && s.Nics.Count(n => n.Vm == nic.Vm && n.Switch != null) == 1)
+                    found.Add(new Finding { Level = FindingLevel.Warn, Title = vm + " : pas de passerelle", Text = "C'est la seule carte de la VM : sans passerelle (" + net.Subnet.Value.Gateway + "), elle n'atteindra ni Internet ni les autres réseaux.", Subject = subject });
+            }
+        }
+
+        private static void CheckVlans(NetSnapshot s, NetDraft d, List<NetInfo> nets, List<Finding> found)
+        {
+            foreach (var nic in s.Nics)
+            {
+                var vlan = d.NicEdits.TryGetValue(nic.Id, out var e) && e.Vlan != null ? e.Vlan.Value : nic.Vlan;
+                var net = nets.FirstOrDefault(n => n.Id == nic.Switch);
+                if (vlan == 0 || net == null || !net.HostOnIt) continue;
+                found.Add(new Finding
+                {
+                    Level = FindingLevel.Warn,
+                    Title = s.Vms.FirstOrDefault(v => v.Id == nic.Vm)?.Name + " : VLAN " + vlan + " sur " + net.Name,
+                    Text = "Windows parle sans VLAN sur ce réseau : la VM perdra DHCP, DNS et Internet. Un VLAN sert sur un pont ou entre VM d'un réseau isolé.",
+                    Subject = "nic:" + nic.Id
+                });
+            }
+        }
+
         private static void CheckSwarm(NetSnapshot s, List<NetLink> links, List<Finding> found)
         {
             var nodes = s.Vms.Where(v => s.Guest(v.Id)?.Swarm == true).ToList();
@@ -317,8 +479,8 @@ namespace Vigie.Core.Virt
 
         private static string Vm(Guid id) => string.Format(ByVm, id);
 
-        // Nouveau commutateur privé : son identifiant n'est connu qu'après création, le nom est passé par la liste blanche.
-        private static string SwitchRef(NetInfo n, NetDraft d) => d.NewNets.Contains(n) && n.Kind == NetKind.Private
+        // Nouveau commutateur privé ou pont : son identifiant n'est connu qu'après création, le nom est passé par la liste blanche.
+        private static string SwitchRef(NetInfo n, NetDraft d) => d.NewNets.Contains(n) && n.Kind != NetKind.Nat
             ? "(Get-VMSwitch -Name '" + n.Name + "')"
             : "(Get-VMSwitch -Id '" + n.Id + "')";
 
@@ -340,6 +502,21 @@ namespace Vigie.Core.Virt
             {
                 if (n.Kind == NetKind.Nat)
                     steps.Add(new NetStep { Kind = StepKind.Hcn, Title = "Créer le réseau NAT " + n.Name + " (" + n.Subnet + ")", Net = n.Id, Subnet = n.Subnet?.ToString() });
+                else if (n.Kind == NetKind.External)
+                {
+                    var card = s.Adapters.FirstOrDefault(a => a.Index == n.Adapter);
+                    steps.Add(new NetStep
+                    {
+                        Kind = StepKind.Elevated,
+                        Title = "Créer le pont " + n.Name + " sur " + (card?.Name ?? "une carte à choisir"),
+                        Net = n.Id,
+                        SwitchName = n.Name,
+                        Blocked = card == null ? "Choisissez la carte physique du pont " + n.Name + "." : card.Bridged ? card.Name + " porte déjà un pont." : null,
+                        // La carte est désignée par son numéro : son nom, libre, ne traverse jamais le script.
+                        Script = "$a = Get-NetAdapter -InterfaceIndex " + n.Adapter + " -Physical -ErrorAction Stop\n" +
+                                 "New-VMSwitch -Name '" + n.Name + "' -NetAdapterName $a.Name -AllowManagementOS $true | Out-Null\n"
+                    });
+                }
                 else
                     steps.Add(new NetStep
                     {
@@ -361,7 +538,7 @@ namespace Vigie.Core.Virt
                 {
                     var net = AllNets(s, d).First(n => n.Id == add.Value);
                     // Réutiliser une carte plutôt qu'en ajouter : l'invité garde son interface et le déplacement marche à chaud.
-                    var reuse = free.FirstOrDefault() ?? leaving.FirstOrDefault();
+                    var reuse = d.NewCards.Contains(NetDraft.CardKey(vm.Id, net.Id)) ? null : free.FirstOrDefault() ?? leaving.FirstOrDefault();
                     if (reuse != null)
                     {
                         free.Remove(reuse);
@@ -403,10 +580,40 @@ namespace Vigie.Core.Virt
                 }
             }
 
+            foreach (var pair in d.NicEdits)
+            {
+                var nic = s.Nics.FirstOrDefault(n => n.Id == pair.Key);
+                if (nic != null && !d.RemoveNics.Contains(nic.Id) && NicEditStep(s, nic, pair.Value) is NetStep step) steps.Add(step);
+            }
+
             foreach (var pair in d.Containers)
             {
                 var nic = s.Nics.FirstOrDefault(n => n.Id == pair.Key);
                 if (nic != null && nic.Spoofing != pair.Value && !d.RemoveNics.Contains(nic.Id)) AddContainerSteps(s, nic, pair.Value, steps);
+            }
+
+            foreach (var pair in d.GuestIps)
+            {
+                var nic = s.Nics.FirstOrDefault(n => n.Id == pair.Key);
+                if (nic != null && !d.RemoveNics.Contains(nic.Id)) steps.Add(GuestStep(s, nic, pair.Value));
+            }
+
+            var first = true;
+            foreach (var key in d.RemoveForwards.Where(k => d.AddForwards.All(f => f.Key != k)))
+                if (s.Forwards.FirstOrDefault(f => f.Key == key) is PortForward f)
+                    steps.Add(new NetStep { Kind = StepKind.Elevated, Title = "Fermer le port " + f.Port + " de l'hôte (" + f.To + ":" + f.ToPort + ")", Script = PortProxy.RemoveScript(f), Forward = f, Removes = true });
+            foreach (var f in d.AddForwards)
+            {
+                var vm = s.Vms.FirstOrDefault(v => v.Id == f.Vm)?.Name ?? f.To;
+                steps.Add(new NetStep
+                {
+                    Kind = StepKind.Elevated,
+                    Title = (f.Lan ? "Ouvrir au réseau local le port " : "Relayer le port local ") + f.Port + " vers " + vm + ":" + f.ToPort,
+                    Vm = f.Vm ?? Guid.Empty,
+                    Forward = f,
+                    Script = (first ? PortProxy.ServiceCheck : "") + PortProxy.AddScript(f)
+                });
+                first = false;
             }
 
             foreach (var id in d.DeleteNets)
@@ -415,10 +622,54 @@ namespace Vigie.Core.Virt
                 if (n == null) continue;
                 if (n.Kind == NetKind.Nat)
                     steps.Add(new NetStep { Kind = StepKind.HcnDelete, Title = "Supprimer le réseau " + n.Name, Net = id });
+                else if (n.Kind == NetKind.External)
+                    steps.Add(new NetStep { Kind = StepKind.Elevated, Title = "Supprimer le pont " + n.Name, Net = id, Script = "Remove-VMSwitch -VMSwitch (Get-VMSwitch -Id '" + id + "') -Force\n" });
                 else
                     steps.Add(new NetStep { Kind = StepKind.Script, Title = "Supprimer le réseau " + n.Name, Net = id, Script = "Remove-VMSwitch -VMSwitch (Get-VMSwitch -Id '" + id + "') -Force" });
             }
             return steps;
+        }
+
+        private static NetStep NicEditStep(NetSnapshot s, VmNic nic, NicEdit e)
+        {
+            var vm = s.Vms.First(v => v.Id == nic.Vm);
+            var parts = new List<string>();
+            if (e.Rename != null && HyperV.IsValidLabel(e.Rename)) parts.Add("Rename-VMNetworkAdapter -VMNetworkAdapter $n -NewName '" + e.Rename + "'");
+            if (e.Vlan is int v && v >= 0 && v <= 4094)
+                parts.Add(v == 0 ? "Set-VMNetworkAdapterVlan -VMNetworkAdapter $n -Untagged" : "Set-VMNetworkAdapterVlan -VMNetworkAdapter $n -Access -VlanId " + v);
+            if (e.MaxMbps is long m && m >= 0 && m <= 100000) parts.Add("Set-VMNetworkAdapter -VMNetworkAdapter $n -MaximumBandwidth " + m * 1000000);
+            if (e.Guards is bool g) parts.Add("Set-VMNetworkAdapter -VMNetworkAdapter $n -DhcpGuard " + (g ? "On" : "Off") + " -RouterGuard " + (g ? "On" : "Off"));
+            if (parts.Count == 0) return null;
+            return new NetStep
+            {
+                Kind = StepKind.Script,
+                Vm = vm.Id,
+                Title = "Régler la carte " + nic.Name + " de " + vm.Name,
+                Blocked = vm.Saved || vm.Paused ? "Reprenez ou arrêtez " + vm.Name + " : ses cartes réseau sont figées." : null,
+                Script = "$n = " + NicRef(nic) + ";" + string.Join(";", parts)
+            };
+        }
+
+        /// <summary>Carte de l'invité qui porte cette carte Hyper-V, retrouvée par l'adresse MAC.</summary>
+        public static GuestIface GuestCard(NetSnapshot s, VmNic nic) => s.GuestNets.TryGetValue(nic.Vm, out var g) && g.Read ? g.ByMac(nic.Mac) : null;
+
+        private static NetStep GuestStep(NetSnapshot s, VmNic nic, GuestIp ip)
+        {
+            var vm = s.Vms.First(v => v.Id == nic.Vm);
+            s.GuestNets.TryGetValue(nic.Vm, out var g);
+            var card = GuestCard(s, nic);
+            var step = new NetStep { Kind = StepKind.Guest, Vm = vm.Id, Nic = nic.Id, Ip = ip, Title = "Adresse de " + vm.Name + (card != null ? " (" + card.Name + ")" : "") + " : " + ip.Text };
+            if (!vm.Running) step.Blocked = "Démarrez " + vm.Name + " : son adresse se règle de l'intérieur.";
+            else if (g?.Read == true && card == null) step.Blocked = "Carte " + nic.Mac + " introuvable dans " + vm.Name + ".";
+            else if (g?.Read == true && g.Manager == NetManager.Unknown) step.Blocked = "Gestionnaire de réseau de " + vm.Name + " non reconnu : réglez l'adresse à la main.";
+            else if (g?.Read == true && !g.CanRoot) step.Blocked = vm.Name + " : le compte SSH doit être root ou avoir sudo sans mot de passe.";
+            // Machine non lue par SSH : la commande est donnée à saisir, comme pour macvlan.
+            if (g?.Read != true)
+            {
+                step.Kind = StepKind.Manual;
+                step.Script = GuestNet.Manual(card?.Name, ip);
+            }
+            return step;
         }
 
         /// <summary>Nom du réseau macvlan : dérivé de l'identifiant, jamais du nom libre, pour rester sûr dans une commande distante.</summary>
@@ -462,6 +713,19 @@ namespace Vigie.Core.Virt
                 Title = (on ? "Autoriser les adresses MAC des conteneurs sur " : "Interdire les adresses MAC étrangères sur ") + vm.Name,
                 Script = "Set-VMNetworkAdapter -VMNetworkAdapter " + NicRef(nic) + " -MacAddressSpoofing " + (on ? "On" : "Off")
             });
+        }
+
+        /// <summary>Adresse libre proposée pour une carte : la plus haute plage d'abord, le DHCP de Windows distribuant par le bas.</summary>
+        public static uint? SuggestIp(NetSnapshot s, NetDraft d, NetInfo net)
+        {
+            if (!(net.Subnet is Cidr c) || c.Bits > 29) return null;
+            var used = new HashSet<string>(s.Nics.Select(n => n.Ip).Where(x => x != null));
+            foreach (var g in d.GuestIps.Values.Where(g => !g.Dhcp)) used.Add(Cidr.Format(g.Ip));
+            var size = 1u << (32 - c.Bits);
+            var start = size > 256 ? 250u : size - 2;
+            for (var i = start; i >= 2; i--)
+                if (!used.Contains(c.Host(i))) return c.Addr + i;
+            return null;
         }
 
         /// <summary>Fiche à saisir dans chaque VM d'un réseau sans DHCP. L'adresse dépend de l'ordre alphabétique, stable tant que la liste ne change pas.</summary>

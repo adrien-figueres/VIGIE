@@ -136,6 +136,116 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- ===== Pastilles des systèmes =====
+         Tag : famille donnée par Hangar.Family. Initiales et couleur propre à chaque système, jamais de logo de marque.
+         Couleurs fixes, comme les cadenas : chaque pastille porte son propre contraste et se lit sur tous les thèmes. -->
+    <Style x:Key="OsBadge" TargetType="ContentControl">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource B.PanelHi}" />
+        <Setter Property="Foreground" Value="{DynamicResource B.Dim}" />
+        <Setter Property="FontFamily" Value="{StaticResource FontNum}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource B.Stroke}" BorderThickness="1" CornerRadius="9" />
+                        <ContentPresenter x:Name="Mono" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <!-- Windows : quatre carreaux de fenêtre -->
+                        <UniformGrid x:Name="Panes" Rows="2" Columns="2" Width="14" Height="14" Visibility="Collapsed">
+                            <Rectangle Fill="{TemplateBinding Foreground}" Margin="0,0,1,1" />
+                            <Rectangle Fill="{TemplateBinding Foreground}" Margin="1,0,0,1" />
+                            <Rectangle Fill="{TemplateBinding Foreground}" Margin="0,1,1,0" />
+                            <Rectangle Fill="{TemplateBinding Foreground}" Margin="1,1,0,0" />
+                        </UniformGrid>
+                        <!-- Autre : disque d'installation neutre -->
+                        <TextBlock x:Name="Disc" Text="&#xE958;" FontFamily="{StaticResource FontIcon}" FontSize="15" FontWeight="Normal"
+                                   Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="windows">
+                            <Setter TargetName="Mono" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Panes" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="other">
+                            <Setter TargetName="Mono" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Disc" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="ubuntu">
+                <Setter Property="Content" Value="Ub" /><Setter Property="Background" Value="#C8471A" /><Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="Tag" Value="debian">
+                <Setter Property="Content" Value="De" /><Setter Property="Background" Value="#A8002F" /><Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="Tag" Value="fedora">
+                <Setter Property="Content" Value="Fe" /><Setter Property="Background" Value="#294172" /><Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="Tag" Value="arch">
+                <Setter Property="Content" Value="Ar" /><Setter Property="Background" Value="#1278AE" /><Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="Tag" Value="suse">
+                <Setter Property="Content" Value="oS" /><Setter Property="Background" Value="#73BA25" /><Setter Property="Foreground" Value="#10240A" />
+            </Trigger>
+            <Trigger Property="Tag" Value="alma">
+                <Setter Property="Content" Value="Al" /><Setter Property="Background" Value="#0B2B44" /><Setter Property="Foreground" Value="#FFCB12" />
+            </Trigger>
+            <Trigger Property="Tag" Value="rocky">
+                <Setter Property="Content" Value="Ro" /><Setter Property="Background" Value="#0A7D58" /><Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="Tag" Value="alpine">
+                <Setter Property="Content" Value="Ap" /><Setter Property="Background" Value="#0B6E79" /><Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+            <Trigger Property="Tag" Value="kali">
+                <Setter Property="Content" Value="Ka" /><Setter Property="Background" Value="#1A2130" /><Setter Property="Foreground" Value="#5AA2FF" />
+            </Trigger>
+            <Trigger Property="Tag" Value="oracle">
+                <Setter Property="Content" Value="Or" /><Setter Property="Background" Value="#312D2A" /><Setter Property="Foreground" Value="#F0614F" />
+            </Trigger>
+            <Trigger Property="Tag" Value="windows">
+                <Setter Property="Background" Value="#0067B8" /><Setter Property="Foreground" Value="#FFFFFF" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Forme du système, en coin de sa pastille. Tag : WSL ou VM. -->
+    <Style x:Key="KindMark" TargetType="ContentControl">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="0,0,-7,-6" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource B.Accent}" />
+        <Setter Property="Content" Value="&#xE756;" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{DynamicResource B.Bg}" BorderBrush="{TemplateBinding Foreground}" BorderThickness="1.5" CornerRadius="10">
+                        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource FontIcon}" FontSize="11" Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="VM">
+                <Setter Property="Content" Value="&#xE7F4;" />
+                <Setter Property="Foreground" Value="{DynamicResource B.Accent2}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- ===== Boutons =====
          Btn : neutre · Btn.Primary : action principale · Btn.Danger : destructif · Btn.Ghost : discret · Btn.Icon : icône seule -->
     <Style x:Key="Btn" TargetType="Button">

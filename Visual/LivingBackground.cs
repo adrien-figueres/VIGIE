@@ -20,19 +20,45 @@ namespace Vigie.Visual
     public abstract class Scene
     {
         protected double W, H;
-        public void Size(double w, double h)
+
+        /// <summary>Vrai si la taille a changé, et avec elle la couche fixe.</summary>
+        public bool Size(double w, double h)
         {
-            if (w == W && h == H) return;
+            if (w == W && h == H) return false;
             W = w; H = h;
             OnResize();
+            return true;
         }
         protected virtual void OnResize() { }
+
+        /// <summary>Cadence utile de la scène : au-delà, on recomposerait la fenêtre pour une image identique.</summary>
+        public virtual double MaxFps => 30;
+
+        /// <summary>Couche fixe (fond, trame) : gardée en texture, elle n'est plus redessinée à chaque image.</summary>
+        public virtual void DrawStill(DrawingContext dc) { }
+
         public abstract void Draw(DrawingContext dc, in SceneInput i);
+    }
+
+    /// <summary>
+    /// Horloge partagée des animations : chaque boucle dessine sur les mêmes créneaux de vsync,
+    /// si bien que le fond et la constellation ne coûtent qu'une recomposition de fenêtre au lieu de deux.
+    /// </summary>
+    internal static class FrameClock
+    {
+        public static bool Due(TimeSpan now, double fps, ref long slot)
+        {
+            var s = (long)(now.TotalSeconds * fps);
+            if (s == slot) return false;
+            slot = s;
+            return true;
+        }
     }
 
     /// <summary>
     /// Fond animé. On écrit dans un DrawingGroup déjà en place dans l'arbre visuel :
     /// aucune passe de layout par image, ce qui garde le coût CPU très bas.
+    /// La couche fixe de la scène vit dans un visuel à part mis en cache bitmap sur le GPU.
     /// </summary>
     public sealed class LivingBackground : FrameworkElement
     {
@@ -48,18 +74,28 @@ namespace Vigie.Visual
         }
 
         private readonly DrawingGroup _store = new DrawingGroup();
+        private readonly DrawingGroup _stillStore = new DrawingGroup();
+        private readonly DrawingVisual _still = new DrawingVisual { CacheMode = new BitmapCache { SnapsToDevicePixels = true } };
+        private readonly DrawingVisual _live = new DrawingVisual();
         private Scene _scene;
         private ThemeDef _theme;
-        private bool _hooked;
+        private Window _window;
+        private bool _hooked, _stillStale, _dimmed;
         private TimeSpan _last;
-        private double _time, _sinceFrame, _energy;
+        private long _slot;
+        private double _time, _energy;
         private Point _mouse = new Point(.5, .5);
 
         public LivingBackground()
         {
             RenderOptions.SetBitmapScalingMode(_store, BitmapScalingMode.Linear);
+            using (var dc = _still.RenderOpen()) dc.DrawDrawing(_stillStore);
+            using (var dc = _live.RenderOpen()) dc.DrawDrawing(_store);
+            AddVisualChild(_still);
+            AddVisualChild(_live);
             Loaded += (s, e) =>
             {
+                _window = Window.GetWindow(this);
                 ThemeManager.Changed += OnTheme;
                 Rebuild();
                 Hook();
@@ -72,7 +108,18 @@ namespace Vigie.Visual
             IsVisibleChanged += (s, e) => { if (IsVisible) Hook(); else Unhook(); };
         }
 
-        protected override void OnRender(DrawingContext dc) => dc.DrawDrawing(_store);
+        protected override int VisualChildrenCount => 2;
+        protected override System.Windows.Media.Visual GetVisualChild(int index) => index == 0 ? _still : _live;
+
+        // Surface pleine pour le survol des vignettes, quelle que soit la scène.
+        protected override void OnRender(DrawingContext dc) => dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+
+        /// <summary>Fond voilé par une page outil : il continue de vivre, à cadence réduite.</summary>
+        public bool Dimmed
+        {
+            get => _dimmed;
+            set { _dimmed = value; _slot = 0; }
+        }
 
         protected override void OnRenderSizeChanged(SizeChangedInfo info)
         {
@@ -100,6 +147,7 @@ namespace Vigie.Visual
         {
             _theme = ThemeOverride == null ? ThemeManager.Current : FindTheme(ThemeOverride);
             _scene = Scenes.Create(_theme);
+            _stillStale = true;
             if (_theme.Scene == SceneKind.Plain) Unhook();
             else Hook();
             RenderFrame(0);
@@ -118,6 +166,7 @@ namespace Vigie.Visual
             if (ThemeOverride == null && Settings.Motion == 0 || _theme?.Scene == SceneKind.Plain) { RenderFrame(0); return; }
             _hooked = true;
             _last = TimeSpan.Zero;
+            _slot = 0;
             CompositionTarget.Rendering += OnRendering;
         }
 
@@ -138,19 +187,18 @@ namespace Vigie.Visual
         private void OnRendering(object sender, EventArgs e)
         {
             var now = ((RenderingEventArgs)e).RenderingTime;
-            if (_last == TimeSpan.Zero || now == _last) { _last = now; return; }
-            var dt = (now - _last).TotalSeconds;
-            _last = now;
-            _sinceFrame += dt;
+            if (_last == TimeSpan.Zero) { _last = now; return; }
 
-            var w = Window.GetWindow(this);
-            if (w != null && w.WindowState == WindowState.Minimized) return;
+            var w = _window;
+            if (w != null && w.WindowState == WindowState.Minimized) { _last = now; return; }
 
             // Fenêtre inactive : 10 i/s suffisent, et on rend le CPU à la machine qu'on diagnostique.
-            var fps = w != null && !w.IsActive && ThemeOverride == null ? 10 : Settings.Motion == 1 ? 15 : 30;
-            if (_sinceFrame < 1.0 / fps - .002) return;
-            var step = Math.Min(_sinceFrame, .1);
-            _sinceFrame = 0;
+            double fps = w != null && !w.IsActive && ThemeOverride == null ? 10 : Settings.Motion == 1 ? 15 : 30;
+            if (_dimmed) fps = Math.Min(fps, 20);
+            if (_scene != null) fps = Math.Min(fps, _scene.MaxFps);
+            if (!FrameClock.Due(now, fps, ref _slot)) return;
+            var step = Math.Min((now - _last).TotalSeconds, .1);
+            _last = now;
             RenderFrame(step);
         }
 
@@ -161,14 +209,18 @@ namespace Vigie.Visual
             _energy += ((reactive ? Telemetry.Cpu : .15) - _energy) * Math.Min(1, dt * 1.5);
             _time += dt * (1 + _energy * 2.2);
 
-            var w = Window.GetWindow(this);
+            var w = _window;
             if (w != null && w.IsActive && ThemeOverride == null)
             {
                 var m = Mouse.GetPosition(this);
                 _mouse = new Point(Math.Max(0, Math.Min(1, m.X / ActualWidth)), Math.Max(0, Math.Min(1, m.Y / ActualHeight)));
             }
 
-            _scene.Size(ActualWidth, ActualHeight);
+            if (_scene.Size(ActualWidth, ActualHeight) || _stillStale)
+            {
+                _stillStale = false;
+                using (var dc = _stillStore.Open()) _scene.DrawStill(dc);
+            }
             var input = new SceneInput
             {
                 Time = _time, Dt = dt, Energy = _energy, Mouse = _mouse, Theme = _theme,

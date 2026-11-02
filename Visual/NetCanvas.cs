@@ -251,7 +251,7 @@ namespace Vigie.Visual
             var from = _linkFrom.Port;
             var to = World(_pointer);
             var target = NodeAt(to);
-            var pen = Dashed(Solid(target != null && target != _linkFrom && target.Shape != NodeShape.Host ? "B.Accent" : "B.Dim"), 2);
+            var pen = Dashed(Solid(target != null && target != _linkFrom && (target.Shape != NodeShape.Host || _linkFrom.Shape == NodeShape.Net) ? "B.Accent" : "B.Dim"), 2);
             dc.DrawLine(pen, from, to);
             dc.DrawEllipse(Solid("B.Accent"), null, to, 4, 4);
         }
@@ -417,7 +417,8 @@ namespace Vigie.Visual
                 var from = _linkFrom;
                 _linkFrom = null;
                 // Par clé : une relecture pendant le tracé remplace les nœuds, le point de départ en serait un ancien exemplaire.
-                if (target != null && target.Key != from.Key && target.Shape != NodeShape.Host) LinkDrawn?.Invoke(from, target);
+                // L'hôte n'a pas de point : il ne reçoit qu'un lien tiré depuis un réseau, pour l'ouvrir au réseau local.
+                if (target != null && target.Key != from.Key && (target.Shape != NodeShape.Host || from.Shape == NodeShape.Net)) LinkDrawn?.Invoke(from, target);
             }
             else if (_dragNode != null && _moved) NodeMoved?.Invoke(_dragNode.Key, _dragNode.At);
             else if (_panning && !_moved) Select(null);

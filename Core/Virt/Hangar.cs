@@ -33,6 +33,7 @@ namespace Vigie.Core.Virt
 
         public bool Stored => WslStored || IsoPath != null;
         public string Forms => Wsl != null && Vm != null ? "WSL et VM" : Wsl != null ? "WSL" : "VM";
+        public string Family => Hangar.Family(Vm?.Id ?? Wsl.Name);
         public string StoreText => WslStored && IsoPath != null ? "Image et ISO gardés" : WslStored || Vm?.Cloud == true && IsoPath != null ? "Image gardée" : IsoPath != null ? "ISO gardé" : "";
     }
 
@@ -45,6 +46,8 @@ namespace Vigie.Core.Virt
         public string Key => Wsl != null ? "wsl:" + Wsl.Name : "vm:" + Vm.Id;
         public string Name => Wsl?.Name ?? Vm.Name;
         public string Kind => Wsl != null ? "WSL" : "VM";
+        public string Family => Hangar.Family(Name);
+        public string KindText => Wsl != null ? "Distribution WSL" : "Machine virtuelle Hyper-V";
         public bool Running => Wsl?.Running ?? Vm.Running;
         public string StateText => Wsl?.StateText ?? Vm.StateText;
         public string Detail => Kind + (DiskBytes > 0 ? " · " + Fmt.Size(DiskBytes) : "") + (Wsl != null ? (Wsl.IsDefault ? " · par défaut" : "") + (Wsl.Managed ? " · gérée par Docker" : "") : " · " + Vm.Cores + " vCPU");
@@ -211,6 +214,22 @@ namespace Vigie.Core.Virt
             if (i.Name == "Debian") return "Stable et sobre.";
             return "Image publiée par l'éditeur.";
         }
+
+        // Kali avant Debian, dont elle dérive : un nom peut citer les deux.
+        private static readonly (string Key, Regex Mark)[] Families =
+        {
+            ("windows", Rx(@"windows|\bwin\d")), ("kali", Rx("kali")), ("ubuntu", Rx("ubuntu")), ("debian", Rx("debian")), ("fedora", Rx("fedora")),
+            ("arch", Rx(@"\barch(linux|\b)")), ("suse", Rx("suse")), ("alma", Rx("alma")), ("rocky", Rx(@"rocky|^rlc")), ("alpine", Rx("alpine")),
+            ("oracle", Rx("oracle"))
+        };
+
+        private static Regex Rx(string p) => new Regex(p, RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Famille du système, pour sa pastille : déduite d'un identifiant du catalogue, d'un nom de distribution ou du nom proposé à une VM.
+        /// Un nom choisi librement peut ne rien dire : la pastille neutre « other » sert alors.
+        /// </summary>
+        public static string Family(string name) => Families.FirstOrDefault(f => f.Mark.IsMatch(name ?? "")).Key ?? "other";
 
         /// <summary>Fusionne images WSL et systèmes de VM : c'est ce regroupement qui fait du Hangar un seul catalogue.</summary>
         public static List<HangarItem> Items(IEnumerable<WslImage> images)

@@ -51,6 +51,7 @@ namespace Vigie.Views
             ElevateText.Text = Elevation.IsAdmin ? "Admin" : "Élever";
             ElevateBtn.IsHitTestVisible = !Elevation.IsAdmin;
             AdminBanner.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+            if (Elevation.IsAdmin) _ = WarnUnsafeFolder();
             GhostChip.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
 
             BuildDock();
@@ -68,6 +69,11 @@ namespace Vigie.Views
             Dlg.PromptSink = PromptAsync;
             Nav.Navigated += ShowPage;
             LicenseManager.Changed += OnLicenseChanged;
+            AccountClient.ReachableChanged += () => Dispatcher.BeginInvoke(new Action(UpdateAccount));
+            // Ne relance que ce qui a déjà échoué : sans appel préalable, Vigie ne contacte aucun serveur.
+            var retry = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            retry.Tick += (s, e) => { if (AccountClient.Reachable == false) _ = AccountClient.Probe(); };
+            retry.Start();
 
             Telemetry.Tick += () =>
             {
@@ -159,13 +165,16 @@ namespace Vigie.Views
             PlanBadge.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
             PlanText.Text = Entitlements.PlanName(LicenseManager.Plan).ToUpperInvariant();
             AccountBtn.ToolTip = signedIn ? LicenseManager.Email : "Connexion, offres et appareils";
+            var server = LicenseConfig.Current;
+            var offline = AccountClient.Reachable == false;
+            OfflineMark.Visibility = offline ? Visibility.Visible : Visibility.Collapsed;
+            if (offline) AccountBtn.ToolTip = server.Host + " est injoignable. Nouvelle tentative chaque minute.";
 
             if (!LicenseConfig.Switchable) return;
-            var server = LicenseConfig.Current;
             ServerBtn.Visibility = Visibility.Visible;
             ServerBtn.ToolTip = "Serveur de test : " + server.ApiUrl + ". Se change dans la page Compte.";
             ServerText.Text = server.Name;
-            ServerDot.SetResourceReference(Shape.FillProperty, server.Id.Length == 0 ? "B.Warn" : "B.Good");
+            ServerDot.SetResourceReference(Shape.FillProperty, offline ? "B.Bad" : server.Id.Length == 0 ? "B.Warn" : "B.Good");
         }
 
         private static void Zoom(ScaleTransform t, double to)
@@ -209,6 +218,7 @@ namespace Vigie.Views
                 ((Border)kv.Value.Tag).Opacity = kv.Key == id ? 1 : 0;
 
             Scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(id == "home" ? 0 : .62, TimeSpan.FromMilliseconds(320)));
+            Living.Dimmed = id != "home";
 
             FlyIn(origin);
         }
@@ -241,6 +251,23 @@ namespace Vigie.Views
         }
 
         private void OnAdminBannerClose(object s, RoutedEventArgs e) => AdminBanner.Visibility = Visibility.Collapsed;
+
+        // Élevé, Vigie ne doit vivre que dans un dossier que seuls les administrateurs modifient : sinon un programme lancé
+        // avec le compte de l'utilisateur a pu échanger l'exe ou y déposer une DLL juste avant la relance.
+        private async Task WarnUnsafeFolder()
+        {
+            var writers = await Task.Run(Elevation.ExeWriters);
+            if (writers.Count == 0) return;
+            AdminTitle.Text = "Vigie tourne en administrateur depuis un dossier modifiable sans droits.";
+            AdminDetail.Text = "Un programme lancé avec votre compte pourrait remplacer Vigie.exe : rangez-le dans Program Files.";
+            AdminAction.Content = "Ouvrir le dossier";
+            AdminAction.Click -= OnElevate;
+            AdminAction.Click += (s, e) => SysTools.Reveal(System.Reflection.Assembly.GetEntryAssembly().Location);
+            AdminBanner.ToolTip = "Peuvent modifier Vigie.exe ou son dossier : " + string.Join(", ", writers);
+            AdminBanner.Visibility = Visibility.Visible;
+            Journal.Note("Dossier de Vigie modifiable sans droits", "Vigie tourne élevé, mais ces comptes peuvent remplacer Vigie.exe ou ajouter un fichier à côté : "
+                + string.Join(", ", writers) + ". Un dossier sous Program Files n'est modifiable que par les administrateurs.", JournalLevel.Warning);
+        }
 
         /// <summary>Dépôt reçu en élévation : la page ouverte le prend si elle sait quoi en faire, sinon il part à l'Autopsie.</summary>
         private void OnFileDropped(string path)

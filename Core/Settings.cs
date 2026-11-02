@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Windows;
 
@@ -78,6 +80,7 @@ namespace Vigie.Core
             {
                 try { if (Directory.Exists(DataDir)) Directory.Delete(DataDir, true); } catch { }
                 Virt.LogonRestore.Disable();
+                Licensing.LicenseStore.ClearSeen();
                 Writable = false;
             }
             else Save();
@@ -104,6 +107,59 @@ namespace Vigie.Core
         {
             using var id = WindowsIdentity.GetCurrent();
             return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+
+        private static readonly SecurityIdentifier TrustedInstaller = new SecurityIdentifier("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
+
+        /// <summary>
+        /// Qui, hors SYSTEM, administrateurs et TrustedInstaller, peut remplacer Vigie.exe ou ce qui l'entoure. L'utilisateur
+        /// lui-même compte : un programme lancé avec son compte, sans élévation, pourrait échanger l'exe avant une relance élevée.
+        /// Vide : dossier sûr, comme Program Files.
+        /// </summary>
+        public static List<string> ExeWriters() => WritersOf(Assembly.GetEntryAssembly().Location);
+
+        public static List<string> WritersOf(string exe)
+        {
+            var found = new List<string>();
+            try
+            {
+                var format = new DriveInfo(Path.GetPathRoot(exe)).DriveFormat;
+                if (format != "NTFS" && format != "ReFS") return new List<string> { "tout le monde (support " + format + " sans droits d'accès)" };
+                const AccessControlSections parts = AccessControlSections.Access | AccessControlSections.Owner;
+                Collect(new FileSecurity(exe, parts), found);
+                Collect(new DirectorySecurity(Path.GetDirectoryName(exe), parts), found);
+            }
+            catch (ArgumentException) { found.Add("inconnu (partage réseau)"); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is PrivilegeNotHeldException)
+            {
+                found.Add("inconnu (droits illisibles)");
+            }
+            return found.Distinct().ToList();
+        }
+
+        private static void Collect(FileSystemSecurity s, List<string> found)
+        {
+            const FileSystemRights write = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.Delete
+                | FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+            const int genericWriteOrAll = 0x40000000 | 0x10000000;
+            // Le propriétaire peut toujours se redonner l'écriture.
+            if (s.GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && !Trusted(owner)) found.Add(Name(owner) + " (propriétaire)");
+            foreach (FileSystemAccessRule r in s.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (r.AccessControlType != AccessControlType.Allow || (r.PropagationFlags & PropagationFlags.InheritOnly) != 0) continue;
+                if ((r.FileSystemRights & write) == 0 && ((int)r.FileSystemRights & genericWriteOrAll) == 0) continue;
+                if (r.IdentityReference is SecurityIdentifier sid && !Trusted(sid)) found.Add(Name(sid));
+            }
+        }
+
+        private static bool Trusted(SecurityIdentifier sid) =>
+            sid.IsWellKnown(WellKnownSidType.LocalSystemSid) || sid.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || sid == TrustedInstaller;
+
+        private static string Name(SecurityIdentifier sid)
+        {
+            try { return sid.Translate(typeof(NTAccount)).Value; }
+            catch (IdentityNotMappedException) { return sid.Value; }
+            catch (SystemException) { return sid.Value; }
         }
 
         /// <summary>Relance Vigie élevé en conservant la page courante. False si l'utilisateur refuse l'UAC.</summary>

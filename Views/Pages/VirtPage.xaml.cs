@@ -39,7 +39,7 @@ namespace Vigie.Views.Pages
     {
         private readonly ObservableCollection<TermTab> _tabs = new ObservableCollection<TermTab>();
         private bool _loading;
-        private string _hubSummary, _wslSummary, _vmSummary, _netSummary;
+        private string _hubSummary, _wslSummary, _vmSummary, _netSummary, _boxSummary, _projSummary, _resSummary;
 
         public VirtPage()
         {
@@ -76,31 +76,64 @@ namespace Vigie.Views.Pages
                 _netSummary = text;
                 if (NetTab) Sub.Text = text;
             };
+            Boxes.Summary += text =>
+            {
+                _boxSummary = text;
+                if (BoxTab) Sub.Text = text;
+            };
+            Projects.Summary += text =>
+            {
+                _projSummary = text;
+                if (ProjTab) Sub.Text = text;
+            };
+            Res.Summary += text =>
+            {
+                _resSummary = text;
+                if (ResTab) Sub.Text = text;
+            };
             InstallBtn.IsEnabled = ImportBtn.IsEnabled = Wsl.Available;
             UpdateTermPane();
         }
 
+        private bool _opened;
+
         public void OnEnter()
         {
+            // Banc d'essai : --tab= ouvre directement un onglet, comme pour le Pare-feu.
+            if (!_opened)
+            {
+                _opened = true;
+                var tab = Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--tab="))?.Substring(6);
+                var index = Array.IndexOf(new[] { "hangar", "wsl", "vm", "reseau", "conteneurs", "projets", "ressources" }, tab);
+                if (index > 0 && index < Sections.Items.Count) Sections.SelectedIndex = index;
+            }
             _ = Refresh();
             if (HubTab) _ = Hub.Refresh();
             if (VmTab) Vms.Resume();
             else _ = Vms.Refresh();
             if (NetTab) Nets.Resume();
+            if (BoxTab) Boxes.Resume();
+            if (ProjTab) Projects.Resume();
+            if (ResTab) Res.Resume();
         }
 
         public void OnLeave()
         {
             Vms.Suspend();
             Nets.Suspend();
+            Boxes.Suspend();
+            Res.Suspend();
         }
 
-        private const int WslIndex = 1, VmIndex = 2, NetIndex = 3;
+        private const int WslIndex = 1, VmIndex = 2, NetIndex = 3, BoxIndex = 4, ProjIndex = 5, ResIndex = 6;
 
         private bool HubTab => Sections.SelectedIndex == 0;
         private bool WslTab => Sections.SelectedIndex == WslIndex;
         private bool VmTab => Sections.SelectedIndex == VmIndex;
         private bool NetTab => Sections.SelectedIndex == NetIndex;
+        private bool BoxTab => Sections.SelectedIndex == BoxIndex;
+        private bool ProjTab => Sections.SelectedIndex == ProjIndex;
+        private bool ResTab => Sections.SelectedIndex == ResIndex;
 
         private void OnSection(object s, SelectionChangedEventArgs e)
         {
@@ -113,12 +146,17 @@ namespace Vigie.Views.Pages
                 return;
             }
             WslTools.Visibility = WslTab ? Visibility.Visible : Visibility.Collapsed;
-            Sub.Text = HubTab ? _hubSummary : VmTab ? _vmSummary : NetTab ? _netSummary : _wslSummary;
+            Sub.Text = HubTab ? _hubSummary : VmTab ? _vmSummary : NetTab ? _netSummary : BoxTab ? _boxSummary : ProjTab ? _projSummary : ResTab ? _resSummary : _wslSummary;
             if (HubTab) _ = Hub.Refresh();
             if (VmTab) Vms.Resume();
             else Vms.Suspend();
             if (NetTab) Nets.Resume();
             else Nets.Suspend();
+            if (BoxTab) Boxes.Resume();
+            else Boxes.Suspend();
+            if (ProjTab) Projects.Resume();
+            if (ResTab) Res.Resume();
+            else Res.Suspend();
         }
 
         private WslDistro Picked => Distros.SelectedItem as WslDistro;

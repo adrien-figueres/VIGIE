@@ -1,0 +1,105 @@
+{
+  "id": "arsenal",
+  "title": "Arsenal",
+  "tagline": "Toutes les commandes utiles, classées et expliquées",
+  "plan": "Pro",
+  "summary": "L'Arsenal réunit 166 outils et commandes Windows, rangés en dix catégories (outils Windows, réparation, mises à jour, matériel, réseau, disques, sécurité, domaine et stratégies, processus et système, impression). Chaque entrée affiche ce qu'elle fait, ses conséquences concrètes, les droits nécessaires et la commande exacte exécutée. Le module s'adresse au technicien ou à l'utilisateur averti qui veut lancer la bonne commande sans la chercher ni la retaper. Chaque exécution est tracée dans la Boîte noire de Vigie.",
+  "fundamentals": [
+    {
+      "title": "Invite de commandes (cmd) et PowerShell",
+      "text": "Windows propose deux interpréteurs de commandes. cmd.exe exécute des outils classiques en ligne de commande comme ipconfig, sfc, netsh ou powercfg. PowerShell 5.1 manipule des objets plutôt que du texte, via des cmdlets nommées Verbe-Nom comme Get-Volume ou Get-PhysicalDisk. L'Arsenal emploie les deux : chaque action déclare son type (Cmd, Ps ou Launch) et Vigie choisit l'interpréteur correspondant. Les scripts PowerShell sont transmis encodés en base64 (option -EncodedCommand) pour qu'aucun guillemet ne soit mal interprété."
+    },
+    {
+      "title": "Consoles MMC, panneaux .cpl et URI ms-settings",
+      "text": "Une partie des outils d'administration de Windows sont des consoles .msc (services.msc, devmgmt.msc, eventvwr.msc, diskmgmt.msc) ouvertes par la Microsoft Management Console. Les fichiers .cpl sont les anciens panneaux de configuration (ncpa.cpl, sysdm.cpl, appwiz.cpl). Les adresses ms-settings: ouvrent directement une page de l'application Paramètres. Les actions de type Launch de l'Arsenal ouvrent ces outils sans rien modifier elles-mêmes : ce que l'utilisateur y fait ensuite n'est plus tracé par Vigie."
+    },
+    {
+      "title": "Droits administrateur et UAC",
+      "text": "Windows sépare les droits ordinaires des droits d'administrateur : même un compte administrateur exécute ses programmes avec un jeton limité tant que le contrôle de compte d'utilisateur (UAC) n'a pas accordé l'élévation. Des commandes comme sfc /scannow, DISM ou bcdedit exigent ce jeton élevé. Vigie tourne sans élévation par défaut ; une action marquée administrateur reste visible, grisée avec un cadenas, et son clic propose de relancer Vigie élevé."
+    },
+    {
+      "title": "Réparation de Windows : SFC et DISM",
+      "text": "SFC (System File Checker) compare les fichiers système protégés à une copie de référence et remplace ceux qui sont corrompus. Cette copie de référence vit dans le magasin de composants WinSxS, que DISM sait contrôler (/CheckHealth, /ScanHealth) et réparer (/RestoreHealth) en téléchargeant des composants depuis Windows Update. L'Arsenal précise qu'il faut lancer la réparation DISM avant SFC. DISM /StartComponentCleanup compacte WinSxS sans /ResetBase, ce qui laisse les mises à jour récentes désinstallables."
+    },
+    {
+      "title": "Niveaux de risque",
+      "text": "Chaque action porte un niveau : Safe (lecture seule, rien n'est modifié), Caution (modifie la configuration de façon réversible) ou Danger (action sensible qui exige une confirmation explicite). Une action Launch est étiquetée « Outil Windows » plutôt que « Lecture seule », car une console ouverte permet de tout modifier hors de Vigie. Les conséquences détaillées de chaque action sensible sont rédigées à part, par exemple pour le mode sans échec, la réinitialisation de la pile réseau ou la purge de la file d'impression."
+    }
+  ],
+  "how_it_works": [
+    {
+      "title": "Catalogue déclaratif",
+      "text": "ActionCatalog construit au démarrage la liste de toutes les actions, une ligne par action : identifiant, catégorie, titre, description, script, type (Cmd, Ps, Launch), risque, besoin d'élévation et éventuels paramètres. Il définit aussi les groupes d'Essentiels, les tuiles affichées à l'ouverture de la page. Sur une édition Famille, détectée par la valeur EditionID du registre, les consoles absentes (gpedit, lusrmgr, secpol) sont retirées des tuiles."
+    },
+    {
+      "title": "Recherche et filtrage",
+      "text": "La page filtre par catégorie et par mots. Chaque mot doit apparaître dans le titre, la description, le script ou la catégorie, sans tenir compte des accents ni de la casse. Une recherche lancée depuis les Essentiels porte sur tout le catalogue. Les mêmes actions sont aussi proposées dans la palette de commandes Ctrl+K de la fenêtre principale."
+    },
+    {
+      "title": "Info-bulle explicative",
+      "text": "ActionTip construit pour chaque action une info-bulle en sections : ce que ça fait, conséquences, droits, et la commande ou la cible ouverte. Le texte des conséquences vient d'ActionNotes ; sans note dédiée, un texte par défaut dépend du type et du niveau de risque."
+    },
+    {
+      "title": "Contrôle de l'offre",
+      "text": "Avant toute exécution, depuis la page comme depuis la palette, Gate.Pass(Feature.Commands) vérifie que l'offre en cours autorise les commandes de l'Arsenal."
+    },
+    {
+      "title": "Élévation, paramètres et confirmation",
+      "text": "ActionRunner.Execute est le point d'entrée unique. Si l'action exige l'élévation et que Vigie n'est pas administrateur, il propose de relancer Vigie élevé et s'arrête. Sinon il demande les éventuels paramètres (hôte, port, dossier, lecteur), refuse toute valeur hors liste blanche, les substitue dans le script, puis demande une confirmation pour les actions Danger."
+    },
+    {
+      "title": "Exécution et traçage",
+      "text": "Une action Launch est ouverte par ShellExecute après résolution du chemin absolu de l'outil, et notée dans la Boîte noire. Une action Cmd ou Ps est exécutée par Sh.Cmd ou Sh.Ps : la sortie est diffusée ligne par ligne dans une entrée du Journal, qui affiche la commande, le code de retour et l'état final (terminé, interrompu ou échec). Annuler l'entrée tue l'arbre de processus par taskkill /T /F."
+    }
+  ],
+  "files": [
+    { "path": "Views/Pages/ArsenalPage.xaml", "role": "Mise en page : catégories, recherche, tuiles des Essentiels et liste groupée." },
+    { "path": "Views/Pages/ArsenalPage.xaml.cs", "role": "Filtrage par catégorie et par mots, contrôle de l'offre et lancement d'une action." },
+    { "path": "Core/ActionCatalog.cs", "role": "Catalogue des 166 actions, des dix catégories et des groupes d'Essentiels." },
+    { "path": "Core/ActionNotes.cs", "role": "Conséquences concrètes de chaque action, avec un texte par défaut selon le type et le risque." },
+    { "path": "Core/Actions.cs", "role": "Modèle ToolAction et ActionRunner : élévation, paramètres validés, confirmation, exécution tracée." },
+    { "path": "Views/ActionTip.cs", "role": "Info-bulle commune d'une action : effet, conséquences, droits, commande." },
+    { "path": "Core/Sh.cs", "role": "Exécution de cmd et de PowerShell, résolution du chemin absolu des outils Windows." },
+    { "path": "Views/MainWindow.xaml.cs", "role": "Palette Ctrl+K qui expose aussi les actions du catalogue, avec le même contrôle d'offre." }
+  ],
+  "system_calls": [
+    { "what": "cmd.exe /d /s /c (chemin System32)", "why": "Exécuter les actions de type Cmd, avec System32 comme dossier courant." },
+    { "what": "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand", "why": "Exécuter les actions de type Ps en PowerShell 5.1, sortie forcée en UTF-8." },
+    { "what": "ShellExecute (Process.Start avec UseShellExecute)", "why": "Ouvrir les consoles .msc, panneaux .cpl, exécutables et URI ms-settings: des actions Launch." },
+    { "what": "sfc, DISM, chkdsk, fsutil, winmgmt, bcdedit, reagentc", "why": "Contrôle et réparation de l'image Windows, du volume système, du dépôt WMI et du démarrage." },
+    { "what": "ipconfig, ping, tracert, pathping, nslookup, netstat, arp, route, netsh", "why": "Diagnostic et réinitialisation du réseau, du Wi-Fi, du pare-feu et du proxy." },
+    { "what": "powercfg, winsat, pnputil, mdsched, defrag, cipher", "why": "Rapports d'énergie et de batterie, notes de performance, pilotes, optimisation et effacement de l'espace libre." },
+    { "what": "Get-Volume, Get-PhysicalDisk, Get-Disk, Get-Partition, Get-CimInstance (Win32_PnPEntity, Win32_PhysicalMemory, Win32_BIOS)", "why": "Inventaire des disques et du matériel en lecture seule." },
+    { "what": "MpCmdRun.exe, Get-MpComputerStatus, manage-bde, Get-Tpm, Confirm-SecureBootUEFI", "why": "Analyses et état de Defender, de BitLocker, du TPM et de Secure Boot." },
+    { "what": "winget upgrade, gpresult, gpupdate, nltest, w32tm, klist, shutdown, net stop/start spooler", "why": "Mises à jour logicielles, stratégies de groupe, domaine, heure, Kerberos, redémarrages et impression." },
+    { "what": "Registre HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion, valeur EditionID", "why": "Détecter une édition Famille pour masquer les consoles qui y sont absentes." },
+    { "what": "taskkill.exe /T /F /PID", "why": "Interrompre une commande et tous ses processus enfants à l'annulation." }
+  ],
+  "safeguards": [
+    "Les paramètres saisis par l'utilisateur passent par une liste blanche (lettres, chiffres, espace, _ . : \\ / @ -, 200 caractères au plus) : toute autre valeur est refusée avant d'entrer dans la ligne de commande.",
+    "Les actions de niveau Danger demandent une confirmation explicite qui rappelle leur description.",
+    "Une action qui exige l'élévation n'est jamais lancée sans droits : Vigie propose de se relancer en administrateur.",
+    "Les outils Windows sont lancés par chemin absolu (System32, dossier Windows, PowerShell, alias du Store) et cmd démarre dans System32, pour que Windows ne cherche pas d'abord un exécutable placé à côté de Vigie.",
+    "Toutes les exécutions sont tracées dans la Boîte noire avec la commande, la sortie et le code de retour.",
+    "Le contrôle d'offre Gate.Pass(Feature.Commands) s'applique aussi bien à la page qu'à la palette Ctrl+K.",
+    "Les actions qui ont un contraire en proposent une : annuler le mode sans échec, annuler le redémarrage, réactiver l'hibernation.",
+    "La note de la clé BitLocker avertit qu'elle s'affiche en clair, et que Vigie la retire des fiches d'intervention."
+  ],
+  "limits": [
+    "Ce que l'utilisateur fait dans une console ouverte par une action Launch n'est pas tracé par Vigie.",
+    "Les commandes Windows elles-mêmes ne sont pas annulables par Vigie : une action Danger comme la réinitialisation du pare-feu ou de la pile réseau ne se défait pas d'un clic.",
+    "Certaines consoles (gpedit, lusrmgr, secpol) n'existent pas sur les éditions Famille.",
+    "Plusieurs actions dépendent du matériel ou du firmware : la sonde thermique ACPI ou la clé OEM ne sont pas toujours disponibles.",
+    "Les actions qui exigent l'élévation restent inaccessibles tant que Vigie n'a pas été relancé en administrateur."
+  ],
+  "glossary": [
+    { "term": "Cmdlet", "def": "Commande PowerShell nommée sous la forme Verbe-Nom, qui renvoie des objets, par exemple Get-Volume." },
+    { "term": "UAC", "def": "Contrôle de compte d'utilisateur : mécanisme de Windows qui n'accorde les droits administrateur qu'après confirmation." },
+    { "term": "SFC", "def": "System File Checker : vérifie et restaure les fichiers système protégés de Windows." },
+    { "term": "DISM", "def": "Outil de maintenance de l'image Windows, qui contrôle et répare le magasin de composants." },
+    { "term": "WinSxS", "def": "Magasin de composants de Windows, source des fichiers de référence utilisés par SFC." },
+    { "term": "BCD", "def": "Magasin de configuration du démarrage, lu et modifié par bcdedit." },
+    { "term": "Console MMC", "def": "Outil d'administration au format .msc, ouvert par la Microsoft Management Console." },
+    { "term": "Boîte noire", "def": "Journal de Vigie où chaque action exécutée est consignée avec sa commande et son résultat." }
+  ]
+}

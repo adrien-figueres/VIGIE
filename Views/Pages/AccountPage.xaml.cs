@@ -18,6 +18,7 @@ namespace Vigie.Views.Pages
         {
             InitializeComponent();
             LicenseManager.Changed += () => { Render(); _ = LoadDevices(); };
+            AccountClient.ReachableChanged += () => Dispatcher.BeginInvoke(new Action(RenderReachable));
             Render();
         }
 
@@ -25,6 +26,22 @@ namespace Vigie.Views.Pages
         {
             Render();
             _ = LoadDevices();
+            // Ouvrir la page annonce une intention d'utiliser le compte : sans session, c'est le seul moment où l'on sonde.
+            if (!LicenseManager.SignedIn) _ = AccountClient.Probe();
+        }
+
+        private void RenderReachable()
+        {
+            OfflineCard.Visibility = AccountClient.Reachable == false ? Visibility.Visible : Visibility.Collapsed;
+            OfflineTitle.Text = LicenseConfig.Current.Host + " est injoignable";
+        }
+
+        private async void OnRetry(object s, RoutedEventArgs e)
+        {
+            RetryBtn.IsEnabled = false;
+            try { await AccountClient.Probe(); }
+            finally { RetryBtn.IsEnabled = true; }
+            if (AccountClient.Reachable == true) Say("Le serveur répond de nouveau.");
         }
 
         public void OnLeave() { }
@@ -46,6 +63,7 @@ namespace Vigie.Views.Pages
                 ? "Une licence ne vaut que pour ce compte. Une place libérée redevient disponible après 24 heures."
                 : "Connectez-vous pour voir les appareils de votre compte.";
             if (!LicenseManager.SignedIn) DeviceList.Children.Clear();
+            RenderReachable();
             BuildServers();
             BuildOffers();
             BuildCompare();
@@ -64,7 +82,9 @@ namespace Vigie.Views.Pages
                 b.SetResourceReference(StyleProperty, active ? "Btn.Primary" : "Btn");
                 if (!active) b.Click += (s, e) => _ = Run(async () =>
                 {
+                    AccountClient.Forget();
                     await LicenseManager.UseServer(server);
+                    if (AccountClient.Reachable == null) await AccountClient.Probe();
                     Say(null);
                 });
                 ServerChoices.Children.Add(b);
@@ -145,11 +165,11 @@ namespace Vigie.Views.Pages
             Compare.ColumnDefinitions.Clear();
             Compare.RowDefinitions.Clear();
             Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.6, GridUnitType.Star) });
-            for (var i = 0; i < 4; i++) Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var i = 0; i < 3; i++) Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             // Le bandeau derrière la colonne recommandée se pose à la fin, quand le nombre de lignes est connu.
             var row = AddRow();
-            string[] titles = { "", "Windows seul", "Gratuite", "Premium", "Pro" };
+            string[] titles = { "", "Windows seul", "Gratuite", "Pro" };
             for (var c = 1; c < titles.Length; c++)
             {
                 var title = Label(titles[c], "T.Label");
@@ -177,13 +197,12 @@ namespace Vigie.Views.Pages
                 Place(left, row, 0);
                 Place(Cell(line.Windows), row, 1);
                 Place(Cell(line.Free), row, 2);
-                Place(Cell(line.Premium), row, 3);
-                Place(Cell(line.Pro), row, 4);
+                Place(Cell(line.Pro), row, 3);
 
                 var rule = new Border { BorderThickness = new Thickness(0, 0, 0, 1), IsHitTestVisible = false };
                 rule.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
                 Grid.SetRow(rule, row);
-                Grid.SetColumnSpan(rule, 5);
+                Grid.SetColumnSpan(rule, 4);
                 Compare.Children.Add(rule);
             }
 
@@ -227,13 +246,7 @@ namespace Vigie.Views.Pages
         {
             var b = new Button();
             var current = offer.Tier == LicenseManager.Plan;
-            if (current && offer.Tier != PlanTier.Free)
-            {
-                b.Content = "Résilier";
-                b.SetResourceReference(StyleProperty, "Btn");
-                b.Click += OnCancel;
-            }
-            else if (offer.Tier == PlanTier.Free || offer.Tier < LicenseManager.Plan)
+            if (offer.Tier == PlanTier.Free || current)
             {
                 b.Content = current ? "Offre actuelle" : "Incluse";
                 b.IsEnabled = false;
@@ -241,9 +254,9 @@ namespace Vigie.Views.Pages
             }
             else
             {
-                b.Content = "Choisir " + offer.Name;
+                b.Content = "Acheter " + offer.Name + " · " + offer.Price;
                 b.SetResourceReference(StyleProperty, "Btn.Primary");
-                b.Click += (s, e) => _ = Choose(offer.Tier);
+                b.Click += (s, e) => _ = Buy();
             }
             return b;
         }
@@ -255,30 +268,19 @@ namespace Vigie.Views.Pages
             return t;
         }
 
-        private async Task Choose(PlanTier tier)
+        private async Task Buy()
         {
             if (!LicenseManager.SignedIn)
             {
-                Say("Connectez-vous ou créez un compte pour choisir cette offre.");
+                Say("Connectez-vous ou créez un compte pour acheter Pro.");
                 EmailBox.Focus();
                 EmailBox.BringIntoView();
                 return;
             }
             await Run(async () =>
             {
-                var error = await LicenseManager.Subscribe(tier);
-                Say(error ?? "Finalisez le paiement dans votre navigateur, puis actualisez la licence.");
-            });
-        }
-
-        private async void OnCancel(object s, RoutedEventArgs e)
-        {
-            if (!await Dlg.Confirm("Résilier l'abonnement", "L'offre reste active jusqu'à la fin de la période payée, puis Vigie repasse en Gratuite.", "Résilier", Risk.Danger))
-                return;
-            await Run(async () =>
-            {
-                var error = await LicenseManager.Cancel();
-                Say(error ?? "Résiliation demandée. Actualisez la licence dans quelques instants.");
+                var error = await LicenseManager.BuyPro();
+                Say(error ?? "Payez une seule fois dans votre navigateur, sans abonnement, puis actualisez la licence.");
             });
         }
 

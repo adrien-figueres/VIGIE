@@ -1,0 +1,69 @@
+{
+ "id": "home",
+ "title": "Pont",
+ "tagline": "Vue d'ensemble de la machine",
+ "plan": "Gratuite",
+ "summary": "Le Pont est la page d'accueil de Vigie : il présente la fiche d'identité du poste, son pouls en temps réel (processeur, mémoire, réseau) et un score de santé sur 100. Un « tour de garde » rapide lit le registre, WMI, le journal Système et quelques cmdlets PowerShell pour produire une liste de signaux classés par gravité. Chaque signal renvoie vers le module qui permet de l'examiner. Il s'adresse à quiconque veut savoir en quelques secondes si un poste va bien, avant d'entrer dans le détail.",
+ "fundamentals": [
+  {"title": "WMI et CIM", "text": "WMI (Windows Management Instrumentation) est la base d'informations de gestion de Windows : le matériel, le système et les services y sont décrits par des classes interrogeables avec WQL, un langage proche de SQL. Les classes usuelles vivent dans l'espace de noms root\\cimv2, par exemple Win32_ComputerSystem, Win32_Processor ou Win32_BIOS. Vigie les interroge en .NET par ManagementObjectSearcher, via Health.Query. Une requête WMI peut échouer (service abîmé, droit refusé) : chaque lecture du Pont est donc isolée pour ne jamais faire tomber la page."},
+  {"title": "Le registre comme source d'identité", "text": "La clé HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion contient le nom commercial de Windows (ProductName), la version affichée (DisplayVersion), le numéro de build (CurrentBuildNumber), le niveau de révision (UBR) et la date d'installation (InstallDate, en secondes Unix). Sous Windows 11, ProductName reste écrit « Windows 10 » : Vigie corrige le libellé dès que le build vaut 22000 ou plus. D'autres clés servent de témoins, comme Component Based Servicing\\RebootPending ou WindowsUpdate\\Auto Update\\RebootRequired, dont la seule présence signale un redémarrage en attente."},
+  {"title": "Mesurer le processeur, la mémoire et le réseau", "text": "La charge processeur se calcule par différence entre deux appels à GetSystemTimes (kernel32), qui donne les temps cumulés d'inactivité, noyau et utilisateur : la charge vaut (noyau + utilisateur - inactif) / (noyau + utilisateur). La mémoire vient de GlobalMemoryStatusEx (mémoire physique totale et disponible). Le débit réseau est la différence d'une seconde à l'autre des octets reçus et émis en IPv4 sur les cartes actives, hors boucle locale. La durée de fonctionnement est lue par GetTickCount64, le nombre de millisecondes depuis le démarrage."},
+  {"title": "Journaux d'événements et niveaux", "text": "Windows consigne ses incidents dans des journaux (Système, Application, etc.) au format EVTX, lisibles par requête XPath. Chaque événement porte un niveau : 1 pour Critique, 2 pour Erreur, 3 pour Avertissement. Le Pont compte, dans le journal Système, les événements de niveau 1 ou 2 des dernières 24 heures, en s'arrêtant à 500 pour rester rapide."},
+  {"title": "Minidumps et code d'erreur de périphérique", "text": "Après un écran bleu, Windows écrit un petit fichier de vidage mémoire (.dmp) dans C:\\Windows\\Minidump : sa présence récente est une preuve de plantage. Côté matériel, chaque périphérique Plug and Play expose dans Win32_PnPEntity un ConfigManagerErrorCode : 0 signifie que tout va bien, toute autre valeur indique un problème de pilote ou de démarrage. Le code 22 correspond à un périphérique désactivé volontairement, que Vigie n'assimile pas à une panne."}
+ ],
+ "how_it_works": [
+  {"title": "Démarrage de la télémétrie", "text": "Au lancement de l'application, Telemetry.Start arme un minuteur d'une seconde hors du fil d'interface. Chaque échantillon mesure processeur, mémoire et réseau, recompte les processus une fois sur cinq, puis pousse les valeurs dans des historiques de 90 points avant de lever l'événement Tick sur le fil d'interface."},
+  {"title": "Lancement du tour de garde", "text": "Quand la fenêtre principale est chargée, elle appelle Health.Refresh en arrière-plan. Le bouton de rafraîchissement du Pont relance le même tour de garde à la demande."},
+  {"title": "Fiche d'identité", "text": "ReadMachine lit le registre (édition, build, date d'installation) puis WMI : fabricant, modèle et appartenance au domaine (Win32_ComputerSystem), nom du processeur et nombre de processeurs logiques (Win32_Processor), version du BIOS et numéro de série (Win32_BIOS), cartes graphiques (Win32_VideoController)."},
+  {"title": "Contrôles de santé", "text": "Six contrôles s'enchaînent, chacun protégé par un try : remplissage des disques fixes (moins de 10 % libres = problème, moins de 20 % = attention), redémarrage en attente, plus de 30 jours sans redémarrage, au moins 50 erreurs système en 24 h, minidumps des 30 derniers jours, périphériques en erreur. Un script PowerShell lit ensuite le dernier correctif (Get-HotFix), l'état de Defender (Get-MpComputerStatus) et les profils de pare-feu désactivés (Get-NetFirewallProfile) ; il signale une protection temps réel inactive, des signatures de plus de 7 jours, un profil de pare-feu coupé ou un dernier correctif de plus de 60 jours."},
+  {"title": "Calcul du score", "text": "Chaque signal de niveau problème retire 18 points, chaque signal d'attention 6, à partir de 100, sans descendre sous 0. Les signaux sont triés du plus grave au moins grave, puis l'événement Updated prévient les abonnés."},
+  {"title": "Affichage", "text": "La page remplit la fiche d'identité et la liste des signaux. Au centre, la constellation dessine le score dans le noyau (vert à partir de 80, orange à partir de 50, rouge en dessous), les anneaux CPU et RAM, et une étoile par module avec une petite métrique ; un clic sur une étoile ou sur un signal ouvre le module correspondant. Les valeurs CPU, mémoire et réseau ne se mettent à jour que lorsque la page est visible (abonnement à Tick dans OnEnter, retiré dans OnLeave)."}
+ ],
+ "files": [
+  {"path": "Views/Pages/HomePage.xaml", "role": "Mise en page en trois colonnes : identité et pouls, constellation, signaux."},
+  {"path": "Views/Pages/HomePage.xaml.cs", "role": "Remplit la fiche et les signaux, rafraîchit les courbes à chaque Tick et navigue vers le module d'un signal."},
+  {"path": "Core/Health.cs", "role": "Tour de garde : identité de la machine, contrôles, score et liste des signaux ; expose aussi Health.Query pour WMI."},
+  {"path": "Core/Telemetry.cs", "role": "Échantillonnage d'une seconde du processeur, de la mémoire, du réseau et des processus par API natives."},
+  {"path": "Visual/Constellation.cs", "role": "Dessin central : score de santé, anneaux CPU et RAM, étoiles des modules avec cadenas pour les modules non inclus dans l'offre en cours."},
+  {"path": "Views/MainWindow.xaml.cs", "role": "Déclenche le premier Health.Refresh au chargement de la fenêtre."},
+  {"path": "Core/Sh.cs", "role": "Exécute le script PowerShell du tour de garde et convertit sa sortie JSON en lignes."}
+ ],
+ "system_calls": [
+  {"what": "Registre HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "why": "Nom, version, build, UBR et date d'installation de Windows."},
+  {"what": "WMI Win32_ComputerSystem, Win32_Processor, Win32_BIOS, Win32_VideoController", "why": "Modèle, domaine, processeur, BIOS, numéro de série et carte graphique."},
+  {"what": "WMI Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0 AND ConfigManagerErrorCode <> 22", "why": "Compter les périphériques dont le pilote ne démarre pas."},
+  {"what": "EventLogReader sur le journal System (Level=1 ou 2, 24 h)", "why": "Compter les erreurs et événements critiques récents."},
+  {"what": "Clés RebootPending et RebootRequired sous HKLM", "why": "Détecter un redémarrage en attente."},
+  {"what": "DriveInfo.GetDrives", "why": "Espace libre des volumes fixes."},
+  {"what": "Dossier C:\\Windows\\Minidump", "why": "Repérer les écrans bleus des 30 derniers jours."},
+  {"what": "Get-HotFix, Get-MpComputerStatus, Get-NetFirewallProfile", "why": "Âge du dernier correctif, protection temps réel et âge des signatures Defender, profils de pare-feu désactivés."},
+  {"what": "kernel32 GetSystemTimes, GlobalMemoryStatusEx, GetTickCount64", "why": "Charge processeur, mémoire physique et durée de fonctionnement."},
+  {"what": "NetworkInterface.GetIPv4Statistics", "why": "Octets reçus et émis pour calculer le débit."},
+  {"what": "Process.GetProcesses", "why": "Nombre de processus, recompté toutes les cinq secondes."}
+ ],
+ "safeguards": [
+  "Lecture seule : le Pont ne modifie rien sur la machine.",
+  "Chaque contrôle est enveloppé dans un try : une API absente ou en erreur supprime le signal sans faire échouer le tour de garde.",
+  "Le comptage des erreurs du journal Système s'arrête à 500 événements pour rester rapide.",
+  "Le tour de garde et l'échantillonnage tournent hors du fil d'interface.",
+  "Les valeurs du pouls ne sont rafraîchies que lorsque la page est affichée (OnEnter et OnLeave).",
+  "PowerShell est lancé par chemin absolu, sans profil, en mode non interactif, avec le script passé en -EncodedCommand.",
+  "Un périphérique désactivé volontairement (code 22) n'est pas compté comme une panne."
+ ],
+ "limits": [
+  "Le score est une pondération simple (18 points par signal de niveau problème, 6 par signal d'attention) et non un diagnostic.",
+  "Le message « Tout est au vert » signifie seulement qu'aucun des contrôles codés n'a déclenché de signal.",
+  "Si Defender est absent, les signaux de protection temps réel et de signatures ne sont pas évalués.",
+  "Le débit réseau ne compte que les statistiques IPv4.",
+  "Le tour de garde n'est relancé qu'au démarrage ou à la demande, il n'est pas périodique."
+ ],
+ "glossary": [
+  {"term": "WMI", "def": "Windows Management Instrumentation, base de classes décrivant le matériel et le système, interrogée en WQL."},
+  {"term": "WQL", "def": "Langage de requête de WMI, de forme SELECT propriétés FROM classe WHERE condition."},
+  {"term": "UBR", "def": "Update Build Revision, numéro de révision ajouté au build par les mises à jour cumulatives."},
+  {"term": "Minidump", "def": "Petit fichier .dmp écrit par Windows après un écran bleu, dans C:\\Windows\\Minidump."},
+  {"term": "ConfigManagerErrorCode", "def": "Code d'état d'un périphérique Plug and Play ; 0 signifie fonctionnement normal, 22 périphérique désactivé."},
+  {"term": "Signal", "def": "Constat du tour de garde, de niveau bon, attention ou problème, relié au module qui permet d'agir."},
+  {"term": "Tour de garde", "def": "Passage de Health.Refresh sur le registre, WMI, le journal Système et PowerShell, qui produit le score et les signaux."}
+ ]
+}

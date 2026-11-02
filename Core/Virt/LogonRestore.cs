@@ -10,8 +10,8 @@ using Vigie.Core.Licensing;
 namespace Vigie.Core.Virt
 {
     /// <summary>
-    /// Option : recréer les réseaux NAT à l'ouverture de session, sans fenêtre. C'est la seule écriture de Vigie dans le registre :
-    /// une entrée de démarrage du compte, posée à la demande, retirée en décochant ou par le mode Fantôme. Portable déplacé : l'entrée pointe dans le vide, sans effet.
+    /// Option : recréer les réseaux NAT à l'ouverture de session, sans fenêtre. C'est l'une des deux écritures de Vigie dans le registre
+    /// (l'autre est le repère d'horloge de la licence, voir LicenseStore.LoadSeen) : une entrée de démarrage du compte, posée à la demande, retirée en décochant ou par le mode Fantôme. Portable déplacé : l'entrée pointe dans le vide, sans effet.
     /// </summary>
     public static class LogonRestore
     {

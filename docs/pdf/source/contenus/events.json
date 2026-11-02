@@ -1,0 +1,66 @@
+{
+ "id": "events",
+ "title": "Journal d'événement",
+ "tagline": "Journaux Windows expliqués, écrans bleus",
+ "plan": "Gratuite",
+ "summary": "Le Journal d'événement lit les journaux Système et Application de Windows, regroupe les erreurs par fournisseur et identifiant, et explique ce que signifie chaque groupe connu, avec sa gravité réelle et ce qu'il faut faire. Un histogramme montre leur répartition dans le temps et sert de filtre. Deux onglets complètent la lecture : Plantages, qui reconstitue les écrans bleus à partir des événements 1001 et des minidumps, et Démarrages, qui retrace allumages, arrêts propres ou inattendus et durées de démarrage. Il s'adresse à ceux qui veulent comprendre l'Observateur d'événements sans devoir interpréter chaque entrée.",
+ "fundamentals": [
+  {"title": "Les journaux EVTX", "text": "Windows enregistre ses événements dans des journaux au format EVTX : les journaux classiques System et Application, et des journaux de canal comme Microsoft-Windows-Diagnostics-Performance/Operational ou Microsoft-Windows-PrintService/Admin. Un événement porte un fournisseur (le composant qui l'écrit), un identifiant numérique, un niveau, une date et des données structurées en XML. Vigie les lit par l'API .NET EventLogQuery et EventLogReader, avec des requêtes XPath du type *[System[Provider[@Name='...'] and (Level=1 or Level=2) and TimeCreated[@SystemTime>='...']]]."},
+  {"title": "Niveau affiché et gravité réelle", "text": "Le niveau d'un événement (1 Critique, 2 Erreur, 3 Avertissement) est fixé par son auteur et ne dit pas toujours l'importance réelle : un « Erreur » peut n'être que du bruit. Vigie associe donc à chaque couple fournisseur et identifiant connu une gravité propre : bruit sans conséquence, mineur, à surveiller, sérieux ou critique. Par exemple DistributedCOM 10016 est classé bruit, documenté par Microsoft comme attendu, alors que disk 7 (secteur défectueux) ou Ntfs 55 (système de fichiers corrompu) sont critiques."},
+  {"title": "Écran bleu, code d'arrêt et minidump", "text": "Un écran bleu est une vérification d'erreur (bug check) : le noyau s'arrête avec un code, comme 0xD1 DRIVER_IRQL_NOT_LESS_OR_EQUAL, et quatre paramètres. Au redémarrage suivant, Windows écrit un minidump dans C:\\Windows\\Minidump et un événement 1001 qui reprend le code et le chemin du fichier. Si l'événement manque, Vigie lit l'en-tête du fichier : signature PAGEDU64, code à l'offset 0x38, paramètres à partir de 0x40, une lecture souvent refusée sans élévation."},
+  {"title": "Arrêts inattendus : Kernel-Power 41 et EventLog 6008", "text": "Kernel-Power 41 et EventLog 6008 constatent qu'un arrêt n'a pas été propre, sans en donner la cause. Les données de l'événement 41 orientent la lecture : un BugcheckCode non nul indique un écran bleu, un BootAppStatus non nul une reprise ratée du démarrage rapide, SleepInProgress une transition de veille, PowerButtonTimestamp un arrêt forcé au bouton. À défaut, il s'agit d'une coupure sans écran bleu : alimentation, gel complet ou arrêt forcé."},
+  {"title": "Démarrages et arrêts", "text": "Le service de journal écrit 6005 quand il démarre et 6006 quand il s'arrête proprement ; User32 1074 indique qui a demandé un arrêt ou un redémarrage, souvent Windows Update. Le journal Diagnostics-Performance/Operational enregistre en événement 100 la durée mesurée du démarrage (BootTime, en millisecondes), mais il est réservé aux administrateurs."}
+ ],
+ "how_it_works": [
+  {"title": "Lecture à la première ouverture", "text": "À la première entrée sur la page, trois lectures partent en parallèle hors du fil d'interface : événements, plantages et démarrages. Un autre module peut demander l'ouverture directe de l'onglet Plantages."},
+  {"title": "Requête des journaux", "text": "Les journaux System et Application sont lus du plus récent au plus ancien sur 24 heures, 7 jours ou 30 jours, aux niveaux Critique et Erreur, plus Avertissement si l'option est cochée. La liste fusionnée est plafonnée aux 5000 événements les plus récents, et un journal illisible est signalé sans bloquer l'autre."},
+  {"title": "Histogramme", "text": "Les événements sont répartis par heure sur 24 heures, sinon par jour, en trois couches : critiques, erreurs et avertissements. Un clic sur une barre filtre la liste sur cette tranche, un second clic rend toute la période."},
+  {"title": "Regroupement et explication", "text": "Les événements sont regroupés par fournisseur et identifiant, puis rapprochés de la base EventKnowledge, qui normalise le nom du fournisseur (préfixe Microsoft-Windows- retiré, alias comme stornvme ou storahci vers storport-driver). Le bruit connu peut être masqué. Les groupes sont triés par nombre d'occurrences puis par date."},
+  {"title": "Détail d'un groupe", "text": "Le panneau de détail montre le titre, la gravité, la signification, que faire, la période couverte, les sujets les plus fréquents (application ou service cité par Application Error, Application Hang ou Service Control Manager), les douze dernières occurrences et le message complet de la dernière, relu par son identifiant d'enregistrement. Le tout peut être copié dans le presse-papiers."},
+  {"title": "Plantages", "text": "CrashLog.Read croise sur 90 jours les événements 1001 (fournisseurs WER-SystemErrorReporting et BugCheck) et les fichiers .dmp, par nom de fichier ou par proximité de moins de 5 minutes. Chaque plantage reçoit son nom, sa signification et une piste issues de la table des codes d'arrêt. CrashLog.Analyze produit une lecture d'ensemble formulée en pistes : même fin d'adresse fautive sur plusieurs plantages, codes variés orientant vers le matériel, codes matériels (0x124, 0x9C, 0x101), processeurs Intel de 13e et 14e génération concernés par l'instabilité Vmin Shift."},
+  {"title": "Démarrages", "text": "L'onglet lit sur 90 jours les événements 1074, 6005, 6006, 6008 et 41, chacun traduit en une ligne lisible, et jusqu'à 15 durées de démarrage du journal de performance. Sans élévation, il explique que ce journal est réservé aux administrateurs et propose de relancer Vigie élevé."}
+ ],
+ "files": [
+  {"path": "Views/Pages/EventsPage.xaml", "role": "Onglets Événements, Plantages et Démarrages, filtres de période, d'avertissements et de bruit."},
+  {"path": "Views/Pages/EventsPage.xaml.cs", "role": "Lecture et regroupement des journaux, détail d'un groupe, onglets Plantages et Démarrages, et histogramme EventTimeline."},
+  {"path": "Core/EventKnowledge.cs", "role": "Lecture des journaux (EventRead), reconstitution des plantages (CrashLog), base de 78 événements expliqués et 45 codes d'arrêt."},
+  {"path": "Core/Health.cs", "role": "Fournit le nom du processeur utilisé par l'analyse des plantages, et le compte d'erreurs sur 24 h affiché sur l'étoile du module."}
+ ],
+ "system_calls": [
+  {"what": "System.Diagnostics.Eventing.Reader EventLogQuery et EventLogReader", "why": "Lire les journaux par requête XPath, du plus récent au plus ancien."},
+  {"what": "EventRecord.FormatDescription et EventRecord.ToXml", "why": "Obtenir le message lisible et les champs Data nommés (BugcheckCode, BootAppStatus, BootTime, param1, param2)."},
+  {"what": "Journaux System et Application", "why": "Erreurs, critiques et avertissements des 24 h, 7 ou 30 derniers jours."},
+  {"what": "Événements 1001 de WER-SystemErrorReporting et BugCheck", "why": "Code d'arrêt, paramètres et chemin du vidage de chaque écran bleu."},
+  {"what": "Événements Kernel-Power 41 et EventLog 6008, 6005, 6006, User32 1074", "why": "Arrêts inattendus, démarrages, arrêts propres et arrêts demandés."},
+  {"what": "Journal Microsoft-Windows-Diagnostics-Performance/Operational, événement 100", "why": "Durées de démarrage mesurées par Windows."},
+  {"what": "Dossier C:\\Windows\\Minidump et en-tête DUMP_HEADER64 des fichiers .dmp", "why": "Associer les fichiers aux plantages et lire le code quand l'événement manque."}
+ ],
+ "safeguards": [
+  "Lecture seule : le module ne modifie ni n'efface aucun journal ni aucun vidage.",
+  "Les lectures sont faites hors du fil d'interface et les enregistrements natifs sont libérés aussitôt lus.",
+  "Le nombre d'événements est plafonné (5000 pour la liste, 200 à 400 selon les requêtes de plantages et démarrages) pour rester rapide.",
+  "Un journal illisible ou absent est signalé par un message au lieu de faire échouer la page.",
+  "Les fichiers de vidage sont ouverts en lecture seule, en partage lecture, écriture et suppression.",
+  "La base de connaissances ne contient que des événements au sens établi : un événement absent reste affiché comme « sans fiche », sans commentaire inventé.",
+  "Les analyses de plantages sont formulées comme des pistes, jamais comme des certitudes, et renvoient à WinDbg pour nommer un pilote.",
+  "Quand une donnée exige l'élévation, la page le dit et propose de relancer Vigie en administrateur."
+ ],
+ "limits": [
+  "Seuls les journaux System et Application sont listés dans l'onglet Événements.",
+  "La liste est plafonnée aux 5000 événements les plus récents de la période.",
+  "Les durées de démarrage ne sont lisibles qu'en administrateur.",
+  "Sans élévation, le code d'un minidump sans événement 1001 peut rester illisible.",
+  "Vigie ne fait pas d'analyse complète de vidage : seule une analyse en administrateur avec WinDbg (!analyze -v) peut désigner le pilote fautif.",
+  "Un événement absent de la base reste sans explication, et un message peut manquer si le fournisseur n'est plus installé."
+ ],
+ "glossary": [
+  {"term": "EVTX", "def": "Format des fichiers de journaux d'événements de Windows."},
+  {"term": "Fournisseur", "def": "Composant qui écrit un événement, par exemple Service Control Manager ou Microsoft-Windows-Kernel-Power."},
+  {"term": "XPath", "def": "Langage de requête utilisé pour filtrer les événements par fournisseur, identifiant, niveau et date."},
+  {"term": "Bug check", "def": "Arrêt volontaire du noyau sur erreur grave, l'écran bleu, identifié par un code et quatre paramètres."},
+  {"term": "Minidump", "def": "Petit vidage mémoire écrit après un écran bleu dans C:\\Windows\\Minidump."},
+  {"term": "Événement 1001", "def": "Trace d'un écran bleu dans le journal Système, avec code d'arrêt et chemin du vidage."},
+  {"term": "Kernel-Power 41", "def": "Redémarrage sans arrêt propre, constaté mais non expliqué par le journal."},
+  {"term": "Bruit", "def": "Événement que Vigie juge sans conséquence malgré son niveau Erreur, masquable dans la liste."}
+ ]
+}

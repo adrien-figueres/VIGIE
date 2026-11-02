@@ -1,0 +1,81 @@
+{
+ "id": "triage",
+ "title": "Diagnostic",
+ "tagline": "Partir du symptôme, obtenir un verdict",
+ "plan": "Gratuite",
+ "summary": "Le Diagnostic part d'un symptôme décrit en mots simples (PC lent, pas d'Internet, disque plein, écrans bleus, Windows Update bloqué, impression en panne, démarrage lent, surchauffe ou batterie) et déroule un parcours de huit ou neuf contrôles automatiques. Chaque contrôle est une mesure réelle en lecture seule, qui conclut OK, Attention, Problème, Indisponible ou Non testé. À la fin, Vigie formule un verdict et une cause probable, puis propose des correctifs classés du plus au moins pertinent, jamais appliqués sans accord. Le module vise l'utilisateur ou le technicien qui veut une réponse argumentée sans connaître les outils sous-jacents.",
+ "fundamentals": [
+  {"title": "Un runbook : du symptôme aux mesures", "text": "Un runbook est une liste ordonnée de contrôles associée à un symptôme. Dans Vigie, chaque contrôle est une sonde qui renvoie un statut, un constat chiffré, éventuellement une formulation de cause avec un rang de priorité, et des correctifs possibles. Huit parcours sont définis : slow, net, disk, bsod, wu, print, boot et heat. Le verdict reste une « cause probable » : Vigie mesure des symptômes, pas des certitudes."},
+  {"title": "Diagnostic réseau couche par couche", "text": "Le parcours réseau suit l'ordre des couches : carte active, liaison (débit négocié, signal Wi-Fi), adresse IP, passerelle, sortie Internet par IP, DNS, proxy, HTTPS et heure. Une adresse en 169.254.x.x (APIPA) signifie que le serveur DHCP n'a pas répondu. Si une couche basse est fautive, le contrôle « arrête » le parcours et les suivants passent en Non testé, puisqu'ils échoueraient forcément. Un routeur qui ignore le ping n'est déclaré en panne que si Internet ne répond pas non plus."},
+  {"title": "Compteurs de performance et WMI", "text": "Windows publie des compteurs de performance exposés aussi par WMI. Le contrôle d'activité disque lit deux fois, à 3 secondes d'écart, la classe brute Win32_PerfRawData_PerfDisk_LogicalDisk (PercentIdleTime et Timestamp_Sys100NS) : la classe formatée renverrait 0 sur une requête isolée. La fréquence et la limite de performance du processeur viennent de Win32_PerfFormattedData_Counters_ProcessorInformation, la température de la zone ACPI de Win32_PerfFormattedData_Counters_ThermalZoneInformation, en dixièmes de kelvin."},
+  {"title": "Écrans bleus et arrêts inattendus", "text": "Un écran bleu (bug check) laisse un événement 1001 dans le journal Système, avec le code d'arrêt et ses quatre paramètres, et un minidump. L'événement Kernel-Power 41 constate seulement un redémarrage sans arrêt propre : si son BugcheckCode est différent de 0, c'est un écran bleu ; s'il porte un BootAppStatus non nul, c'est une reprise ratée du démarrage rapide. Les événements WHEA-Logger signalent des erreurs matérielles, certaines fatales (ids 1, 18, 20, 46)."},
+  {"title": "Windows Update et le magasin de composants", "text": "Windows Update repose sur les services wuauserv, bits, cryptsvc et TrustedInstaller, qui démarrent à la demande : un état arrêté est normal, un service désactivé ne l'est pas. Les échecs d'installation laissent l'événement 20 du fournisseur WindowsUpdateClient, avec un code hexadécimal ; les codes 0x80073Cxx et 0x80073Dxx viennent des applications du Store. Des stratégies sous HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate peuvent couper les mises à jour ou les rediriger vers un serveur interne. DISM /CheckHealth vérifie si l'image Windows est signalée comme abîmée."}
+ ],
+ "how_it_works": [
+  {"title": "Choix du parcours", "text": "La page affiche une carte par runbook avec son nombre de contrôles, ou l'heure et le statut du dernier verdict s'il a déjà tourné. Un parcours peut aussi être lancé depuis un autre module par TriagePage.Launch."},
+  {"title": "Déroulé des contrôles", "text": "Runbooks.Run exécute les sondes une à une, hors du fil d'interface, en notifiant la page avant et après chaque contrôle. Une sonde rapide est rythmée à 320 ms quand les animations sont actives, pour que l'œil suive. Les sondes synchrones (WMI, registre, fichiers) sont déportées par Task.Run."},
+  {"title": "Contexte partagé entre contrôles", "text": "Les contrôles se transmettent des mesures par un sac de valeurs : la charge processeur sur 5 s sert ensuite au contrôle de fréquence, le résultat du ping sert au diagnostic DNS, et la date renvoyée par le serveur HTTPS sert à mesurer le décalage de l'horloge sans recourir à w32tm."},
+  {"title": "Gestion des erreurs", "text": "Chaque sonde est exécutée dans un enveloppement Safe : un accès refusé (UnauthorizedAccessException ou ManagementException AccessDenied) donne Indisponible avec l'invitation à relancer Vigie en administrateur, toute autre exception donne Indisponible avec son message."},
+  {"title": "Arrêt sur couche fautive", "text": "Un contrôle peut marquer Halt : les contrôles suivants passent en Non testé avec la note du runbook, et le verdict reprend la formulation de la couche en cause."},
+  {"title": "Verdict et cause probable", "text": "Conclude compte les Problème, Attention, OK et Indisponible. Le pire statut donne la couleur. La cause retenue est celle du contrôle le plus grave, puis du rang le plus élevé. Sans anomalie, le verdict indique que le symptôme n'est pas expliqué par ces mesures et qu'il peut être intermittent."},
+  {"title": "Correctifs et traçage", "text": "Les correctifs des contrôles les plus suspects sont listés en premier, sans doublon. Chacun est soit une action du catalogue de commandes, avec son niveau de risque et son besoin d'élévation, soit l'ouverture d'un module de Vigie. Le résultat est conservé en mémoire pour le module Rapport et noté dans la Boîte noire (Journal) avec le détail de chaque étape."}
+ ],
+ "files": [
+  {"path": "Core/Runbooks.cs", "role": "Moteur des parcours, définition des huit runbooks et de toutes les sondes, calcul du verdict, historique en mémoire."},
+  {"path": "Views/Pages/TriagePage.xaml", "role": "Cartes des parcours, ligne de vie des contrôles, verdict et liste des correctifs."},
+  {"path": "Views/Pages/TriagePage.xaml.cs", "role": "Lance et interrompt un parcours, anime chaque nœud, affiche le verdict et exécute un correctif après confirmation."},
+  {"path": "Core/EventKnowledge.cs", "role": "Lecture des journaux (EventRead), reconstitution des plantages (CrashLog) et table des codes d'arrêt utilisées par les contrôles."},
+  {"path": "Core/Health.cs", "role": "Fournit Health.Query, la fonction d'interrogation WMI utilisée par les sondes."},
+  {"path": "Core/Actions.cs", "role": "ActionRunner.Execute : élévation, paramètres, confirmation et exécution tracée des correctifs proposés."},
+  {"path": "Core/Journal.cs", "role": "Boîte noire où chaque verdict est consigné."},
+  {"path": "Core/Sh.cs", "role": "Lancement de powercfg, netsh, vssadmin, DISM et des scripts PowerShell par chemin absolu."}
+ ],
+ "system_calls": [
+  {"what": "kernel32 GetSystemTimes et Process.TotalProcessorTime", "why": "Charge processeur moyenne sur 5 secondes et processus le plus gourmand."},
+  {"what": "WMI Win32_OperatingSystem, Win32_PageFileUsage, Win32_PhysicalMemory", "why": "Pression mémoire, usage du fichier d'échange, barrettes installées."},
+  {"what": "WMI Win32_PerfRawData_PerfDisk_LogicalDisk", "why": "Taux d'occupation du disque système par deux relevés successifs."},
+  {"what": "WMI Win32_PerfFormattedData_Counters_ProcessorInformation et ThermalZoneInformation", "why": "Fréquence, bridage et température ACPI."},
+  {"what": "WMI root\\SecurityCenter2 AntiVirusProduct", "why": "Détecter plusieurs antivirus tiers concurrents."},
+  {"what": "WMI Win32_PnPSignedDriver, Win32_Service, Win32_Printer, Win32_PrintJob, Win32_PrinterDriver, Win32_TCPIPPrinterPort, Win32_Battery", "why": "Pilotes tiers, services automatiques hors dossier Windows, imprimantes, file d'impression, batterie."},
+  {"what": "WMI root\\Microsoft\\Windows\\Storage MSFT_Partition et MSFT_PhysicalDisk", "why": "Savoir si Windows est sur SSD ou disque dur."},
+  {"what": "WMI root\\wmi BatteryStaticData et BatteryFullChargedCapacity", "why": "Usure de la batterie par rapport à sa capacité d'origine."},
+  {"what": "Journaux System, Microsoft-Windows-Diagnostics-Performance/Operational, Microsoft-Windows-PrintService/Admin", "why": "Événements 1001, Kernel-Power 41, WHEA, Kernel-Processor-Power 37, erreurs disque, échecs Windows Update (20), durée de démarrage (100), erreurs d'impression."},
+  {"what": "Registre Run, StartupApproved, Internet Settings, Policies WindowsUpdate, HiberbootEnabled", "why": "Programmes au démarrage, proxy, stratégies de mise à jour, démarrage rapide."},
+  {"what": "powercfg /getactivescheme", "why": "Plan d'alimentation actif, dont le mode Économies d'énergie."},
+  {"what": "netsh wlan show interfaces, netsh winhttp show proxy", "why": "Signal Wi-Fi et proxy WinHTTP."},
+  {"what": "vssadmin list shadowstorage (administrateur)", "why": "Part du disque réservée aux clichés instantanés."},
+  {"what": "DISM /Online /Cleanup-Image /CheckHealth (administrateur)", "why": "Signaler une image Windows à réparer."},
+  {"what": "Get-HotFix, Get-ScheduledTask, Microsoft.Update.Session (COM)", "why": "Dernier correctif, tâches tierces au démarrage, historique des pilotes reçus par Windows Update."},
+  {"what": "Ping, Dns.GetHostAddressesAsync, requête HTTPS HEAD", "why": "Passerelle, 1.1.1.1 et 8.8.8.8, résolution de www.microsoft.com, sortie HTTPS et update.microsoft.com."},
+  {"what": "shell32 SHQueryRecycleBin", "why": "Taille et nombre d'éléments de la corbeille."},
+  {"what": "ServiceController", "why": "État et mode de démarrage du spouleur et des services de Windows Update."}
+ ],
+ "safeguards": [
+  "Aucun contrôle ne modifie la machine : les correctifs ne sont que proposés.",
+  "Un correctif de risque modéré est toujours confirmé par un dialogue avant exécution, en plus des confirmations propres à ActionRunner (risque élevé, élévation).",
+  "Une action qui exige l'administrateur propose de relancer Vigie élevé au lieu de s'exécuter.",
+  "Les contrôles réservés à l'administrateur (DISM, clichés instantanés) renvoient Indisponible sans élévation au lieu d'échouer.",
+  "Le parcours est annulé quand on quitte la page, car ses mesures chargent la machine.",
+  "Les mesures de taille de dossier ont un budget de temps et ignorent les points d'analyse, la mesure étant alors signalée partielle.",
+  "Chaque verdict est consigné dans la Boîte noire avec le statut et le constat de chaque étape.",
+  "Les outils Windows sont lancés par chemin absolu dans System32."
+ ],
+ "limits": [
+  "Le verdict est une cause probable, pas une certitude ; un symptôme intermittent peut ne laisser aucune trace mesurable.",
+  "Sans élévation, certains contrôles sont indisponibles, comme la durée de démarrage, DISM ou les clichés instantanés, et certaines mesures de dossier sont partielles.",
+  "La sonde thermique ACPI sous-estime souvent la température du processeur, et certains firmwares n'en exposent aucune.",
+  "La date d'un pilote est celle du pilote, pas de son installation.",
+  "Le rapprochement entre un pilote reçu et le premier plantage est signalé comme une coïncidence possible.",
+  "L'historique des verdicts est gardé en mémoire et disparaît à la fermeture de Vigie."
+ ],
+ "glossary": [
+  {"term": "Runbook", "def": "Parcours de contrôles associé à un symptôme, déroulé dans l'ordre jusqu'au verdict."},
+  {"term": "APIPA", "def": "Adresse 169.254.x.x que Windows s'attribue quand aucun serveur DHCP ne répond."},
+  {"term": "Kernel-Power 41", "def": "Événement indiquant que Windows a redémarré sans arrêt propre, sans en donner la cause."},
+  {"term": "WHEA", "def": "Windows Hardware Error Architecture : journalisation des erreurs matérielles, corrigées ou fatales."},
+  {"term": "DISM", "def": "Outil de maintenance de l'image Windows ; /CheckHealth vérifie si le magasin de composants est signalé abîmé."},
+  {"term": "Démarrage rapide", "def": "Mode où l'arrêt enregistre le noyau pour repartir plus vite (HiberbootEnabled)."},
+  {"term": "Halt", "def": "Marque d'un contrôle qui désigne la couche fautive et arrête le parcours."},
+  {"term": "Cause probable", "def": "Formulation du contrôle le plus grave et de rang le plus élevé, reprise dans le verdict."}
+ ]
+}

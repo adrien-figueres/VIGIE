@@ -21,7 +21,7 @@ namespace Vigie.Core.Licensing
 
         private static readonly SemaphoreSlim Lock = new SemaphoreSlim(1, 1);
         private static StoredSession _session = new StoredSession();
-        private static LicenseToken _license;
+        private static LicenseToken _token;
         private static string _access;
         private static DateTime _accessUntil, _lastRenew;
         private static DispatcherTimer _timer;
@@ -39,15 +39,21 @@ namespace Vigie.Core.Licensing
 #if DEBUG
                 return _forced;
 #else
-                var l = _license;
-                return l != null && DateTime.UtcNow < l.ExpiresUtc ? l.Plan : PlanTier.Free;
+                // L'offre se lit dans sa copie masquée, jamais dans le jeton lui-même : voir Seal et Integrity.
+                return Integrity.Clean ? Seal.Plan : PlanTier.Free;
 #endif
             }
         }
 
         public static bool SignedIn => !string.IsNullOrEmpty(_session.RefreshToken);
         public static string Email => _session.Email;
-        public static DateTime? ExpiresUtc => _license?.ExpiresUtc;
+        public static DateTime? ExpiresUtc => License?.ExpiresUtc;
+
+        private static LicenseToken License
+        {
+            get => _token;
+            set { _token = value; Seal.Set(value); }
+        }
 
         /// <summary>L'appareil n'a pas obtenu de place : le compte a atteint sa limite.</summary>
         public static bool DeviceLimit { get; private set; }
@@ -58,7 +64,6 @@ namespace Vigie.Core.Licensing
 #if DEBUG
             var forced = args.FirstOrDefault(a => a.StartsWith("--plan=", StringComparison.OrdinalIgnoreCase))?.Substring(7).ToLowerInvariant();
             if (forced == "free") _forced = PlanTier.Free;
-            else if (forced == "premium") _forced = PlanTier.Premium;
 #endif
             LicenseConfig.RestoreChoice();
             Restore();
@@ -81,7 +86,7 @@ namespace Vigie.Core.Licensing
         private static void Restore()
         {
             _session = new StoredSession();
-            _license = null;
+            License = null;
             _access = null;
             _accessUntil = _lastRenew = default;
             DeviceLimit = false;
@@ -91,8 +96,7 @@ namespace Vigie.Core.Licensing
             _session = stored;
 
             var now = DateTime.UtcNow;
-            var rolledBack = now + ClockRollback < new DateTime(stored.LastSeenTicks, DateTimeKind.Utc);
-            if (!rolledBack) _license = Check(stored.License, now);
+            if (!RolledBack(stored.LastSeenTicks, now)) License = Check(stored.License, now);
             stored.LastSeenTicks = Math.Max(stored.LastSeenTicks, now.Ticks);
             LicenseStore.Save(stored);
         }
@@ -103,11 +107,35 @@ namespace Vigie.Core.Licensing
             _timer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
             _timer.Tick += (s, e) =>
             {
+                Recheck();
                 if (DateTime.UtcNow - _lastRenew >= RenewEvery) _ = Renew();
                 else Raise();   // le jeton a pu expirer depuis le dernier passage
             };
             _timer.Start();
             _ = Renew();
+        }
+
+        private static bool RolledBack(long lastSeenTicks, DateTime now) =>
+            now + ClockRollback < new DateTime(Math.Max(lastSeenTicks, LicenseStore.LoadSeen()), DateTimeKind.Utc);
+
+        /// <summary>
+        /// Refait la vérification complète depuis le jeton signé gardé en session : signature, compte, appareil, dates et horloge.
+        /// Appelé à chaque fonction réservée et toutes les heures, pour qu'un état retouché en mémoire ne tienne pas.
+        /// </summary>
+        internal static void Recheck()
+        {
+            if (!Lock.Wait(0)) return;   // un renouvellement est en cours : il fera le même travail
+            bool lost;
+            try
+            {
+                var now = DateTime.UtcNow;
+                var token = _session.License;
+                var verified = string.IsNullOrEmpty(token) || RolledBack(_session.LastSeenTicks, now) ? null : Check(token, now);
+                lost = verified == null && _token != null;
+                License = verified;
+            }
+            finally { Lock.Release(); }
+            if (lost) Raise();
         }
 
         private static LicenseToken Check(string token, DateTime now)
@@ -194,7 +222,7 @@ namespace Vigie.Core.Licensing
 
         private static void SetLicense(LicenseToken license, string token)
         {
-            _license = license;
+            License = license;
             _session.License = token;
             Store();
             Raise();
@@ -209,7 +237,7 @@ namespace Vigie.Core.Licensing
         private static void Forget()
         {
             _session = new StoredSession();
-            _license = null;
+            License = null;
             _access = null;
             DeviceLimit = false;
             LicenseStore.Clear();
@@ -260,33 +288,20 @@ namespace Vigie.Core.Licensing
             finally { Lock.Release(); }
         }
 
-        /// <summary>Le paiement se fait dans le navigateur : Vigie ne voit jamais les données bancaires.</summary>
-        public static async Task<string> Subscribe(PlanTier tier)
+        /// <summary>Achat de Pro, payé une fois. Le paiement se fait dans le navigateur : Vigie ne voit jamais les données bancaires ni le montant.</summary>
+        public static async Task<string> BuyPro()
         {
             await Lock.WaitAsync().ConfigureAwait(false);
             try
             {
                 var failure = await EnsureAccess().ConfigureAwait(false);
                 if (failure != null) return failure;
-                var r = await Post("billing", "subscribe", "plan", tier == PlanTier.Pro ? "pro" : "premium").ConfigureAwait(false);
+                var r = await Post("billing", "buy", null, null).ConfigureAwait(false);
                 if (!r.Ok) return AccountClient.Explain(r);
                 var url = r.Row?.S("url");
                 if (!IsPaypal(url)) return "Adresse de paiement inattendue : ouverture refusée.";
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
                 return null;
-            }
-            finally { Lock.Release(); }
-        }
-
-        public static async Task<string> Cancel()
-        {
-            await Lock.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                var failure = await EnsureAccess().ConfigureAwait(false);
-                if (failure != null) return failure;
-                var r = await Post("billing", "cancel", null, null).ConfigureAwait(false);
-                return r.Ok ? null : AccountClient.Explain(r);
             }
             finally { Lock.Release(); }
         }
