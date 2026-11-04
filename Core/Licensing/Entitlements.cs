@@ -35,6 +35,10 @@ namespace Vigie.Core.Licensing
 
         public const string Promise = "Windows fournit WSL et Hyper-V gratuitement, et Vigie vous les laisse gratuitement. Pro se paie une fois, sans abonnement, pour ce que Windows ne fait pas : réunir vos systèmes, les garder, les copier et revenir en arrière. AD Windows Hosting y ajoute un Vigie dédié à votre domaine Active Directory.";
 
+        /// <summary>Passage de Pro à AD : la différence facturée et la remise accordée aux comptes Pro (29,99 € − 10 €).</summary>
+        public const string UpgradePrice = "10 €";
+        public const string ProDiscount = "19,99 €";
+
         public static readonly IReadOnlyList<PlanOffer> Offers = new[]
         {
             new PlanOffer
@@ -62,7 +66,8 @@ namespace Vigie.Core.Licensing
                     "Tous les modules : Arsenal, Épuration, Autopsie, Réseau, Système, Sécurité, Rapport",
                     "Correctifs d'audit, réputation des fichiers, partitions",
                     "Connexions RDP, VNC, SFTP, FTP, S3, Telnet, série et tunnels SSH",
-                    "Tous les thèmes animés · 5 appareils"
+                    "Tous les thèmes animés · 5 appareils",
+                    "Remise de " + ProDiscount + " pour une souscription ultérieure à l'offre AD Windows Hosting"
                 }
             },
             new PlanOffer

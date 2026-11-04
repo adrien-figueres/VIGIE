@@ -117,10 +117,32 @@ namespace Vigie.Views.Pages
                 head.Children.Add(Label(offer.Name, "T.H2"));
                 text.Children.Add(head);
 
-                var price = Label(offer.Price, "T.Num");
-                price.FontSize = 26;
-                price.Margin = new Thickness(0, 6, 0, 2);
-                text.Children.Add(price);
+                if (Upgrading(offer))
+                {
+                    // Déjà Pro : le prix plein barré, puis la différence réellement facturée et la remise accordée.
+                    var full = Label(offer.Price, "T.Sub");
+                    full.FontSize = 16;
+                    full.TextDecorations = TextDecorations.Strikethrough;
+                    full.Margin = new Thickness(0, 6, 0, 0);
+                    text.Children.Add(full);
+                    var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
+                    var due = Label(Entitlements.UpgradePrice, "T.Num");
+                    due.FontSize = 26;
+                    due.VerticalAlignment = VerticalAlignment.Center;
+                    line.Children.Add(due);
+                    var off = new Border { Child = Label("Remise " + Entitlements.ProDiscount + " · offre Pro", "T.Label"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                    off.SetResourceReference(StyleProperty, "Chip");
+                    off.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+                    line.Children.Add(off);
+                    text.Children.Add(line);
+                }
+                else
+                {
+                    var price = Label(offer.Price, "T.Num");
+                    price.FontSize = 26;
+                    price.Margin = new Thickness(0, 6, 0, 2);
+                    text.Children.Add(price);
+                }
 
                 var tagline = Label(offer.Tagline, "T.Sub");
                 tagline.Margin = new Thickness(0, 0, 0, 10);
@@ -243,6 +265,9 @@ namespace Vigie.Views.Pages
             return t;
         }
 
+        /// <summary>Le compte a déjà Pro : AD ne coûte que la différence (indicatif, le serveur fixe le montant).</summary>
+        private static bool Upgrading(PlanOffer offer) => offer.Tier == PlanTier.Ad && LicenseManager.Plan == PlanTier.Pro;
+
         private Button OfferButton(PlanOffer offer)
         {
             var b = new Button();
@@ -256,7 +281,7 @@ namespace Vigie.Views.Pages
             else
             {
                 // Le montant affiché n'est qu'indicatif : le serveur fixe le prix, différence comprise.
-                b.Content = offer.Tier == PlanTier.Ad && plan == PlanTier.Pro ? "Passer à " + offer.Name + " · 10 €" : "Acheter " + offer.Name + " · " + offer.Price;
+                b.Content = Upgrading(offer) ? "Passer à " + offer.Name + " · " + Entitlements.UpgradePrice : "Acheter " + offer.Name + " · " + offer.Price;
                 b.SetResourceReference(StyleProperty, "Btn.Primary");
                 b.Click += (s, e) => _ = Buy(offer);
             }
