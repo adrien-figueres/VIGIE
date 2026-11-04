@@ -86,7 +86,7 @@ namespace Vigie.Visual
             _resize.Start();
         }
 
-        private bool Motion => Vigie.Core.Settings.Current.Motion > 0 && RenderCapability.Tier >> 16 >= 1 && IsVisible;
+        private bool Motion => Vigie.Core.Settings.Motion > 0 && RenderCapability.Tier >> 16 >= 1 && IsVisible;
 
         // ---------- API ----------
 
@@ -440,8 +440,8 @@ namespace Vigie.Visual
 
         private static void Round(DrawingContext dc, Brush b, Rect r, double radius) => dc.DrawRoundedRectangle(b, null, r, radius, radius);
 
-        private static readonly Typeface UiFont = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        private static readonly Typeface UiFontBold = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        private static readonly Typeface UiFont = new Typeface(AppFonts.Ui, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        private static readonly Typeface UiFontBold = new Typeface(AppFonts.Ui, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
         private static FormattedText Text(string s, double size, Typeface face, Brush b, double ppd, CultureInfo c, double width)
         {

@@ -39,16 +39,31 @@ namespace Vigie.Views.Pages
     {
         private readonly ObservableCollection<TermTab> _tabs = new ObservableCollection<TermTab>();
         private bool _loading;
-        private string _hubSummary, _wslSummary, _vmSummary, _netSummary, _boxSummary, _projSummary, _resSummary;
+        private string _appsSummary, _hubSummary, _wslSummary, _vmSummary, _netSummary, _sdnSummary, _boxSummary, _projSummary, _resSummary;
 
         public VirtPage()
         {
             InitializeComponent();
             Tabs.ItemsSource = _tabs;
+            Apps.Summary += text =>
+            {
+                _appsSummary = text;
+                if (HubTab && _deployView == 0) Sub.Text = text;
+            };
+            Apps.OpenVm += id =>
+            {
+                Vms.ShowNext(id);
+                Sections.SelectedIndex = VmIndex;
+            };
+            Apps.OpenProject += folder =>
+            {
+                ShowProjects.IsChecked = true;
+                _ = Projects.OpenFolder(folder);
+            };
             Hub.Summary += text =>
             {
                 _hubSummary = text;
-                if (HubTab) Sub.Text = text;
+                if (HubTab && _deployView == 1) Sub.Text = text;
             };
             Hub.OpenWsl += name =>
             {
@@ -76,6 +91,11 @@ namespace Vigie.Views.Pages
                 _netSummary = text;
                 if (NetTab) Sub.Text = text;
             };
+            Sdns.Summary += text =>
+            {
+                _sdnSummary = text;
+                if (SdnTab) Sub.Text = text;
+            };
             Boxes.Summary += text =>
             {
                 _boxSummary = text;
@@ -84,14 +104,14 @@ namespace Vigie.Views.Pages
             Projects.Summary += text =>
             {
                 _projSummary = text;
-                if (ProjTab) Sub.Text = text;
+                if (HubTab && _deployView == 2) Sub.Text = text;
             };
             Res.Summary += text =>
             {
                 _resSummary = text;
                 if (ResTab) Sub.Text = text;
             };
-            InstallBtn.IsEnabled = ImportBtn.IsEnabled = Wsl.Available;
+            InstallBtn.IsEnabled = ImportBtn.IsEnabled = false;
             UpdateTermPane();
         }
 
@@ -104,16 +124,25 @@ namespace Vigie.Views.Pages
             {
                 _opened = true;
                 var tab = Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--tab="))?.Substring(6);
-                var index = Array.IndexOf(new[] { "hangar", "wsl", "vm", "reseau", "conteneurs", "projets", "ressources" }, tab);
+                var index = Array.IndexOf(new[] { "deployer", "wsl", "vm", "reseau", "sdn", "docker", "ressources" }, tab);
+                if (tab == "conteneurs") index = BoxIndex;
                 if (index > 0 && index < Sections.Items.Count) Sections.SelectedIndex = index;
+                if (tab == "hangar" || tab == "systemes") ShowSystems.IsChecked = true;
+                if (tab == "projets") ShowProjects.IsChecked = true;
+                // --app= ouvre l'assistant d'une application du catalogue.
+                var app = AppCatalog.Find(Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--app="))?.Substring(6));
+                if (app != null) Apps.Show(app);
             }
+            // L'état d'Hyper-V sert à presque tous les onglets : on le lit dès l'entrée, une fois pour la session.
+            if (Entitlements.Allows(Feature.HyperV)) _ = HyperV.Ready();
             _ = Refresh();
-            if (HubTab) _ = Hub.Refresh();
+            if (Wsl.Available) _ = Wsl.Online();
+            if (HubTab) ResumeDeploy();
             if (VmTab) Vms.Resume();
             else _ = Vms.Refresh();
             if (NetTab) Nets.Resume();
+            if (SdnTab) Sdns.Resume();
             if (BoxTab) Boxes.Resume();
-            if (ProjTab) Projects.Resume();
             if (ResTab) Res.Resume();
         }
 
@@ -121,40 +150,65 @@ namespace Vigie.Views.Pages
         {
             Vms.Suspend();
             Nets.Suspend();
+            Sdns.Suspend();
             Boxes.Suspend();
             Res.Suspend();
         }
 
-        private const int WslIndex = 1, VmIndex = 2, NetIndex = 3, BoxIndex = 4, ProjIndex = 5, ResIndex = 6;
+        private const int WslIndex = 1, VmIndex = 2, NetIndex = 3, SdnIndex = 4, BoxIndex = 5, ResIndex = 6;
+
+        /// <summary>Vue ouverte dans Déployer : 0 applications, 1 systèmes du Hangar, 2 projets Compose.</summary>
+        private int _deployView;
+
+        private string DeploySummary => _deployView == 0 ? _appsSummary : _deployView == 1 ? _hubSummary : _projSummary;
+
+        private void ResumeDeploy()
+        {
+            if (_deployView == 0) Apps.Resume();
+            else if (_deployView == 1) _ = Hub.Refresh();
+            else Projects.Resume();
+        }
+
+        private void OnDeployView(object s, RoutedEventArgs e)
+        {
+            if (Apps == null || Hub == null || Projects == null) return;
+            _deployView = ShowSystems.IsChecked == true ? 1 : ShowProjects.IsChecked == true ? 2 : 0;
+            Apps.Visibility = _deployView == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Hub.Visibility = _deployView == 1 ? Visibility.Visible : Visibility.Collapsed;
+            Projects.Visibility = _deployView == 2 ? Visibility.Visible : Visibility.Collapsed;
+            if (!HubTab) return;
+            Sub.Text = DeploySummary;
+            ResumeDeploy();
+        }
 
         private bool HubTab => Sections.SelectedIndex == 0;
         private bool WslTab => Sections.SelectedIndex == WslIndex;
         private bool VmTab => Sections.SelectedIndex == VmIndex;
         private bool NetTab => Sections.SelectedIndex == NetIndex;
+        private bool SdnTab => Sections.SelectedIndex == SdnIndex;
         private bool BoxTab => Sections.SelectedIndex == BoxIndex;
-        private bool ProjTab => Sections.SelectedIndex == ProjIndex;
         private bool ResTab => Sections.SelectedIndex == ResIndex;
 
         private void OnSection(object s, SelectionChangedEventArgs e)
         {
             // Les listes internes font remonter leur propre SelectionChanged jusqu'ici.
             if (e.OriginalSource != Sections) return;
-            if ((VmTab || NetTab) && !Entitlements.Allows(Feature.HyperV))
+            if ((VmTab || NetTab || SdnTab) && !Entitlements.Allows(Feature.HyperV))
             {
                 Sections.SelectedIndex = 0;
                 _ = Gate.Pass(Feature.HyperV);
                 return;
             }
             WslTools.Visibility = WslTab ? Visibility.Visible : Visibility.Collapsed;
-            Sub.Text = HubTab ? _hubSummary : VmTab ? _vmSummary : NetTab ? _netSummary : BoxTab ? _boxSummary : ProjTab ? _projSummary : ResTab ? _resSummary : _wslSummary;
-            if (HubTab) _ = Hub.Refresh();
+            Sub.Text = HubTab ? DeploySummary : VmTab ? _vmSummary : NetTab ? _netSummary : SdnTab ? _sdnSummary : BoxTab ? _boxSummary : ResTab ? _resSummary : _wslSummary;
+            if (HubTab) ResumeDeploy();
             if (VmTab) Vms.Resume();
             else Vms.Suspend();
             if (NetTab) Nets.Resume();
             else Nets.Suspend();
+            if (SdnTab) Sdns.Resume();
             if (BoxTab) Boxes.Resume();
             else Boxes.Suspend();
-            if (ProjTab) Projects.Resume();
             if (ResTab) Res.Resume();
             else Res.Suspend();
         }
@@ -168,10 +222,11 @@ namespace Vigie.Views.Pages
             if (_loading) return;
             _loading = true;
             var keep = Picked?.Name;
-            if (!Wsl.Available)
+            // Une fois prêt, WSL le reste pour la session : inutile de relire l'état à chaque action.
+            if (_wslState != WslState.Ready) _wslState = Wsl.Available ? await Wsl.Diagnose() : WslState.NotOffered;
+            ShowWslState();
+            if (_wslState != WslState.Ready)
             {
-                if (WslTab) Sub.Text = "WSL n'est pas présent sur ce poste.";
-                ListEmpty.Text = "Le Sous-système Windows pour Linux n'est pas installé.";
                 _loading = false;
                 return;
             }
@@ -187,6 +242,69 @@ namespace Vigie.Views.Pages
         }
 
         private void OnRefresh(object s, RoutedEventArgs e) => _ = Refresh();
+
+        // ---------- État de WSL ----------
+
+        private WslState? _wslState;
+        private bool _enabling;
+
+        private void ShowWslState()
+        {
+            var ready = _wslState == WslState.Ready;
+            WslMain.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+            WslCard.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+            InstallBtn.IsEnabled = ImportBtn.IsEnabled = ready;
+            WslActBtn.Visibility = _wslState == WslState.Disabled ? Visibility.Visible : Visibility.Collapsed;
+            switch (_wslState)
+            {
+                case WslState.NotOffered:
+                    WslCardTitle.Text = "WSL n'existe pas sur ce Windows";
+                    WslCardText.Text = "Le Sous-système Windows pour Linux demande Windows 10 version 2004 ou plus récent, ou Windows 11.";
+                    break;
+                case WslState.Disabled:
+                    WslCardTitle.Text = "WSL n'est pas activé";
+                    WslCardText.Text = "Vigie peut activer le Sous-système Windows pour Linux et la Plateforme de machine virtuelle. Windows demandera une validation, puis un redémarrage.";
+                    break;
+                case WslState.RebootRequired:
+                    WslCardTitle.Text = "Redémarrage nécessaire";
+                    WslCardText.Text = "WSL sera prêt au prochain démarrage de Windows.";
+                    break;
+            }
+            if (ready) return;
+            _wslSummary = "WSL non disponible";
+            if (WslTab) Sub.Text = _wslSummary;
+        }
+
+        private async void OnEnableWsl(object s, RoutedEventArgs e)
+        {
+            if (_enabling) return;
+            var script = VirtElevation.WslScript;
+            if (!await Dlg.Confirm("Activer WSL",
+                    "Windows va activer le Sous-système Windows pour Linux et la Plateforme de machine virtuelle, ce qui peut prendre quelques minutes. " +
+                    "La virtualisation doit être autorisée dans le BIOS/UEFI pour les distributions WSL 2.\n\nScript exécuté :\n" + script,
+                    "Continuer", Risk.Caution))
+                return;
+
+            _enabling = true;
+            WslActBtn.IsEnabled = false;
+            var entry = Journal.Begin("Activation de WSL");
+            entry.Append(script);
+            var result = await VirtElevation.Run(script);
+            entry.Level = result == ElevatedResult.Done || result == ElevatedResult.RebootRequired ? JournalLevel.Success
+                : result == ElevatedResult.Refused ? JournalLevel.Warning : JournalLevel.Error;
+            _enabling = false;
+            WslActBtn.IsEnabled = true;
+
+            if (result == ElevatedResult.RebootRequired) Wsl.ActivatedThisRun = true;
+            Toast.Show(result switch
+            {
+                ElevatedResult.Refused => "Validation refusée : rien n'a été modifié.",
+                ElevatedResult.Failed => "Windows a refusé l'opération. Le détail est dans le journal DISM (C:\\Windows\\Logs\\DISM\\dism.log).",
+                ElevatedResult.RebootRequired => "WSL activé. Redémarrez Windows pour terminer.",
+                _ => "WSL activé."
+            }, result == ElevatedResult.Failed ? ToastKind.Error : result == ElevatedResult.Refused ? ToastKind.Warn : ToastKind.Success);
+            await Refresh();
+        }
 
         private void OnDistroPicked(object s, SelectionChangedEventArgs e)
         {
@@ -297,7 +415,8 @@ namespace Vigie.Views.Pages
             CatalogSub.Text = "Lecture du catalogue Microsoft…";
             OnlineList.ItemsSource = null;
             var installed = (Distros.ItemsSource as System.Collections.Generic.IEnumerable<WslDistro>)?.Select(d => d.Name).ToList() ?? new System.Collections.Generic.List<string>();
-            var online = (await Wsl.Online()).Where(o => !installed.Contains(o.Name)).ToList();
+            var online = (await Wsl.Online()).Where(o => !installed.Contains(o.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (Catalog.Visibility != Visibility.Visible) return;
             OnlineList.ItemsSource = online;
             CatalogSub.Text = online.Count == 0
                 ? "Catalogue injoignable. Vérifiez la connexion Internet."

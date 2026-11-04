@@ -128,7 +128,7 @@ namespace Vigie.Views.Pages
                 foreach (var point in offer.Points) text.Children.Add(Point(point));
                 body.Children.Add(text);
 
-                var card = new Border { Child = body, Margin = new Thickness(0, 0, offer.Tier == PlanTier.Pro ? 0 : 10, 0) };
+                var card = new Border { Child = body, Margin = new Thickness(0, 0, offer.Tier == PlanTier.Ad ? 0 : 10, 0) };
                 card.SetResourceReference(StyleProperty, "Glass");
                 if (offer.Recommended)
                 {
@@ -165,11 +165,11 @@ namespace Vigie.Views.Pages
             Compare.ColumnDefinitions.Clear();
             Compare.RowDefinitions.Clear();
             Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.6, GridUnitType.Star) });
-            for (var i = 0; i < 3; i++) Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var i = 0; i < 4; i++) Compare.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             // Le bandeau derrière la colonne recommandée se pose à la fin, quand le nombre de lignes est connu.
             var row = AddRow();
-            string[] titles = { "", "Windows seul", "Gratuite", "Pro" };
+            string[] titles = { "", "Windows seul", "Gratuite", "Pro", "AD Windows Hosting" };
             for (var c = 1; c < titles.Length; c++)
             {
                 var title = Label(titles[c], "T.Label");
@@ -198,17 +198,18 @@ namespace Vigie.Views.Pages
                 Place(Cell(line.Windows), row, 1);
                 Place(Cell(line.Free), row, 2);
                 Place(Cell(line.Pro), row, 3);
+                Place(Cell(line.Ad), row, 4);
 
                 var rule = new Border { BorderThickness = new Thickness(0, 0, 0, 1), IsHitTestVisible = false };
                 rule.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
                 Grid.SetRow(rule, row);
-                Grid.SetColumnSpan(rule, 4);
+                Grid.SetColumnSpan(rule, 5);
                 Compare.Children.Add(rule);
             }
 
             var band = new Border { CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
             band.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
-            Grid.SetColumn(band, 3);
+            Grid.SetColumn(band, 3); // Pro, l'offre recommandée
             Grid.SetRowSpan(band, Compare.RowDefinitions.Count);
             Panel.SetZIndex(band, -1);
             Compare.Children.Add(band);
@@ -245,18 +246,19 @@ namespace Vigie.Views.Pages
         private Button OfferButton(PlanOffer offer)
         {
             var b = new Button();
-            var current = offer.Tier == LicenseManager.Plan;
-            if (offer.Tier == PlanTier.Free || current)
+            var plan = LicenseManager.Plan;
+            if (offer.Tier == PlanTier.Free || offer.Tier <= plan)
             {
-                b.Content = current ? "Offre actuelle" : "Incluse";
+                b.Content = offer.Tier == plan ? "Offre actuelle" : "Incluse";
                 b.IsEnabled = false;
                 b.SetResourceReference(StyleProperty, "Btn");
             }
             else
             {
-                b.Content = "Acheter " + offer.Name + " · " + offer.Price;
+                // Le montant affiché n'est qu'indicatif : le serveur fixe le prix, différence comprise.
+                b.Content = offer.Tier == PlanTier.Ad && plan == PlanTier.Pro ? "Passer à " + offer.Name + " · 10 €" : "Acheter " + offer.Name + " · " + offer.Price;
                 b.SetResourceReference(StyleProperty, "Btn.Primary");
-                b.Click += (s, e) => _ = Buy();
+                b.Click += (s, e) => _ = Buy(offer);
             }
             return b;
         }
@@ -268,18 +270,18 @@ namespace Vigie.Views.Pages
             return t;
         }
 
-        private async Task Buy()
+        private async Task Buy(PlanOffer offer)
         {
             if (!LicenseManager.SignedIn)
             {
-                Say("Connectez-vous ou créez un compte pour acheter Pro.");
+                Say("Connectez-vous ou créez un compte pour acheter " + offer.Name + ".");
                 EmailBox.Focus();
                 EmailBox.BringIntoView();
                 return;
             }
             await Run(async () =>
             {
-                var error = await LicenseManager.BuyPro();
+                var error = await LicenseManager.Buy(offer.Tier);
                 Say(error ?? "Payez une seule fois dans votre navigateur, sans abonnement, puis actualisez la licence.");
             });
         }

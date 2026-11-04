@@ -1,0 +1,230 @@
+<UserControl x:Class="Vigie.Views.Pages.DomainPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <StackPanel>
+                <TextBlock Text="Domaine" Style="{StaticResource T.Page}" />
+                <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" Text="Active Directory : contrôleurs, comptes, groupes, unités d'organisation, stratégies et déploiement." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="OtherBtn" Style="{StaticResource Btn}" Content="Autre domaine…" Margin="0,0,8,0" Click="OnOther" Visibility="Collapsed" />
+                <Button x:Name="RefreshBtn" Style="{StaticResource Btn.Primary}" Content="Actualiser" Click="OnRefresh" Visibility="Collapsed" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Connexion : domaine du poste avec la session en cours, ou un contrôleur avec un autre compte -->
+        <Border x:Name="ConnectPanel" Grid.Row="1" Style="{StaticResource Glass}" Width="560" VerticalAlignment="Center" Padding="22">
+            <StackPanel>
+                <TextBlock Text="Se connecter au domaine" Style="{StaticResource T.H2}" FontSize="17" />
+                <TextBlock Style="{StaticResource T.Sub}" TextWrapping="Wrap" Margin="0,4,0,12"
+                           Text="Sur un contrôleur de domaine ou un poste du domaine, Vigie utilise votre session Windows. Sinon, indiquez un contrôleur et un compte du domaine : le mot de passe reste en mémoire le temps de la connexion, jamais sur le disque. Les échanges LDAP sont signés et chiffrés." />
+                <TextBlock Text="CONTRÔLEUR OU DOMAINE (FACULTATIF)" Style="{StaticResource T.Label}" Margin="0,0,0,4" />
+                <TextBox x:Name="ServerBox" ToolTip="Nom DNS ou adresse IP, par exemple dc01.corp.local" />
+                <TextBlock Text="COMPTE (FACULTATIF)" Style="{StaticResource T.Label}" Margin="0,10,0,4" />
+                <TextBox x:Name="UserBox" ToolTip="CORP\administrateur ou administrateur@corp.local" />
+                <TextBlock Text="MOT DE PASSE" Style="{StaticResource T.Label}" Margin="0,10,0,4" />
+                <PasswordBox x:Name="PasswordInput" />
+                <TextBlock x:Name="ConnectStatus" Style="{StaticResource T.Body}" Foreground="{DynamicResource B.Warn}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                    <Button x:Name="LocalBtn" Style="{StaticResource Btn}" Content="Domaine de ce poste" Margin="0,0,8,0" Click="OnConnectLocal" />
+                    <Button x:Name="ConnectBtn" Style="{StaticResource Btn.Primary}" Content="Se connecter" Click="OnConnect" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,12,0,0" Visibility="Collapsed">
+            <TabItem Header="Vue d'ensemble">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="400" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Glass}" Padding="6">
+                        <v:DomainMap x:Name="Map" />
+                    </Border>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="Facts" />
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Annuaire">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="340" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Glass}" Padding="8">
+                        <TreeView x:Name="Tree" SelectedItemChanged="OnTreePick" />
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="SearchBox" TextChanged="OnFilter" ToolTip="Nom, identifiant, adresse ou description" />
+                                <ComboBox x:Name="KindBox" Grid.Column="1" Width="150" Margin="8,0,0,0" SelectionChanged="OnFilter">
+                                    <ComboBoxItem Content="Tous les objets" IsSelected="True" />
+                                    <ComboBoxItem Content="Utilisateurs" />
+                                    <ComboBoxItem Content="Groupes" />
+                                    <ComboBoxItem Content="Ordinateurs" />
+                                    <ComboBoxItem Content="Unités d'organisation" />
+                                    <ComboBoxItem Content="Comptes à surveiller" />
+                                </ComboBox>
+                            </Grid>
+                            <DockPanel Grid.Row="1" Margin="0,8,0,8">
+                                <CheckBox x:Name="DeepBox" Content="Sous-conteneurs inclus" IsChecked="True" Click="OnFilter" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource Btn}" Content="Utilisateur" Padding="9,3" Click="OnNewUser" ToolTip="Nouvel utilisateur dans le conteneur choisi" />
+                                    <Button Style="{StaticResource Btn}" Content="Groupe" Padding="9,3" Margin="6,0,0,0" Click="OnNewGroup" ToolTip="Nouveau groupe dans le conteneur choisi" />
+                                    <Button Style="{StaticResource Btn}" Content="UO" Padding="9,3" Margin="6,0,0,0" Click="OnNewUnit" ToolTip="Nouvelle unité d'organisation dans le conteneur choisi" />
+                                </StackPanel>
+                            </DockPanel>
+                            <DataGrid x:Name="ObjectGrid" Grid.Row="2" SelectionMode="Single" SelectionChanged="OnObjectPick">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="NOM" Binding="{Binding Name}" Width="1.5*" />
+                                    <DataGridTextColumn Header="TYPE" Binding="{Binding KindText}" Width="1.2*" />
+                                    <DataGridTextColumn Header="IDENTIFIANT" Binding="{Binding Sam}" Width="*" />
+                                    <DataGridTextColumn Header="ÉTAT" Binding="{Binding StateText}" Width="84" />
+                                    <DataGridTextColumn Header="CONNEXION" Binding="{Binding LastLogonText}" SortMemberPath="LastLogon" Width="96" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="4" Style="{StaticResource Glass}" Padding="14,12,6,12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="Detail" Margin="0,0,8,0" />
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Stratégies de groupe">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="1.3*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Glass}" Padding="12">
+                        <DataGrid x:Name="GpoGrid" SelectionMode="Single" SelectionChanged="OnGpoPick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="STRATÉGIE" Binding="{Binding Name}" Width="1.6*" />
+                                <DataGridTextColumn Header="ÉTAT" Binding="{Binding StateText}" Width="*" />
+                                <DataGridTextColumn Header="LIENS" Binding="{Binding LinksText}" Width="80" />
+                                <DataGridTextColumn Header="MODIFIÉE" Binding="{Binding ChangedText}" SortMemberPath="Changed" Width="120" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="14,12,14,12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <StackPanel x:Name="GpoHead">
+                                <TextBlock Text="Choisissez une stratégie" Style="{StaticResource T.H2}" />
+                                <TextBlock Style="{StaticResource T.Sub}" TextWrapping="Wrap" Text="Ses liens, son filtre WMI et ses réglages, lus dans SYSVOL sur le contrôleur connecté." />
+                            </StackPanel>
+                            <DataGrid x:Name="SettingGrid" Grid.Row="1" Margin="0,10,0,0">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="PORTÉE" Binding="{Binding Scope}" Width="90" />
+                                    <DataGridTextColumn Header="ZONE" Binding="{Binding Area}" Width="*" />
+                                    <DataGridTextColumn Header="RÉGLAGE" Binding="{Binding Name}" Width="1.6*" />
+                                    <DataGridTextColumn Header="VALEUR" Binding="{Binding Value}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Déploiement">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="380" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Glass}" Padding="14,12,6,12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="SCRIPT" Style="{StaticResource T.Label}" Margin="0,0,0,4" />
+                                <ComboBox x:Name="TemplateBox" DisplayMemberPath="Title" SelectionChanged="OnTemplate" />
+                                <TextBlock x:Name="TemplateDetail" Style="{StaticResource T.Sub}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                <TextBlock x:Name="ParamLabel" Style="{StaticResource T.Label}" Margin="0,12,0,4" />
+                                <TextBox x:Name="ParamBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource FontMono}" />
+
+                                <TextBlock Text="MÉTHODE" Style="{StaticResource T.Label}" Margin="0,14,0,6" />
+                                <RadioButton x:Name="WinRmRadio" Content="WinRM : résultat de chaque poste" IsChecked="True" Margin="0,0,0,6" />
+                                <RadioButton x:Name="WmiRadio" Content="WMI (DCOM) : sans WinRM, sans retour" />
+
+                                <TextBlock Text="POSTES" Style="{StaticResource T.Label}" Margin="0,14,0,4" />
+                                <ComboBox x:Name="TargetUnitBox" DisplayMemberPath="Location" SelectionChanged="OnTargetUnit" ToolTip="Ne montrer que les ordinateurs de ce conteneur" />
+                                <DockPanel Margin="0,6,0,6">
+                                    <TextBlock x:Name="TargetCount" Style="{StaticResource T.Sub}" VerticalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource Btn.Ghost}" Content="Tous" Padding="8,2" Click="OnTargetsAll" />
+                                        <Button Style="{StaticResource Btn.Ghost}" Content="Aucun" Padding="8,2" Click="OnTargetsNone" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <ListBox x:Name="TargetList" SelectionMode="Multiple" Height="220" SelectionChanged="OnTargetsChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" />
+                                                <TextBlock Text="{Binding Os}" Style="{StaticResource T.Label}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button Style="{StaticResource Btn.Primary}" Content="Générer le script" Margin="0,12,0,0" Click="OnBuild" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="14,12,14,12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Script à déployer" Style="{StaticResource T.H2}" />
+                                <TextBlock Style="{StaticResource T.Sub}" TextWrapping="Wrap" Text="Relisez-le avant de l'exécuter : il tourne avec votre compte sur chaque poste choisi. Vous pouvez aussi le copier ou l'enregistrer pour le lancer ailleurs." />
+                            </StackPanel>
+                            <TextBox x:Name="ScriptBox" Grid.Row="1" Margin="0,10,0,0" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="{StaticResource FontMono}" FontSize="12" VerticalContentAlignment="Top" />
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                <Button x:Name="CopyBtn" Style="{StaticResource Btn}" Content="Copier" Margin="0,0,8,0" Click="OnCopyScript" IsEnabled="False" />
+                                <Button x:Name="SaveBtn" Style="{StaticResource Btn}" Content="Enregistrer…" Margin="0,0,8,0" Click="OnSaveScript" IsEnabled="False" />
+                                <Button x:Name="RunBtn" Style="{StaticResource Btn.Danger}" Content="Exécuter sur les postes" Click="OnRunScript" IsEnabled="False" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

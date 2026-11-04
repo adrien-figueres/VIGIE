@@ -50,31 +50,25 @@
         <Grid Margin="0,0,0,12">
             <StackPanel Margin="0,0,300,0">
                 <TextBlock Text="Nettoyage" Style="{StaticResource T.Page}" />
-                <TextBlock Style="{StaticResource T.Sub}" Text="Fichiers jetables et traces d'usage. Fichiers verrouillés ignorés, liens jamais suivis, ni registre ni journaux d'événements." />
+                <TextBlock Style="{StaticResource T.Sub}" Text="Deux nettoyages séparés : le système ou les applications, chacun avec son bouton. Fichiers verrouillés ignorés, liens jamais suivis, ni registre ni journaux d'événements." />
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button x:Name="ElevateBtn" Style="{StaticResource Btn.Ghost}" Content="Relancer en admin" Click="OnElevate" Margin="0,0,6,0" />
-                <Button x:Name="ScanBtn" Style="{StaticResource Btn}" Content="Analyser" Click="OnScan" Margin="0,0,6,0" />
-                <Button x:Name="CleanBtn" Style="{StaticResource Btn.Primary}" Content="Nettoyer" Click="OnClean" />
+                <Button x:Name="ScanBtn" Style="{StaticResource Btn}" Content="Analyser" Click="OnScan" />
             </StackPanel>
         </Grid>
 
         <Border Grid.Row="1" Style="{StaticResource Glass}" Padding="16,10" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="TotalText" Text="…" Style="{StaticResource T.Num}" FontSize="44" Foreground="{DynamicResource B.Accent}" />
-                    <TextBlock Text="récupérables" Style="{StaticResource T.Sub}" VerticalAlignment="Bottom" Margin="10,0,0,9" FontSize="15" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="26,0,20,0">
+                <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
                     <TextBlock x:Name="StatusText" Style="{StaticResource T.Sub}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,0,6" />
                     <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Value="0" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox x:Name="AllProfiles" Content="Tous les profils utilisateurs" VerticalAlignment="Center" Click="OnProfiles"
                               ToolTip="Étend les caches et fichiers temporaires aux autres dossiers de C:\Users. Droits administrateur requis. Ne couvre ni la Corbeille ni le registre des autres comptes." />
                     <v:AdminMark Margin="7,0,0,0" />
@@ -85,31 +79,79 @@
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Glass}" Padding="10,12,4,12">
+
+            <!-- Bloc 1 : système. Son bouton ne touche que ses lignes. -->
+            <Border Style="{StaticResource Glass}" Padding="0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Système" Style="{StaticResource T.H2}" Margin="6,0,0,6" />
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Border CornerRadius="14,14,0,0" Background="{DynamicResource B.PanelHi}" BorderBrush="{DynamicResource B.Stroke}" BorderThickness="0,0,0,1" Padding="16,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Système" Style="{StaticResource T.H2}" FontSize="17" />
+                                <TextBlock Text="Windows, pilotes graphiques, mises à jour, rapports d'erreurs." Style="{StaticResource T.Sub}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0">
+                                <TextBlock x:Name="SysTotal" Text="…" Style="{StaticResource T.Num}" FontSize="26" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Right" />
+                                <TextBlock x:Name="SysCount" Text="récupérables" Style="{StaticResource T.Sub}" FontSize="11.5" HorizontalAlignment="Right" />
+                            </StackPanel>
+                            <Button x:Name="CleanSysBtn" Grid.Column="2" Style="{StaticResource Btn.Primary}" Content="Nettoyer le système" Tag="sys" Click="OnClean" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="10,8,4,10">
                         <ItemsControl x:Name="SystemList" ItemTemplate="{StaticResource TargetRow}" Margin="0,0,8,0" />
                     </ScrollViewer>
                 </Grid>
             </Border>
-            <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="10,12,4,12">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,0,8,0">
-                        <TextBlock Text="Applications et navigateurs" Style="{StaticResource T.H2}" Margin="6,0,0,6" />
-                        <ItemsControl x:Name="AppsList" ItemTemplate="{StaticResource TargetRow}" />
-                        <TextBlock Text="Traces d'usage" Style="{StaticResource T.H2}" Margin="6,14,0,2" />
-                        <TextBlock Text="Décochées par défaut : à effacer seulement si c'est le but de l'intervention." Style="{StaticResource T.Sub}" FontSize="12" Margin="6,0,0,6" />
-                        <ItemsControl x:Name="TracesList" ItemTemplate="{StaticResource TargetRow}" />
-                    </StackPanel>
-                </ScrollViewer>
+
+            <!-- Bloc 2 : applications, navigateurs et traces d'usage. -->
+            <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border CornerRadius="14,14,0,0" Background="{DynamicResource B.PanelHi}" BorderBrush="{DynamicResource B.Stroke}" BorderThickness="0,0,0,1" Padding="16,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Applications et navigateurs" Style="{StaticResource T.H2}" FontSize="17" />
+                                <TextBlock Text="Caches des navigateurs et logiciels, traces d'usage du compte." Style="{StaticResource T.Sub}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0">
+                                <TextBlock x:Name="AppsTotal" Text="…" Style="{StaticResource T.Num}" FontSize="26" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Right" />
+                                <TextBlock x:Name="AppsCount" Text="récupérables" Style="{StaticResource T.Sub}" FontSize="11.5" HorizontalAlignment="Right" />
+                            </StackPanel>
+                            <Button x:Name="CleanAppsBtn" Grid.Column="2" Style="{StaticResource Btn.Primary}" Content="Nettoyer les applications" Tag="apps" Click="OnClean" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="10,8,4,10">
+                        <StackPanel Margin="0,0,8,0">
+                            <ItemsControl x:Name="AppsList" ItemTemplate="{StaticResource TargetRow}" />
+                            <Border BorderBrush="{DynamicResource B.Stroke}" BorderThickness="0,1,0,0" Margin="6,12,6,0" Padding="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Traces d'usage" Style="{StaticResource T.H2}" FontSize="14" />
+                                    <TextBlock Text="Décochées par défaut : à effacer seulement si c'est le but de l'intervention." Style="{StaticResource T.Sub}" FontSize="12" Margin="0,0,0,6" />
+                                </StackPanel>
+                            </Border>
+                            <ItemsControl x:Name="TracesList" ItemTemplate="{StaticResource TargetRow}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </Border>
         </Grid>
     </Grid>

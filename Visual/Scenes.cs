@@ -233,10 +233,10 @@ namespace Vigie.Visual
                 _motes[i] = new Mote { X = _r.NextDouble(), Y = _r.NextDouble(), S = .01 + _r.NextDouble() * .03, R = .6 + _r.NextDouble() * 1.6 };
         }
 
+        public override void DrawStill(DrawingContext dc) => dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+
         public override void Draw(DrawingContext dc, in SceneInput i)
         {
-            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
-
             for (var l = 0; l < 5; l++)
             {
                 var baseY = H * (.30 + l * .135);
@@ -500,15 +500,19 @@ namespace Vigie.Visual
             s.Z = 1; s.Pz = 1;
         }
 
-        public override void Draw(DrawingContext dc, in SceneInput i)
+        // Fond et brumes couvrent tout l'écran : figés dans la couche en cache, ils ne coûtent plus trois passes plein écran par image.
+        public override void DrawStill(DrawingContext dc)
         {
             dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
+            var d1 = H * .95;
+            dc.DrawEllipse(_haze1, null, new Point(W * .3, H * .35), d1, d1 * .7);
+            dc.DrawEllipse(_haze2, null, new Point(W * .72, H * .68), d1 * .8, d1 * .6);
+        }
+
+        public override void Draw(DrawingContext dc, in SceneInput i)
+        {
             var cx = W * (.5 + (i.Mouse.X - .5) * .08);
             var cy = H * (.5 + (i.Mouse.Y - .5) * .08);
-
-            var d1 = H * (.9 + .1 * Math.Sin(i.Time * .1));
-            dc.DrawEllipse(_haze1, null, new Point(W * .3 + 80 * Math.Sin(i.Time * .05), H * .35), d1, d1 * .7);
-            dc.DrawEllipse(_haze2, null, new Point(W * .72, H * .68 + 50 * Math.Cos(i.Time * .06)), d1 * .8, d1 * .6);
 
             var speed = .05 + i.Energy * .55;
             var geos = _geos; var ctx = _ctx;
@@ -554,7 +558,9 @@ namespace Vigie.Visual
         private readonly Geometry[] _quadrants = new Geometry[4];
         private readonly Orb[] _orbs = new Orb[26];
         private readonly Random _r = new Random(13);
-        private Pen _ringGlow, _ringCore, _ringShine;
+        // Paliers d'opacité de l'anneau : un PushOpacity par quadrant ouvrirait une surface intermédiaire à chaque image.
+        private const int RingSteps = 16;
+        private readonly Pen[][] _ring = new Pen[RingSteps + 1][];
         private double _ringR;
         private struct Orb { public double X, Y, S, R; }
 
@@ -589,14 +595,27 @@ namespace Vigie.Visual
         protected override void OnResize()
         {
             _ringR = H * .20;
-            _ringGlow = new Pen(Brush(_t.Accent, .20), _ringR * .30);
-            _ringGlow.Freeze();
-            _ringCore = new Pen(Brush(_t.Accent), _ringR * .12);
-            _ringCore.Freeze();
-            _ringShine = new Pen(Brush(Colors.White, .75), Math.Max(.6, _ringR * .025));
-            _ringShine.Freeze();
+            for (var k = 0; k <= RingSteps; k++)
+            {
+                var o = (double)k / RingSteps;
+                _ring[k] = new[]
+                {
+                    RingPen(_t.Accent, .20 * o, _ringR * .30),
+                    RingPen(_t.Accent, o, _ringR * .12),
+                    RingPen(Colors.White, .75 * o, Math.Max(.6, _ringR * .025))
+                };
+            }
             for (var q = 0; q < 4; q++) _quadrants[q] = Quadrant(q);
         }
+
+        private static Pen RingPen(Color c, double a, double w)
+        {
+            var p = new Pen(Brush(c, a), w);
+            p.Freeze();
+            return p;
+        }
+
+        public override void DrawStill(DrawingContext dc) => dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
 
         private Geometry Quadrant(int q)
         {
@@ -615,8 +634,6 @@ namespace Vigie.Visual
 
         public override void Draw(DrawingContext dc, in SceneInput i)
         {
-            dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
-
             // Centré sur la jauge de santé du Pont : l'anneau passe entre elle et les modules.
             var cx = W * .49 + (i.Mouse.X - .5) * 6;
             var cy = H * .49 + (i.Mouse.Y - .5) * 4;
@@ -654,11 +671,8 @@ namespace Vigie.Visual
             {
                 // Le quadrant allumé fait le tour, les autres restent en veilleuse.
                 var wave = .5 + .5 * Math.Cos(i.Time * 1.6 - q * Math.PI / 2);
-                dc.PushOpacity(.24 + .76 * wave * wave * wave);
-                dc.DrawGeometry(null, _ringGlow, _quadrants[q]);
-                dc.DrawGeometry(null, _ringCore, _quadrants[q]);
-                dc.DrawGeometry(null, _ringShine, _quadrants[q]);
-                dc.Pop();
+                var pens = _ring[(int)Math.Round((.24 + .76 * wave * wave * wave) * RingSteps)];
+                foreach (var pen in pens) dc.DrawGeometry(null, pen, _quadrants[q]);
             }
             dc.Pop();
 

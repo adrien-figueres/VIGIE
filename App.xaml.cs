@@ -18,14 +18,30 @@ namespace Vigie
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            // Lancé par ssh.exe comme SSH_ASKPASS : relayer la question au Vigie principal, sans rien initialiser d'autre.
+            if (Core.Connect.AskPass.IsClientCall)
+            {
+                Shutdown(Core.Connect.AskPass.RunClient(e.Args));
+                return;
+            }
             DispatcherUnhandledException += OnUiCrash;
             TaskScheduler.UnobservedTaskException += (s, a) => a.SetObserved();
 
             Settings.Load(e.Args);
+            // Les animations WPF suivent sinon la fréquence de l'écran : 144 ou 165 i/s pour un anneau qui tourne ou un fondu,
+            // chaque image recomposant la fenêtre entière au-dessus du fond animé.
+            System.Windows.Media.Animation.Timeline.DesiredFrameRateProperty.OverrideMetadata(
+                typeof(System.Windows.Media.Animation.Timeline), new FrameworkPropertyMetadata { DefaultValue = Settings.Motion == 1 ? 30 : 60 });
             LicenseManager.LoadCached(e.Args);
             if (Array.IndexOf(e.Args, Core.Virt.LogonRestore.Argument) >= 0)
             {
                 RestoreAndExit();
+                return;
+            }
+            // Lancé par une tâche planifiée : un travail sans fenêtre, puis on quitte.
+            if (Core.Sched.VigieJobs.Requested(e.Args) is string job)
+            {
+                JobAndExit(job, Array.IndexOf(e.Args, Core.Sched.VigieJobs.NotifyArg) >= 0);
                 return;
             }
             ThemeManager.Apply(Settings.Current.Theme);
@@ -42,6 +58,13 @@ namespace Vigie
         private async void RestoreAndExit()
         {
             await Core.Virt.LogonRestore.Run();
+            Shutdown();
+        }
+
+        private async void JobAndExit(string job, bool notify)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            await Core.Sched.VigieJobs.RunHeadless(job, notify);
             Shutdown();
         }
 

@@ -1,10 +1,13 @@
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
+using Vigie.Core.Connect;
 
 namespace Vigie.Core.Term
 {
@@ -13,7 +16,7 @@ namespace Vigie.Core.Term
     /// Lecture et écriture ont chacune leur fil : la documentation Microsoft prévient qu'un seul fil peut bloquer
     /// dès qu'un tampon est plein. La fermeture suit un ordre imposé, voir <see cref="Dispose"/>.
     /// </summary>
-    public sealed class ConPty : IDisposable
+    public sealed class ConPty : ITermTransport
     {
         private const uint ExtendedStartupInfoPresent = 0x00080000, CreateUnicodeEnvironment = 0x00000400, CreateSuspended = 0x00000004;
         private const int UseStdHandles = 0x100;
@@ -41,13 +44,15 @@ namespace Vigie.Core.Term
 
         /// <param name="exe">Chemin absolu : jamais de recherche, qui commencerait à côté de Vigie.</param>
         /// <param name="args">Arguments déjà échappés, sans le nom de l'exécutable.</param>
-        public void Start(string exe, string args, int cols, int rows, string cwd = null)
+        /// <param name="env">Variables ajoutées à celles de Vigie, ou qui les remplacent. Null : l'environnement de Vigie tel quel.</param>
+        public void Start(string exe, string args, int cols, int rows, string cwd = null, IDictionary<string, string> env = null)
         {
             if (!Path.IsPathRooted(exe)) throw new ArgumentException("Chemin absolu requis.", nameof(exe));
             if (!CreatePipe(out var childIn, out _toConsole, IntPtr.Zero, 0)) throw new Win32Exception();
             if (!CreatePipe(out _fromConsole, out var childOut, IntPtr.Zero, 0)) { childIn.Dispose(); throw new Win32Exception(); }
 
             var attrs = IntPtr.Zero;
+            var block = IntPtr.Zero;
             try
             {
                 var hr = CreatePseudoConsole(new Coord(cols, rows), childIn, childOut, 0, out _console);
@@ -60,9 +65,10 @@ namespace Vigie.Core.Term
                 si.Info.Flags = UseStdHandles;
 
                 var line = "\"" + exe + "\" " + args;
+                if (env != null) block = Marshal.StringToHGlobalUni(EnvironmentBlock(env));
                 if (!CreateProcess(exe, line, IntPtr.Zero, IntPtr.Zero, false,
                         ExtendedStartupInfoPresent | CreateUnicodeEnvironment | CreateSuspended,
-                        IntPtr.Zero, cwd, ref si, out var pi))
+                        block, cwd, ref si, out var pi))
                     throw new Win32Exception();
 
                 _process = pi.Process;
@@ -73,12 +79,14 @@ namespace Vigie.Core.Term
             catch
             {
                 Release(attrs);
+                if (block != IntPtr.Zero) Marshal.FreeHGlobal(block);
                 childIn.Dispose();
                 childOut.Dispose();
                 Dispose();
                 throw;
             }
             Release(attrs);
+            if (block != IntPtr.Zero) Marshal.FreeHGlobal(block);
             // Les extrémités enfant appartiennent désormais à la pseudo-console : les garder empêcherait la fin de flux.
             childIn.Dispose();
             childOut.Dispose();
@@ -167,6 +175,28 @@ namespace Vigie.Core.Term
             var t = new Thread(body) { IsBackground = true, Name = name };
             t.Start();
             return t;
+        }
+
+        /// <summary>
+        /// Bloc d'environnement Unicode : celui de Vigie, complété ou remplacé par <paramref name="extra"/>.
+        /// Windows attend les noms triés sans distinction de casse, chaque « nom=valeur » terminé par un nul, et un nul final.
+        /// </summary>
+        internal static string EnvironmentBlock(IDictionary<string, string> extra)
+        {
+            var all = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DictionaryEntry e in Environment.GetEnvironmentVariables()) all[(string)e.Key] = (string)e.Value;
+            foreach (var kv in extra)
+            {
+                // Un nom avec « = » ou un nul couperait le bloc et glisserait une autre variable.
+                if (string.IsNullOrEmpty(kv.Key) || kv.Key.IndexOf('=') >= 0 || kv.Key.IndexOf('\0') >= 0 || (kv.Value ?? "").IndexOf('\0') >= 0)
+                    throw new ArgumentException("Variable d'environnement refusée.", nameof(extra));
+                if (kv.Value == null) all.Remove(kv.Key);
+                else all[kv.Key] = kv.Value;
+            }
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in all) sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\0');
+            if (all.Count == 0) sb.Append('\0');
+            return sb.Append('\0').ToString();
         }
 
         private static IntPtr AttributeList(IntPtr console)

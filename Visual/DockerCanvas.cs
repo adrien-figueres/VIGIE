@@ -199,7 +199,11 @@ namespace Vigie.Visual
 
             if (!e.Read || e.SameAs != null)
             {
-                var why = e.SameAs != null ? "Conteneurs affichés avec " + e.SameAs + "." : e.Problem ?? "Lecture en cours…";
+                // La panne est déjà en sous-titre de l'en-tête : le corps dit quoi faire, sans la répéter.
+                var why = e.SameAs != null ? "Conteneurs affichés avec " + e.SameAs + "."
+                    : e.Problem == null ? "Lecture en cours…"
+                    : !e.Present ? "Installez Docker sur cette machine, puis actualisez."
+                    : "Démarrez le moteur Docker, puis actualisez.";
                 dc.DrawText(Text(why, 11.5, Solid("B.Dim"), width - 28), new Point(x + 14, HeadH + 18));
                 return lane;
             }
@@ -275,7 +279,18 @@ namespace Vigie.Visual
             dc.DrawRoundedRectangle(Res("B.Bg"), null, r, 9, 9);
             dc.DrawRoundedRectangle(_hover == key ? Res("B.Hover") : Res("B.PanelHi"), picked ? new Pen(Solid("B.Accent"), 2) : new Pen(Res("B.Stroke"), 1), r, 9, 9);
             var state = b.Running ? "B.Good" : b.Paused ? "B.Warn" : "B.Dim";
-            dc.DrawEllipse(Solid(state), null, new Point(r.X + 13, r.Y + 15), 4, 4);
+            // Logo de l'image quand on la reconnaît : l'état passe alors en pastille sur son coin.
+            var logoKey = Logo.ForImage(b.Image);
+            var logo = Logo.Ready(logoKey, InvalidateVisual);
+            var textX = r.X + 24;
+            if (logo != null)
+            {
+                var tile = new Rect(r.X + 8, r.Y + 7, 28, 28);
+                Logo.Draw(dc, logo, tile, Logo.IsDark(logoKey));
+                dc.DrawEllipse(Solid(state), new Pen(Res("B.PanelHi"), 2), new Point(tile.Right - 1, tile.Bottom - 1), 4.5, 4.5);
+                textX = r.X + 44;
+            }
+            else dc.DrawEllipse(Solid(state), null, new Point(r.X + 13, r.Y + 15), 4, 4);
 
             var ports = PortChips(b.Ports).Take(2).ToList();
             var portsW = 0.0;
@@ -288,9 +303,9 @@ namespace Vigie.Visual
                 portsW += pr.Width + 4;
             }
 
-            dc.DrawText(Text(b.Service ?? b.Name, 12, Res("B.Text"), r.Width - 34 - portsW, FontWeights.SemiBold), new Point(r.X + 24, r.Y + 6));
+            dc.DrawText(Text(b.Service ?? b.Name, 12, Res("B.Text"), r.Right - textX - 10 - portsW, FontWeights.SemiBold), new Point(textX, r.Y + 6));
             var detail = b.Image + (b.Running && b.Cpu >= 0 ? " · " + b.Cpu.ToString("0.#", CultureInfo.InvariantCulture) + " % · " + b.Mem : b.Running ? "" : " · " + (b.Paused ? "en pause" : "arrêté"));
-            dc.DrawText(Text(detail, 10.5, Solid("B.Dim"), r.Width - 32), new Point(r.X + 24, r.Y + 24));
+            dc.DrawText(Text(detail, 10.5, Solid("B.Dim"), r.Right - textX - 8), new Point(textX, r.Y + 24));
             _hits.Add(new Hit { Key = key, R = r });
         }
 

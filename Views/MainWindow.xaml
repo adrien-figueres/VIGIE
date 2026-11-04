@@ -27,9 +27,10 @@
         <!-- Voile : le fond reste spectaculaire sur le Pont, et s'efface derrière les pages outils -->
         <Rectangle x:Name="Scrim" Fill="{DynamicResource B.Bg}" Opacity="0" IsHitTestVisible="False" />
 
-        <!-- Interface gardée en texture : le fond animé la recompose sans la redessiner à chaque image -->
+        <!-- Interface gardée en textures, bloc par bloc : le fond animé la recompose sans la redessiner à chaque image.
+             Pas de cache commun : la constellation de l'accueil, animée, forcerait à repeindre toute la fenêtre dans la texture à chaque image.
+             Chaque page de la scène reçoit le sien dans ShowPage, sauf l'accueil qui cache lui-même ses panneaux fixes. -->
         <Grid>
-            <Grid.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Grid.CacheMode>
             <Grid.RowDefinitions>
                 <RowDefinition Height="52" />
                 <RowDefinition Height="Auto" />
@@ -39,6 +40,7 @@
 
             <!-- Barre du haut -->
             <Grid Margin="16,0,6,0">
+                <Grid.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Grid.CacheMode>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <!-- Plafonnée, la palette reste collée à gauche : le reste de la largeur va à la colonne vide. -->
@@ -54,6 +56,12 @@
                         <StackPanel Orientation="Horizontal">
                             <Ellipse x:Name="ServerDot" Width="8" Height="8" VerticalAlignment="Center" />
                             <TextBlock x:Name="ServerText" Margin="7,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ModeBtn" Style="{StaticResource Btn}" Padding="9,3" Margin="12,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnModeSwitch">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ModeIcon" Style="{StaticResource T.Icon}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}" />
+                            <TextBlock x:Name="ModeText" Margin="7,0,0,0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -120,6 +128,7 @@
 
             <!-- Sans élévation : avertissement refermable, le temps de la session seulement (rien n'est écrit sur le disque) -->
             <Border x:Name="AdminBanner" Grid.Row="1" Margin="20,0,20,4" CornerRadius="10" Background="{DynamicResource B.Bg}" Visibility="Collapsed">
+                <Border.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Border.CacheMode>
                 <Border CornerRadius="10" Background="{DynamicResource B.WarnSoft}" BorderBrush="{DynamicResource B.Warn}" BorderThickness="1" Padding="12,6">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -148,6 +157,7 @@
 
             <!-- Dock orbital -->
             <Border Grid.Row="3" HorizontalAlignment="Center" Margin="0,4,0,12" Style="{StaticResource Glass}" Padding="8,6" CornerRadius="20">
+                <Border.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Border.CacheMode>
                 <ItemsControl x:Name="Dock">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>

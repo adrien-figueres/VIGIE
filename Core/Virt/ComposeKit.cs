@@ -11,7 +11,8 @@ namespace Vigie.Core.Virt
     /// <summary>Data : base ou file d'attente, réseau interne seulement. Web : site servi. Tool : outil d'administration. App : code de l'utilisateur.</summary>
     public enum SvcRole { Data, Web, Tool, App }
 
-    public enum VarKind { Secret, User, Db }
+    /// <summary>Admin : compte d'administration d'une application, « admin » sauf saisie.</summary>
+    public enum VarKind { Secret, User, Db, Admin }
 
     /// <summary>Variable d'un service : nom dans le conteneur, suffixe dans le .env. File : l'image accepte aussi NOM_FILE, pour un secret Docker.</summary>
     public sealed class SvcVar
@@ -32,6 +33,23 @@ namespace Vigie.Core.Virt
 
         /// <summary>Famille de base de données, pour donner aux applications les variables de connexion.</summary>
         public string Engine;
+
+        /// <summary>
+        /// Variables tirées du projet, « NOM=valeur » avec des jetons : {db.host}, {db.port}, {db.SUFFIXE} (première base), {cache.host}, {cache.SUFFIXE}
+        /// (premier Redis), {self.SUFFIXE}, {url}, {host}, {tz}. Une ligne dont un jeton manque au projet n'est pas écrite.
+        /// </summary>
+        public string[] Link = new string[0];
+
+        /// <summary>Ports publiés en plus du port principal, « hôte:conteneur/protocole », limités à la machine sauf ouverture au réseau.</summary>
+        public string[] Extra = new string[0];
+        public string[] Caps = new string[0], Sysctls = new string[0];
+        public string Shm;
+
+        /// <summary>L'image change elle-même d'utilisateur par un programme setuid : no-new-privileges l'empêcherait de démarrer.</summary>
+        public bool Setuid;
+
+        /// <summary>Application complète, montrée dans le catalogue des applications plutôt que parmi les briques d'un projet.</summary>
+        public bool App;
     }
 
     /// <summary>Service d'un projet : un modèle du catalogue et les réglages de l'utilisateur.</summary>
@@ -43,6 +61,12 @@ namespace Vigie.Core.Virt
         public bool Lan { get; set; }
         public double Cpus { get; set; }
         public int MemMb { get; set; }
+
+        /// <summary>Image choisie à la place de celle du modèle (autre version), ou null.</summary>
+        public string Image { get; set; }
+
+        /// <summary>Réglages non secrets de l'application, écrits tels quels dans environment.</summary>
+        public Dictionary<string, string> Env { get; set; } = new Dictionary<string, string>();
     }
 
     /// <summary>Ce que Vigie garde d'un projet, sans aucun secret : il se range à côté des fichiers générés.</summary>
@@ -51,6 +75,10 @@ namespace Vigie.Core.Virt
         public string Name { get; set; }
         public bool FileSecrets { get; set; }
         public List<ComposeService> Services { get; set; } = new List<ComposeService>();
+
+        /// <summary>Adresse sous laquelle la machine est jointe ({host}, {url}) : localhost, ou l'adresse de la VM.</summary>
+        public string Host { get; set; }
+        public string TimeZone { get; set; }
     }
 
     /// <summary>
@@ -61,9 +89,18 @@ namespace Vigie.Core.Virt
     {
         private static readonly Regex NameRx = new Regex(@"^[a-z0-9][a-z0-9_\-]{0,40}\z", RegexOptions.Compiled);
         private static readonly Regex KeyRx = new Regex(@"^[A-Za-z_][A-Za-z0-9_]{0,63}\z", RegexOptions.Compiled);
+        private static readonly Regex ImageRx = new Regex(@"^[a-z0-9]([a-z0-9._\-/]{0,200}[a-z0-9])?(:[A-Za-z0-9_][A-Za-z0-9_.\-]{0,127})?(@sha256:[a-f0-9]{64})?\z", RegexOptions.Compiled);
+        private static readonly Regex HostRx = new Regex(@"^[A-Za-z0-9]([A-Za-z0-9\-.]{0,251}[A-Za-z0-9])?\z", RegexOptions.Compiled);
+        private static readonly Regex ZoneRx = new Regex(@"^[A-Za-z_]+(/[A-Za-z0-9_+\-]+){0,2}\z", RegexOptions.Compiled);
+        private static readonly Regex TokenRx = new Regex(@"\{(url|host|tz|(db|cache|self)\.[A-Za-z_]+)\}", RegexOptions.Compiled);
 
         public static bool IsValidName(string s) => s != null && NameRx.IsMatch(s);
         public static bool IsValidKey(string s) => s != null && KeyRx.IsMatch(s);
+
+        /// <summary>Référence d'image Docker : registre, chemin, étiquette, empreinte. Rien qui sorte de sa ligne YAML.</summary>
+        public static bool IsValidImage(string s) => s != null && ImageRx.IsMatch(s) && !s.Contains("..") && !s.Contains("//");
+        public static bool IsValidHost(string s) => s != null && HostRx.IsMatch(s) && !s.Contains("..");
+        public static bool IsValidZone(string s) => s != null && ZoneRx.IsMatch(s);
 
         private static SvcVar V(string env, string suffix, VarKind kind, bool file = false) => new SvcVar { Env = env, Suffix = suffix, Kind = kind, File = file };
 
@@ -149,9 +186,97 @@ namespace Vigie.Core.Virt
             },
             new SvcTemplate
             {
-                Id = "uptime", Title = "Uptime Kuma", Image = "louislam/uptime-kuma:1", Role = SvcRole.Web, Port = 3001, MemMb = 256, Cpus = 0.5,
+                Id = "uptime", Title = "Uptime Kuma", Image = "louislam/uptime-kuma:1", Role = SvcRole.Web, Port = 3001, MemMb = 256, Cpus = 0.5, App = true,
                 Desc = "Surveille la disponibilité de vos services.",
                 Volumes = new[] { "data:/app/data" }
+            },
+
+            // ---------- Applications complètes : celles du catalogue des applications, utilisables aussi comme briques d'un projet ----------
+            // Étiquettes mouvantes (latest, stable) quand l'éditeur n'en publie pas d'autre : l'assistant permet d'épingler une version.
+            new SvcTemplate
+            {
+                Id = "n8n", Title = "n8n", Image = "n8nio/n8n:latest", Role = SvcRole.Web, Port = 5678, MemMb = 1024, Cpus = 1, App = true,
+                Desc = "Automatisation de flux, données dans PostgreSQL.",
+                Vars = new[] { V("N8N_ENCRYPTION_KEY", "ENCRYPTION_KEY", VarKind.Secret) },
+                Volumes = new[] { "data:/home/node/.n8n" },
+                // Joint en http par l'adresse d'une VM, n8n refuserait la connexion avec un cookie sécurisé.
+                Fixed = new[] { "N8N_SECURE_COOKIE: \"false\"", "N8N_DIAGNOSTICS_ENABLED: \"false\"", "N8N_PERSONALIZATION_ENABLED: \"false\"" },
+                Link = new[] { "?db DB_TYPE=postgresdb", "DB_POSTGRESDB_HOST={db.host}", "DB_POSTGRESDB_PORT={db.port}", "DB_POSTGRESDB_DATABASE={db.NAME}", "DB_POSTGRESDB_USER={db.USER}",
+                    "DB_POSTGRESDB_PASSWORD={db.PASSWORD}", "WEBHOOK_URL={url}/", "GENERIC_TIMEZONE={tz}", "TZ={tz}" }
+            },
+            new SvcTemplate
+            {
+                Id = "grafana", Title = "Grafana", Image = "grafana/grafana-oss:latest", Role = SvcRole.Web, Port = 3000, MemMb = 512, Cpus = 1, App = true,
+                Desc = "Tableaux de bord et alertes.",
+                Vars = new[] { V("GF_SECURITY_ADMIN_USER", "ADMIN_USER", VarKind.Admin), V("GF_SECURITY_ADMIN_PASSWORD", "ADMIN_PASSWORD", VarKind.Secret) },
+                Volumes = new[] { "data:/var/lib/grafana" },
+                Fixed = new[] { "GF_USERS_ALLOW_SIGN_UP: \"false\"", "GF_ANALYTICS_REPORTING_ENABLED: \"false\"" },
+                Link = new[] { "GF_SERVER_ROOT_URL={url}" }
+            },
+            new SvcTemplate
+            {
+                Id = "prometheus", Title = "Prometheus", Image = "prom/prometheus:latest", Role = SvcRole.Tool, Port = 9090, MemMb = 512, Cpus = 0.5,
+                Desc = "Collecte de métriques, source de données de Grafana (http://prometheus:9090).",
+                Volumes = new[] { "data:/prometheus" }
+            },
+            new SvcTemplate
+            {
+                Id = "nextcloud", Title = "Nextcloud", Image = "nextcloud:stable-apache", Role = SvcRole.Web, Port = 80, MemMb = 1024, Cpus = 2, App = true,
+                Desc = "Fichiers, agenda et contacts, avec MariaDB et Redis.",
+                Vars = new[] { V("NEXTCLOUD_ADMIN_USER", "ADMIN_USER", VarKind.Admin), V("NEXTCLOUD_ADMIN_PASSWORD", "ADMIN_PASSWORD", VarKind.Secret) },
+                Volumes = new[] { "data:/var/www/html" },
+                Fixed = new[] { "PHP_MEMORY_LIMIT: 512M", "PHP_UPLOAD_LIMIT: 2G" },
+                Link = new[] { "MYSQL_HOST={db.host}", "MYSQL_DATABASE={db.NAME}", "MYSQL_USER={db.USER}", "MYSQL_PASSWORD={db.PASSWORD}",
+                    "REDIS_HOST={cache.host}", "REDIS_HOST_PASSWORD={cache.PASSWORD}", "NEXTCLOUD_TRUSTED_DOMAINS={host} localhost" }
+            },
+            new SvcTemplate
+            {
+                Id = "gitea", Title = "Gitea", Image = "gitea/gitea:1", Role = SvcRole.Web, Port = 3000, MemMb = 512, Cpus = 1, App = true,
+                Desc = "Forge Git légère : dépôts, tickets, revues. SSH sur le port 2222.",
+                Volumes = new[] { "data:/data" }, Extra = new[] { "2222:22/tcp" },
+                Fixed = new[] { "USER_UID: \"1000\"", "USER_GID: \"1000\"" },
+                Link = new[] { "?db GITEA__database__DB_TYPE=postgres", "GITEA__database__HOST={db.host}:{db.port}", "GITEA__database__NAME={db.NAME}", "GITEA__database__USER={db.USER}",
+                    "GITEA__database__PASSWD={db.PASSWORD}", "GITEA__server__ROOT_URL={url}/", "GITEA__server__SSH_PORT=2222", "GITEA__server__SSH_DOMAIN={host}" }
+            },
+            new SvcTemplate
+            {
+                Id = "gitlab", Title = "GitLab CE", Image = "gitlab/gitlab-ce:latest", Role = SvcRole.Web, Port = 80, MemMb = 4096, Cpus = 2, App = true, Setuid = true, Shm = "256m",
+                Desc = "Forge complète : Git, CI/CD, registre, wiki. SSH sur le port 2224.",
+                Vars = new[] { V("GITLAB_ROOT_PASSWORD", "ROOT_PASSWORD", VarKind.Secret) },
+                Volumes = new[] { "config:/etc/gitlab", "logs:/var/log/gitlab", "data:/var/opt/gitlab" }, Extra = new[] { "2224:22/tcp" },
+                // listen_port garde nginx sur le port 80 du conteneur, quel que soit le port de l'adresse publique.
+                Link = new[] { "GITLAB_OMNIBUS_CONFIG=external_url '{url}'; nginx['listen_port'] = 80; gitlab_rails['gitlab_shell_ssh_port'] = 2224; prometheus_monitoring['enable'] = false" }
+            },
+            new SvcTemplate
+            {
+                Id = "vaultwarden", Title = "Vaultwarden", Image = "vaultwarden/server:latest", Role = SvcRole.Web, Port = 80, MemMb = 256, Cpus = 0.5, App = true,
+                Desc = "Coffre de mots de passe compatible avec les applications Bitwarden.",
+                Vars = new[] { V("ADMIN_TOKEN", "ADMIN_TOKEN", VarKind.Secret) },
+                Volumes = new[] { "data:/data" },
+                Link = new[] { "DOMAIN={url}" }
+            },
+            new SvcTemplate
+            {
+                Id = "wordpress", Title = "WordPress", Image = "wordpress:apache", Role = SvcRole.Web, Port = 80, MemMb = 512, Cpus = 1, App = true,
+                Desc = "Site et blog, avec sa base MariaDB.",
+                Volumes = new[] { "data:/var/www/html" },
+                Link = new[] { "WORDPRESS_DB_HOST={db.host}", "WORDPRESS_DB_USER={db.USER}", "WORDPRESS_DB_PASSWORD={db.PASSWORD}", "WORDPRESS_DB_NAME={db.NAME}" }
+            },
+            new SvcTemplate
+            {
+                Id = "wireguard", Title = "WireGuard", Image = "lscr.io/linuxserver/wireguard:latest", Role = SvcRole.Web, Port = 0, MemMb = 128, Cpus = 0.5, App = true, Setuid = true,
+                Desc = "VPN : rejoignez ce réseau depuis l'extérieur. Configurations des appareils dans le volume config.",
+                Volumes = new[] { "config:/config" }, Extra = new[] { "51820:51820/udp" },
+                Caps = new[] { "NET_ADMIN" }, Sysctls = new[] { "net.ipv4.conf.all.src_valid_mark=1" },
+                Fixed = new[] { "PUID: \"1000\"", "PGID: \"1000\"", "SERVERPORT: \"51820\"", "PEERDNS: auto", "INTERNAL_SUBNET: 10.13.13.0" },
+                Link = new[] { "SERVERURL={host}", "TZ={tz}" }
+            },
+            new SvcTemplate
+            {
+                Id = "minecraft", Title = "Serveur Minecraft", Image = "itzg/minecraft-server:latest", Role = SvcRole.Web, Port = 25565, MemMb = 3072, Cpus = 2, App = true,
+                Desc = "Serveur Java : Vanilla, Paper ou Fabric, version au choix.",
+                Volumes = new[] { "data:/data" },
+                Link = new[] { "TZ={tz}" }
             }
         };
 
@@ -167,7 +292,7 @@ namespace Vigie.Core.Virt
             var stem = t.Role == SvcRole.Data ? (t.Engine == "redis" ? "cache" : "db") : t.Id;
             var name = stem;
             for (var i = 2; p.Services.Any(s => s.Name == name); i++) name = stem + i;
-            var published = t.Role != SvcRole.Data;
+            var published = t.Role != SvcRole.Data && t.Port > 0;
             return new ComposeService { Name = name, Template = t.Id, HostPort = published ? FreePort(p, t.Port < 1024 ? 8080 : t.Port, busy) : 0, Cpus = t.Cpus, MemMb = t.MemMb };
         }
 
@@ -208,7 +333,7 @@ namespace Vigie.Core.Virt
             var result = new Dictionary<string, string>(env ?? new Dictionary<string, string>());
             var user = p.Name.Replace('-', '_');
             foreach (var v in Variables(p).Where(v => !result.ContainsKey(v.Key) || string.IsNullOrEmpty(result[v.Key])))
-                result[v.Key] = v.Value == VarKind.Secret ? NewSecret() : user;
+                result[v.Key] = v.Value == VarKind.Secret ? NewSecret() : v.Value == VarKind.Admin ? "admin" : user;
             return result;
         }
 
@@ -244,6 +369,9 @@ namespace Vigie.Core.Virt
             b.AppendLine("services:");
             var data = p.Services.Where(s => Template(s.Template)?.Role == SvcRole.Data).ToList();
             var firstDb = data.FirstOrDefault(s => Template(s.Template).Engine != "redis");
+            var cache = data.FirstOrDefault(s => Template(s.Template).Engine == "redis");
+            var host = IsValidHost(p.Host) ? p.Host : "localhost";
+            var zone = IsValidZone(p.TimeZone) ? p.TimeZone : "Europe/Paris";
             var volumes = new List<string>();
             var secrets = new List<string>();
 
@@ -252,7 +380,7 @@ namespace Vigie.Core.Virt
                 var t = Template(s.Template);
                 if (t == null || !IsValidName(s.Name)) continue;
                 b.AppendLine("  " + s.Name + ":");
-                b.AppendLine("    image: " + t.Image);
+                b.AppendLine("    image: " + (IsValidImage(s.Image) ? s.Image : t.Image));
                 b.AppendLine("    restart: unless-stopped");
                 if (t.WorkDir != null) b.AppendLine("    working_dir: " + t.WorkDir);
                 if (t.Command != null) b.AppendLine("    command: " + Q(t.Command));
@@ -270,6 +398,21 @@ namespace Vigie.Core.Virt
                     else env.Add(v.Env + ": " + Q("${" + VarName(s, v) + ":?Variable manquante dans .env}"));
                 }
                 foreach (var f in t.Fixed) env.Add(f);
+                var own = s.Env ?? new Dictionary<string, string>();
+                foreach (var raw in t.Link)
+                {
+                    // « ?db » ou « ?cache » en tête : la ligne n'a de sens qu'avec une base, ou un Redis, dans le projet.
+                    var l = raw;
+                    if (l.StartsWith("?db ", StringComparison.Ordinal)) { if (firstDb == null) continue; l = l.Substring(4); }
+                    else if (l.StartsWith("?cache ", StringComparison.Ordinal)) { if (cache == null) continue; l = l.Substring(7); }
+                    var eq = l.IndexOf('=');
+                    var key = l.Substring(0, eq);
+                    if (own.ContainsKey(key)) continue; // le réglage saisi l'emporte, une clé en double casserait le YAML
+                    var value = Resolve(l.Substring(eq + 1), s, firstDb, cache, host, zone);
+                    if (value != null) env.Add(key + ": " + Q(value));
+                }
+                foreach (var e in s.Env ?? new Dictionary<string, string>())
+                    if (IsValidKey(e.Key) && t.Vars.All(v => v.Env != e.Key)) env.Add(e.Key + ": " + Q(Clean(e.Value)));
                 if (t.Id == "adminer" && firstDb != null) env.Add("ADMINER_DEFAULT_SERVER: " + firstDb.Name);
                 // L'application reçoit de quoi joindre la première base du projet, par les mêmes variables.
                 if (t.Role == SvcRole.App && firstDb != null && Template(firstDb.Template) is SvcTemplate dt)
@@ -311,18 +454,31 @@ namespace Vigie.Core.Virt
 
                 // Une base n'a pas d'accès sortant : le réseau back est interne. Publier son port exige aussi front.
                 var nets = new List<string>();
+                var joins = data.Count > 0 && (t.Role == SvcRole.App || t.Role == SvcRole.Tool || UsesData(t));
                 if (t.Role != SvcRole.Data || s.HostPort > 0) nets.Add("front");
-                if (t.Role == SvcRole.Data || ((t.Role == SvcRole.App || t.Role == SvcRole.Tool) && data.Count > 0)) nets.Add("back");
+                if (t.Role == SvcRole.Data || joins) nets.Add("back");
                 b.AppendLine("    networks:");
                 foreach (var n in nets) b.AppendLine("      - " + n);
 
-                if (s.HostPort > 0)
+                if (s.HostPort > 0 || t.Extra.Length > 0)
                 {
                     b.AppendLine("    ports:");
-                    b.AppendLine("      - " + Q((s.Lan ? "" : "127.0.0.1:") + s.HostPort + ":" + t.Port));
+                    if (s.HostPort > 0) b.AppendLine("      - " + Q((s.Lan ? "" : "127.0.0.1:") + s.HostPort + ":" + t.Port));
+                    foreach (var x in t.Extra) b.AppendLine("      - " + Q((s.Lan ? "" : "127.0.0.1:") + x));
                 }
+                if (t.Caps.Length > 0)
+                {
+                    b.AppendLine("    cap_add:");
+                    foreach (var c in t.Caps) b.AppendLine("      - " + c);
+                }
+                if (t.Sysctls.Length > 0)
+                {
+                    b.AppendLine("    sysctls:");
+                    foreach (var c in t.Sysctls) b.AppendLine("      - " + c);
+                }
+                if (t.Shm != null) b.AppendLine("    shm_size: " + Q(t.Shm));
 
-                if ((t.Role == SvcRole.App || t.Role == SvcRole.Tool) && data.Count > 0 && t.Id != "rabbitmq")
+                if (joins && t.Id != "rabbitmq")
                 {
                     b.AppendLine("    depends_on:");
                     foreach (var d in data)
@@ -342,8 +498,11 @@ namespace Vigie.Core.Virt
                     b.AppendLine("      start_period: 30s");
                 }
 
-                b.AppendLine("    security_opt:");
-                b.AppendLine("      - no-new-privileges:true");
+                if (!t.Setuid)
+                {
+                    b.AppendLine("    security_opt:");
+                    b.AppendLine("      - no-new-privileges:true");
+                }
                 b.AppendLine("    deploy:");
                 b.AppendLine("      resources:");
                 b.AppendLine("        limits:");
@@ -378,6 +537,33 @@ namespace Vigie.Core.Virt
                 }
             }
             return b.ToString();
+        }
+
+        private static bool UsesData(SvcTemplate t) => t.Link.Any(l => l.Contains("{db.") || l.Contains("{cache."));
+
+        /// <summary>Remplace les jetons d'une ligne de <see cref="SvcTemplate.Link"/>. Null si le projet n'a pas ce qu'elle demande.</summary>
+        private static string Resolve(string text, ComposeService s, ComposeService db, ComposeService cache, string host, string zone)
+        {
+            var missing = false;
+            var result = TokenRx.Replace(text, m =>
+            {
+                var token = m.Groups[1].Value;
+                if (token == "host") return host;
+                if (token == "tz") return zone;
+                if (token == "url") return "http://" + host + (s.HostPort > 0 && s.HostPort != 80 ? ":" + s.HostPort.ToString(CultureInfo.InvariantCulture) : "");
+                var dot = token.IndexOf('.');
+                var scope = token.Substring(0, dot);
+                var what = token.Substring(dot + 1);
+                var target = scope == "db" ? db : scope == "cache" ? cache : s;
+                var tt = target == null ? null : Template(target.Template);
+                if (tt == null) { missing = true; return ""; }
+                if (what == "host") return target.Name;
+                if (what == "port") return tt.Port.ToString(CultureInfo.InvariantCulture);
+                var v = tt.Vars.FirstOrDefault(x => x.Suffix == what);
+                if (v == null) { missing = true; return ""; }
+                return "${" + VarName(target, v) + ":?Variable manquante dans .env}";
+            });
+            return missing ? null : result;
         }
 
         /// <summary>Secrets Docker d'un projet : nom du fichier sous secrets/ et variable du .env qui en donne la valeur.</summary>

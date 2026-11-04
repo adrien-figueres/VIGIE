@@ -45,8 +45,8 @@
                     <v:NetCanvas x:Name="Canvas" />
                     <StackPanel x:Name="Hint" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
                         <TextBlock Text="&#xE968;" Style="{StaticResource T.Icon}" FontSize="34" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
-                        <TextBlock Text="Aucune machine virtuelle" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,4" />
-                        <TextBlock Text="Créez une VM dans l'onglet Machines virtuelles : elle apparaîtra ici." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="HintTitle" Text="Aucune machine virtuelle" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                        <TextBlock x:Name="HintText" Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Text="Tirez le point d'une VM vers un réseau ou une autre VM, celui d'un réseau NAT vers l'hôte pour l'ouvrir au réseau local. Suppr retire la sélection."
                                Style="{StaticResource T.Label}" Margin="12,0,0,8" VerticalAlignment="Bottom" IsHitTestVisible="False" />

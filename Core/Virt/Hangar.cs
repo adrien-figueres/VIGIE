@@ -68,7 +68,7 @@ namespace Vigie.Core.Virt
     /// </summary>
     public static class Hangar
     {
-        private const string Manifest = "https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json";
+        internal const string Manifest ="https://raw.githubusercontent.com/microsoft/WSL/master/distributions/DistributionInfo.json";
         private const string PointFormat = "yyyyMMdd-HHmmss";
 
         // Le manifeste ne suffit pas : même compromis, il ne peut désigner qu'un de ces éditeurs. Les redirections sont libres car Fedora
@@ -220,7 +220,7 @@ namespace Vigie.Core.Virt
         {
             ("windows", Rx(@"windows|\bwin\d")), ("kali", Rx("kali")), ("ubuntu", Rx("ubuntu")), ("debian", Rx("debian")), ("fedora", Rx("fedora")),
             ("arch", Rx(@"\barch(linux|\b)")), ("suse", Rx("suse")), ("alma", Rx("alma")), ("rocky", Rx(@"rocky|^rlc")), ("alpine", Rx("alpine")),
-            ("oracle", Rx("oracle"))
+            ("oracle", Rx("oracle")), ("docker", Rx("docker"))
         };
 
         private static Regex Rx(string p) => new Regex(p, RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -332,7 +332,7 @@ namespace Vigie.Core.Virt
         public static async Task<List<FleetItem>> Fleet()
         {
             var fleet = (await Wsl.List().ConfigureAwait(false)).Select(d => new FleetItem { Wsl = d, DiskBytes = d.DiskBytes }).ToList();
-            if (!Entitlements.Allows(Feature.HyperV) || await HyperV.Diagnose().ConfigureAwait(false) != HvState.Ready) return fleet;
+            if (!Entitlements.Allows(Feature.HyperV) || await HyperV.Ready().ConfigureAwait(false) != HvState.Ready) return fleet;
             var vms = await HyperV.List().ConfigureAwait(false);
             var disks = await VmDisks().ConfigureAwait(false);
             fleet.AddRange(vms.Select(v => new FleetItem { Vm = v, DiskBytes = disks.TryGetValue(v.Id, out var size) ? size : 0 }));

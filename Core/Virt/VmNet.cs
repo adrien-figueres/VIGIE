@@ -115,15 +115,36 @@ namespace Vigie.Core.Virt
             // Sans composants d'intégration, Hyper-V ignore l'adresse d'un invité Linux : la table ARP de l'hôte la connaît quand même.
             "Get-NetNeighbor -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -like 'vEthernet*' -and $_.State -ne 'Unreachable' -and $_.LinkLayerAddress } | ForEach-Object { @{ T = 'A'; Ip = $_.IPAddress; Mac = $_.LinkLayerAddress } }";
 
-        public static async Task<NetSnapshot> Read()
-        {
-            var vms = HyperV.List();
-            var switches = HyperV.Switches();
-            var rows = HyperV.Rows(ReadScript);
-            var hcn = Task.Run(Hcn.List);
-            await Task.WhenAll(vms, switches, rows, hcn).ConfigureAwait(false);
+        private static readonly object ReadGate = new object();
+        private static Task<NetSnapshot> _inFlight;
 
-            var s = new NetSnapshot { Vms = vms.Result, Forwards = PortProxy.Read() };
+        /// <summary>
+        /// État réel du réseau. Deux lectures demandées en même temps (schéma, carte Docker, flotte) partagent le même PowerShell ;
+        /// une lecture terminée n'est jamais resservie, et <see cref="Apply"/> écarte celle qui aurait commencé avant ses changements.
+        /// </summary>
+        public static Task<NetSnapshot> Read()
+        {
+            lock (ReadGate)
+            {
+                if (_inFlight != null && !_inFlight.IsCompleted) return _inFlight;
+                return _inFlight = ReadNow();
+            }
+        }
+
+        private static void Invalidate()
+        {
+            lock (ReadGate) _inFlight = null;
+        }
+
+        private static async Task<NetSnapshot> ReadNow()
+        {
+            // Un seul PowerShell : chacun coûte le chargement du module Hyper-V, plus d'une seconde, et trois en parallèle se disputaient le processeur.
+            var rows = HyperV.Rows(HyperV.ListScript + ";" + HyperV.SwitchScript + ";" + ReadScript);
+            var hcn = Task.Run(Hcn.List);
+            var forwards = Task.Run(PortProxy.Read);
+            await Task.WhenAll(rows, hcn, forwards).ConfigureAwait(false);
+
+            var s = new NetSnapshot { Vms = HyperV.ToVms(rows.Result), Forwards = forwards.Result };
             var bridged = new HashSet<string>(rows.Result.Where(r => r.S("T") == "X").Select(r => r.S("Desc") ?? ""));
             var categories = rows.Result.Where(r => r.S("T") == "C").Select(r => r.S("Cat")).ToList();
             s.LanPublic = categories.Count > 0 && categories.All(c => c == "Public" || c == "0");
@@ -152,7 +173,7 @@ namespace Vigie.Core.Virt
                         break;
                 }
 
-            s.Nets = ToNets(switches.Result, hcn.Result);
+            s.Nets = ToNets(HyperV.ToSwitches(rows.Result), hcn.Result);
             DropStaleAddresses(s);
             ForgetVanished(s);
             foreach (var f in s.Forwards)
@@ -226,6 +247,13 @@ namespace Vigie.Core.Virt
 
         /// <summary>S'arrête au premier échec : la suite du plan suppose les étapes précédentes faites.</summary>
         public static async Task<bool> Apply(NetSnapshot s, NetDraft d, List<NetStep> steps, Action<string> progress = null)
+        {
+            // Une lecture lancée pendant les changements décrirait l'état d'avant : la suivante repart de zéro.
+            try { return await ApplySteps(s, d, steps, progress); }
+            finally { Invalidate(); }
+        }
+
+        private static async Task<bool> ApplySteps(NetSnapshot s, NetDraft d, List<NetStep> steps, Action<string> progress)
         {
             for (var i = 0; i < steps.Count; i++)
             {

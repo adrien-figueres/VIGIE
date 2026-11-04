@@ -32,7 +32,7 @@ namespace Vigie.Views.Pages
         private DateTime _hostRead;
         private NetSnapshot _snap = new NetSnapshot();
         private NetDraft _draft = new NetDraft();
-        private bool _reading, _applying, _fitted;
+        private bool _reading, _applying, _fitted, _dockerReading, _loaded;
 
         /// <summary>Résumé pour le sous-titre de la page.</summary>
         public event Action<string> Summary;
@@ -95,7 +95,7 @@ namespace Vigie.Views.Pages
             _reading = true;
             try
             {
-                var ready = await HyperV.Diagnose() == HvState.Ready;
+                var ready = await HyperV.Ready() == HvState.Ready;
                 StateCard.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
                 Designer.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
                 if (!ready)
@@ -104,31 +104,66 @@ namespace Vigie.Views.Pages
                     return;
                 }
 
+                if (!_loaded) ShowLoading();
                 var snap = await VmNet.Read();
-                await ReadDocker(snap);
-                foreach (var pair in _guestNets) snap.GuestNets[pair.Key] = pair.Value;
+                // Les dernières lectures Docker et SSH servent tout de suite : le schéma ne les attend pas.
+                Merge(snap);
                 _snap = snap;
+                _loaded = true;
                 PruneDraft();
                 Rebuild();
             }
             finally { _reading = false; }
+            _ = ReadDockerLater();
         }
 
-        /// <summary>SSH et docker.exe sont lents : on les relit à leur rythme, entre-temps la dernière lecture reste valable.</summary>
-        private async Task ReadDocker(NetSnapshot snap)
+        private void ShowLoading()
         {
-            if (DateTime.UtcNow - _hostRead > DockerEvery)
-            {
-                _hostDocker = await DockerProbe.Host();
-                _hostRead = DateTime.UtcNow;
-            }
-            snap.HostDocker = _hostDocker;
+            Hint.Visibility = Visibility.Visible;
+            HintTitle.Text = "Lecture du réseau…";
+            HintText.Text = "Commutateurs, cartes et adresses des VM.";
+        }
 
+        private void Merge(NetSnapshot snap)
+        {
+            snap.HostDocker = _hostDocker;
+            foreach (var pair in _guests) snap.Guests[pair.Key] = pair.Value;
+            foreach (var pair in _guestNets) snap.GuestNets[pair.Key] = pair.Value;
+        }
+
+        /// <summary>docker.exe et SSH peuvent prendre plusieurs secondes par machine : lus après l'affichage, ils complètent le schéma à leur arrivée.</summary>
+        private async Task ReadDockerLater()
+        {
+            if (_dockerReading) return;
+            _dockerReading = true;
+            bool read;
+            try { read = await ReadDocker(_snap); }
+            finally { _dockerReading = false; }
+            if (!read || _applying) return;
+            Merge(_snap);
+            Rebuild();
+        }
+
+        /// <summary>SSH et docker.exe sont lents : on les relit à leur rythme, entre-temps la dernière lecture reste valable. Vrai si quelque chose a été relu.</summary>
+        private async Task<bool> ReadDocker(NetSnapshot snap)
+        {
+            var read = false;
+            var guests = Task.CompletedTask;
             var due = snap.Vms.Where(v => v.Running && snap.Choice(v.Id) != DockerChoice.No && !string.IsNullOrEmpty(VmNet.SshUser(v.Id))
                 && (!_guestRead.TryGetValue(v.Id, out var at) || DateTime.UtcNow - at > DockerEvery)).ToList();
-            await Task.WhenAll(due.Select(v => ReadGuest(snap, v.Id)));
-
-            foreach (var pair in _guests) snap.Guests[pair.Key] = pair.Value;
+            if (due.Count > 0)
+            {
+                guests = Task.WhenAll(due.Select(v => ReadGuest(snap, v.Id)));
+                read = true;
+            }
+            if (DateTime.UtcNow - _hostRead > DockerEvery)
+            {
+                _hostRead = DateTime.UtcNow;
+                _hostDocker = await DockerProbe.Host();
+                read = true;
+            }
+            await guests;
+            return read;
         }
 
         private async Task ReadGuest(NetSnapshot snap, Guid vm)
@@ -201,6 +236,8 @@ namespace Vigie.Views.Pages
 
             Canvas.Show(nodes, edges);
             Hint.Visibility = _snap.Vms.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            HintTitle.Text = "Aucune machine virtuelle";
+            HintText.Text = "Créez une VM dans l'onglet Machines virtuelles, ou déployez une application : elle apparaîtra ici.";
             if (!_fitted && Canvas.IsLoaded && Canvas.ActualWidth > 0)
             {
                 _fitted = true;

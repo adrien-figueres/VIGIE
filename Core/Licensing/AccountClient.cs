@@ -99,7 +99,7 @@ namespace Vigie.Core.Licensing
                 case "email_not_confirmed": return "Confirmez d'abord votre adresse avec le lien reçu par e-mail.";
                 case "weak_password": return "Mot de passe trop faible : 12 caractères minimum, avec lettres et chiffres.";
                 case "validation_failed": return "Adresse e-mail invalide.";
-                case "already_owned": return "Ce compte possède déjà Vigie Pro. Cliquez sur « Actualiser la licence ».";
+                case "already_owned": return "Ce compte possède déjà cette offre. Cliquez sur « Actualiser la licence ».";
                 default: return "Le service a refusé la demande (" + r.Status + ").";
             }
         }

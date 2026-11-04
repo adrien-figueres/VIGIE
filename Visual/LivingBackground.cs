@@ -46,12 +46,41 @@ namespace Vigie.Visual
     /// </summary>
     internal static class FrameClock
     {
+        private static double _lag = 1, _calm, _retry = 20;
+
+        /// <summary>
+        /// 1 en temps normal, ½ quand le GPU ne suit plus : les images dessinées arrivent bien après leur créneau.
+        /// Toutes les boucles s'y plient, et la pleine cadence est retentée de plus en plus rarement si elle échoue encore.
+        /// </summary>
+        public static double Scale { get; private set; } = 1;
+
         public static bool Due(TimeSpan now, double fps, ref long slot)
         {
-            var s = (long)(now.TotalSeconds * fps);
+            var s = (long)(now.TotalSeconds * fps * Scale);
             if (s == slot) return false;
             slot = s;
             return true;
+        }
+
+        /// <summary>Écart réel entre deux images dessinées, comparé à celui visé.</summary>
+        public static void Report(double gap, double fps)
+        {
+            if (gap <= 0 || gap > .25) return; // pause, fenêtre réactivée : rien à en conclure
+            var target = 1 / (fps * Scale);
+            _lag += (gap / target - _lag) * .05;
+            if (Scale == 1)
+            {
+                if (_lag < 1.5) return;
+                Scale = .5; _lag = 1; _calm = 0;
+            }
+            else if (_lag < 1.15)
+            {
+                _calm += gap;
+                if (_calm < _retry) return;
+                Scale = 1; _lag = 1; _calm = 0;
+                _retry = Math.Min(600, _retry * 2);
+            }
+            else _calm = 0;
         }
     }
 
@@ -194,10 +223,14 @@ namespace Vigie.Visual
 
             // Fenêtre inactive : 10 i/s suffisent, et on rend le CPU à la machine qu'on diagnostique.
             double fps = w != null && !w.IsActive && ThemeOverride == null ? 10 : Settings.Motion == 1 ? 15 : 30;
-            if (_dimmed) fps = Math.Min(fps, 20);
+            // Voilé à 62 % derrière une page outil, le fond n'a pas besoin de plus.
+            if (_dimmed) fps = Math.Min(fps, 15);
             if (_scene != null) fps = Math.Min(fps, _scene.MaxFps);
             if (!FrameClock.Due(now, fps, ref _slot)) return;
-            var step = Math.Min((now - _last).TotalSeconds, .1);
+            var gap = (now - _last).TotalSeconds;
+            // Seul le fond plein écran juge la charge : les vignettes de la galerie ne disent rien du GPU.
+            if (ThemeOverride == null && w != null && w.IsActive) FrameClock.Report(gap, fps);
+            var step = Math.Min(gap, .1);
             _last = now;
             RenderFrame(step);
         }

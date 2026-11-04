@@ -33,6 +33,13 @@ namespace Vigie.Core.Virt
             string.Format(AddMember, UserSid()) + // un échec ici n'annule pas l'activation : l'état AccessDenied le rattrape
             "if ($r.RestartNeeded) { exit 3010 }\n";
 
+        /// <summary>Le sous-système et la plateforme de machine virtuelle qu'exige WSL 2. Ce qui manque encore, Windows le télécharge à la première installation.</summary>
+        public const string WslScript =
+            "$ErrorActionPreference = 'Stop'\n" +
+            "$a = Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -All -NoRestart\n" +
+            "$b = Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -All -NoRestart\n" +
+            "if ($a.RestartNeeded -or $b.RestartNeeded) { exit 3010 }\n";
+
         public static string GrantScript => string.Format(AddMember + CheckMember, UserSid());
 
         /// <summary>Sortie masquée et non capturable (limite de runas) : seul le code de retour renseigne, le détail reste dans DISM.</summary>

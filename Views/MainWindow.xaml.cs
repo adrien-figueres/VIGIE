@@ -57,6 +57,7 @@ namespace Vigie.Views
             BuildDock();
             UpdateDock();
             UpdateAccount();
+            UpdateModeButton();
             BuildPalette();
 
             JournalList.ItemsSource = Journal.Entries;
@@ -68,6 +69,7 @@ namespace Vigie.Views
             Dlg.ConfirmSink = ConfirmAsync;
             Dlg.PromptSink = PromptAsync;
             Nav.Navigated += ShowPage;
+            Nav.ModeChanged += OnModeChanged;
             LicenseManager.Changed += OnLicenseChanged;
             AccountClient.ReachableChanged += () => Dispatcher.BeginInvoke(new Action(UpdateAccount));
             // Ne relance que ce qui a déjà échoué : sans appel préalable, Vigie ne contacte aucun serveur.
@@ -101,8 +103,9 @@ namespace Vigie.Views
             {
                 ElevatedDrop.Attach(this, OnFileDropped);
                 var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?.Substring(7);
-                Nav.Go(page ?? "home");
+                Nav.Go(page ?? Nav.HomeId);
                 _ = Health.Refresh();
+                if (!Nav.ModeChosen) Root.Children.Add(new ModeChooser(true, Nav.SetMode));
             };
             PreviewKeyDown += OnGlobalKey;
         }
@@ -113,7 +116,10 @@ namespace Vigie.Views
 
         private void BuildDock()
         {
-            foreach (var m in Nav.Modules)
+            Dock.Items.Clear();
+            _dockButtons.Clear();
+            _dockIcons.Clear();
+            foreach (var m in Nav.Visible)
             {
                 var icon = new TextBlock { Text = m.Glyph, Style = (Style)FindResource("T.Icon"), FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
                 var dot = new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2), Background = (Brush)FindResource("B.Accent"), Margin = new Thickness(0, 5, 0, 0), Opacity = 0 };
@@ -138,6 +144,29 @@ namespace Vigie.Views
                 _dockIcons[m.Id] = icon;
                 Dock.Items.Add(b);
             }
+        }
+
+        // ---------- Mode : poste ou serveur Active Directory ----------
+
+        private void OnModeSwitch(object s, RoutedEventArgs e) => Root.Children.Add(new ModeChooser(false, Nav.SetMode));
+
+        /// <summary>Seuls changent le dock, la palette et l'accueil : les pages déjà ouvertes restent en mémoire.</summary>
+        private void OnModeChanged()
+        {
+            BuildDock();
+            UpdateDock();
+            UpdateModeButton();
+            _paletteAll.Clear();
+            BuildPalette();
+            Nav.Go(Nav.HomeId);
+        }
+
+        private void UpdateModeButton()
+        {
+            var domain = Nav.Mode == AppMode.Domaine;
+            ModeIcon.Text = domain ? "" : "";
+            ModeText.Text = domain ? "Serveur AD" : "Poste";
+            ModeBtn.ToolTip = (domain ? "Mode Serveur Active Directory" : "Mode Poste de travail") + ". Cliquer pour changer de mode.";
         }
 
         private void UpdateDock()
@@ -200,6 +229,8 @@ namespace Vigie.Views
                     return;
                 }
                 _pages[key] = page;
+                // Page outil gardée en texture devant le fond animé. L'accueil s'en passe : sa constellation la repeindrait à chaque image.
+                if (key != "home") page.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
                 Stage.Children.Add(page);
                 page.Visibility = Visibility.Collapsed;
             }
@@ -217,8 +248,13 @@ namespace Vigie.Views
             foreach (var kv in _dockButtons)
                 ((Border)kv.Value.Tag).Opacity = kv.Key == id ? 1 : 0;
 
-            Scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(id == "home" ? 0 : .62, TimeSpan.FromMilliseconds(320)));
-            Living.Dimmed = id != "home";
+            // Voile retiré de l'arbre une fois effacé : même transparent, un rectangle plein écran se recompose à chaque image du fond.
+            var home = id == "home";
+            var fade = new DoubleAnimation(home ? 0 : .62, TimeSpan.FromMilliseconds(320));
+            if (home) fade.Completed += (s, e) => { if (_current == page) Scrim.Visibility = Visibility.Hidden; };
+            else Scrim.Visibility = Visibility.Visible;
+            Scrim.BeginAnimation(OpacityProperty, fade);
+            Living.Dimmed = !home;
 
             FlyIn(origin);
         }
@@ -329,7 +365,7 @@ namespace Vigie.Views
 
         private void BuildPalette()
         {
-            foreach (var m in Nav.Modules)
+            foreach (var m in Nav.Visible)
                 _paletteAll.Add(new PaletteItem { Glyph = m.Glyph, Title = m.Title, Sub = m.Tagline, Kind = "MODULE", Module = m.Id, Run = () => Nav.Go(m.Id) });
             foreach (var t in ThemeManager.All)
                 _paletteAll.Add(new PaletteItem

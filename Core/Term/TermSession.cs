@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
+using Vigie.Core.Connect;
 
 namespace Vigie.Core.Term
 {
@@ -28,46 +30,69 @@ namespace Vigie.Core.Term
         }
     }
 
-    /// <summary>Un terminal complet : le processus, le décodage du flux et la grille qu'il remplit.</summary>
+    /// <summary>
+    /// Un terminal complet : le transport (processus, socket ou port série), le décodage du flux et la grille qu'il remplit.
+    /// La session envoie les frappes telles quelles : un transport qui doit traduire la touche Entrée le fait dans son Write.
+    /// </summary>
     public sealed class TermSession : IDisposable
     {
         // À état : un caractère UTF-8 peut être coupé entre deux lectures.
         private readonly Decoder _utf8 = new UTF8Encoding(false).GetDecoder();
         private readonly char[] _chars = new char[(1 << 14) + 8];
         private readonly VtParser _parser;
-        private readonly ConPty _pty = new ConPty();
+        private readonly ITermTransport _transport;
+        private readonly ConPty _pty;
 
         public VtGrid Grid { get; }
         public string Name { get; }
         public volatile bool HasExited;
         public event Action Ended;
 
-        public TermSession(string name, int cols, int rows)
+        /// <summary>
+        /// Texte décodé de chaque bloc reçu, sur le fil de lecture et hors du verrou de la grille : sert à repérer un avertissement
+        /// (empreinte d'hôte changée…). Ce texte vient de l'autre bout : il se lit, il ne s'exécute jamais.
+        /// </summary>
+        public event Action<string> Text;
+
+        /// <summary>Session sur pseudo-console : le processus part ensuite par <see cref="Start(string, string, string)"/>.</summary>
+        public TermSession(string name, int cols, int rows) : this(name, cols, rows, new ConPty()) { }
+
+        /// <summary>Session sur un transport déjà ouvert (Telnet, Rlogin, série…), ou sur une <see cref="ConPty"/> à démarrer.</summary>
+        public TermSession(string name, int cols, int rows, ITermTransport transport)
         {
             Name = name;
             Grid = new VtGrid(cols, rows);
             _parser = new VtParser(Grid);
+            _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+            _pty = transport as ConPty;
             Grid.Reply += Send;
-            _pty.Output += OnOutput;
-            _pty.Exited += OnExited;
+            _transport.Output += OnOutput;
+            _transport.Exited += OnExited;
         }
 
-        public void Start(string exe, string args, string cwd = null) => _pty.Start(exe, args, Grid.Cols, Grid.Rows, cwd);
+        public void Start(string exe, string args, string cwd = null) => Start(exe, args, cwd, null);
 
-        public void Send(string text) => _pty.Write(Encoding.UTF8.GetBytes(text));
+        public void Start(string exe, string args, string cwd, IDictionary<string, string> env)
+        {
+            if (_pty == null) throw new InvalidOperationException("Cette session ne lance pas de processus.");
+            _pty.Start(exe, args, Grid.Cols, Grid.Rows, cwd, env);
+        }
+
+        public void Send(string text) => _transport.Write(Encoding.UTF8.GetBytes(text));
 
         public void Paste(string text) => Send(PasteFilter.Clean(text, Grid.BracketedPaste));
 
         public void Resize(int cols, int rows)
         {
             lock (Grid.Sync) Grid.Resize(cols, rows);
-            _pty.Resize(Grid.Cols, Grid.Rows);
+            _transport.Resize(Grid.Cols, Grid.Rows);
         }
 
         private void OnOutput(byte[] data, int length)
         {
             var n = _utf8.GetChars(data, 0, length, _chars, 0);
             lock (Grid.Sync) _parser.Feed(_chars, n);
+            Text?.Invoke(new string(_chars, 0, n));
         }
 
         private void OnExited()
@@ -76,6 +101,6 @@ namespace Vigie.Core.Term
             Ended?.Invoke();
         }
 
-        public void Dispose() => _pty.Dispose();
+        public void Dispose() => _transport.Dispose();
     }
 }

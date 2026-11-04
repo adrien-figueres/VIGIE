@@ -17,6 +17,7 @@ namespace Vigie.Core
         public bool Ghost { get; set; }           // aucune écriture sur disque
         public bool Reactive { get; set; } = true; // le fond réagit à la charge CPU et au réseau
         public string HangarFolder { get; set; }  // vide : dossier Hangar à côté de Vigie, sinon sur le disque de données
+        public string Mode { get; set; }          // "poste" ou "domaine" (Serveur AD) ; vide tant que l'utilisateur n'a pas choisi
     }
 
     /// <summary>

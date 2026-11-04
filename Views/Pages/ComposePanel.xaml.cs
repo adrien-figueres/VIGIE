@@ -31,7 +31,13 @@ namespace Vigie.Views.Pages
         {
             public string Name { get; set; }
             public string Folder { get; set; }
+            public string Logo { get; set; }
+            public string Mark => Initials(Name);
         }
+
+        /// <summary>Logo du projet : celui de son premier service reconnu, l'application avant sa base.</summary>
+        private static string ProjectLogo(ComposeProject p) =>
+            p?.Services.Select(s => Vigie.Visual.Logo.ForImage(s.Image) ?? LogoKey(ComposeKit.Template(s.Template))).FirstOrDefault(k => k != null);
 
         private static readonly string[] GeneratedFiles = { "docker-compose.yml", "Makefile", ".env.example", ".gitignore" };
 
@@ -67,6 +73,14 @@ namespace Vigie.Views.Pages
             _ = Discover();
         }
 
+        /// <summary>Ouvre un projet venu d'ailleurs, par exemple d'un déploiement d'application.</summary>
+        public async Task OpenFolder(string folder)
+        {
+            if (string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase) || !await Leave()) { ShowList(); return; }
+            Load(folder);
+            ShowList();
+        }
+
         private async Task Discover()
         {
             if (_discovering) return;
@@ -87,7 +101,8 @@ namespace Vigie.Views.Pages
         {
             _listing = true;
             var list = ComposeFiles.Known().Where(Directory.Exists)
-                .Select(f => new Entry { Name = ComposeFiles.LoadModel(f)?.Name ?? Path.GetFileName(f.TrimEnd('\\')), Folder = f }).ToList();
+                .Select(f => (Folder: f, Model: ComposeFiles.LoadModel(f)))
+                .Select(x => new Entry { Name = x.Model?.Name ?? Path.GetFileName(x.Folder.TrimEnd('\\')), Folder = x.Folder, Logo = ProjectLogo(x.Model) }).ToList();
             ProjectList.ItemsSource = list;
             ProjectList.SelectedItem = list.FirstOrDefault(e => string.Equals(e.Folder, _folder, StringComparison.OrdinalIgnoreCase));
             _listing = false;
@@ -281,7 +296,8 @@ namespace Vigie.Views.Pages
             ServicesBox.Children.Add(Note("Ajouter un service", "T.Label", 14));
             var pick = new ComboBox
             {
-                ItemsSource = ComposeKit.Catalog.Select(t => t.Title + " · " + t.Image).ToList(),
+                ItemsSource = ComposeKit.Catalog.Select(t => new LogoItem { Logo = LogoKey(t), Mark = Initials(t.Title), Text = t.Title + " · " + t.Image }).ToList(),
+                ItemTemplate = LogoItemTemplate(),
                 SelectedIndex = 0,
                 Margin = new Thickness(0, 4, 0, 0)
             };
@@ -302,14 +318,22 @@ namespace Vigie.Views.Pages
             ServicesBox.Children.Add(Note("Bases et caches restent sur un réseau interne, sans port publié : les autres services les joignent par leur nom (db, cache). Les ports publiés écoutent sur 127.0.0.1 tant que « réseau local » n'est pas coché.", "T.Label", 10));
         }
 
+        /// <summary>Logo d'un modèle : le sien s'il est connu, sinon celui que son image laisse deviner.</summary>
+        private static string LogoKey(SvcTemplate t) => t == null ? null : Vigie.Visual.Logo.Known(t.Id) ? t.Id : Vigie.Visual.Logo.ForImage(t.Image);
+
         private UIElement ServiceCard(ComposeService svc)
         {
             var t = ComposeKit.Template(svc.Template);
             var body = new StackPanel();
             var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var badge = LogoBadge(Vigie.Visual.Logo.ForImage(svc.Image) ?? LogoKey(t), t.Title, 34);
+            badge.Margin = new Thickness(0, 0, 10, 0);
+            head.Children.Add(badge);
             var titles = new StackPanel();
+            Grid.SetColumn(titles, 1);
             titles.Children.Add(new TextBlock { Text = svc.Name + " · " + t.Title, Style = Style("T.Body"), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             titles.Children.Add(new TextBlock { Text = t.Image + " · " + t.Desc, Style = Style("T.Label"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = t.Desc });
             head.Children.Add(titles);
@@ -319,7 +343,7 @@ namespace Vigie.Views.Pages
                 _p.Services.Remove(svc);
                 Changed(true);
             };
-            Grid.SetColumn(remove, 1);
+            Grid.SetColumn(remove, 2);
             head.Children.Add(remove);
             body.Children.Add(head);
 
@@ -800,7 +824,7 @@ namespace Vigie.Views.Pages
             Append(r.Canceled ? "Interrompu." : r.Ok ? "Terminé." : "Échec (code " + r.Code + ").");
             Journal.Note("Compose " + verb + " " + name + " sur " + target.Name, _log.ToString(), r.Ok ? JournalLevel.Success : JournalLevel.Error);
             if (!r.Ok && !r.Canceled) Toast.Show("Compose " + verb + " a échoué : voir le journal à droite.", ToastKind.Error);
-            else if (r.Ok && verb == "up") Toast.Show("Projet " + name + " démarré sur " + target.Name + ". L'onglet Conteneurs le montre sur la carte.", ToastKind.Success);
+            else if (r.Ok && verb == "up") Toast.Show("Projet " + name + " démarré sur " + target.Name + ". L'onglet Docker le montre sur la carte.", ToastKind.Success);
             await RefreshBusy();
             ShowSide();
         }

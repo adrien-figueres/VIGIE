@@ -1,0 +1,195 @@
+{
+ "id": "domain",
+ "title": "Domaine",
+ "tagline": "Active Directory de bout en bout, en mode Serveur AD",
+ "plan": "AD Windows Hosting",
+ "summary": "Le module Domaine est la page d'accueil du mode Serveur AD. Il se connecte à un domaine Active Directory, soit avec la session Windows d'un poste ou d'un serveur du domaine, soit avec un contrôleur et un compte saisis. Il montre le domaine sous forme de carte, comme l'accueil du mode Poste, puis tout ce qu'un administrateur consulte au quotidien : niveaux fonctionnels, rôles FSMO, stratégie de mots de passe, contrôleurs et leurs adresses, sites et sous-réseaux, approbations. L'onglet Annuaire parcourt et gère les utilisateurs, groupes, ordinateurs et unités d'organisation ; l'onglet Stratégies de groupe montre chaque GPO, ses liens et ses réglages lus dans SYSVOL ; l'onglet Déploiement génère un script relu avant d'être lancé sur les postes, par WinRM ou par WMI. Il s'adresse à l'administrateur d'une petite ou moyenne structure qui veut tout voir et agir sans ouvrir cinq consoles.",
+ "fundamentals": [
+  {
+   "title": "Domaine, forêt et contrôleurs",
+   "text": "Un domaine Active Directory est un annuaire partagé par un ensemble de machines et de comptes. Il porte un nom DNS (corp.local) et un nom NetBIOS court (CORP). Une forêt regroupe un ou plusieurs domaines qui se font confiance. Les contrôleurs de domaine sont les serveurs qui hébergent une copie de l'annuaire et authentifient les connexions ; un contrôleur en lecture seule (RODC) en garde une copie partielle, pour un site peu sûr. Le catalogue global est un contrôleur qui connaît aussi un résumé des autres domaines de la forêt."
+  },
+  {
+   "title": "LDAP et noms distinctifs",
+   "text": "L'annuaire se lit et s'écrit par LDAP. Chaque objet y a un nom distinctif (DN), lu de droite à gauche : CN=Jean Dupont,OU=Paris,DC=corp,DC=local désigne Jean Dupont dans l'unité Paris du domaine corp.local. Une virgule ou un caractère spécial dans un nom doit être échappé, sinon il change l'emplacement désigné. Une recherche LDAP passe par un filtre, comme (memberOf=...) : une valeur insérée sans échappement pourrait élargir ce filtre, c'est l'injection LDAP."
+  },
+  {
+   "title": "Rôles FSMO",
+   "text": "Cinq opérations ne peuvent être faites que par un seul contrôleur à la fois : l'émulateur PDC (heure du domaine, changements de mot de passe urgents), le maître RID (réserve d'identifiants), le maître d'infrastructure (références entre domaines), le maître de schéma et le maître d'attribution des noms de domaine. Savoir qui les détient est la première question en cas de panne d'un contrôleur."
+  },
+  {
+   "title": "Unités d'organisation et stratégies de groupe",
+   "text": "Une unité d'organisation (UO) est un dossier de l'annuaire où l'on range comptes et ordinateurs, pour leur appliquer des réglages ou en déléguer la gestion. Une stratégie de groupe (GPO) est un ensemble de réglages : son objet vit dans l'annuaire, ses fichiers dans le partage SYSVOL des contrôleurs. Elle s'applique là où elle est liée (domaine, site ou UO). Un lien peut être désactivé ou appliqué de force, et une UO peut bloquer l'héritage des stratégies liées plus haut."
+  },
+  {
+   "title": "Registry.pol et GptTmpl.inf",
+   "text": "Les modèles d'administration d'une GPO sont écrits dans Registry.pol, un fichier binaire qui commence par « PReg » et liste des entrées [clé;valeur;type;taille;données] en UTF-16. Les réglages de sécurité (longueur des mots de passe, droits utilisateur, groupes restreints, audit) sont dans GptTmpl.inf, un fichier INI. Les scripts d'ouverture de session et de démarrage sont déclarés dans scripts.ini. Vigie lit ces trois fichiers directement, sans module GroupPolicy ni RSAT."
+  },
+  {
+   "title": "WinRM et WMI",
+   "text": "Deux chemins permettent d'exécuter une commande sur un poste du domaine. WinRM (Invoke-Command) ouvre une session PowerShell distante et rapporte la sortie ; il doit être activé sur les postes, ce qui est le cas par défaut sur Windows Server et souvent par GPO sur les postes. WMI, par DCOM, crée un processus distant (Win32_Process.Create) sans WinRM, mais ne renvoie que le numéro du processus lancé, pas son résultat. Les deux utilisent le compte de celui qui lance le script."
+  }
+ ],
+ "how_it_works": [
+  {
+   "title": "Le choix du mode",
+   "text": "Au premier lancement, Vigie demande s'il sert un poste de travail ou un serveur Active Directory. Le choix est gardé dans les réglages (Settings.Mode) et se change à tout moment par le bouton de mode de la barre du haut. En mode Serveur AD, le dock ne garde que les modules utiles à un serveur (Domaine, Arsenal, Disques, Réseau, Système, Planificateur, Connexions, Sécurité, Pare-feu, Journal d'événement, Rapport, Compte, Réglages) et la page d'accueil devient Domaine. Le code, la licence et l'exécutable restent communs."
+  },
+  {
+   "title": "Connexion",
+   "text": "Sur une machine du domaine, la page se connecte seule à l'ouverture avec la session Windows. Sinon, l'utilisateur indique un contrôleur (nom DNS ou adresse IP) et un compte. AdSession lit d'abord RootDSE, l'entrée racine du contrôleur, qui donne le DN du domaine, la configuration, le schéma, les niveaux fonctionnels et le nom du contrôleur qui a répondu. Ce contrôleur sert ensuite pour toutes les lectures et écritures."
+  },
+  {
+   "title": "Vue d'ensemble",
+   "text": "AdSession lit l'objet domaine (stratégie de mots de passe et de verrouillage, quota de jonction des machines, rôle PDC), les autres porteurs de rôles FSMO, le nom NetBIOS dans la partition de configuration, les sites, sous-réseaux et liens de sites, les contrôleurs (par le drapeau SERVER_TRUST_ACCOUNT ou PARTIAL_SECRETS_ACCOUNT de leur compte d'ordinateur) et leurs adresses IP résolues, et les approbations. DomainMap dessine le domaine au centre, les contrôleurs autour, puis les unités d'organisation de premier niveau à la taille de ce qu'elles contiennent ; un clic ouvre l'UO dans l'annuaire. Des encadrés signalent ce qui mérite attention : mots de passe courts, pas de verrouillage, quota de jonction non nul, site sans sous-réseau."
+  },
+  {
+   "title": "Annuaire",
+   "text": "Une recherche paginée lit tous les objets visibles dans la console (sans ceux réservés aux experts), jusqu'à 50 000. L'arbre de gauche montre domaine, UO et conteneurs ; la liste filtre par type, par texte et par conteneur, avec ou sans sous-conteneurs, et propose un filtre « comptes à surveiller » (verrouillés, désactivés, inactifs depuis 90 jours, mot de passe sans expiration). Le panneau de droite détaille l'objet choisi et propose ses actions : mot de passe, activation, déverrouillage, description, renommage, déplacement, suppression, membres d'un groupe."
+  },
+  {
+   "title": "Écritures",
+   "text": "Chaque écriture passe par le contrôle d'offre, part sur un fil de travail, est tracée dans la Boîte noire avec le contrôleur et le compte utilisés, puis l'annuaire est relu en entier. Une création de compte se fait en deux temps : l'objet est créé désactivé, puis reçoit son mot de passe et s'active ; si la stratégie du domaine refuse le mot de passe, le compte à moitié créé est retiré. Les erreurs ADSI sont traduites en phrases (accès refusé, mot de passe hors stratégie, nom déjà pris, UO non vide…)."
+  },
+  {
+   "title": "Stratégies de groupe",
+   "text": "Les GPO sont lues dans CN=Policies,CN=System du domaine, avec leur état, leur version et leur filtre WMI. Leurs liens viennent de l'attribut gPLink du domaine, des UO et des sites. Pour la GPO choisie, Vigie lit ses fichiers dans \\\\<contrôleur>\\SYSVOL\\<domaine>\\Policies\\<GUID> et liste chaque réglage avec sa portée (Ordinateur ou Utilisateur), sa zone et sa valeur. Les SID des droits utilisateur sont traduits en noms de comptes."
+  },
+  {
+   "title": "Déploiement",
+   "text": "L'utilisateur choisit un modèle (appliquer les stratégies, inventaire, installation d'un MSI depuis un partage, redémarrage, message, réinitialisation DNS, ou script libre), son paramètre, la méthode, puis les postes, filtrés par conteneur. DeployScripts produit un script PowerShell complet et lisible, affiché avant toute action. Il peut être copié, enregistré en .ps1 ou exécuté depuis Vigie après confirmation ; la sortie de chaque poste arrive dans la Boîte noire."
+  }
+ ],
+ "files": [
+  {
+   "path": "Core/Ad/AdModel.cs",
+   "role": "Objets lus (domaine, contrôleur, site, objet, GPO, réglage), textes affichés et AdNames : échappement LDAP, découpage des DN, contrôle des noms saisis."
+  },
+  {
+   "path": "Core/Ad/AdSession.cs",
+   "role": "Connexion signée et chiffrée, lecture du domaine, des contrôleurs, des sites, de l'annuaire et des stratégies de groupe."
+  },
+  {
+   "path": "Core/Ad/AdEdits.cs",
+   "role": "Écritures : comptes, mots de passe, groupes, UO, membres, déplacement, renommage, suppression, attributs modifiables ; traduction des erreurs."
+  },
+  {
+   "path": "Core/Ad/GpoFiles.cs",
+   "role": "Lecture de Registry.pol, GptTmpl.inf et scripts.ini dans SYSVOL ; SmbShare pour l'accès avec un autre compte."
+  },
+  {
+   "path": "Core/Ad/DeployScripts.cs",
+   "role": "Modèles de scripts et génération du script WinRM ou WMI, avec contrôles des paramètres et des postes."
+  },
+  {
+   "path": "Visual/DomainMap.cs",
+   "role": "Carte du domaine : noyau, contrôleurs et unités d'organisation cliquables."
+  },
+  {
+   "path": "Views/Pages/DomainPage.xaml(.cs)",
+   "role": "La page : connexion, quatre onglets, formulaires et confirmations."
+  },
+  {
+   "path": "Views/ModeChooser.cs",
+   "role": "Choix du mode au premier lancement et par le bouton de mode."
+  },
+  {
+   "path": "Core/Nav.cs",
+   "role": "Modes de chaque module (AppMode), modules visibles et page d'accueil du mode."
+  }
+ ],
+ "system_calls": [
+  {
+   "what": "System.DirectoryServices (ADSI, LDAP) avec Secure, Signing et Sealing",
+   "why": "Lire et écrire l'annuaire, avec authentification Kerberos ou NTLM négociée et chaque échange signé et chiffré."
+  },
+  {
+   "what": "RootDSE",
+   "why": "Découvrir le domaine, la configuration, le schéma, les niveaux fonctionnels et le contrôleur qui répond."
+  },
+  {
+   "what": "DirectorySearcher paginé (500 par page)",
+   "why": "Lire de grands annuaires sans dépasser la limite de réponse du contrôleur."
+  },
+  {
+   "what": "IADsUser.SetPassword",
+   "why": "Définir ou réinitialiser un mot de passe sur un canal chiffré."
+  },
+  {
+   "what": "ActiveDirectoryAccessRule (refus Delete et DeleteTree pour Tout le monde)",
+   "why": "Protéger une UO neuve contre la suppression accidentelle, comme la console."
+  },
+  {
+   "what": "mpr.dll WNetAddConnection2 et WNetCancelConnection2",
+   "why": "Ouvrir une connexion SMB non mémorisée au partage SYSVOL avec le compte saisi, puis la refermer."
+  },
+  {
+   "what": "Dns.GetHostAddresses",
+   "why": "Résoudre l'adresse IP de chaque contrôleur."
+  },
+  {
+   "what": "Invoke-Command (WinRM) et Invoke-CimMethod Win32_Process Create (DCOM)",
+   "why": "Exécuter le script de déploiement sur les postes choisis."
+  }
+ ],
+ "safeguards": [
+  "Aucune liaison LDAP simple : les échanges sont toujours signés et chiffrés, un mot de passe réinitialisé ne circule jamais en clair.",
+  "Le mot de passe d'un compte saisi ne vit qu'en mémoire, dans la session, jamais sur le disque ni dans la Boîte noire ; les champs de saisie sont vidés aussitôt.",
+  "Toute valeur insérée dans un filtre LDAP est échappée (RFC 4515), tout nom saisi est contrôlé puis échappé (RFC 4514) : ni injection LDAP ni objet créé ailleurs que prévu.",
+  "Un DN modifié vient toujours d'une lecture de l'annuaire, jamais d'une saisie ; seuls des attributs de texte libre se modifient à la main.",
+  "Chaque écriture est confirmée quand elle est sensible, contrôlée par l'offre, tracée dans la Boîte noire et suivie d'une relecture.",
+  "La suppression ne vide jamais une UO en cascade, et une UO créée par Vigie est protégée contre la suppression accidentelle.",
+  "Le chemin SYSVOL est construit à partir d'un nom de serveur et d'un GUID contrôlés, jamais repris de l'annuaire ; fichiers bornés à 8 Mo et seulement lus.",
+  "Le script de déploiement est toujours montré avant d'être lancé ; la charge est placée dans un bloc où PowerShell ne développe rien, les paramètres entre apostrophes doublées, les postes contrôlés comme noms DNS, et la charge part encodée en base64 en WMI.",
+  "La confirmation d'exécution rappelle que le script tourne avec la session Windows, pas avec le compte saisi pour l'annuaire.",
+  "Une UO protégée par Vigie l'est exactement comme par la console (refus sur l'UO et sur son parent) : la case « Protéger contre la suppression accidentelle » la reconnaît et sait la retirer.",
+  "Le serveur saisi, nom DNS ou IPv4 écrite en entier, sert à toutes les liaisons : rien n'est envoyé à un autre nom que celui choisi."
+ ],
+ "limits": [
+  "Éprouvé le 4 novembre 2026 sur deux contrôleurs Windows Server 2025 de test, créés par le déploiement de Vigie : connexion par adresse IP depuis un poste hors domaine et par la session d'un serveur du domaine, lectures, écritures, échappements, stratégies de groupe et scripts WinRM et WMI. Une forêt à plusieurs domaines ou plusieurs contrôleurs n'a pas encore été essayée.",
+  "Depuis un poste hors domaine qui joint le contrôleur par son adresse IP, Windows refuse l'accès à SYSVOL : il exige une authentification Kerberos pour ce partage, protection contre un faux contrôleur. Les réglages des GPO se lisent alors depuis un serveur ou un poste du domaine ; Vigie l'explique et ne contourne pas cette protection.",
+  "L'annuaire est lu en entier en mémoire, plafonné à 50 000 objets ; au-delà, la liste est tronquée et le signale.",
+  "Les membres d'un groupe sont lus par memberOf : les membres par groupe principal (Utilisateurs du domaine) n'apparaissent pas.",
+  "Les préférences de stratégie de groupe (Preferences) et les modèles d'administration ne sont pas traduits en libellés de la console : la clé et la valeur de registre sont montrées.",
+  "Pas de création ni d'édition de GPO, pas de gestion DNS ni DHCP, pas de corbeille AD : ces opérations restent dans les consoles Windows.",
+  "Un script lancé depuis Vigie est limité par la ligne de commande de Windows : au-delà d'environ 11 500 caractères (beaucoup de postes), il faut l'enregistrer et le lancer dans PowerShell."
+ ],
+ "glossary": [
+  {
+   "term": "AD DS",
+   "def": "Active Directory Domain Services, le rôle Windows Server qui fait d'un serveur un contrôleur de domaine."
+  },
+  {
+   "term": "DN",
+   "def": "Distinguished Name, le nom complet et unique d'un objet dans l'annuaire."
+  },
+  {
+   "term": "sAMAccountName",
+   "def": "L'identifiant court d'un compte, celui qu'on tape après CORP\\ pour ouvrir une session (20 caractères au plus)."
+  },
+  {
+   "term": "UPN",
+   "def": "User Principal Name, l'identifiant en forme d'adresse (jean.dupont@corp.local)."
+  },
+  {
+   "term": "FSMO",
+   "def": "Flexible Single Master Operation, une opération réservée à un seul contrôleur à la fois."
+  },
+  {
+   "term": "GPO",
+   "def": "Group Policy Object, une stratégie de groupe."
+  },
+  {
+   "term": "SYSVOL",
+   "def": "Partage répliqué des contrôleurs où vivent les fichiers des stratégies et les scripts."
+  },
+  {
+   "term": "RODC",
+   "def": "Read-Only Domain Controller, contrôleur en lecture seule."
+  },
+  {
+   "term": "WinRM",
+   "def": "Windows Remote Management, le service de PowerShell à distance."
+  }
+ ]
+}

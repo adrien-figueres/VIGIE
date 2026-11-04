@@ -21,6 +21,7 @@ namespace Vigie.Core.Virt
         /// <summary>Distribution gérée par une application (Docker Desktop) : la supprimer casserait cette application.</summary>
         public bool Managed => Name.StartsWith("docker-desktop", StringComparison.OrdinalIgnoreCase);
 
+        public string Family => Hangar.Family(Name);
         public string StateText => Running ? "En marche" : "Arrêtée";
         public string Detail => "WSL " + Version + (DiskBytes > 0 ? " · " + Fmt.Size(DiskBytes) : "") + (IsDefault ? " · par défaut" : "") + (Managed ? " · gérée par Docker" : "");
     }
@@ -29,6 +30,16 @@ namespace Vigie.Core.Virt
     {
         public string Name { get; set; }
         public string Title { get; set; }
+        public string Family => Hangar.Family(Name);
+    }
+
+    /// <summary>Ce qui sépare ce poste d'un WSL utilisable.</summary>
+    public enum WslState
+    {
+        NotOffered,     // Windows trop ancien ou sans le composant
+        Disabled,       // à activer
+        RebootRequired, // activé, attend le redémarrage
+        Ready
     }
 
     /// <summary>
@@ -68,15 +79,46 @@ namespace Vigie.Core.Virt
         private static Task<ShResult> Run(string args, Action<string> onLine = null, System.Threading.CancellationToken ct = default)
             => Sh.Run(Exe, args, onLine, ct, Encoding.Unicode);
 
+        // ---------- État ----------
+
+        /// <summary>Win32_OptionalFeature peut garder l'ancien état jusqu'au redémarrage : on retient ce qu'on vient de faire.</summary>
+        public static bool ActivatedThisRun { get; set; }
+
+        /// <summary>
+        /// Lu sans lancer wsl.exe : sur un poste où WSL manque, celui-ci peut attendre une touche sans fin.
+        /// WSLService est le WSL du Store, LxssManager celui intégré à Windows.
+        /// </summary>
+        public static Task<WslState> Diagnose() => Task.Run(() => Classify(
+            HyperV.FeatureState("Microsoft-Windows-Subsystem-Linux"), HyperV.FeatureState("VirtualMachinePlatform"),
+            ServiceExists("WSLService"), ServiceExists("LxssManager"), ActivatedThisRun));
+
+        /// <summary>Séparé des sondes pour rester testable. InstallState : 1 activée, 2 désactivée, 3 ou 0 absente.</summary>
+        internal static WslState Classify(int linux, int platform, bool store, bool inbox, bool activated)
+        {
+            if (activated) return WslState.RebootRequired;
+            // Sans la plateforme de machine virtuelle, toute distribution WSL 2, celles du catalogue comprises, refuse de démarrer.
+            if ((store || (inbox && linux == 1)) && platform != 2) return WslState.Ready;
+            if (linux == 1 && platform != 2 && !store && !inbox) return WslState.RebootRequired;
+            if (linux != 1 && linux != 2 && !store) return WslState.NotOffered;
+            return WslState.Disabled;
+        }
+
+        private static bool ServiceExists(string name)
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + name);
+            return k != null;
+        }
+
         // ---------- Lecture ----------
 
         public static async Task<List<WslDistro>> List()
         {
             var list = new List<WslDistro>();
             if (!Available) return list;
-            var all = await Run("--list --verbose").ConfigureAwait(false);
-            if (all.Code != 0) return list;
-            var running = await Run("--list --running --quiet").ConfigureAwait(false);
+            using var limit = new System.Threading.CancellationTokenSource(30000);
+            var all = await Run("--list --verbose", null, limit.Token).ConfigureAwait(false);
+            if (all.Code != 0 || all.Canceled) return list;
+            var running = await Run("--list --running --quiet", null, limit.Token).ConfigureAwait(false);
             var up = new HashSet<string>(Lines(running.Out), StringComparer.OrdinalIgnoreCase);
             var disks = DiskSizes();
 
@@ -97,16 +139,60 @@ namespace Vigie.Core.Virt
             return list.OrderByDescending(d => d.IsDefault).ThenBy(d => d.Managed).ThenBy(d => d.Name).ToList();
         }
 
-        /// <summary>Distributions proposées par Microsoft. Vide si le catalogue n'est pas joignable.</summary>
-        public static async Task<List<WslOnline>> Online()
+        private static Task<List<WslOnline>> _online;
+
+        /// <summary>
+        /// Distributions proposées par Microsoft, lues une fois par session : un premier appel dès l'ouverture de la page rend le catalogue instantané.
+        /// Vide si le catalogue n'est pas joignable, et alors relu au prochain appel.
+        /// </summary>
+        public static Task<List<WslOnline>> Online()
         {
-            var r = await Run("--list --online").ConfigureAwait(false);
+            var t = _online;
+            // Annulée (wsl.exe resté muet 30 s) ou en échec, la tâche n'a pas de Result lisible : on relit.
+            if (t == null || (t.IsCompleted && (t.Status != TaskStatus.RanToCompletion || t.Result.Count == 0))) _online = t = ReadOnline();
+            return t;
+        }
+
+        private static async Task<List<WslOnline>> ReadOnline()
+        {
+            // Le manifeste lu directement : wsl --list --online lit le même, mais démarre d'abord le service WSL.
+            try
+            {
+                using var cts = new System.Threading.CancellationTokenSource(10000);
+                var list = ParseOnline(await IsoFetcher.ReadText(Hangar.Manifest, cts.Token).ConfigureAwait(false));
+                if (list.Count > 0) return list;
+            }
+            // Réseau, refus ou JSON inattendu : quelle que soit la panne du manifeste, wsl.exe reste le recours.
+            catch (Exception) { }
+
+            // Sur un poste où WSL n'est pas installé, wsl.exe peut attendre une touche qui ne viendra jamais.
+            using var limit = new System.Threading.CancellationTokenSource(30000);
+            ShResult r;
+            try { r = await Run("--list --online", null, limit.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return new List<WslOnline>(); } // la page affiche « catalogue injoignable »
             return Lines(r.Out)
                 .SkipWhile(l => !l.StartsWith("NAME", StringComparison.Ordinal))
                 .Skip(1)
                 .Select(l => OnlineRx.Match(l))
                 .Where(m => m.Success && IsValidName(m.Groups[1].Value))
                 .Select(m => new WslOnline { Name = m.Groups[1].Value, Title = m.Groups[2].Value })
+                .ToList();
+        }
+
+        /// <summary>Noms du manifeste installables sur cette architecture, formes récentes d'abord, comme les liste wsl --list --online.</summary>
+        internal static List<WslOnline> ParseOnline(string json)
+        {
+            var root = Json.ToRows(json).FirstOrDefault();
+            if (root == null) return new List<WslOnline>();
+            var arm = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
+            var modern = (root["ModernDistributions"] as Dictionary<string, object>)?.Values.OfType<System.Collections.IEnumerable>()
+                .SelectMany(f => f.OfType<Dictionary<string, object>>()).Select(d => new Row(d))
+                .Where(r => r[arm ? "Arm64Url" : "Amd64Url"] != null) ?? Enumerable.Empty<Row>();
+            var legacy = root.Rows("Distributions").Where(r => r.B(arm ? "Arm64" : "Amd64"));
+            return modern.Concat(legacy)
+                .Where(r => IsValidName(r.S("Name")) && !string.IsNullOrWhiteSpace(r.S("FriendlyName")))
+                .GroupBy(r => r.S("Name"), StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+                .Select(r => new WslOnline { Name = r.S("Name"), Title = r.S("FriendlyName") })
                 .ToList();
         }
 

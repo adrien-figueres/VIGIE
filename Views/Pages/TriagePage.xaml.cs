@@ -40,7 +40,7 @@ namespace Vigie.Views.Pages
         private Runbook _book;
         private double _zoom;
 
-        private static bool Motion => Settings.Current.Motion > 0;
+        private static bool Motion => Settings.Motion > 0;
 
         public TriagePage()
         {

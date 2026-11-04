@@ -9,8 +9,11 @@
             <ColumnDefinition Width="310" />
         </Grid.ColumnDefinitions>
 
+        <!-- Panneaux fixes gardés en texture : la constellation, seule animée, reste hors cache -->
+
         <!-- Fiche d'identité + pouls -->
         <StackPanel>
+            <StackPanel.CacheMode><BitmapCache SnapsToDevicePixels="True" /></StackPanel.CacheMode>
             <Border Style="{StaticResource Glass}">
                 <StackPanel>
                     <TextBlock x:Name="Host" Style="{StaticResource T.Page}" FontSize="24" TextTrimming="CharacterEllipsis" />
@@ -53,6 +56,7 @@
 
         <!-- Signaux -->
         <Border Grid.Column="2" Style="{StaticResource Glass}" VerticalAlignment="Top" MaxHeight="620">
+            <Border.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Border.CacheMode>
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

@@ -3,7 +3,7 @@ import json, os, sys
 from vdoc import *
 
 ORDER = ["socle", "home", "triage", "arsenal", "debloat", "clean", "disks", "files", "network", "system",
-         "virt", "security", "firewall", "events", "report", "account", "settings"]
+         "virt", "security", "firewall", "events", "report", "account", "settings", "domain"]
 SRC = os.path.join(os.path.dirname(__file__), "contenus")
 OUT = sys.argv[1]
 FOOT = "Vigie 1.1.0  ·  Documentation technique des modules  ·  novembre 2026"
@@ -11,7 +11,7 @@ FOOT = "Vigie 1.1.0  ·  Documentation technique des modules  ·  novembre 2026"
 
 def plan_color(plan):
     p = plan.lower()
-    return GOOD if p.startswith("gratuite") and "pro" not in p else ACCENT2 if p == "pro" else TEAL
+    return GOOD if p.startswith("gratuite") and "pro" not in p else ACCENT2 if p in ("pro", "ad windows hosting") else TEAL
 
 
 def build(num, m):

@@ -108,7 +108,7 @@ namespace Vigie.Core.Licensing
 
     /// <summary>
     /// Offre en cours, masquée en mémoire par une clé tirée au lancement et accompagnée d'un contrôle.
-    /// Une valeur retouchée en mémoire ne se lit plus comme Pro : elle fait retomber en Gratuite pour la session.
+    /// Une valeur retouchée en mémoire ne se lit plus comme une offre payée : elle fait retomber en Gratuite pour la session.
     /// </summary>
     internal static class Seal
     {
@@ -131,7 +131,8 @@ namespace Vigie.Core.Licensing
                 var b = _box;
                 long plan = b.Plan ^ Mask, until = b.Until ^ Mask;
                 if (Sum(plan, until) != b.Check) { Integrity.Flag(); return PlanTier.Free; }
-                return plan == (long)PlanTier.Pro && DateTime.UtcNow.Ticks < until ? PlanTier.Pro : PlanTier.Free;
+                if (DateTime.UtcNow.Ticks >= until) return PlanTier.Free;
+                return plan == (long)PlanTier.Ad ? PlanTier.Ad : plan == (long)PlanTier.Pro ? PlanTier.Pro : PlanTier.Free;
             }
         }
 

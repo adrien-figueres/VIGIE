@@ -17,6 +17,7 @@ namespace Vigie.Core.Virt
         public string Id { get; set; }
         public string Title { get; set; }
         public string Hint { get; set; }
+        public string Family => Hangar.Family(Id);
 
         /// <summary>Image prête à démarrer, configurée par cloud-init : pas d'installateur, compte et clé SSH posés par Vigie.</summary>
         public bool Cloud { get; set; }

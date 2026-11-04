@@ -1,0 +1,48 @@
+<UserControl x:Class="Vigie.Views.Pages.AppsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="430" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Catalogue -->
+        <Border Style="{StaticResource Glass}" Padding="14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="240" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Applications prêtes à l'emploi" Style="{StaticResource T.H2}" />
+                        <TextBlock Style="{StaticResource T.Sub}" TextWrapping="Wrap"
+                                   Text="Choisissez, réglez, déployez : Vigie installe l'application sur cette machine ou dans une VM dédiée, et suit chaque étape." />
+                    </StackPanel>
+                    <Grid Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBox x:Name="Search" Padding="30,6,8,6" TextChanged="OnSearch" ToolTip="Rechercher une application, une catégorie ou un usage." />
+                        <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{DynamicResource B.Dim}" Margin="10,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
+                <WrapPanel x:Name="Categories" Grid.Row="1" Margin="0,12,0,8" />
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <WrapPanel x:Name="Cards" Margin="0,4,0,0" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <!-- Réglages, puis suivi du déploiement -->
+        <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="14">
+            <ScrollViewer x:Name="SideScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="Side" Margin="0,0,6,0" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

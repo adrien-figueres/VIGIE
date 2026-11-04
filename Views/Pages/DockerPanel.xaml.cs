@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -29,7 +29,7 @@ namespace Vigie.Views.Pages
 
         public event Action<string> Summary;
 
-        /// <summary>Machines disponibles, pour que l'onglet Projets propose les mêmes cibles.</summary>
+        /// <summary>Machines disponibles, pour que les projets et les applications proposent les mêmes cibles.</summary>
         public IReadOnlyList<EngineRef> Machines => _machines;
 
         public DockerPanel()
@@ -60,7 +60,7 @@ namespace Vigie.Views.Pages
                     list.Add(new EngineRef { Kind = EngineKind.Wsl, Name = d.Name });
 
             NetSnapshot net = null;
-            if (Entitlements.Allows(Feature.HyperV) && await HyperV.Diagnose() == HvState.Ready)
+            if (Entitlements.Allows(Feature.HyperV) && await HyperV.Ready() == HvState.Ready)
             {
                 net = await VmNet.Read();
                 foreach (var vm in net.Vms.Where(v => v.Running && net.Choice(v.Id) != DockerChoice.No))
@@ -118,14 +118,22 @@ namespace Vigie.Views.Pages
         private void Rebuild()
         {
             var engines = _machines.Where(m => _engines.ContainsKey(m.Key)).Select(m => _engines[m.Key]).ToList();
-            Map.Show(engines, SharedLinks(engines));
-
             var live = engines.Where(e => e.Read && e.SameAs == null).ToList();
-            Empty.Visibility = live.Any(e => e.Boxes.Count > 0) ? Visibility.Collapsed : Visibility.Visible;
+            // Sans aucun moteur lu, les colonnes ne diraient que leur panne, au milieu du message qui l'explique : seul le message reste.
+            var waiting = engines.Any(e => !e.Read && e.Problem == null);
+            if (live.Count == 0 && !waiting) Map.Show(new List<DEngine>(), new List<SharedLink>());
+            else Map.Show(engines, SharedLinks(engines));
+            Empty.Visibility = live.Any(e => e.Boxes.Count > 0) || (live.Count == 0 && waiting) ? Visibility.Collapsed : Visibility.Visible;
             EmptyTitle.Text = live.Count == 0 ? "Aucun moteur Docker lu" : "Aucun conteneur";
-            EmptyText.Text = live.Count == 0
-                ? "Installez Docker Desktop sur l'hôte, ou Docker dans une distribution WSL ou une VM. Une VM se lit par SSH : renseignez son compte dans l'onglet Réseau des VM et autorisez la clé de Vigie depuis Paquets."
-                : "Créez un projet dans l'onglet Projets : Vigie écrit le docker-compose.yml, le .env et le Makefile, puis le lance sur la machine choisie.";
+            var down = engines.Where(e => !e.Read && e.Problem != null).ToList();
+            var why = string.Join("\n", down.Select(e => e.Ref.Name + " : " + e.Problem));
+            // Docker présent mais arrêté partout : le conseil d'installation serait à côté de la plaque.
+            var stopped = down.Count > 0 && down.All(e => e.Present);
+            EmptyText.Text = live.Count == 0 && stopped
+                ? why + "\n\nDémarrez Docker Desktop ou le service Docker, puis actualisez."
+                : live.Count == 0
+                ? (why.Length > 0 ? why + "\n\n" : "") + "Installez Docker Desktop sur l'hôte, ou Docker dans une distribution WSL ou une VM. Une VM se lit par SSH : renseignez son compte dans l'onglet Réseau des VM et autorisez la clé de Vigie depuis Paquets."
+                : "Déployez une application ou créez un projet Compose dans l'onglet Déployer : Vigie écrit le docker-compose.yml, le .env et le Makefile, puis le lance sur la machine choisie.";
             if (!_fitted && engines.Count > 0)
             {
                 _fitted = true;
@@ -193,7 +201,7 @@ namespace Vigie.Views.Pages
                     return;
                 }
             }
-            Detail.Children.Add(Head("Conteneurs"));
+            Detail.Children.Add(Head("Docker"));
             Detail.Children.Add(Note("Cochez en haut les machines à montrer côte à côte. Sélectionnez une machine, un réseau, un projet ou un conteneur pour le détail et les gestes."));
             AddWarnings();
         }

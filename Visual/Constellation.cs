@@ -29,6 +29,7 @@ namespace Vigie.Visual
         }
 
         private readonly DrawingGroup _store = new DrawingGroup();
+        private Window _window;
         private readonly List<Star> _stars = new List<Star>();
         private Star _hot;
         private TimeSpan _last;
@@ -42,7 +43,7 @@ namespace Vigie.Visual
         {
             Focusable = false;
             ClipToBounds = false;
-            var mods = Nav.Modules.Where(m => m.Id != "home" && m.Id != "settings").ToList();
+            var mods = Nav.Modules.Where(m => (m.Modes & AppMode.Poste) != 0 && m.Id != "home" && m.Id != "settings").ToList();
             for (var i = 0; i < mods.Count; i++)
                 _stars.Add(new Star
                 {
@@ -56,14 +57,35 @@ namespace Vigie.Visual
             Loaded += (s, e) =>
             {
                 _dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-                CompositionTarget.Rendering += Tick;
+                ThemeManager.Changed -= ResetText;
                 ThemeManager.Changed += ResetText;
+                Hook(IsVisible);
             };
             Unloaded += (s, e) =>
             {
-                CompositionTarget.Rendering -= Tick;
                 ThemeManager.Changed -= ResetText;
+                Hook(false);
             };
+            // L'accueil reste chargé, replié, derrière les autres pages : abonné, il garderait la boucle de rendu éveillée à chaque vsync.
+            IsVisibleChanged += (s, e) => Hook(IsVisible && IsLoaded);
+        }
+
+        private bool _hooked;
+
+        private void Hook(bool on)
+        {
+            if (on == _hooked) return;
+            _hooked = on;
+            _last = TimeSpan.Zero;
+            if (on) CompositionTarget.Rendering += Tick;
+            else CompositionTarget.Rendering -= Tick;
+        }
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            _dpi = newDpi.PixelsPerDip;
+            ResetText();
         }
 
         private static Func<string> MetricFor(string id)
@@ -80,6 +102,7 @@ namespace Vigie.Visual
                 case "system": return () => Telemetry.Processes + " processus";
                 case "security": return () => "Audit";
                 case "firewall": return () => "Règles";
+                case "planner": return () => "Tâches";
                 case "events": return () => Health.Ready ? Health.RecentErrors + " err. 24 h" : "…";
                 case "report": return () => "Fiche";
                 default: return () => "";
@@ -96,6 +119,7 @@ namespace Vigie.Visual
         {
             foreach (var s in _stars) { s.Title = null; s.Value = null; s.LastValue = null; }
             _lastScore = int.MinValue;
+            _lock = null; // sa couleur vient du thème
         }
 
         protected override void OnRender(DrawingContext dc)
@@ -107,7 +131,7 @@ namespace Vigie.Visual
         private void Tick(object sender, EventArgs e)
         {
             var now = ((RenderingEventArgs)e).RenderingTime;
-            var w = Window.GetWindow(this);
+            var w = _window ?? (_window = Window.GetWindow(this));
             if (!IsVisible || w?.WindowState == WindowState.Minimized || _last == TimeSpan.Zero) { _last = now; return; }
             // Mêmes cadences que le fond, sur la même horloge : les deux tombent sur les mêmes images.
             var fps = Settings.Motion == 0 ? 2 : w != null && !w.IsActive ? 10 : Settings.Motion == 1 ? 15 : 30;
@@ -138,15 +162,21 @@ namespace Vigie.Visual
         private sealed class Palette
         {
             public readonly ThemeDef T = ThemeManager.Current;
-            public readonly Brush Accent, Accent2, Track, Disc, StarDisc, Label, Good, Warn, Bad, Glow, CoreGlow;
+            public readonly Brush Accent, Accent2, Track, Disc, StarDisc, Label, Good, Warn, Bad, CoreGlow;
             public readonly Pen Link, Filament, HotFilament, Rim, StarRim, HotRim;
+
+            // Halo des étoiles en paliers d'opacité : un PushOpacity par étoile ouvrirait une surface intermédiaire sur le GPU à chaque image.
+            private const int GlowSteps = 24;
+            private readonly Brush[] _glow = new Brush[GlowSteps + 1];
+            public Brush Glow(double opacity) => _glow[(int)Math.Round(Math.Max(0, Math.Min(1, opacity)) * GlowSteps)];
 
             public Palette()
             {
                 Accent = Brush(T.Accent); Accent2 = Brush(T.Accent2);
                 Track = Brush(T.Text, .08); Disc = Brush(T.Bg, .88); StarDisc = Brush(T.Bg, .94); Label = Brush(T.Bg, .62);
                 Good = Brush(T.Good); Warn = Brush(T.Warn); Bad = Brush(T.Bad);
-                Glow = Radial(.42); CoreGlow = Radial(.22);
+                for (var i = 0; i <= GlowSteps; i++) _glow[i] = Radial(.42 * i / GlowSteps);
+                CoreGlow = Radial(.22);
                 Link = P(Brush(T.Text, .05), 1); Filament = P(Brush(T.Accent, .20), 1); HotFilament = P(Brush(T.Accent, .70), 1.4);
                 Rim = P(Brush(T.Text, .08), 1); StarRim = P(Brush(T.Text, .28), 1.2); HotRim = P(Brush(T.Accent, .95), 1.2);
             }
@@ -221,9 +251,7 @@ namespace Vigie.Visual
             var t = p.T;
             var r = 19 + s.Hover * 5;
             var pulse = .5 + .5 * Math.Sin(_t * 1.6 + s.Phase);
-            dc.PushOpacity(.5 + .3 * pulse + .5 * s.Hover);
-            dc.DrawEllipse(p.Glow, null, s.Pos, r * 2.1, r * 2.1);
-            dc.Pop();
+            dc.DrawEllipse(p.Glow(.5 + .3 * pulse + .5 * s.Hover), null, s.Pos, r * 2.1, r * 2.1);
             var hot = s.Hover > .05;
             dc.DrawEllipse(p.StarDisc, hot ? p.HotRim : p.StarRim, s.Pos, r, r);
 
@@ -256,7 +284,7 @@ namespace Vigie.Visual
 
         private FormattedText Text(string s, double size, Color c, bool semi)
         {
-            var tf = new Typeface(new FontFamily("Bahnschrift, Segoe UI"), FontStyles.Normal, semi ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal);
+            var tf = new Typeface(AppFonts.Ui, FontStyles.Normal, semi ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal);
             return new FormattedText(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, size, Brush(c), _dpi);
         }
 

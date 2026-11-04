@@ -2,8 +2,8 @@
  "id": "account",
  "title": "Compte",
  "tagline": "Connexion, offres et appareils",
- "plan": "Gratuite et Pro",
- "summary": "Le module Compte relie Vigie à l'API de compte du site raxolyth.com : création de compte, connexion, achat unique de l'offre Pro et gestion des appareils. L'offre Gratuite fonctionne sans compte et, sans session, Vigie ne contacte aucun serveur. Avec une session, le serveur délivre un jeton de licence signé en ES256, lié au compte et à l'appareil, valable 7 jours et vérifié localement grâce à une clé publique embarquée. La session est chiffrée par DPAPI pour le compte Windows courant, et plusieurs garde-fous locaux (copie masquée de l'offre, revérification du jeton, détection de débogueur) compliquent la falsification sans jamais toucher à l'offre Gratuite.",
+ "plan": "Gratuite, Pro et AD",
+ "summary": "Le module Compte relie Vigie à l'API de compte du site raxolyth.com : création de compte, connexion, achat unique de l'offre Pro ou AD Windows Hosting et gestion des appareils. L'offre Gratuite fonctionne sans compte et, sans session, Vigie ne contacte aucun serveur. Avec une session, le serveur délivre un jeton de licence signé en ES256, lié au compte et à l'appareil, valable 7 jours et vérifié localement grâce à une clé publique embarquée. La session est chiffrée par DPAPI pour le compte Windows courant, et plusieurs garde-fous locaux (copie masquée de l'offre, revérification du jeton, détection de débogueur) compliquent la falsification sans jamais toucher à l'offre Gratuite.",
  "fundamentals": [
   {
    "title": "JWT et signature ES256",
@@ -32,8 +32,8 @@
  ],
  "how_it_works": [
   {
-   "title": "Deux offres et leur grille",
-   "text": "Entitlements définit les deux offres : Gratuite, sans compte, et Pro à 19,99 euros payée une fois, sans abonnement (le prix réel est fixé par le serveur). Les modules réservés (arsenal, debloat, files, network, system, security, report) sont listés dans ProModules, et les fonctions réservées dans l'énumération Feature (thèmes animés, commandes de l'Arsenal, réputation des fichiers, correctifs d'audit, VM Hyper-V, gestion des partitions, Hangar). La page affiche les cartes d'offres et un comparatif en trois colonnes, Windows seul, Gratuite et Pro, chaque ligne correspondant à une fonction livrée."
+   "title": "Trois offres et leur grille",
+   "text": "Entitlements définit les trois offres : Gratuite, sans compte, Pro à 19,99 euros et AD Windows Hosting à 29,99 euros (10 euros pour qui possède déjà Pro), chacune payée une fois, sans abonnement (le prix réel est fixé par le serveur). Les offres sont ordonnées : AD contient Pro, qui contient Gratuite. Les modules réservés (arsenal, debloat, files, network, system, security, report pour Pro, domain pour AD) sont listés dans ModuleTier, et les fonctions réservées dans l'énumération Feature (thèmes animés, commandes de l'Arsenal, réputation des fichiers, correctifs d'audit, VM Hyper-V, gestion des partitions, Hangar). La page affiche les cartes d'offres et un comparatif en quatre colonnes, Windows seul, Gratuite, Pro et AD Windows Hosting, chaque ligne correspondant à une fonction livrée."
   },
   {
    "title": "Connexion, inscription et mot de passe oublié",

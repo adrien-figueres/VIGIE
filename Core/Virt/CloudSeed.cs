@@ -68,17 +68,24 @@ namespace Vigie.Core.Virt
         public static string MetaData(Guid vm, string vmName) => "instance-id: " + vm.ToString("N") + "\nlocal-hostname: " + HostName(vmName) + "\n";
 
         /// <summary>Écrit l'ISO avec le moteur de gravure de Windows. Le dossier intermédiaire, qui contient la clé d'hôte, ne survit pas à l'appel.</summary>
-        public static void Write(string iso, string userData, string metaData)
+        public static void Write(string iso, string userData, string metaData) =>
+            WriteImage(iso, "cidata", new System.Collections.Generic.Dictionary<string, string> { ["user-data"] = userData, ["meta-data"] = metaData });
+
+        /// <summary>ISO fermé aux autres comptes, avec ces fichiers à sa racine. Sert aussi au fichier de réponse d'une installation de Windows.</summary>
+        public static void WriteImage(string iso, string volume, System.Collections.Generic.IDictionary<string, string> files)
         {
             var work = iso + ".tmp";
             Directory.CreateDirectory(work, VmKeys.SealedFolder());
             try
             {
-                File.WriteAllText(Path.Combine(work, "user-data"), userData, new UTF8Encoding(false));
-                File.WriteAllText(Path.Combine(work, "meta-data"), metaData, new UTF8Encoding(false));
+                foreach (var f in files)
+                {
+                    if (f.Key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) throw new ArgumentException("Nom de fichier refusé.");
+                    File.WriteAllText(Path.Combine(work, f.Key), f.Value, new UTF8Encoding(false));
+                }
                 var image = Activator.CreateInstance(Type.GetTypeFromProgID("IMAPI2FS.MsftFileSystemImage", true));
                 Set(image, "FileSystemsToCreate", JolietAndIso);
-                Set(image, "VolumeName", "cidata");
+                Set(image, "VolumeName", volume);
                 Call(Get(image, "Root"), "AddTree", work, false);
                 var result = Call(image, "CreateResultImage");
                 var stream = (IStream)Get(result, "ImageStream");

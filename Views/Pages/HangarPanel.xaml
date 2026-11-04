@@ -92,19 +92,19 @@
                     <UniformGrid x:Name="FleetActions" Grid.Row="2" Columns="3" Margin="0,8,0,0" IsEnabled="False">
                         <Button x:Name="OpenBtn" Content="Ouvrir" Style="{StaticResource Btn.Primary}" Margin="0,0,3,6" Click="OnFleetOpen" />
                         <Button x:Name="PowerBtn" Content="Arrêter" Style="{StaticResource Btn}" Margin="3,0,3,6" Click="OnPower" />
-                        <Button x:Name="MoveBtn" Style="{StaticResource Btn}" Margin="3,0,0,6" Click="OnMove" ToolTip="Déplacer ce système vers un autre disque, données comprises.">
+                        <Button x:Name="MoveBtn" Style="{StaticResource Btn}" Margin="3,0,0,6" Click="OnMove" ToolTip="Déplacer : transporte ce système vers un autre dossier ou disque, fichiers, paquets et réglages compris. Utile pour libérer le disque C: ou mettre une VM sur un SSD. Le système est arrêté le temps de la copie.">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Déplacer" VerticalAlignment="Center" />
                                 <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="CloneBtn" Style="{StaticResource Btn}" Margin="0,0,3,0" Click="OnClone" ToolTip="Créer une copie indépendante, avec ses fichiers et ses paquets.">
+                        <Button x:Name="CloneBtn" Style="{StaticResource Btn}" Margin="0,0,3,0" Click="OnClone" ToolTip="Cloner : crée un second système identique et indépendant, avec ses fichiers et ses paquets. Idéal pour essayer une manipulation risquée sans toucher à l'original.">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Cloner" VerticalAlignment="Center" />
                                 <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="PointBtn" Style="{StaticResource Btn}" Margin="3,0,0,0" Click="OnPoint" ToolTip="Figer l'état de ce système pour pouvoir y revenir.">
+                        <Button x:Name="PointBtn" Style="{StaticResource Btn}" Margin="3,0,0,0" Click="OnPoint" ToolTip="Point de retour : fige l'état exact du système (comme un instantané). Si une mise à jour ou un réglage tourne mal, « Revenir à ce point » efface tout ce qui a changé depuis.">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Point de retour" VerticalAlignment="Center" />
                                 <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
@@ -133,10 +133,10 @@
                     </Grid.RowDefinitions>
                     <DockPanel Margin="2,0,2,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                            <RadioButton x:Name="ShowAll" Content="Tout" GroupName="HangarForm" IsChecked="True" Margin="0,0,10,0" Checked="OnFilter" />
-                            <RadioButton x:Name="ShowWsl" Content="WSL" GroupName="HangarForm" Margin="0,0,10,0" Checked="OnFilter" />
-                            <RadioButton x:Name="ShowVm" Content="VM" GroupName="HangarForm" Margin="0,0,10,0" Checked="OnFilter" />
-                            <RadioButton x:Name="ShowKept" Content="Gardés" GroupName="HangarForm" Checked="OnFilter" />
+                            <RadioButton x:Name="ShowAll" Content="Tout" GroupName="HangarForm" IsChecked="True" Margin="0,0,10,0" Checked="OnFilter" ToolTip="Tous les systèmes connus de Vigie, gardés ou non." />
+                            <RadioButton x:Name="ShowWsl" Content="WSL" GroupName="HangarForm" Margin="0,0,10,0" Checked="OnFilter" ToolTip="Distributions Linux pour WSL : légères, démarrent en une seconde, partagent le noyau fourni par Windows." />
+                            <RadioButton x:Name="ShowVm" Content="VM" GroupName="HangarForm" Margin="0,0,10,0" Checked="OnFilter" ToolTip="Systèmes pour machines virtuelles Hyper-V : Linux, Windows, BSD, chacun complètement isolé." />
+                            <RadioButton x:Name="ShowKept" Content="Gardés" GroupName="HangarForm" Checked="OnFilter" ToolTip="Seulement les images et ISO déjà téléchargés dans le Hangar, prêts à servir sans Internet." />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Catalogue" Style="{StaticResource T.H2}" />
@@ -174,31 +174,31 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                     <WrapPanel x:Name="ItemActions" Grid.Row="2" Margin="0,8,0,0" IsEnabled="False">
-                        <Button x:Name="InstallBtn" Style="{StaticResource Btn.Primary}" Margin="0,0,6,6" Click="OnInstall" ToolTip="Créer une nouvelle distribution, autant de fois que voulu, depuis l'image gardée.">
+                        <Button x:Name="InstallBtn" Style="{StaticResource Btn.Primary}" Margin="0,0,6,6" Click="OnInstall" ToolTip="Installer en WSL : crée une nouvelle distribution Linux depuis l'image gardée, en quelques secondes et sans Internet. Vous pouvez en créer autant que voulu, chacune indépendante.">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Installer en WSL" VerticalAlignment="Center" />
                                 <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="VmBtn" Style="{StaticResource Btn.Primary}" Margin="0,0,6,6" Click="OnCreateVm">
+                        <Button x:Name="VmBtn" Style="{StaticResource Btn.Primary}" Margin="0,0,6,6" Click="OnCreateVm" ToolTip="Créer une VM : ouvre l'assistant de machine virtuelle Hyper-V avec ce système déjà choisi. Une VM est un ordinateur complet et isolé, avec son propre noyau et son écran.">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Créer une VM" VerticalAlignment="Center" />
                                 <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="KeepWslBtn" Style="{StaticResource Btn}" Margin="0,0,6,6" Click="OnKeepWsl" ToolTip="Télécharger l'image et la garder pour installer plus tard, même hors ligne.">
+                        <Button x:Name="KeepWslBtn" Style="{StaticResource Btn}" Margin="0,0,6,6" Click="OnKeepWsl" ToolTip="Garder l'image : télécharge une fois l'image officielle de ce système et la range dans le dossier du Hangar, empreinte vérifiée. Les installations suivantes partent de cette copie : plus rapides, possibles hors ligne, et toujours dans la même version.">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Garder l'image" VerticalAlignment="Center" />
                                 <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="KeepIsoBtn" Style="{StaticResource Btn}" Margin="0,0,6,6" Click="OnKeepIso" ToolTip="Télécharger l'ISO officiel et le garder pour toutes vos VM.">
+                        <Button x:Name="KeepIsoBtn" Style="{StaticResource Btn}" Margin="0,0,6,6" Click="OnKeepIso" ToolTip="Garder l'ISO : télécharge le disque d'installation officiel (fichier .iso) et le garde dans le Hangar. Toutes vos futures VM de ce système s'installent depuis lui, sans le retélécharger. Un ISO pèse de 1 à 6 Go.">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="KeepIsoText" Text="Garder l'ISO" VerticalAlignment="Center" />
                                 <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="ForgetBtn" Content="Retirer du Hangar" Style="{StaticResource Btn.Ghost}" Margin="0,0,0,6" Click="OnForget" />
+                        <Button x:Name="ForgetBtn" Content="Retirer du Hangar" Style="{StaticResource Btn.Ghost}" Margin="0,0,0,6" Click="OnForget" ToolTip="Retirer du Hangar : supprime l'image ou l'ISO gardé pour récupérer la place disque. Les systèmes déjà installés depuis lui ne sont pas touchés." />
                     </WrapPanel>
                 </Grid>
             </Border>
@@ -207,7 +207,7 @@
         <Border Grid.Row="2" Style="{StaticResource Tile}" Margin="0,10,0,0" Padding="12,8">
             <Grid>
                 <DockPanel x:Name="Place">
-                    <Button DockPanel.Dock="Right" Content="Changer de dossier" Style="{StaticResource Btn.Ghost}" Click="OnFolder" />
+                    <Button DockPanel.Dock="Right" Content="Changer de dossier" Style="{StaticResource Btn.Ghost}" Click="OnFolder" ToolTip="Dossier où le Hangar range images, ISO et projets. Choisissez un disque avec de la place : chaque image pèse de quelques centaines de Mo à plusieurs Go." />
                     <TextBlock x:Name="PlaceText" Style="{StaticResource T.Sub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <Grid x:Name="Work" Visibility="Collapsed">

@@ -41,6 +41,9 @@ namespace Vigie.Core.Virt
 
         public string StateText => Running ? "En marche" : Off ? "Arrêtée" : Saved ? "Enregistrée" : Paused ? "En pause" : "En transition";
         public string Detail => "Génération " + Generation + " · " + Cores + " vCPU · " + Fmt.Size(MemoryBytes);
+
+        /// <summary>Pastille du système, devinée d'après le nom de la VM.</summary>
+        public string Family => Hangar.Family(Name);
     }
 
     public sealed class VmSwitch
@@ -81,7 +84,20 @@ namespace Vigie.Core.Virt
         /// <summary>Win32_OptionalFeature peut garder l'ancien état jusqu'au redémarrage : on retient ce qu'on vient de faire.</summary>
         public static bool ActivatedThisRun { get; set; }
 
-        public static Task<HvState> Diagnose() => Task.Run(() => Classify(FeatureState(), FirmwareReady(), ServiceRunning(), CanManage(), ActivatedThisRun));
+        public static Task<HvState> Diagnose() => Task.Run(() => Classify(FeatureState(Feature), FirmwareReady(), ServiceRunning(), CanManage(), ActivatedThisRun));
+
+        private static Task<HvState> _ready;
+
+        /// <summary>
+        /// Diagnostic pour les lectures répétées : Win32_OptionalFeature énumère toutes les fonctionnalités de Windows et coûte cher à chaque fois.
+        /// Hyper-V prêt le reste jusqu'au redémarrage : seul cet état est gardé, tout autre est relu au prochain appel.
+        /// </summary>
+        public static Task<HvState> Ready()
+        {
+            var t = _ready;
+            if (t != null && (!t.IsCompleted || (t.Status == TaskStatus.RanToCompletion && t.Result == HvState.Ready))) return t;
+            return _ready = Diagnose();
+        }
 
         /// <summary>Séparé des sondes pour rester testable sans Hyper-V. InstallState : 1 activée, 2 désactivée, 3 ou 0 absente.</summary>
         internal static HvState Classify(int feature, bool firmware, bool service, bool canManage, bool activated)
@@ -92,11 +108,12 @@ namespace Vigie.Core.Virt
             return canManage ? HvState.Ready : HvState.AccessDenied;
         }
 
-        private static int FeatureState()
+        /// <summary>Le nom est une constante du code, jamais une saisie.</summary>
+        internal static int FeatureState(string feature)
         {
             try
             {
-                using var q = new ManagementObjectSearcher("SELECT InstallState FROM Win32_OptionalFeature WHERE Name='" + Feature + "'");
+                using var q = new ManagementObjectSearcher("SELECT InstallState FROM Win32_OptionalFeature WHERE Name='" + feature + "'");
                 foreach (var o in q.Get().Cast<ManagementObject>())
                     using (o) return Convert.ToInt32(o["InstallState"]);
             }
@@ -158,13 +175,18 @@ namespace Vigie.Core.Virt
             return Json.ToRows(r.Out);
         }
 
-        public static async Task<List<VmInfo>> List()
-        {
-            var rows = await Rows("Get-VM | ForEach-Object { @{ Id = $_.Id.ToString(); Name = $_.Name; State = $_.State.ToString(); Gen = $_.Generation; Cores = $_.ProcessorCount; Mem = $(if ($_.MemoryAssigned) { $_.MemoryAssigned } else { $_.MemoryStartup }) } }").ConfigureAwait(false);
-            return rows.Where(r => Guid.TryParse(r.S("Id"), out _))
-                .Select(r => new VmInfo { Id = Guid.Parse(r.S("Id")), Name = r.S("Name"), State = r.S("State"), Generation = (int)r.N("Gen"), Cores = (int)r.N("Cores"), MemoryBytes = r.L("Mem") })
-                .OrderBy(v => v.Name).ToList();
-        }
+        // Lignes marquées T = 'I' et T = 'S' : VmNet.Read les lit dans le même PowerShell que le reste du réseau, un seul module Hyper-V chargé.
+        internal const string ListScript = "Get-VM | ForEach-Object { @{ T = 'I'; Id = $_.Id.ToString(); Name = $_.Name; State = $_.State.ToString(); Gen = $_.Generation; Cores = $_.ProcessorCount; Mem = $(if ($_.MemoryAssigned) { $_.MemoryAssigned } else { $_.MemoryStartup }) } }";
+        internal const string SwitchScript = "Get-VMSwitch | ForEach-Object { @{ T = 'S'; Id = $_.Id.ToString(); Name = $_.Name; Type = $_.SwitchType.ToString() } }";
+
+        internal static List<VmInfo> ToVms(IEnumerable<Row> rows) => rows.Where(r => r.S("T") == "I" && Guid.TryParse(r.S("Id"), out _))
+            .Select(r => new VmInfo { Id = Guid.Parse(r.S("Id")), Name = r.S("Name"), State = r.S("State"), Generation = (int)r.N("Gen"), Cores = (int)r.N("Cores"), MemoryBytes = r.L("Mem") })
+            .OrderBy(v => v.Name).ToList();
+
+        internal static List<VmSwitch> ToSwitches(IEnumerable<Row> rows) => rows.Where(r => r.S("T") == "S" && Guid.TryParse(r.S("Id"), out _))
+            .Select(r => new VmSwitch { Id = Guid.Parse(r.S("Id")), Name = r.S("Name"), Type = r.S("Type") }).ToList();
+
+        public static async Task<List<VmInfo>> List() => ToVms(await Rows(ListScript).ConfigureAwait(false));
 
         public static async Task<List<VmSnapshot>> Snapshots(Guid vm)
         {
@@ -197,12 +219,7 @@ namespace Vigie.Core.Virt
 
         // ---------- Création ----------
 
-        public static async Task<List<VmSwitch>> Switches()
-        {
-            var rows = await Rows("Get-VMSwitch | ForEach-Object { @{ Id = $_.Id.ToString(); Name = $_.Name; Type = $_.SwitchType.ToString() } }").ConfigureAwait(false);
-            return rows.Where(r => Guid.TryParse(r.S("Id"), out _))
-                .Select(r => new VmSwitch { Id = Guid.Parse(r.S("Id")), Name = r.S("Name"), Type = r.S("Type") }).ToList();
-        }
+        public static async Task<List<VmSwitch>> Switches() => ToSwitches(await Rows(SwitchScript).ConfigureAwait(false));
 
         /// <summary>Chemin interpolé dans un script : ni guillemet, ni joker, ni caractère que PowerShell interpréterait.</summary>
         private static readonly Regex PathRx = new Regex(@"^[A-Za-z]:\\[^'""‘’‚‛“”„`$\[\]*?<>|\r\n]*\z", RegexOptions.Compiled);

@@ -54,9 +54,10 @@ namespace Vigie.Core.Licensing
                     IssuedUtc = FromUnix(c["iat"]),
                     ExpiresUtc = FromUnix(c["exp"])
                 };
-                // L'ancienne offre Premium n'existe plus : son jeton est refusé comme un autre.
-                if (!"pro".Equals(c["plan"])) return null;
-                result.Plan = PlanTier.Pro;
+                // Liste fermée : l'ancienne offre Premium, ou toute valeur inconnue, fait refuser le jeton.
+                if ("pro".Equals(c["plan"])) result.Plan = PlanTier.Pro;
+                else if ("ad".Equals(c["plan"])) result.Plan = PlanTier.Ad;
+                else return null;
 
                 if (!"vigie".Equals(c["iss"])) return null;
                 if (result.UserId != userId || result.Device != device) return null;

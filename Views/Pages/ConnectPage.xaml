@@ -1,0 +1,137 @@
+<UserControl x:Class="Vigie.Views.Pages.ConnectPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,12">
+            <StackPanel Margin="0,0,560,0">
+                <TextBlock Text="Connexions" Style="{StaticResource T.Page}" />
+                <TextBlock x:Name="Sub" Style="{StaticResource T.Sub}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnImport"
+                        ToolTip="Une session par VM Hyper-V et par distribution WSL, d'après ce que Vigie sait déjà">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Depuis ce poste" VerticalAlignment="Center" />
+                        <v:LockMark Feature="Connections" Margin="6,0,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Content="Dossier" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnNewFolder" />
+                <Button Content="Nouvelle session" Style="{StaticResource Btn.Primary}" Margin="0,0,8,0" Click="OnNew" />
+                <Button x:Name="VaultButton" Content="&#xE72E;" Style="{StaticResource Btn.Icon}" FontFamily="{StaticResource FontIcon}" Click="OnVault" ToolTip="Coffre des connexions" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Sessions -->
+            <Border Style="{StaticResource Glass}" Padding="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,8">
+                        <TextBox x:Name="Search" TextChanged="OnSearch" Padding="32,7,10,7" />
+                        <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="12" Margin="12,0,0,0" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <TextBlock x:Name="SearchHint" Text="Chercher une session…" Style="{StaticResource T.Sub}" Margin="33,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    </Grid>
+                    <TreeView x:Name="Tree" Grid.Row="1" AllowDrop="True" />
+                    <StackPanel x:Name="TreeEmpty" Grid.Row="1" VerticalAlignment="Center" Margin="10" Visibility="Collapsed">
+                        <TextBlock Text="&#xE703;" Style="{StaticResource T.Icon}" FontSize="28" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Aucune session" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,8,0,4" />
+                        <TextBlock Text="Créez-en une, ou importez vos VM et distributions WSL avec « Depuis ce poste »." Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Coffre verrouillé -->
+                    <StackPanel x:Name="LockPane" Grid.Row="1" VerticalAlignment="Center" Margin="8" Visibility="Collapsed">
+                        <TextBlock Text="&#xE72E;" Style="{StaticResource T.Icon}" FontSize="28" Foreground="{DynamicResource B.Accent}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Coffre verrouillé" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,8,0,4" />
+                        <TextBlock x:Name="LockText" Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" />
+                        <PasswordBox x:Name="MasterBox" Margin="0,12,0,0" KeyDown="OnMasterKey" />
+                        <Button x:Name="UnlockButton" Content="Déverrouiller" Style="{StaticResource Btn.Primary}" Margin="0,8,0,0" Click="OnUnlock" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="VaultLine" Grid.Row="2" Style="{StaticResource T.Label}" TextWrapping="Wrap" Margin="4,8,4,0" />
+                </Grid>
+            </Border>
+
+            <!-- Travail -->
+            <Grid Grid.Column="2">
+                <Border x:Name="Welcome" Style="{StaticResource Glass}" Padding="22">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="Ouvrir une connexion" Style="{StaticResource T.H2}" FontSize="17" />
+                            <TextBlock Style="{StaticResource T.Sub}" TextWrapping="Wrap" Margin="0,4,0,14"
+                                       Text="Double-cliquez sur une session, ou choisissez un protocole. Tout ce que vous enregistrez, adresses comprises, est chiffré dans le coffre de Vigie ; une connexion non chiffrée est signalée avant de partir." />
+                            <WrapPanel x:Name="Kinds" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <Border x:Name="TabsPane" Style="{StaticResource Glass}" Padding="8" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <ListBox x:Name="Tabs" SelectionChanged="OnTabPicked" Margin="0,0,0,6" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="10,3,4,3" />
+                                    <Setter Property="Cursor" Value="Hand" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Glyph}" Style="{StaticResource T.Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{Binding Tint}" />
+                                        <TextBlock Text="{Binding Caption}" Style="{StaticResource T.Body}" VerticalAlignment="Center" />
+                                        <Button Content="&#xE711;" Style="{StaticResource Btn.Icon}" FontSize="9" Padding="6" Margin="6,0,0,0" ToolTip="Fermer" Click="OnCloseTab" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Grid x:Name="TabHost" Grid.Row="1" />
+                    </Grid>
+                </Border>
+
+                <Border x:Name="SidePane" Style="{StaticResource Glass}" Padding="18,16,8,12" Visibility="Collapsed" />
+            </Grid>
+        </Grid>
+
+        <!-- Question de ssh : empreinte, mot de passe, phrase secrète -->
+        <Grid x:Name="AskHost" Grid.RowSpan="2" Visibility="Collapsed" Background="{DynamicResource B.Overlay}">
+            <Border Width="520" VerticalAlignment="Center" Style="{StaticResource Glass}" Background="{DynamicResource B.Bg}" Padding="22">
+                <StackPanel>
+                    <TextBlock x:Name="AskTitle" Style="{StaticResource T.H2}" FontSize="17" TextWrapping="Wrap" />
+                    <TextBlock x:Name="AskWhy" Style="{StaticResource T.Sub}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <TextBox x:Name="AskPrompt" IsReadOnly="True" TextWrapping="Wrap" Margin="0,10,0,0" FontFamily="{StaticResource FontMono}" FontSize="12" MaxHeight="220" VerticalScrollBarVisibility="Auto" />
+                    <PasswordBox x:Name="AskSecret" Margin="0,10,0,0" KeyDown="OnAskKey" />
+                    <TextBox x:Name="AskText" Margin="0,10,0,0" KeyDown="OnAskKey" />
+                    <CheckBox x:Name="AskRemember" Style="{StaticResource Toggle}" Content="Mémoriser dans le coffre chiffré" Margin="0,10,0,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button x:Name="AskNo" Content="Annuler" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnAskNo" />
+                        <Button x:Name="AskYes" Content="Valider" Style="{StaticResource Btn.Primary}" Click="OnAskYes" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

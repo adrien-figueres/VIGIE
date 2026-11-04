@@ -1,6 +1,7 @@
 <UserControl x:Class="Vigie.Views.Pages.ComposePanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Vigie.Visual">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="230" />
@@ -26,10 +27,13 @@
                 <ListBox x:Name="ProjectList" Grid.Row="2" SelectionChanged="OnPick" Background="Transparent" BorderThickness="0">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Margin="0,3">
-                                <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding Folder}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
-                            </StackPanel>
+                            <Grid Margin="0,3">
+                                <ContentControl Style="{StaticResource OsBadge}" Content="{Binding Mark}" v:Logo.Key="{Binding Logo}" HorizontalAlignment="Left" />
+                                <StackPanel Margin="42,0,0,0">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Folder}" Style="{StaticResource T.Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
+                                </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

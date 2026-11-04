@@ -2,10 +2,11 @@ using System.Collections.Generic;
 
 namespace Vigie.Core.Licensing
 {
-    public enum PlanTier { Free, Pro }
+    /// <summary>Ordre croissant : une offre contient tout ce que donnent celles qui la précèdent. Ad est AD Windows Hosting.</summary>
+    public enum PlanTier { Free, Pro, Ad }
 
     /// <summary>Fonctions réservées à l'intérieur d'un module. Ajouter une entrée ici, puis un Gate.Pass et un LockMark à l'endroit voulu.</summary>
-    public enum Feature { AllThemes, Commands, FileReputation, SecurityFixes, HyperV, DiskManagement, Hangar }
+    public enum Feature { AllThemes, Commands, FileReputation, SecurityFixes, HyperV, DiskManagement, Hangar, Connections, ActiveDirectory }
 
     public sealed class PlanOffer
     {
@@ -18,20 +19,21 @@ namespace Vigie.Core.Licensing
     /// <summary>Ligne du comparatif : Oui, Non ou une courte précision, pour Windows seul puis pour chaque offre.</summary>
     public sealed class CompareRow
     {
-        public string Group, Title, Why, Windows, Free, Pro;
+        public string Group, Title, Why, Windows, Free, Pro, Ad;
     }
 
     /// <summary>
     /// La grille des offres. Tout changement de périmètre commercial se fait dans ce seul fichier, puis se recopie dans src/Vigie/Offers.php du site.
     /// Règle : on ne fait jamais payer ce que Windows donne déjà, on vend ce qui manque autour. Aucune promesse ici sans fonction livrée.
-    /// Deux offres : Gratuite sans compte, Pro payée une fois, sans abonnement. Le prix réel est fixé par le serveur.
+    /// Trois offres : Gratuite sans compte ; Pro et AD Windows Hosting payées une fois, sans abonnement, AD contenant Pro.
+    /// Le prix réel est fixé par le serveur (PaypalClient::PRODUCTS), qui facture la différence à qui passe de Pro à AD.
     /// </summary>
     public static class Entitlements
     {
         public const string Yes = "+";
         public const string No = "-";
 
-        public const string Promise = "Windows fournit WSL et Hyper-V gratuitement, et Vigie vous les laisse gratuitement. Pro se paie une fois, sans abonnement, pour ce que Windows ne fait pas : réunir vos systèmes, les garder, les copier et revenir en arrière.";
+        public const string Promise = "Windows fournit WSL et Hyper-V gratuitement, et Vigie vous les laisse gratuitement. Pro se paie une fois, sans abonnement, pour ce que Windows ne fait pas : réunir vos systèmes, les garder, les copier et revenir en arrière. AD Windows Hosting y ajoute un Vigie dédié à votre domaine Active Directory.";
 
         public static readonly IReadOnlyList<PlanOffer> Offers = new[]
         {
@@ -45,7 +47,8 @@ namespace Vigie.Core.Licensing
                     "Nettoyage mesuré avant toute suppression",
                     "Disques et journaux Windows expliqués",
                     "Pare-feu Windows : profils, règles et sauvegarde",
-                    "Distributions WSL et terminal intégré"
+                    "Distributions WSL et terminal intégré",
+                    "Sessions SSH en coffre chiffré, avec arborescence des fichiers"
                 }
             },
             new PlanOffer
@@ -58,7 +61,22 @@ namespace Vigie.Core.Licensing
                     "Une seule flotte : WSL et VM Hyper-V guidées, schéma réseau à la souris",
                     "Tous les modules : Arsenal, Épuration, Autopsie, Réseau, Système, Sécurité, Rapport",
                     "Correctifs d'audit, réputation des fichiers, partitions",
+                    "Connexions RDP, VNC, SFTP, FTP, S3, Telnet, série et tunnels SSH",
                     "Tous les thèmes animés · 5 appareils"
+                }
+            },
+            new PlanOffer
+            {
+                Tier = PlanTier.Ad, Name = "AD Windows Hosting", Price = "29,99 €", Tagline = "Paiement unique. Tout Pro, plus un Vigie dédié à votre domaine Active Directory.",
+                Points = new[]
+                {
+                    "Tout ce que contient Pro",
+                    "Mode Serveur AD, choisi au lancement et réversible à tout moment",
+                    "Domaine, contrôleurs, rôles FSMO, sites et sous-réseaux",
+                    "Utilisateurs, groupes, ordinateurs et UO : lecture et gestion",
+                    "Stratégies de groupe : liens, héritage et réglages lus dans SYSVOL",
+                    "Scripts relus puis déployés sur les postes, par WinRM ou WMI",
+                    "Carte du domaine · déjà Pro : 10 € de différence"
                 }
             }
         };
@@ -76,21 +94,37 @@ namespace Vigie.Core.Licensing
             Row("Vos systèmes", "VM Hyper-V guidées, écran intégré", "De l'ISO vérifié à la VM démarrée, dans la même fenêtre.", "Plusieurs outils", No, Yes),
             Row("Vos systèmes", "Schéma réseau des VM", "Reliez les machines à la souris, Vigie montre le plan avant d'agir.", No, No, Yes),
 
+            Row("Connexions", "Sessions SSH mémorisées", "Dossiers, icônes, mots de passe et clés dans un coffre chiffré.", "En commande", Yes, Yes),
+            Row("Connexions", "Fichiers distants d'une session SSH", "Arborescence à côté du terminal, glisser-déposer.", "En commande", Yes, Yes),
+            Row("Connexions", "RDP, VNC, SFTP, FTP, S3, Telnet, série, Mosh", "Tous vos accès distants au même endroit, risques signalés.", "Plusieurs outils", No, Yes),
+            Row("Connexions", "Tunnels SSH pour RDP, VNC et le Web", "Chiffrez un protocole qui ne l'est pas, sans configuration.", No, No, Yes),
+
             Row("Votre poste", "Santé, Diagnostic, Nettoyage, Journal d'événement", "Du symptôme à la cause, sans chercher dans dix outils.", "Dispersé", Yes, Yes),
             Row("Votre poste", "Disques", "Santé et occupation, puis partitions avec garde-fous.", "Dispersé", "Lecture seule", "Complet"),
             Row("Votre poste", "Arsenal, Épuration, Réseau, Système", "Les commandes expliquées, les réglages réversibles.", "Dispersé", No, Yes),
             Row("Votre poste", "Autopsie de fichiers", "Inspecter sans exécuter, puis confronter à trois services de réputation.", No, No, Yes),
             Row("Votre poste", "Audit de sécurité", "52 contrôles avec score, puis correctifs confirmés un par un.", No, No, Yes),
             Row("Votre poste", "Pare-feu Windows", "Profils, règles, journal et sauvegarde, avec garde-fous.", "Console à part", Yes, Yes),
+            Row("Votre poste", "Tâches planifiées", "Arrêt, sauvegarde, rappels à l'heure dite, et travaux de Vigie sans l'ouvrir.", "Console à part", "Sauf sécurité et fiche", Yes),
             Row("Votre poste", "Fiche d'intervention", "Un rapport HTML à remettre, secrets filtrés.", No, No, Yes),
+
+            Row("Active Directory", "Domaine et contrôleurs en un coup d'œil", "Niveaux fonctionnels, rôles FSMO, sites, sous-réseaux et adresses.", "Plusieurs consoles", No, No, Yes),
+            Row("Active Directory", "Utilisateurs, groupes, ordinateurs, UO", "Créer, désactiver, déverrouiller, déplacer, réinitialiser.", "Console à part", No, No, Yes),
+            Row("Active Directory", "Stratégies de groupe", "Liens, héritage bloqué et réglages lus dans SYSVOL.", "Console à part", No, No, Yes),
+            Row("Active Directory", "Scripts déployés sur les postes", "Un script relu avant envoi, par WinRM ou WMI.", "À écrire", No, No, Yes),
+            Row("Active Directory", "Carte du domaine", "Unités d'organisation et contrôleurs dessinés, chaque nœud cliquable.", No, No, No, Yes),
 
             Row("Confort", "Thèmes animés", "L'animation réagit à la charge du poste.", No, "Sobre", "Tous"),
             Row("Confort", "Appareils", "Une place libérée redevient disponible.", "—", "Sans compte", "5"),
-            Row("Confort", "Paiement", "Une seule fois, aucun prélèvement ensuite.", "—", "Aucun", "19,99 €")
+            Row("Confort", "Paiement", "Une seule fois, aucun prélèvement ensuite.", "—", "Aucun", "19,99 €", "29,99 €")
         };
 
         // Un module absent de cette liste est ouvert à tous.
-        private static readonly HashSet<string> ProModules = new HashSet<string> { "arsenal", "debloat", "files", "network", "system", "security", "report" };
+        private static readonly Dictionary<string, PlanTier> ModuleTier = new Dictionary<string, PlanTier>
+        {
+            ["arsenal"] = PlanTier.Pro, ["debloat"] = PlanTier.Pro, ["files"] = PlanTier.Pro, ["network"] = PlanTier.Pro,
+            ["system"] = PlanTier.Pro, ["security"] = PlanTier.Pro, ["report"] = PlanTier.Pro, ["domain"] = PlanTier.Ad
+        };
 
         private static readonly Dictionary<string, string> ModuleValue = new Dictionary<string, string>
         {
@@ -101,10 +135,12 @@ namespace Vigie.Core.Licensing
             ["system"] = "Processus, services, démarrage et pilotes réunis, avec recherche de mises à jour.",
             ["security"] = "Un score et une liste claire de ce qui expose ce poste.",
             ["report"] = "Une fiche d'intervention prête à remettre, secrets filtrés.",
+            ["domain"] = "Tout votre domaine Active Directory dans Vigie : contrôleurs, comptes, groupes, UO, stratégies de groupe et scripts déployés sur les postes.",
         };
 
-        private static CompareRow Row(string group, string title, string why, string windows, string free, string pro) =>
-            new CompareRow { Group = group, Title = title, Why = why, Windows = windows, Free = free, Pro = pro };
+        // Sans valeur propre, AD Windows Hosting reprend celle de Pro, qu'il contient.
+        private static CompareRow Row(string group, string title, string why, string windows, string free, string pro, string ad = null) =>
+            new CompareRow { Group = group, Title = title, Why = why, Windows = windows, Free = free, Pro = pro, Ad = ad ?? pro };
 
         public static string FeatureName(Feature f)
         {
@@ -116,6 +152,8 @@ namespace Vigie.Core.Licensing
                 case Feature.SecurityFixes: return "correctifs d'audit";
                 case Feature.HyperV: return "VM Hyper-V";
                 case Feature.Hangar: return "Hangar";
+                case Feature.Connections: return "protocoles autres que SSH";
+                case Feature.ActiveDirectory: return "Active Directory";
                 default: return "gestion des partitions";
             }
         }
@@ -131,17 +169,18 @@ namespace Vigie.Core.Licensing
                 case Feature.SecurityFixes: return "Passez du constat à la correction, chaque action confirmée.";
                 case Feature.HyperV: return "Créez une VM depuis un ISO vérifié, pilotez-la dans Vigie et reliez vos machines à la souris.";
                 case Feature.Hangar: return "Gardez vos OS au même endroit, installez-les sans réseau, clonez-les et revenez en arrière en un clic.";
+                case Feature.Connections: return "RDP, VNC, SFTP, FTP, S3, Telnet, port série, Mosh et shells locaux dans le même coffre chiffré que vos sessions SSH, avec tunnels SSH et import de vos VM.";
+                case Feature.ActiveDirectory: return "Gérez votre domaine Active Directory de bout en bout sans quitter Vigie.";
                 default: return "Partitionnez et formatez avec des garde-fous sur le disque système.";
             }
         }
 
-        public static string PlanName(PlanTier t) => t == PlanTier.Pro ? "Pro" : "Gratuite";
+        public static string PlanName(PlanTier t) => t == PlanTier.Ad ? "AD Windows Hosting" : t == PlanTier.Pro ? "Pro" : "Gratuite";
 
         public static string ModulePitch(string moduleId) => ModuleValue.TryGetValue(moduleId, out var text) ? text : "";
 
-        public static PlanTier Required(string moduleId) => ProModules.Contains(moduleId) ? PlanTier.Pro : PlanTier.Free;
-        // Toute fonction réservée l'est à Pro : la seule offre payante.
-        public static PlanTier Required(Feature f) => PlanTier.Pro;
+        public static PlanTier Required(string moduleId) => ModuleTier.TryGetValue(moduleId, out var tier) ? tier : PlanTier.Free;
+        public static PlanTier Required(Feature f) => f == Feature.ActiveDirectory ? PlanTier.Ad : PlanTier.Pro;
 
         public static bool Allows(string moduleId) => LicenseManager.Plan >= Required(moduleId);
         public static bool Allows(Feature f) => LicenseManager.Plan >= Required(f);

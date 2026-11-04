@@ -22,9 +22,17 @@ namespace Vigie.Core
         void AcceptFile(string path);
     }
 
+    /// <summary>
+    /// Les deux façons d'utiliser Vigie : le poste de travail, ou un serveur Active Directory. Le mode ne choisit que
+    /// les modules montrés et la page d'accueil ; le code, la licence et l'exécutable restent communs.
+    /// </summary>
+    [Flags]
+    public enum AppMode { Poste = 1, Domaine = 2, Both = Poste | Domaine }
+
     public sealed class Module
     {
         public string Id, Title, Glyph, Tagline;
+        public AppMode Modes;
         public Func<UserControl> Create;
     }
 
@@ -32,31 +40,57 @@ namespace Vigie.Core
     {
         public static readonly IReadOnlyList<Module> Modules = new[]
         {
-            M("home",     "Pont",        "", "Vue d'ensemble de la machine",                     () => new HomePage()),
-            M("triage",   "Diagnostic",   "", "Partir du symptôme, obtenir un verdict",           () => new TriagePage()),
-            M("arsenal",  "Arsenal",     "", "Toutes les commandes utiles, classées et expliquées", () => new ArsenalPage()),
-            M("debloat",  "Épuration",   "", "Retirer applis, télémétrie et pubs de Windows",    () => new DebloatPage()),
-            M("clean",    "Nettoyage",   "", "Récupérer de l'espace, effacer les traces d'usage", () => new CleanPage()),
-            M("disks",    "Disques",     "", "Santé SMART, volumes et carte de l'occupation",    () => new DisksPage()),
-            M("files",    "Autopsie",    "", "Autopsie d'un fichier, doublons",                  () => new FilesPage()),
-            M("network",  "Réseau",      "", "Cartes, IP, DNS, outils et balayage LAN",          () => new NetworkPage()),
-            M("system",   "Système",     "", "Processus, services, démarrage, pilotes",          () => new SystemPage()),
-            M("virt",     "Virtualisation", "", "Hangar d'OS, flotte WSL et VM Hyper-V, écrans et terminaux intégrés",        () => new VirtPage()),
-            M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage()),
-            M("firewall", "Pare-feu",   "", "Profils, règles, journal et sauvegarde du pare-feu Windows", () => new FirewallPage()),
-            M("events",   "Journal d'événement",   "", "Journaux Windows expliqués, écrans bleus",         () => new EventsPage()),
-            M("report",   "Rapport",     "", "Fiche d'intervention prête à joindre au ticket",   () => new ReportPage()),
-            M("account",  "Compte",     "\uE77B", "Connexion, offres et appareils",                  () => new AccountPage()),
-            M("settings", "Réglages",    "", "Thèmes, animations, mode Fantôme",                 () => new SettingsPage()),
+            M("home",     "Pont",        "", "Vue d'ensemble de la machine",                     () => new HomePage(), AppMode.Poste),
+            M("domain",   "Domaine",     "", "Active Directory : contrôleurs, comptes, groupes, UO, stratégies et scripts", () => new DomainPage(), AppMode.Domaine),
+            M("triage",   "Diagnostic",   "", "Partir du symptôme, obtenir un verdict",           () => new TriagePage(), AppMode.Poste),
+            M("arsenal",  "Arsenal",     "", "Toutes les commandes utiles, classées et expliquées", () => new ArsenalPage(), AppMode.Both),
+            M("debloat",  "Épuration",   "", "Retirer applis, télémétrie et pubs de Windows",    () => new DebloatPage(), AppMode.Poste),
+            M("clean",    "Nettoyage",   "", "Récupérer de l'espace, effacer les traces d'usage", () => new CleanPage(), AppMode.Poste),
+            M("disks",    "Disques",     "", "Santé SMART, volumes et carte de l'occupation",    () => new DisksPage(), AppMode.Both),
+            M("files",    "Autopsie",    "", "Autopsie d'un fichier, doublons",                  () => new FilesPage(), AppMode.Poste),
+            M("network",  "Réseau",      "", "Cartes, IP, DNS, outils et balayage LAN",          () => new NetworkPage(), AppMode.Both),
+            M("system",   "Système",     "", "Processus, services, démarrage, pilotes",          () => new SystemPage(), AppMode.Both),
+            M("planner",  "Planificateur", "", "Tâches planifiées : arrêt, sauvegarde, rappels et travaux de Vigie", () => new SchedulePage(), AppMode.Both),
+            M("virt",     "Virtualisation", "", "Applications prêtes à l'emploi, Hangar d'OS, WSL, VM Hyper-V et Docker",        () => new VirtPage(), AppMode.Poste),
+            M("connect",  "Connexions", "", "SSH, SFTP, RDP, VNC, Telnet, série, S3… dans un coffre chiffré", () => new ConnectPage(), AppMode.Both),
+            M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage(), AppMode.Both),
+            M("firewall", "Pare-feu",   "", "Profils, règles, journal et sauvegarde du pare-feu Windows", () => new FirewallPage(), AppMode.Both),
+            M("events",   "Journal d'événement",   "", "Journaux Windows expliqués, écrans bleus",         () => new EventsPage(), AppMode.Both),
+            M("report",   "Rapport",     "", "Fiche d'intervention prête à joindre au ticket",   () => new ReportPage(), AppMode.Both),
+            M("account",  "Compte",     "\uE77B", "Connexion, offres et appareils",                  () => new AccountPage(), AppMode.Both),
+            M("settings", "Réglages",    "", "Thèmes, animations, mode Fantôme",                 () => new SettingsPage(), AppMode.Both),
         };
 
-        private static Module M(string id, string title, string glyph, string tag, Func<UserControl> make)
-            => new Module { Id = id, Title = title, Glyph = glyph, Tagline = tag, Create = make };
+        private static Module M(string id, string title, string glyph, string tag, Func<UserControl> make, AppMode modes)
+            => new Module { Id = id, Title = title, Glyph = glyph, Tagline = tag, Create = make, Modes = modes };
 
         public static string CurrentId { get; private set; } = "home";
 
         /// <summary>Levé à chaque changement de page (ancienne, nouvelle, point d'origine écran ou null).</summary>
         public static event Action<string, Point?> Navigated;
+
+        /// <summary>Levé quand l'utilisateur passe d'un mode à l'autre : le dock et la palette se reconstruisent.</summary>
+        public static event Action ModeChanged;
+
+        /// <summary>Le mode n'a jamais été choisi : MainWindow le demande au premier lancement.</summary>
+        public static bool ModeChosen => Settings.Current.Mode == "poste" || Settings.Current.Mode == "domaine";
+
+        public static AppMode Mode => Settings.Current.Mode == "domaine" ? AppMode.Domaine : AppMode.Poste;
+
+        public static string HomeId => Mode == AppMode.Domaine ? "domain" : "home";
+
+        /// <summary>Modules du mode en cours, dans l'ordre du dock.</summary>
+        public static IEnumerable<Module> Visible => Modules.Where(m => (m.Modes & Mode) != 0);
+
+        /// <summary>Le choix est gardé dans les réglages, à côté de l'exe, et reste réversible à tout moment.</summary>
+        public static void SetMode(AppMode mode)
+        {
+            if (mode != AppMode.Poste && mode != AppMode.Domaine) return;
+            var changed = !ModeChosen || mode != Mode;
+            Settings.Current.Mode = mode == AppMode.Domaine ? "domaine" : "poste";
+            Settings.Save();
+            if (changed) ModeChanged?.Invoke();
+        }
 
         public static void Go(string id, Point? origin = null)
         {

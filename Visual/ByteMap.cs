@@ -234,7 +234,7 @@ namespace Vigie.Visual
             return "compressé ou chiffré";
         }
 
-        private static readonly Typeface Face = new Typeface("Segoe UI");
+        private static readonly Typeface Face = new Typeface(AppFonts.Ui, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
         private static FormattedText Txt(string s, double size, Brush b, double ppd)
 #pragma warning disable CS0618

@@ -109,14 +109,25 @@ namespace Vigie.Views.Pages
         private void SetBusy(bool busy)
         {
             _busy = busy;
-            CleanBtn.IsEnabled = !busy;
+            CleanSysBtn.IsEnabled = !busy;
+            CleanAppsBtn.IsEnabled = !busy;
             AllProfiles.IsEnabled = !busy && Elevation.IsAdmin;
         }
 
         private void UpdateTotal()
         {
-            var total = _rows.Where(r => r.Checked).Sum(r => r.Bytes);
-            TotalText.Text = FormatTotal(total);
+            Show(false, SysTotal, SysCount);
+            Show(true, AppsTotal, AppsCount);
+        }
+
+        // Système d'un côté ; applications et traces d'usage de l'autre. Jamais les deux à la fois.
+        private static bool InBlock(CleanRow r, bool apps) => apps ? r.T.Group != CleanGroup.System : r.T.Group == CleanGroup.System;
+
+        private void Show(bool apps, TextBlock total, TextBlock count)
+        {
+            var on = _rows.Where(r => InBlock(r, apps) && r.Checked).ToList();
+            total.Text = FormatTotal(on.Sum(r => r.Bytes));
+            count.Text = on.Count == 0 ? "rien de coché" : "récupérables · " + on.Count + " coché" + (on.Count > 1 ? "s" : "");
         }
 
         private static string FormatTotal(long b) => b <= 0 ? "0 Go" : Fmt.Size(b);
@@ -167,18 +178,20 @@ namespace Vigie.Views.Pages
         private async void OnClean(object s, RoutedEventArgs e)
         {
             if (_busy) return;
-            var picks = _rows.Where(r => r.Checked && r.Available && r.HasContent).ToList();
+            var apps = (s as FrameworkElement)?.Tag as string == "apps";
+            var block = apps ? "les applications" : "le système";
+            var picks = _rows.Where(r => InBlock(r, apps) && r.Checked && r.Available && r.HasContent).ToList();
             if (picks.Count == 0)
             {
-                Toast.Show(_scanned ? "Rien à nettoyer parmi les éléments cochés." : "Lancez d'abord une analyse.", ToastKind.Info);
+                Toast.Show( _scanned ? "Rien à nettoyer parmi les éléments cochés de ce bloc." : "Lancez d'abord une analyse.", ToastKind.Info);
                 return;
             }
 
             var msg = new StringBuilder();
-            msg.Append("Nettoyer " + picks.Count + " élément" + (picks.Count > 1 ? "s" : "") + ", soit environ " + Fmt.Size(picks.Sum(r => r.Bytes)) + " ?");
+            msg.Append("Nettoyer " + block + " : " + picks.Count + " élément" + (picks.Count > 1 ? "s" : "") + ", soit environ " + Fmt.Size(picks.Sum(r => r.Bytes)) + " ?");
             msg.Append("\nLes fichiers verrouillés seront ignorés.");
             foreach (var w in picks.Where(r => r.T.Warning != null).Select(r => r.T.Warning)) msg.Append("\n\n" + w);
-            if (!await Dlg.Confirm("Nettoyer", msg.ToString(), "Nettoyer", Risk.Danger)) return;
+            if (!await Dlg.Confirm(apps ? "Nettoyer les applications" : "Nettoyer le système", msg.ToString(), "Nettoyer", Risk.Danger)) return;
 
             // Navigateurs et applications ouverts : on demande, on ne tue jamais.
             var open = picks.Where(r => r.T.Running).ToList();
@@ -197,7 +210,7 @@ namespace Vigie.Views.Pages
             Progress.Value = 0;
             ScanBtn.IsEnabled = false;
             var ctx = CleanContext.Create(AllProfiles.IsChecked == true);
-            var entry = Journal.Begin("Nettoyage : " + picks.Count + " élément" + (picks.Count > 1 ? "s" : ""), true);
+            var entry = Journal.Begin("Nettoyage de" + (apps ? "s applications" : " système") + " : " + picks.Count + " élément" + (picks.Count > 1 ? "s" : ""), true);
             foreach (var r in skipped) entry.Append("Laissé de côté, application ouverte : " + r.Title);
 
             var total = new CleanStats();
@@ -230,7 +243,7 @@ namespace Vigie.Views.Pages
 
             ScanBtn.IsEnabled = true;
             await Scan();
-            StatusText.Text = "Dernier nettoyage : " + summary + ".";
+            StatusText.Text = "Dernier nettoyage (" + block + ") : " + summary + ".";
         }
     }
 }

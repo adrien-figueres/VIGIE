@@ -27,7 +27,7 @@ namespace Vigie.Core.Licensing
         private static DispatcherTimer _timer;
 #if DEBUG
         // Le développement et le banc d'essai voient tout. Ce code n'existe pas dans une version Release.
-        private static PlanTier _forced = PlanTier.Pro;
+        private static PlanTier _forced = PlanTier.Ad;
 #endif
 
         public static event Action Changed;
@@ -64,6 +64,7 @@ namespace Vigie.Core.Licensing
 #if DEBUG
             var forced = args.FirstOrDefault(a => a.StartsWith("--plan=", StringComparison.OrdinalIgnoreCase))?.Substring(7).ToLowerInvariant();
             if (forced == "free") _forced = PlanTier.Free;
+            else if (forced == "pro") _forced = PlanTier.Pro;
 #endif
             LicenseConfig.RestoreChoice();
             Restore();
@@ -288,15 +289,19 @@ namespace Vigie.Core.Licensing
             finally { Lock.Release(); }
         }
 
-        /// <summary>Achat de Pro, payé une fois. Le paiement se fait dans le navigateur : Vigie ne voit jamais les données bancaires ni le montant.</summary>
-        public static async Task<string> BuyPro()
+        /// <summary>
+        /// Achat d'une offre payée une fois. Le paiement se fait dans le navigateur : Vigie ne voit jamais les données bancaires ni le montant.
+        /// Vigie n'envoie que l'offre souhaitée ; le serveur choisit le produit (un détenteur de Pro ne paie que la différence).
+        /// </summary>
+        public static async Task<string> Buy(PlanTier offer)
         {
+            if (offer != PlanTier.Pro && offer != PlanTier.Ad) return "Offre inconnue.";
             await Lock.WaitAsync().ConfigureAwait(false);
             try
             {
                 var failure = await EnsureAccess().ConfigureAwait(false);
                 if (failure != null) return failure;
-                var r = await Post("billing", "buy", null, null).ConfigureAwait(false);
+                var r = await Post("billing", "buy", "offer", offer == PlanTier.Ad ? "ad" : "pro").ConfigureAwait(false);
                 if (!r.Ok) return AccountClient.Explain(r);
                 var url = r.Row?.S("url");
                 if (!IsPaypal(url)) return "Adresse de paiement inattendue : ouverture refusée.";

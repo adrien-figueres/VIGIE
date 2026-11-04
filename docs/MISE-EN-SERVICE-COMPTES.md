@@ -1,6 +1,6 @@
 # Comptes et licences de Vigie
 
-L'API du site raxolyth.com gère les comptes et signe les licences, PayPal encaisse l'achat de Pro, 19,99 € payés une fois, sans abonnement. Son adresse et sa clé publique sont dans `Core\Licensing\LicenseConfig.cs`.
+L'API du site raxolyth.com gère les comptes et signe les licences, PayPal encaisse l'achat de Pro (19,99 €) ou d'AD Windows Hosting (29,99 €, ou 10 € pour un détenteur de Pro), payés une fois, sans abonnement. Son adresse et sa clé publique sont dans `Core\Licensing\LicenseConfig.cs`.
 
 ## Compiler
 
@@ -38,7 +38,7 @@ Tout tourne dans le Docker de dev, sans toucher à la production.
 2. Ouvrir `dist\Vigie.exe`. Son serveur, Production ou Local, se choisit dans la page Compte et reste affiché dans la barre du haut. Chaque serveur garde sa session.
 3. Local signe avec la clé de dev de `app/.env.local`, jamais avec celle de production : sa moitié publique est dans `LicenseConfig.cs`. Si `vigie:license-key` la remplace, mettre à jour les deux.
 4. Sur Local, créer un compte dans Vigie. L'e-mail de confirmation arrive dans Mailpit, sur http://localhost:8025. Aucun e-mail ne sort réellement.
-5. Sans paiement, changer d'offre avec `docker compose exec php php bin/console vigie:test-plan adresse@exemple.fr pro` (`free` ou `pro`). Cette commande n'existe pas en production.
+5. Sans paiement, changer d'offre avec `docker compose exec php php bin/console vigie:test-plan adresse@exemple.fr pro` (`free`, `pro` ou `ad`). Cette commande n'existe pas en production.
 
 Pour tester le paiement avec PayPal Sandbox :
 
@@ -54,7 +54,7 @@ Tester d'abord avec le mode Sandbox de PayPal. Tout passe par Git, jamais par un
 1. Sur le serveur, annuler les changements Composer locaux pour que `git pull --ff-only` passe : `git -C app checkout -- composer.json composer.lock symfony.lock config/bundles.php`, puis retirer ce que `git -C app status` montre encore de l'installation manuelle d'API Platform.
 2. Lancer `php bin/console vigie:license-key` une seule fois, de préférence en dev. La clé privée va dans un gestionnaire de mots de passe et dans le `.env` du serveur (`LICENSE_SIGNING_KEY`), jamais ailleurs.
 3. Choisir un fournisseur d'envoi d'e-mails et renseigner `MAILER_DSN` et `VIGIE_MAIL_FROM`. Déclarer ses enregistrements SPF et DKIM sur raxolyth.com.
-4. Dans PayPal Developer, créer une application. Renseigner `PAYPAL_API_BASE`, `PAYPAL_CLIENT_ID` et `PAYPAL_CLIENT_SECRET`. Aucun produit ni plan à créer : le prix est dans `PaypalClient::PRO_PRICE`.
+4. Dans PayPal Developer, créer une application. Renseigner `PAYPAL_API_BASE`, `PAYPAL_CLIENT_ID` et `PAYPAL_CLIENT_SECRET`. Aucun produit ni plan à créer : les prix sont dans `PaypalClient::PRODUCTS`.
 5. Dans PayPal, créer un webhook vers `https://api.raxolyth.com/vigie/v1/paypal/webhook` pour les événements `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.REFUNDED` et `PAYMENT.CAPTURE.REVERSED`. Son identifiant devient `PAYPAL_WEBHOOK_ID`.
 6. Dans Cloudflare, créer l'enregistrement DNS `api` (même IP que `raxolyth.com`, proxifié), exempter l'hôte `api.raxolyth.com` des défis et du blocage des hébergeurs (Vigie et PayPal ne sont pas des navigateurs) et ajouter une règle de limite de débit sur `api.raxolyth.com/vigie/v1/auth/`. Caddy obtient seul le certificat de `api.raxolyth.com`.
 7. Lancer `./deploy.sh`. Il applique la migration et s'arrête si elle échoue.
@@ -65,7 +65,7 @@ La clé privée de signature ne doit jamais entrer dans Vigie ni dans un dépôt
 
 ## Règles appliquées
 
-- Deux offres : Gratuite sans compte, Pro à 19,99 € payée une fois. Une licence par compte, une commande PayPal par licence. Une commande d'un autre montant n'accorde rien.
+- Trois offres : Gratuite sans compte, Pro à 19,99 € et AD Windows Hosting à 29,99 €, payées une fois. Une licence par compte, qui garde la commande de l'achat et, s'il a eu lieu, celle du passage de Pro à AD. Une commande d'un autre montant que celui de son produit n'accorde rien.
 - 5 appareils en Pro. Une place libérée reste occupée 24 heures. Réglage : `DEVICE_LIMIT` dans `src/Vigie/LicenseManager.php`.
 - Jeton valable 7 jours, renouvelé tant que la licence est payée. Un remboursement total, un litige perdu ou un appareil libéré prend donc effet en 7 jours au plus. Un remboursement partiel garde la licence.
 - La page de retour `/vigie/compte/merci` appelle PayPal : 20 appels par heure et par IP.

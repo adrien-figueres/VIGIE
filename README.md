@@ -48,8 +48,11 @@ Sans signature de code, SmartScreen peut avertir au premier lancement sur un pos
 | --- | --- | --- |
 | Gratuite | 0 € | Sans compte. Pont, Diagnostic, Nettoyage, Disques en lecture seule, Pare-feu, Journal d'événement, distributions WSL et terminal, thème Sobre |
 | Pro | 19,99 €, payé une fois, sans abonnement | Hangar (images gardées, copies multiples, clones, points de retour, déplacement), flotte WSL et VM, VM Hyper-V, ISO gardés, schéma réseau, tous les modules, gestion des partitions, réputation des fichiers, correctifs d'audit, thèmes animés, 5 appareils |
+| AD Windows Hosting | 29,99 €, payé une fois (10 € depuis Pro) | Tout Pro, plus le mode Serveur AD et son module Domaine : vue d'ensemble dessinée, contrôleurs, rôles FSMO, sites, comptes, groupes, ordinateurs et UO (lecture et gestion), stratégies de groupe lues dans SYSVOL, scripts déployés sur les postes par WinRM ou WMI |
 
 Règle commerciale : on ne fait pas payer ce que Windows fournit déjà. Le comparatif de la page Compte l'affiche avec une colonne « Windows seul ».
+
+Au premier lancement, Vigie demande s'il sert un poste de travail ou un serveur Active Directory ; le choix se change à tout moment par le bouton de mode, en haut à gauche. Voir [docs/OFFRE-AD-ET-MODE-SERVEUR.md](docs/OFFRE-AD-ET-MODE-SERVEUR.md).
 
 La grille se règle dans `Core/Licensing/Entitlements.cs`. La mise en service des comptes et des paiements est décrite dans [docs/MISE-EN-SERVICE-COMPTES.md](docs/MISE-EN-SERVICE-COMPTES.md).
 

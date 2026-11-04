@@ -32,10 +32,13 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel>
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Hint}" Style="{StaticResource T.Label}" TextWrapping="Wrap" />
-                        </StackPanel>
+                        <Grid>
+                            <ContentControl Style="{StaticResource OsBadge}" Tag="{Binding Family}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            <StackPanel Margin="44,0,0,0">
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Hint}" Style="{StaticResource T.Label}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>

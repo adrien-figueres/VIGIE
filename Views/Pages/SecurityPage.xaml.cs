@@ -119,7 +119,7 @@ namespace Vigie.Views.Pages
             ScoreHint.Text = "";
             ScoreRing.Value = .22;
             ScoreRing.SetResourceReference(Ring.StrokeProperty, "B.Accent");
-            if (Settings.Current.Motion > 0)
+            if (Settings.Motion > 0)
                 ScoreSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.4)) { RepeatBehavior = RepeatBehavior.Forever });
             if (_report == null) { Loading.Visibility = Visibility.Visible; Scroll.Visibility = Visibility.Collapsed; }
 
@@ -163,7 +163,7 @@ namespace Vigie.Views.Pages
             var key = score >= 80 ? "B.Good" : score >= 55 ? "B.Warn" : "B.Bad";
             ScoreRing.SetResourceReference(Ring.StrokeProperty, score < 0 ? "B.Dim" : key);
             var to = Math.Max(0, score) / 100.0;
-            if (Settings.Current.Motion > 0) ScoreRing.BeginAnimation(Ring.ValueProperty, new DoubleAnimation(0, to, TimeSpan.FromMilliseconds(800)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            if (Settings.Motion > 0) ScoreRing.BeginAnimation(Ring.ValueProperty, new DoubleAnimation(0, to, TimeSpan.FromMilliseconds(800)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             else ScoreRing.Value = to;
 
             ScoreLabel.Text = score < 0 ? "Note indisponible" : r.Bad > 0 ? "Défauts à corriger" : score >= 80 ? "Poste bien durci" : score >= 55 ? "Durcissement partiel" : "Poste exposé";
@@ -527,7 +527,7 @@ namespace Vigie.Views.Pages
             _spinning = on;
             Bar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
             Bar.Value = 0;
-            if (on && Settings.Current.Motion > 0)
+            if (on && Settings.Motion > 0)
                 Bar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.6)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
         }
 
