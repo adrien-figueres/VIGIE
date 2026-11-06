@@ -20,7 +20,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="330" />
+                <ColumnDefinition Width="360" />
             </Grid.ColumnDefinitions>
 
             <!-- Outils -->
@@ -54,13 +54,14 @@
             </Border>
 
             <!-- Détail et analyse -->
-            <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Glass}" Padding="12">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Glass}" Padding="18,16,14,16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
                     <StackPanel>
                         <StackPanel x:Name="Detail" />
-                        <TextBlock Text="Analyse" Style="{StaticResource T.H2}" Margin="0,14,0,6" />
+                        <Border Height="1" Background="{DynamicResource B.Stroke}" Margin="0,20,0,14" />
+                        <TextBlock Text="Analyse" Style="{StaticResource T.H2}" Margin="0,0,0,8" />
                         <StackPanel x:Name="Findings" />
-                        <TextBlock Text="Après un redémarrage" Style="{StaticResource T.H2}" Margin="0,14,0,6" />
+                        <TextBlock Text="Après un redémarrage" Style="{StaticResource T.H2}" Margin="0,16,0,8" />
                         <CheckBox x:Name="LogonToggle" Style="{StaticResource Toggle}" Content="Recréer à l'ouverture de session" HorizontalAlignment="Left" Click="OnLogonToggle" />
                         <TextBlock x:Name="LogonNote" Style="{StaticResource T.Label}" TextWrapping="Wrap" Margin="0,6,0,0" />
                     </StackPanel>

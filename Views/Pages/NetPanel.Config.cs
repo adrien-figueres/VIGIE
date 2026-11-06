@@ -23,7 +23,7 @@ namespace Vigie.Views.Pages
 
         private void AddBridgeChoice(NetInfo net)
         {
-            Detail.Children.Add(Note("Carte physique", "T.Label", 10));
+            Detail.Children.Add(Section("Carte physique"));
             var pick = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
             var free = _snap.Adapters.Where(a => !a.Bridged).OrderByDescending(a => a.Up).ThenBy(a => a.Wifi).ToList();
             foreach (var a in free) pick.Items.Add(a.Text);
@@ -46,7 +46,7 @@ namespace Vigie.Views.Pages
         {
             var nets = NetPlanner.AllNets(_snap, _draft).Where(n => !_draft.DeleteNets.Contains(n.Id)).ToList();
             if (nets.Count == 0) return;
-            Detail.Children.Add(Note("Ajouter une carte réseau", "T.Label", 12));
+            Detail.Children.Add(Section("Ajouter une carte réseau"));
             var row = new Grid { Margin = new Thickness(0, 4, 0, 0) };
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -76,7 +76,7 @@ namespace Vigie.Views.Pages
         {
             var nic = link.Nic;
             _draft.NicEdits.TryGetValue(nic.Id, out var pending);
-            Detail.Children.Add(Note("Carte (Hyper-V, à chaud)", "T.Label", 12));
+            Detail.Children.Add(Section("Carte (Hyper-V, à chaud)"));
 
             var name = Field("Nom", pending?.Rename ?? nic.Name, "Nom de la carte dans Hyper-V.");
             var vlan = Field("VLAN", ((pending?.Vlan ?? nic.Vlan) is int v && v > 0 ? v.ToString() : ""), "Laisser vide : aucun VLAN. De 1 à 4094.");
@@ -114,9 +114,9 @@ namespace Vigie.Views.Pages
         private TextBox Field(string label, string value, string tip, Panel into = null)
         {
             var g = new Grid { Margin = new Thickness(0, 6, 0, 0) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.Children.Add(new TextBlock { Text = label, Style = (Style)Application.Current.FindResource("T.Label"), VerticalAlignment = VerticalAlignment.Center });
+            g.Children.Add(new TextBlock { Text = label, Style = (Style)Application.Current.FindResource("T.Sub"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
             var box = new TextBox { Text = value ?? "", ToolTip = tip };
             Grid.SetColumn(box, 1);
             g.Children.Add(box);
@@ -158,7 +158,7 @@ namespace Vigie.Views.Pages
             var nic = link.Nic;
             var vm = Vm(link.Vm);
             var net = Net(link.Net);
-            Detail.Children.Add(Note("Adresse dans la VM", "T.Label", 12));
+            Detail.Children.Add(Section("Adresse dans la VM"));
 
             if (string.IsNullOrEmpty(VmNet.SshUser(vm.Id)))
             {
@@ -252,7 +252,7 @@ namespace Vigie.Views.Pages
 
         private void AddForwards(Func<PortForward, bool> where, List<VmNic> targets)
         {
-            Detail.Children.Add(Note("Ouvert au réseau de l'hôte", "T.Label", 12));
+            Detail.Children.Add(Section("Ouvert au réseau de l'hôte"));
             var list = ForwardsOf(where).OrderBy(f => f.Port).ToList();
             if (list.Count == 0) Detail.Children.Add(Note("Aucun port. Une VM de réseau NAT n'est joignable que depuis l'hôte : ouvrez-lui un port pour les autres appareils."));
             foreach (var f in list)

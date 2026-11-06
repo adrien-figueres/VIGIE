@@ -540,26 +540,86 @@ namespace Vigie.Views.Pages
 
         // ---------- Détail ----------
 
-        private static TextBlock Head(string text) => new TextBlock { Text = text, Style = (Style)Application.Current.FindResource("T.H2"), TextTrimming = TextTrimming.CharacterEllipsis };
+        private const double LabelWidth = 108;
+
+        private static object Res(string key) => Application.Current.FindResource(key);
+
+        /// <summary>En-tête du nœud sélectionné : pastille d'icône, nom en grand, nature et état éventuel.</summary>
+        private static UIElement Head(string text, string glyph = "E946", string kind = null, string badge = null, string badgeTone = null)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+
+            var tile = new Border
+            {
+                Width = 44,
+                Height = 44,
+                CornerRadius = new CornerRadius(10),
+                Background = (Brush)Res("B.AccentSoft"),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 2, 12, 0),
+                Child = new TextBlock { Text = ((char)Convert.ToInt32(glyph, 16)).ToString(), Style = (Style)Res("T.Icon"), FontSize = 20, Foreground = (Brush)Res("B.Accent"), HorizontalAlignment = HorizontalAlignment.Center }
+            };
+            g.Children.Add(tile);
+
+            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            words.Children.Add(new TextBlock
+            {
+                Text = text,
+                Style = (Style)Res("T.H2"),
+                FontSize = 21,
+                TextWrapping = TextWrapping.Wrap,
+                ToolTip = text
+            });
+            var line = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
+            if (kind != null) line.Children.Add(new TextBlock { Text = kind, Style = (Style)Res("T.Sub"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            if (badge != null)
+            {
+                var tone = badgeTone ?? "Dim";
+                line.Children.Add(new Border
+                {
+                    Background = (Brush)Res(tone == "Dim" ? "B.PanelHi" : "B." + tone + "Soft"),
+                    CornerRadius = new CornerRadius(9),
+                    Padding = new Thickness(8, 1, 8, 2),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = badge, Style = (Style)Res("T.Label"), Foreground = (Brush)Res("B." + tone) }
+                });
+            }
+            if (line.Children.Count > 0) words.Children.Add(line);
+            Grid.SetColumn(words, 1);
+            g.Children.Add(words);
+            return g;
+        }
+
+        /// <summary>Titre de rubrique : filet de séparation puis libellé en capitales.</summary>
+        private static UIElement Section(string text)
+        {
+            var p = new StackPanel { Margin = new Thickness(0, 16, 0, 2) };
+            p.Children.Add(new Border { Height = 1, Background = (Brush)Res("B.Stroke"), Margin = new Thickness(0, 0, 0, 10) });
+            p.Children.Add(new TextBlock { Text = text.ToUpperInvariant(), Style = (Style)Res("T.Label"), Foreground = (Brush)Res("B.Accent"), TextWrapping = TextWrapping.Wrap });
+            return p;
+        }
 
         private static TextBlock Note(string text, string style = "T.Sub", double top = 4) => new TextBlock
         {
             Text = text,
-            Style = (Style)Application.Current.FindResource(style),
+            Style = (Style)Res(style),
             TextWrapping = TextWrapping.Wrap,
+            LineHeight = style == "T.Sub" ? 18 : double.NaN,
             Margin = new Thickness(0, top, 0, 0)
         };
 
         private static UIElement Row(string label, string value)
         {
-            var g = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.Children.Add(new TextBlock { Text = label, Style = (Style)Application.Current.FindResource("T.Label") });
-            var v = new TextBlock { Text = value, Style = (Style)Application.Current.FindResource("T.Body"), TextWrapping = TextWrapping.Wrap };
+            g.Children.Add(new TextBlock { Text = label, Style = (Style)Res("T.Sub"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 8, 0) });
+            var v = new TextBlock { Text = value, Style = (Style)Res("T.Body"), FontSize = 13.5, TextWrapping = TextWrapping.Wrap };
             Grid.SetColumn(v, 1);
             g.Children.Add(v);
-            return g;
+            return new Border { BorderBrush = (Brush)Res("B.Stroke"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 7, 0, 7), Child = g };
         }
 
         private static Button Knob(string text, RoutedEventHandler click, string style = "Btn")
@@ -581,22 +641,21 @@ namespace Vigie.Views.Pages
             else if (key != null && NetPlanner.Links(_snap, _draft).FirstOrDefault(l => l.Key == key) is NetLink link) ShowLink(link);
             else
             {
-                Detail.Children.Add(Head("Réseau des VM"));
+                Detail.Children.Add(Head("Réseau des VM", "E968", "Aucun élément sélectionné"));
                 Detail.Children.Add(Note("Sélectionnez une VM, un réseau ou un lien pour le régler. Les pointillés montrent ce qui reste à appliquer."));
             }
         }
 
         private void ShowVm(VmInfo vm)
         {
-            Detail.Children.Add(Head(vm.Name));
-            Detail.Children.Add(Row("État", vm.StateText));
+            Detail.Children.Add(Head(vm.Name, "E7F4", "Machine virtuelle", vm.StateText, vm.Running ? "Good" : null));
             foreach (var nic in _snap.Nics.Where(n => n.Vm == vm.Id))
                 Detail.Children.Add(Row(nic.Name, (Net(nic.Switch ?? Guid.Empty)?.Name ?? "Débranchée") + (nic.Ip != null ? " · " + nic.Ip : "")
                     + (nic.Vlan > 0 ? " · VLAN " + nic.Vlan : "") + (nic.MaxMbps > 0 ? " · " + nic.MaxMbps + " Mbit/s max" : "")));
             AddCards(vm);
             AddForwards(f => f.Vm == vm.Id, _snap.Nics.Where(n => n.Vm == vm.Id && Net(n.Switch ?? Guid.Empty)?.Kind == NetKind.Nat).ToList());
 
-            Detail.Children.Add(Note("Docker", "T.Label", 12));
+            Detail.Children.Add(Section("Docker"));
             var pick = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
             pick.Items.Add("Détection automatique");
             pick.Items.Add("Présent dans cette VM");
@@ -619,7 +678,7 @@ namespace Vigie.Views.Pages
                 foreach (var n in guest.Nets.Where(n => n.Subnets.Count > 0)) Detail.Children.Add(Row(n.Name, n.Driver + " · " + string.Join(", ", n.Subnets)));
             }
 
-            Detail.Children.Add(Note("Compte SSH de la VM", "T.Label", 12));
+            Detail.Children.Add(Section("Compte SSH de la VM"));
             var user = new TextBox { Text = VmNet.SshUser(vm.Id) ?? "", Margin = new Thickness(0, 4, 0, 0), ToolTip = "Connexion par clé uniquement : Vigie ne demande ni ne stocke aucun mot de passe." };
             Detail.Children.Add(user);
             Detail.Children.Add(Knob("Lire Docker dans la VM", async (s, e) =>
@@ -640,14 +699,13 @@ namespace Vigie.Views.Pages
         private void ShowNet(NetInfo net)
         {
             var fresh = _draft.NewNets.Contains(net);
-            Detail.Children.Add(Head(net.Name));
-            Detail.Children.Add(Row("Type", net.KindText));
+            Detail.Children.Add(Head(net.Name, "E968", net.KindText, fresh ? "À créer" : _draft.DeleteNets.Contains(net.Id) ? "Suppression prévue" : null, fresh ? "Accent" : "Bad"));
             Detail.Children.Add(Row("Adresses", net.Dhcp ? "Automatiques (DHCP de Windows)" : net.Kind == NetKind.External ? "Celles du réseau physique" : "À saisir dans les VM"));
 
             if (fresh && net.Kind == NetKind.External) AddBridgeChoice(net);
             else if (fresh)
             {
-                Detail.Children.Add(Note("Plage", "T.Label", 10));
+                Detail.Children.Add(Section("Plage"));
                 var box = new TextBox { Text = net.Subnet?.ToString(), Margin = new Thickness(0, 4, 0, 0) };
                 box.LostKeyboardFocus += (s, e) =>
                 {
@@ -662,7 +720,7 @@ namespace Vigie.Views.Pages
             var members = NetPlanner.Links(_snap, _draft).Where(l => l.Net == net.Id).ToList();
             if (members.Count > 0)
             {
-                Detail.Children.Add(Note("Machines", "T.Label", 10));
+                Detail.Children.Add(Section("Machines"));
                 foreach (var l in members) Detail.Children.Add(Row(Vm(l.Vm)?.Name, l.Removing ? "Retrait prévu" : l.Adding ? "À brancher" : l.Nic?.Ip ?? "Pas d'adresse vue"));
             }
 
@@ -686,7 +744,7 @@ namespace Vigie.Views.Pages
         {
             var vm = Vm(link.Vm);
             var net = Net(link.Net);
-            Detail.Children.Add(Head(vm?.Name + " ↔ " + net?.Name));
+            Detail.Children.Add(Head(vm?.Name + " ↔ " + net?.Name, "E71B", "Lien réseau", link.Removing ? "Retrait prévu" : link.Adding ? "À brancher" : null, link.Removing ? "Bad" : "Accent"));
             if (link.Nic != null)
             {
                 Detail.Children.Add(Row("Carte", link.Nic.Name));
@@ -707,7 +765,7 @@ namespace Vigie.Views.Pages
 
         private void AddContainerChoice(NetLink link)
         {
-            Detail.Children.Add(Note("Conteneurs de cette VM", "T.Label", 12));
+            Detail.Children.Add(Section("Conteneurs de cette VM"));
             if (link.Nic == null || link.Removing)
             {
                 Detail.Children.Add(Note("Par défaut, ils sont joignables par les ports publiés de la VM. Une adresse propre pour chaque conteneur se règle une fois le lien appliqué."));
@@ -732,7 +790,7 @@ namespace Vigie.Views.Pages
         private void ShowHost()
         {
             var d = _snap.HostDocker;
-            Detail.Children.Add(Head("Hôte Windows"));
+            Detail.Children.Add(Head("Hôte Windows", "E977", "Cet ordinateur"));
             Detail.Children.Add(Row("Docker", d.Summary));
             foreach (var a in _snap.Adapters) Detail.Children.Add(Row(a.Bridged ? "Pont" : "Carte", a.Text));
             AddForwards(f => true, _snap.Nics.Where(n => Net(n.Switch ?? Guid.Empty)?.Kind == NetKind.Nat).ToList());
@@ -742,14 +800,14 @@ namespace Vigie.Views.Pages
             var open = d.Boxes.SelectMany(b => DockerProbe.OpenPorts(b).Select(p => new { b.Name, Port = p })).ToList();
             if (open.Count > 0 && gateways.Count > 0)
             {
-                Detail.Children.Add(Note("Conteneurs joignables depuis les VM", "T.Label", 12));
+                Detail.Children.Add(Section("Conteneurs joignables depuis les VM"));
                 foreach (var o in open) Detail.Children.Add(Row(o.Name, gateways[0] + ":" + o.Port));
                 Detail.Children.Add(Note("Adresse de l'hôte vue depuis le réseau, le pare-feu de Windows peut filtrer. Les ports liés à 127.0.0.1 restent invisibles des VM."));
             }
             var ranges = d.Nets.Where(n => n.Subnets.Count > 0).ToList();
             if (ranges.Count > 0)
             {
-                Detail.Children.Add(Note("Réseaux Docker, écartés des plages proposées", "T.Label", 12));
+                Detail.Children.Add(Section("Réseaux Docker, écartés des plages proposées"));
                 foreach (var n in ranges) Detail.Children.Add(Row(n.Name, string.Join(", ", n.Subnets)));
             }
         }
