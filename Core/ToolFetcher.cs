@@ -269,6 +269,10 @@ namespace Vigie.Core
                 lock (Gate)
                 {
                     if (_base != null) return _base;
+                    // À côté de Vigie d'abord, sur NTFS ou ReFS et dans un dossier que nul autre compte ne peut modifier :
+                    // sinon un tiers pourrait renommer le dossier et en glisser un autre, lancé ensuite par un Vigie élevé.
+                    var beside = Settings.Beside("Vigie-outils");
+                    if (beside != null && Ntfs(beside) && ParentIsMine() && (!Directory.Exists(beside) || IsMine(beside))) return _base = beside;
                     var tmp = Path.GetTempPath();
                     try
                     {
@@ -286,7 +290,20 @@ namespace Vigie.Core
             }
         }
 
-        public static string BaseLabel => BaseDir + " (temporaire, à vous de le garder ou de le supprimer)";
+        public static string BaseLabel => BaseDir + (BaseDir.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase)
+            ? " (temporaire, à vous de le garder ou de le supprimer)" : " (à côté de Vigie, à vous de le garder ou de le supprimer)");
+
+        private static bool ParentIsMine()
+        {
+            try { return OtherWriters(Settings.ExeDir).Count == 0; }
+            catch (SystemException) { return false; }
+        }
+
+        private static bool Ntfs(string path)
+        {
+            try { var f = new DriveInfo(Path.GetPathRoot(path)).DriveFormat; return f == "NTFS" || f == "ReFS"; }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException) { return false; }
+        }
 
         private static SecurityIdentifier Me()
         {

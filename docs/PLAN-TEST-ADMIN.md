@@ -84,7 +84,7 @@ Outils téléchargés, pour la première fois :
 | ClamAV : `freshclam` puis analyse d'un dossier EICAR | Base de plus de 200 Mo, détection, encodage de la sortie correct |
 | MSERT | S'ouvre dans sa propre fenêtre, journal suivi, signature contrôlée |
 | Couper le réseau pendant un téléchargement | Erreur claire, pas de fichier partiel exécuté |
-| Après tout ça : panneau Traces | Dossier `%TEMP%\Vigie-outils-*` listé et supprimable |
+| Après tout ça : panneau Traces | Dossier `Vigie-outils` à côté de Vigie.exe (sinon `%TEMP%\Vigie-outils-*`) listé et supprimable |
 
 ## Bloc 4 : Disques (45 min), le bloc le plus sensible
 
@@ -169,7 +169,7 @@ Revenir à l'instantané ensuite.
 | Pilotes : parcourir, signaux d'erreur | Codes expliqués |
 | Fonctions issues de DriversVerifier | Comparer avec l'outil d'origine sur la même VM |
 | Vérification complète, Catalogue Windows Update | Résultats cohérents, cache dans `Vigie.data\catalogue-pilotes` absent en Fantôme |
-| Télécharger un pilote | Fichier dans `Téléchargements\Vigie`, signature contrôlée |
+| Télécharger un pilote | Fichier dans `Pilotes` à côté de Vigie.exe (sinon `Téléchargements\Vigie`), signature contrôlée |
 | Installer un pilote réel, puis redémarrer | Version mise à jour, périphérique sans erreur |
 
 ## Bloc 9 : Fichiers et réputation (20 min)
@@ -196,7 +196,6 @@ Créer des clés gratuites personnelles avant ce bloc. Les fichiers envoyés dev
 | Diagnostic : les 8 parcours en admin, un correctif appliqué | Verdict plausible, info-bulle complète |
 | Couper le réseau de la VM, parcours réseau | S'arrête à la couche fautive |
 | Journal d'événement avec un vrai écran bleu (`NotMyFault` dans la VM) | Dump et code détectés, en-tête lu en admin |
-| Rapport avec Boîte noire, ouvrir dans un navigateur, imprimer | Mise en page propre, sans clé BitLocker ni secret |
 
 ## Bloc 11 : Virtualisation (15 min)
 

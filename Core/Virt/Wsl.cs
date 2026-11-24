@@ -88,9 +88,12 @@ namespace Vigie.Core.Virt
         /// Lu sans lancer wsl.exe : sur un poste où WSL manque, celui-ci peut attendre une touche sans fin.
         /// WSLService est le WSL du Store, LxssManager celui intégré à Windows.
         /// </summary>
-        public static Task<WslState> Diagnose() => Task.Run(() => Classify(
-            HyperV.FeatureState("Microsoft-Windows-Subsystem-Linux"), HyperV.FeatureState("VirtualMachinePlatform"),
-            ServiceExists("WSLService"), ServiceExists("LxssManager"), ActivatedThisRun));
+        public static Task<WslState> Diagnose() => Task.Run(() =>
+        {
+            // Une seule requête pour les deux fonctionnalités : chacune énumère toutes celles de Windows, ce qui coûte une à deux secondes.
+            var f = HyperV.FeatureStates("Microsoft-Windows-Subsystem-Linux", "VirtualMachinePlatform");
+            return Classify(f[0], f[1], ServiceExists("WSLService"), ServiceExists("LxssManager"), ActivatedThisRun);
+        });
 
         /// <summary>Séparé des sondes pour rester testable. InstallState : 1 activée, 2 désactivée, 3 ou 0 absente.</summary>
         internal static WslState Classify(int linux, int platform, bool store, bool inbox, bool activated)
@@ -111,14 +114,32 @@ namespace Vigie.Core.Virt
 
         // ---------- Lecture ----------
 
-        public static async Task<List<WslDistro>> List()
+        private static Task<List<WslDistro>> _listing;
+
+        /// <summary>
+        /// À l'ouverture de Virtualisation, la page, la flotte du Hangar et Docker demandent la liste en même temps :
+        /// une lecture déjà en cours est partagée plutôt que de lancer quatre wsl.exe de plus. Chaque appelant reçoit sa copie de la liste.
+        /// <paramref name="fresh"/> force une lecture neuve, pour vérifier ce qu'une installation vient de faire.
+        /// </summary>
+        public static async Task<List<WslDistro>> List(bool fresh = false)
+        {
+            var t = _listing;
+            if (fresh || t == null || t.IsCompleted) _listing = t = ReadList();
+            return new List<WslDistro>(await t.ConfigureAwait(false));
+        }
+
+        private static async Task<List<WslDistro>> ReadList()
         {
             var list = new List<WslDistro>();
             if (!Available) return list;
             using var limit = new System.Threading.CancellationTokenSource(30000);
-            var all = await Run("--list --verbose", null, limit.Token).ConfigureAwait(false);
+            // Les deux lectures partent ensemble : wsl.exe met souvent plus d'une seconde à répondre.
+            var allTask = Run("--list --verbose", null, limit.Token);
+            var runningTask = Run("--list --running --quiet", null, limit.Token);
+            await Task.WhenAll(allTask, runningTask).ConfigureAwait(false);
+            var all = allTask.Result;
             if (all.Code != 0 || all.Canceled) return list;
-            var running = await Run("--list --running --quiet", null, limit.Token).ConfigureAwait(false);
+            var running = runningTask.Result;
             var up = new HashSet<string>(Lines(running.Out), StringComparer.OrdinalIgnoreCase);
             var disks = DiskSizes();
 
@@ -286,6 +307,23 @@ namespace Vigie.Core.Virt
             var args = "--install " + CheckName(name) + " --no-launch";
             if (!string.IsNullOrWhiteSpace(folder)) args += " --location " + CheckPath(folder);
             return Tracked("Installation WSL : " + name, args);
+        }
+
+        /// <summary>Installation suivie par l'appelant (assistant) : sortie ligne à ligne et annulation, sans entrée propre dans la Boîte noire.</summary>
+        public static Task<ShResult> InstallLogged(string name, string folder, Action<string> log, System.Threading.CancellationToken ct)
+        {
+            var args = "--install " + CheckName(name) + " --no-launch";
+            if (!string.IsNullOrWhiteSpace(folder)) args += " --location " + CheckPath(folder);
+            log("wsl " + args);
+            return Run(args, log, ct);
+        }
+
+        /// <summary>Chemin refusé, ou null : pour qu'une saisie soit contrôlée avant la mise en place.</summary>
+        public static string FolderProblem(string folder)
+        {
+            if (string.IsNullOrWhiteSpace(folder)) return null;
+            try { CheckPath(folder); return null; }
+            catch (ArgumentException ex) { return ex.Message; }
         }
 
         /// <summary>Installe depuis une image gardée : plusieurs distributions peuvent naître du même fichier.</summary>

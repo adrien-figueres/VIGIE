@@ -56,8 +56,6 @@ namespace Vigie.Core.Sched
             new VigieJob { Id = "audit", Module = "security", Glyph = "", Title = "Audit de sécurité",
                 Desc = "Les contrôles de durcissement de Vigie, en lecture seule. Le score et les priorités vont dans l'historique.",
                 AdminNote = "Sans élévation, certains contrôles restent « non vérifiables »." },
-            new VigieJob { Id = "rapport", Module = "report", Glyph = "", Title = "Fiche d'intervention",
-                Desc = "Machine, santé et sécurité dans une fiche HTML datée, secrets filtrés, rangée dans Vigie.data\\taches\\rapports." },
             new VigieJob { Id = "sante", Module = "home", Glyph = "", Title = "Bilan de santé",
                 Desc = "Le score du Pont : disques, redémarrage en attente, erreurs récentes, écrans bleus, pilotes, Defender et mises à jour." },
         };
@@ -108,11 +106,11 @@ namespace Vigie.Core.Sched
 
         public static string FullPath(string relative)
         {
-            // L'historique est un fichier modifiable : seul un nom simple dans l'un des deux sous-dossiers est suivi.
+            // L'historique est un fichier modifiable : seul un nom simple de journaux\ est suivi.
             var parts = (relative ?? "").Split('\\');
-            if (parts.Length != 2 || parts[0] != "rapports" && parts[0] != "journaux") return null;
+            if (parts.Length != 2 || parts[0] != "journaux") return null;
             if (parts[1].Length == 0 || parts[1].StartsWith(".") || parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
-            if (!parts[1].EndsWith(parts[0] == "rapports" ? ".html" : ".txt", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!parts[1].EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) return null;
             var full = Path.Combine(Dir, parts[0], parts[1]);
             return File.Exists(full) ? full : null;
         }
@@ -229,20 +227,6 @@ namespace Vigie.Core.Sched
                     foreach (var i in rep.Priorities(10)) log(SecurityAudit.Label(i.Status) + " : " + i.Title + " · " + i.Finding);
                     run.Level = rep.Score < 0 ? 2 : rep.Bad > 0 ? 1 : 0;
                     run.Summary = rep.Score < 0 ? "Audit impossible : aucun contrôle noté." : "Score " + rep.Score + "/100 : " + rep.Bad + " en défaut, " + rep.Warn + " à revoir, " + rep.NeedAdmin + " non vérifiables sans élévation.";
-                    break;
-                }
-                case "rapport":
-                {
-                    await Health.Refresh();
-                    await SecurityAudit.Run(ct);
-                    var doc = await ReportBuilder.Build(new ReportOptions { Triage = false, Actions = false, Notes = "Fiche produite par une tâche planifiée de Vigie." });
-                    if (!Settings.Writable) { run.Level = 2; run.Summary = "Dossier de Vigie en lecture seule ou mode Fantôme : fiche non enregistrée."; return; }
-                    var dir = Path.Combine(Dir, "rapports");
-                    Directory.CreateDirectory(dir);
-                    var name = ReportBuilder.SuggestedName(doc);
-                    File.WriteAllText(Path.Combine(dir, name), ReportBuilder.ToHtml(doc), new UTF8Encoding(false));
-                    run.Output = "rapports\\" + name;
-                    run.Summary = "Fiche enregistrée : " + name;
                     break;
                 }
                 case "sante":

@@ -21,6 +21,7 @@ namespace Vigie.Core.Virt
         private const int JolietAndIso = 3; // FsiFileSystemISO9660 | FsiFileSystemJoliet
 
         private static readonly Regex PublicKeyRx = new Regex(@"^ssh-ed25519 [A-Za-z0-9+/]+={0,2}( \S+)?\z", RegexOptions.Compiled);
+        private static readonly Regex KeyboardRx = new Regex(@"\A[a-z]{2}\z", RegexOptions.Compiled);
         private static readonly Regex PrivateKeyRx = new Regex(@"\A-----BEGIN OPENSSH PRIVATE KEY-----\n[A-Za-z0-9+/=\n]+-----END OPENSSH PRIVATE KEY-----\n?\z", RegexOptions.Compiled);
 
         /// <summary>Un nom de machine valable, quel que soit le nom libre de la VM.</summary>
@@ -32,8 +33,10 @@ namespace Vigie.Core.Virt
         }
 
         /// <summary>Compte sans mot de passe, connexion par clé seulement : aucun mot de passe par défaut n'existe dans la VM.</summary>
-        public static string UserData(string vmName, string accountKeyLine, string hostPrivate, string hostPublic)
+        /// <param name="keyboard">Disposition XKB de la console (« fr »), ou null pour garder celle de l'image, QWERTY US.</param>
+        public static string UserData(string vmName, string accountKeyLine, string hostPrivate, string hostPublic, string keyboard = null)
         {
+            if (keyboard != null && !KeyboardRx.IsMatch(keyboard)) throw new ArgumentException("Disposition de clavier refusée.");
             hostPrivate = (hostPrivate ?? "").Replace("\r", "");
             if (!PrivateKeyRx.IsMatch(hostPrivate) || !PublicKeyRx.IsMatch(hostPublic ?? "") || (accountKeyLine ?? "").IndexOfAny(new[] { '"', '\n', '\r', '\\' }) >= 0)
                 throw new ArgumentException("Clé refusée pour le premier démarrage.");
@@ -59,7 +62,15 @@ namespace Vigie.Core.Virt
             foreach (var line in hostPrivate.TrimEnd('\n').Split('\n')) b.Append("    ").Append(line).Append('\n');
             b.Append("  ed25519_public: ").Append(hostPublic).Append('\n');
             // Sans son disque, cloud-init croirait à une nouvelle machine et remplacerait la clé d'hôte. Ce fichier est aussi le signal que le premier démarrage est fini.
+            if (keyboard != null)
+            {
+                // Module keyboard pour Debian et Ubuntu (/etc/default/keyboard) ; localectl règle aussi la console texte d'Alma et Rocky.
+                b.Append("keyboard:\n");
+                b.Append("  layout: ").Append(keyboard).Append('\n');
+            }
             b.Append("runcmd:\n");
+            if (keyboard != null)
+                b.Append("  - [sh, -c, \"localectl set-keymap ").Append(keyboard).Append(" 2>/dev/null || true; command -v setupcon >/dev/null && setupcon -k --force 2>/dev/null || true\"]\n");
             b.Append("  - touch ").Append(DoneFile).Append('\n');
             b.Append("  - sync\n");
             return b.ToString();

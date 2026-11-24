@@ -105,6 +105,7 @@ namespace Vigie.Core.Licensing
         /// <summary>À appeler sur le fil UI une fois la fenêtre ouverte.</summary>
         public static void Start()
         {
+            TakeHandoff();
             _timer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
             _timer.Tick += (s, e) =>
             {
@@ -309,6 +310,74 @@ namespace Vigie.Core.Licensing
                 return null;
             }
             finally { Lock.Release(); }
+        }
+
+        // ---------- Transmission du compte à une VM ----------
+
+        /// <summary>Déposé par l'hôte à côté de l'exe copié dans une VM, lu puis effacé au premier lancement.</summary>
+        public const string HandoffName = "compte-transmis.json";
+        private static readonly System.Text.RegularExpressions.Regex TokenRx = new System.Text.RegularExpressions.Regex(@"^[0-9a-f]{64}\z");
+
+        /// <summary>
+        /// Contenu du fichier qui ouvre ce compte dans une VM. Le serveur crée pour cela une session neuve, valable 24 heures tant
+        /// qu'elle n'a pas servi : la session de ce poste n'est jamais copiée, car un jeton de renouvellement rejoué ferme la session.
+        /// La VM devient un appareil du compte et occupe une place. Null avec un message si le service refuse.
+        /// </summary>
+        public static async Task<(string Content, string Error)> Handoff()
+        {
+            if (!SignedIn) return (null, "Connectez-vous d'abord.");
+            await Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var failure = await EnsureAccess().ConfigureAwait(false);
+                if (failure != null) return (null, failure);
+                var r = await AccountClient.Action("auth/handoff", new Dictionary<string, string>(), _access).ConfigureAwait(false);
+                if (!r.Ok) return (null, r.Status == 404 ? "Le service de compte ne sait pas encore transmettre une session : il doit être mis à jour." : AccountClient.Explain(r));
+                var token = r.Row?.S("refresh_token");
+                if (token == null || !TokenRx.IsMatch(token)) return (null, "Réponse inattendue du service de compte.");
+                return (Json.Write(new Dictionary<string, object>
+                {
+                    ["v"] = 1, ["server"] = LicenseConfig.Current.Id, ["email"] = _session.Email ?? "", ["refresh_token"] = token
+                }), null);
+            }
+            finally { Lock.Release(); }
+        }
+
+        /// <summary>
+        /// Premier lancement dans une VM préparée par l'hôte : la session transmise devient celle de ce poste, puis Renew l'échange
+        /// contre une session propre et demande la licence de cet appareil. Le fichier est effacé avant tout appel réseau.
+        /// Ignoré si une session existe déjà : on ne remplace jamais le compte choisi sur ce poste.
+        /// </summary>
+        private static void TakeHandoff()
+        {
+            if (Settings.Current.Ghost) return;
+            var file = System.IO.Path.Combine(Settings.DataDir, HandoffName);
+            string text;
+            try
+            {
+                if (!System.IO.File.Exists(file) || new System.IO.FileInfo(file).Length > 4096) return;
+                text = System.IO.File.ReadAllText(file);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { return; }
+            // Effacé même s'il ne sert pas : un jeton déjà échangé ne doit pas traîner. Un dossier en lecture seule pour ce compte
+            // le laisse en place : rejoué plus tard, il ne ferait que fermer une session déjà orpheline.
+            try { System.IO.File.Delete(file); }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException) { }
+            if (SignedIn) return;
+
+            Dictionary<string, object> d;
+            try { d = Json.Read<Dictionary<string, object>>(text); }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { return; }
+            if (d == null || !(d.TryGetValue("refresh_token", out var t) && t is string token && TokenRx.IsMatch(token))) return;
+            var serverId = d.TryGetValue("server", out var sv) ? sv as string ?? "" : "";
+            var server = LicenseConfig.Servers.FirstOrDefault(s => s.Id == serverId);
+            if (server == null) return;   // jeton d'un serveur de test reçu par une version publique : sans valeur ici
+            if (server != LicenseConfig.Current) { LicenseConfig.Choose(server); Restore(); if (SignedIn) return; }
+
+            // L'adresse ne sert qu'à l'affichage jusqu'à la première réponse du serveur, qui la remplace.
+            _session = new StoredSession { RefreshToken = token, Email = d.TryGetValue("email", out var e) ? e as string : null };
+            Store();
+            Journal.Note("Compte transmis par l'hôte", "Session reçue pour " + (_session.Email ?? "un compte") + ", échangée au premier contact avec le serveur.", JournalLevel.Info);
         }
 
         public static bool IsPaypal(string url)

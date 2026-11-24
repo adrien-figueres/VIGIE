@@ -3,7 +3,7 @@ import json, os, sys
 from vdoc import *
 
 ORDER = ["socle", "home", "triage", "arsenal", "debloat", "clean", "disks", "files", "network", "system",
-         "virt", "security", "firewall", "events", "report", "account", "settings", "domain"]
+         "virt", "security", "firewall", "events", "account", "settings", "domain"]
 SRC = os.path.join(os.path.dirname(__file__), "contenus")
 OUT = sys.argv[1]
 FOOT = "Vigie 1.1.0  ·  Documentation technique des modules  ·  novembre 2026"

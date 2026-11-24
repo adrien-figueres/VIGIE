@@ -340,7 +340,6 @@ namespace Vigie.Core.Sched
             Job("nettoyage", Weekly(11, DayOfWeek.Sunday)),
             Job("antivirus", Weekly(13, DayOfWeek.Wednesday)),
             Job("audit", Monthly(1, 10)),
-            Job("rapport", Monthly(1, 9)),
             Job("sante", Weekly(9, DayOfWeek.Monday)),
         };
 

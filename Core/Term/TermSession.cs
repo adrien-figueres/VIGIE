@@ -48,6 +48,9 @@ namespace Vigie.Core.Term
         public volatile bool HasExited;
         public event Action Ended;
 
+        /// <summary>Processus racine sur pseudo-console, 0 pour un transport réseau.</summary>
+        public int ProcessId => _pty?.ProcessId ?? 0;
+
         /// <summary>
         /// Texte décodé de chaque bloc reçu, sur le fil de lecture et hors du verrou de la grille : sert à repérer un avertissement
         /// (empreinte d'hôte changée…). Ce texte vient de l'autre bout : il se lit, il ne s'exécute jamais.

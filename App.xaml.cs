@@ -25,6 +25,9 @@ namespace Vigie
                 return;
             }
             DispatcherUnhandledException += OnUiCrash;
+            // Une application incrustée partirait avec Vigie : on la rend au bureau quoi qu'il arrive.
+            AppDomain.CurrentDomain.UnhandledException += (s, a) => Vigie.Visual.AppHost.ReleaseAll();
+            Exit += (s, a) => Vigie.Visual.AppHost.ReleaseAll();
             TaskScheduler.UnobservedTaskException += (s, a) => a.SetObserved();
 
             Settings.Load(e.Args);
@@ -42,6 +45,11 @@ namespace Vigie
             if (Core.Sched.VigieJobs.Requested(e.Args) is string job)
             {
                 JobAndExit(job, Array.IndexOf(e.Args, Core.Sched.VigieJobs.NotifyArg) >= 0);
+                return;
+            }
+            if (Elevation.ElevateAtStartup(e.Args))
+            {
+                Shutdown();
                 return;
             }
             ThemeManager.Apply(Settings.Current.Theme);

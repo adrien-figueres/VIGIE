@@ -49,6 +49,7 @@ namespace Vigie.Views.Pages
             tools.Children.Add(Icon("", "Nouveau dossier", (s, e) => _ = NewFolder(Selected?.Dir == true ? Selected.Path : _root)));
             tools.Children.Add(Icon("", "Envoyer des fichiers", (s, e) => _ = PickUpload()));
             tools.Children.Add(Icon("", "Télécharger", (s, e) => _ = Download(Selected)));
+            tools.Children.Add(Icon("", "Modifier dans l'éditeur", (s, e) => _ = Edit(Selected)));
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Grid.SetColumn(tools, 1);
             bar.Children.Add(_path);
@@ -186,7 +187,11 @@ namespace Vigie.Views.Pages
         private void OnDouble(object sender, MouseButtonEventArgs e)
         {
             var item = Selected;
-            if (item != null && !item.Dir) { e.Handled = true; _ = Download(item); }
+            if (item == null || item.Dir) return;
+            e.Handled = true;
+            // Un texte s'ouvre dans l'éditeur, le reste se télécharge : le menu offre les deux dans tous les cas.
+            if (Syntax.LooksText(item.Name) && item.Size <= RemoteEditor.MaxSize) _ = Edit(item);
+            else _ = Download(item);
         }
 
         private ContextMenu Menu()
@@ -199,6 +204,7 @@ namespace Vigie.Views.Pages
                 m.Items.Add(mi);
                 return mi;
             }
+            I("Modifier", it => _ = Edit(it)).InputGestureText = "Double-clic";
             I("Télécharger", it => _ = Download(it));
             I("Ouvrir ce dossier ici", it => _ = Navigate(it.Dir ? it.Path : _fs.Parent(it.Path)));
             I("Renommer…", it => _ = Rename(it));
@@ -210,6 +216,16 @@ namespace Vigie.Views.Pages
         }
 
         // ---------- Gestes ----------
+
+        private async Task Edit(RemoteItem item)
+        {
+            if (_fs == null || item == null) return;
+            if (item.Dir) { Say("Choisissez un fichier à modifier.", true); return; }
+            Say("Ouverture de " + item.Name + "…");
+            var error = await RemoteEditor.Edit(_fs, item);
+            if (error != null) Say(error, true);
+            else Say(item.Name + " ouvert dans l'éditeur.");
+        }
 
         private async Task Download(RemoteItem item)
         {

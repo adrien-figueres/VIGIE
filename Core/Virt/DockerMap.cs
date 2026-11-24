@@ -242,7 +242,7 @@ namespace Vigie.Core.Virt
             return Docker(r, "logs --tail " + Math.Max(10, Math.Min(5000, lines)) + " --timestamps " + c.Id, 20);
         }
 
-        private static async Task<ShResult> Docker(EngineRef r, string args, int seconds)
+        internal static async Task<ShResult> Docker(EngineRef r, string args, int seconds)
         {
             if (r.Kind == EngineKind.Host)
             {

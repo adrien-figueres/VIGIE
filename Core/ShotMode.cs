@@ -15,6 +15,18 @@ namespace Vigie.Core
     /// </summary>
     public static class ShotMode
     {
+        private static string _dir;
+        private static Window _win;
+
+        /// <summary>Travaux qui retiennent la fermeture : un assistant mené en pilote automatique, par exemple.</summary>
+        public static int Holds;
+
+        /// <summary>Capture nommée à la demande, en mode capture seulement.</summary>
+        public static void Capture(string name)
+        {
+            if (_dir != null && _win != null) Save(_win, Path.Combine(_dir, ThemeManager.Current.Id + "-" + name + ".png"));
+        }
+
         public static void RunIfAsked(string[] args, MainWindow win)
         {
             var arg = args.FirstOrDefault(a => a.StartsWith("--shots=", StringComparison.OrdinalIgnoreCase));
@@ -25,6 +37,8 @@ namespace Vigie.Core
         private static async Task Run(string dir, string[] args, MainWindow win)
         {
             Directory.CreateDirectory(dir);
+            _dir = dir;
+            _win = win;
             var theme = args.FirstOrDefault(a => a.StartsWith("--theme=", StringComparison.OrdinalIgnoreCase));
             if (theme != null) ThemeManager.Apply(theme.Substring(8));
             var only = args.FirstOrDefault(a => a.StartsWith("--only=", StringComparison.OrdinalIgnoreCase))?.Substring(7).Split(',');
@@ -32,12 +46,52 @@ namespace Vigie.Core
             var wait = int.TryParse(args.FirstOrDefault(a => a.StartsWith("--wait=", StringComparison.OrdinalIgnoreCase))?.Substring(7), out var w) ? Math.Max(1, Math.Min(60, w)) * 1000 : 3500;
 
             await Task.Delay(2500);
+            // --editor=<dossier> : chaque fichier du dossier dans l'éditeur, une modification enregistrée, et le terminal coloré.
+            var editor = args.FirstOrDefault(a => a.StartsWith("--editor=", StringComparison.OrdinalIgnoreCase));
+            if (editor != null)
+            {
+                await EditorBench(dir, editor.Substring(9));
+                File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
+                Application.Current.Shutdown();
+                return;
+            }
+            // --atelier=<dossier> : projet ouvert, un fichier, une session qui contacte quelques serveurs, puis l'analyseur réseau.
+#if VIGIE_TEST
+            var atelier = args.FirstOrDefault(a => a.StartsWith("--atelier=", StringComparison.OrdinalIgnoreCase));
+            if (atelier != null)
+            {
+                await AtelierBench(dir, win, atelier.Substring(10));
+                File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
+                Application.Current.Shutdown();
+                return;
+            }
+#endif
+            // --welcome : chaque page de l'assistant de bienvenue, puis on quitte.
+            if (args.Any(a => a.Equals("--welcome", StringComparison.OrdinalIgnoreCase)))
+            {
+                win.ShowWelcome(true);
+                var wiz = win.Root.Children.OfType<WelcomeWizard>().First();
+                for (var i = 0; i < 6; i++)
+                {
+                    wiz.Goto(i);
+                    await Task.Delay(i == 0 ? 2600 : 900);
+                    Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-welcome-" + i + ".png"));
+                }
+                // Le feu d'artifice de « C'est parti ! », saisi en pleine gerbe.
+                win.Root.Children.Remove(wiz);
+                Visual.Fireworks.Play(win.Root, ThemeManager.Current.Accent, ThemeManager.Current.Accent2);
+                await Task.Delay(1900);
+                Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-welcome-fireworks.png"));
+                Application.Current.Shutdown();
+                return;
+            }
             foreach (var m in Nav.Modules.Where(m => only == null || only.Contains(m.Id)))
             {
                 Nav.Go(m.Id);
                 await Task.Delay(wait);
                 Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-" + m.Id + ".png"));
             }
+            while (Holds > 0) await Task.Delay(500);
             if (args.Any(a => a.Equals("--smoke", StringComparison.OrdinalIgnoreCase)))
                 await Smoke(dir, win);
             File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
@@ -60,6 +114,110 @@ namespace Vigie.Core
             Save(win, Path.Combine(dir, "smoke-dialog.png"));
             win.DlgCancel.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await answer;
+        }
+
+#if VIGIE_TEST
+        private static async Task AtelierBench(string dir, MainWindow win, string folder)
+        {
+            folder = Path.GetFullPath(folder);
+            Nav.Go("code");
+            await Task.Delay(1500);
+            // Banc de test seulement (absent de la version publique) : sans offre Pro, la page est montée hors du dock.
+            var page = win.Stage.Children.OfType<Views.Pages.CodePage>().FirstOrDefault();
+            Window host = win;
+            if (page == null)
+            {
+                page = new Views.Pages.CodePage();
+                host = new Window { Width = 1500, Height = 900, Content = new System.Windows.Controls.Grid { Margin = new Thickness(16), Children = { page } }, Title = "Banc Atelier" };
+                host.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "B.Bg");
+                host.Show();
+                page.OnEnter();
+                await Task.Delay(1000);
+            }
+            page.BenchOpen(folder);
+            var first = Directory.EnumerateFiles(folder).FirstOrDefault();
+            if (first != null) page.BenchFile(first);
+            await Task.Delay(1200);
+            // Un « assistant » modifie le fichier ouvert et en crée un autre : l'onglet se recharge, l'arbre se relit.
+            if (first != null) File.AppendAllText(first, "\n# ligne ajoutée hors de l'éditeur\n");
+            File.WriteAllText(Path.Combine(folder, "cree-par-assistant.txt"), "nouveau");
+            await Task.Delay(1500);
+            page.BenchAgents();
+            await Task.Delay(800);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-assistants.png"));
+            // Une « session » qui contacte des serveurs connus : de quoi remplir l'analyseur sans assistant installé.
+            var curl = Sh.System32("curl.exe");
+            page.BenchRun("Banc réseau", "\"" + curl + "\" -s -o NUL https://api.anthropic.com & \"" + curl + "\" -s -o NUL https://api.github.com & \"" + curl + "\" -s -o NUL https://registry.npmjs.org & ping -n 4 127.0.0.1 > NUL & \"" + curl + "\" -s -o NUL https://chatgpt.com");
+            await Task.Delay(6000);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-session.png"));
+            page.BenchView(2);
+            await Task.Delay(2500);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-reseau.png"));
+        }
+#endif
+
+        private static async Task EditorBench(string dir, string folder)
+        {
+            var fs = new Connect.LocalFs(Path.GetFullPath(folder));
+            var report = new System.Text.StringBuilder();
+            foreach (var item in (await fs.List(fs.Title)).Where(i => !i.Dir))
+            {
+                var error = await Views.Pages.RemoteEditor.Edit(fs, item);
+                if (error != null) { report.AppendLine(item.Name + " : " + error); continue; }
+                var w = Views.Pages.RemoteEditor.Last;
+                w.Width = 900;
+                w.Height = 560;
+                await Task.Delay(1200);
+                Save(w, Path.Combine(dir, ThemeManager.Current.Id + "-editor-" + item.Name + ".png"));
+                report.AppendLine(item.Name + " : " + w.Editor.Lang.Name + ", tab = « " + w.Editor.IndentUnit.Replace("\t", "\\t") + " »");
+                if (item.Name.EndsWith(".yml"))
+                {
+                    var box = w.Editor.Box;
+                    box.Focus();
+                    box.CaretIndex = box.Text.Length;
+                    box.SelectedText = "\nbanc: \"ajouté par le banc\"";
+                    var ok = await w.SaveNow();
+                    var back = File.ReadAllText(item.Path);
+                    report.AppendLine("  enregistrement : " + ok + ", CRLF présents : " + back.Contains("\r\n") + ", ligne ajoutée : " + back.Contains("banc: \"ajouté par le banc\""));
+                }
+                w.Close();
+            }
+
+            var fake = new FakeTransport();
+            var session = new Term.TermSession("banc", 100, 30, fake);
+            var term = new Visual.TerminalView(session);
+            var tw = new Window { Width = 900, Height = 420, Content = term, Title = "banc" };
+            tw.SetResourceReference(Window.BackgroundProperty, "B.Bg");
+            tw.Show();
+            await Task.Delay(400);
+            const string esc = "\u001b";
+            fake.Emit(
+                esc + "[1;32madrien@srv01" + esc + "[0m:" + esc + "[1;34m~" + esc + "[0m$ systemctl status nginx\r\n" +
+                "● nginx.service - A high performance web server\r\n" +
+                "     Active: active (running) since 2026-11-06 09:12:44 CET; 2h ago\r\n" +
+                "Nov 06 09:12:44 srv01 nginx[812]: [warn] conflicting server name \"_\" on 0.0.0.0:80, ignored\r\n" +
+                "Nov 06 10:01:02 srv01 nginx[812]: [error] connect() failed (111: Connection refused) while connecting to upstream 10.0.3.7:8080\r\n" +
+                "Voir https://nginx.org/en/docs/ ; IPv6 fe80::1c2b:3ff:fe4a:12/64, MAC 00:15:5d:01:02:03\r\n" +
+                esc + "[1;32madrien@srv01" + esc + "[0m:" + esc + "[1;34m~" + esc + "[0m$ ls --color\r\n" +
+                esc + "[01;34mdocker" + esc + "[0m  " + esc + "[01;32mdeploy.sh" + esc + "[0m  error.log  notes.txt\r\n" +
+                "Permission denied (publickey). Done. OK\r\n");
+            await Task.Delay(800);
+            Save(tw, Path.Combine(dir, ThemeManager.Current.Id + "-terminal.png"));
+            term.Highlight = false;
+            await Task.Delay(500);
+            Save(tw, Path.Combine(dir, ThemeManager.Current.Id + "-terminal-sans.png"));
+            tw.Close();
+            File.WriteAllText(Path.Combine(dir, "editor.txt"), report.ToString());
+        }
+
+        private sealed class FakeTransport : Connect.ITermTransport
+        {
+            public event Action<byte[], int> Output;
+            public event Action Exited;
+            public void Emit(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); Output?.Invoke(b, b.Length); }
+            public void Write(byte[] data) { }
+            public void Resize(int cols, int rows) { }
+            public void Dispose() => Exited?.Invoke();
         }
 
         private static void Save(Window win, string path)

@@ -1,7 +1,8 @@
 ﻿<UserControl x:Class="Vigie.Views.Pages.VmPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:pages="clr-namespace:Vigie.Views.Pages">
+             xmlns:pages="clr-namespace:Vigie.Views.Pages"
+             xmlns:v="clr-namespace:Vigie.Visual">
     <Grid>
         <!-- Hyper-V pas encore utilisable -->
         <Border x:Name="StateCard" Style="{StaticResource Glass}" Padding="24">
@@ -63,16 +64,17 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                     <TextBlock x:Name="ListEmpty" Grid.Row="1" Text="Aucune machine virtuelle sur ce poste." Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16" Visibility="Collapsed" />
+                    <v:Spinner x:Name="VmLoad" Grid.Row="1" Text="Lecture des machines virtuelles…" Visibility="Collapsed" />
 
                     <StackPanel x:Name="Actions" Grid.Row="2" Margin="2,8,2,0" IsEnabled="False">
                         <Button x:Name="OpenBtn" Content="Ouvrir l'écran" Style="{StaticResource Btn}" Margin="0,0,0,6" Click="OnOpen" />
-                        <Button x:Name="PkgBtn" Content="Paquets" Style="{StaticResource Btn}" Margin="0,0,0,6" ToolTip="Installer, retirer et mettre à jour les paquets d'une VM Linux en marche, par SSH." Click="OnPackages" />
                         <UniformGrid Columns="2">
                             <Button x:Name="ShutdownBtn" Content="Arrêter" Style="{StaticResource Btn}" Margin="0,0,3,6" ToolTip="Demande au système invité de s'éteindre proprement." Click="OnShutdown" />
                             <Button x:Name="SaveBtn" Content="Enregistrer" Style="{StaticResource Btn}" Margin="3,0,0,6" ToolTip="Fige la VM sur disque pour la reprendre plus tard." Click="OnSave" />
                             <Button x:Name="TurnOffBtn" Content="Couper" Style="{StaticResource Btn}" Margin="0,0,3,0" ToolTip="Coupe l'alimentation, sans prévenir le système invité." Click="OnTurnOff" />
                             <Button x:Name="RemoveBtn" Content="Supprimer" Style="{StaticResource Btn.Danger}" Margin="3,0,0,0" Click="OnRemove" />
                         </UniformGrid>
+                        <Button x:Name="PkgBtn" Content="Paquets" Style="{StaticResource Btn}" Margin="0,6,0,0" ToolTip="Installer, retirer et mettre à jour les paquets d'une VM Linux en marche, par SSH." Click="OnPackages" />
                     </StackPanel>
 
                     <StackPanel x:Name="Snaps" Grid.Row="3" Margin="2,10,2,2" IsEnabled="False">
@@ -103,21 +105,54 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <Grid Margin="4,0,0,6">
-                            <TextBlock x:Name="ScreenTitle" Style="{StaticResource T.Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="Ctrl+Alt+Suppr" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Envoie la combinaison à la VM." Click="OnCtrlAltDel" />
-                                <Button Content="Fermer l'écran" Style="{StaticResource Btn}" ToolTip="La VM continue de tourner." Click="OnCloseScreen" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ListBox x:Name="ScreenTabs" SelectionChanged="OnScreenPicked" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Padding" Value="10,3,4,3" />
+                                        <Setter Property="Cursor" Value="Hand" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE7F4;" Style="{StaticResource T.Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}" />
+                                            <TextBlock Text="{Binding Caption}" Style="{StaticResource T.Body}" VerticalAlignment="Center" />
+                                            <Button Content="&#xE711;" Style="{StaticResource Btn.Icon}" FontSize="9" Padding="6" Margin="6,0,0,0" ToolTip="Fermer l'écran. La VM continue de tourner." Click="OnCloseScreenTab" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                <Button x:Name="SideBtn" Content="Côte à côte" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Affiche tous les écrans ouverts en mosaïque, ou un seul à la fois." Click="OnSideBySide" />
+                                <Button x:Name="PasteBtn" Content="Coller dans la VM" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnPasteToVm" MouseRightButtonUp="OnPasteKeyboard"
+                                        ToolTip="Tape dans la VM de l'écran choisi le texte copié sur cet ordinateur, selon le clavier de la VM (clic droit pour le changer). Marche avec tout système, même sans session ouverte." />
+                                <Button x:Name="EnhancedBtn" Content="Presse-papiers partagé" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnEnhanced"
+                                        ToolTip="Session améliorée : copier-coller dans les deux sens. L'invité doit la gérer (Windows, ou Linux avec xrdp) et demande son compte." />
+                                <Button Content="Ctrl+Alt+Suppr" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Envoie la combinaison à la VM de l'écran choisi." Click="OnCtrlAltDel" />
+                                <Button Content="Fermer l'écran" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Ferme l'écran choisi. La VM continue de tourner." Click="OnCloseScreen" />
+                                <Button x:Name="DetachBtn" Content="Détacher" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnDetach"
+                                        ToolTip="Sort l'écran choisi dans sa propre fenêtre, à poser sur un autre moniteur, ou l'y remet. La session continue." />
+                                <Button Content="Plein écran" Style="{StaticResource Btn}" Click="OnFullScreen"
+                                        ToolTip="Affiche l'écran choisi en plein écran. Pour en sortir : la barre en haut de l'écran, ou Ctrl+Alt+Pause." />
                             </StackPanel>
                         </Grid>
-                        <Grid x:Name="ScreenHost" Grid.Row="1">
-                            <TextBlock Text="L'écran de la VM revient à la fermeture de ce panneau." Style="{StaticResource T.Sub}" Margin="4,8,0,0" />
-                        </Grid>
+                        <!-- Les cases restent dans cette grille : un écran natif ne supporte pas d'être déplacé d'un parent à l'autre. -->
+                        <Grid x:Name="ScreenHost" Grid.Row="1" />
                     </Grid>
                     <StackPanel x:Name="ScreenEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <TextBlock Text="&#xE7F4;" Style="{StaticResource T.Icon}" FontSize="34" Foreground="{DynamicResource B.Dim}" HorizontalAlignment="Center" />
                         <TextBlock Text="Aucun écran ouvert" Style="{StaticResource T.H2}" HorizontalAlignment="Center" Margin="0,10,0,4" />
-                        <TextBlock Text="Double-cliquez sur une VM pour afficher son écran." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Double-cliquez sur une VM pour afficher son écran. Plusieurs écrans s'ouvrent en onglets, ou côte à côte." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
                     </StackPanel>
                     <pages:VmWizard x:Name="Wizard" Visibility="Collapsed" Created="OnWizardCreated" Closed="OnWizardClosed" />
                     <pages:PkgPanel x:Name="Packages" Visibility="Collapsed" Closed="OnPackagesClosed" AccountWanted="OnPackagesAccount" />

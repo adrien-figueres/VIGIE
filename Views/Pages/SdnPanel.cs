@@ -31,6 +31,7 @@ namespace Vigie.Views.Pages
         private bool _dirty, _busy, _reading;
         private CancellationTokenSource _cts;
         private Button _saveBtn;
+        private UIElement _main;
 
         public event Action<string> Summary;
 
@@ -50,7 +51,8 @@ namespace Vigie.Views.Pages
             var head = new StackPanel();
             head.Children.Add(Head("Zones SDN"));
             head.Children.Add(Note("Comme sous Proxmox : une zone regroupe des réseaux (VNet) et leurs sous-réseaux. Une VM DNS y fait passerelle, DHCP et DNS, et chaque VM rattachée y est connue par son nom."));
-            head.Children.Add(Knob("Nouvelle zone", (s, e) => _ = NewZone(), "Btn.Primary", 10));
+            head.Children.Add(Knob("Nouvelle zone (assistant)", (s, e) => _ = OpenWizard(), "Btn.Primary", 10));
+            head.Children.Add(Knob("Zone vide, réglages à la main", (s, e) => _ = NewZone(), "Btn.Ghost", 4));
             left.Children.Add(head);
             _zones.SelectionChanged += OnPickedHandler;
             Grid.SetRow(_zones, 1);
@@ -60,15 +62,37 @@ namespace Vigie.Views.Pages
             left.Children.Add(reload);
             grid.Children.Add(new Border { Style = S("Glass"), Padding = new Thickness(16), Child = left });
 
-            _empty = Note("Choisissez une zone, ou créez-en une : Vigie propose un premier réseau et une plage libre.", "T.Sub", 0);
+            _empty = Note("Choisissez une zone, ou créez-en une avec l'assistant : il guide pas à pas jusqu'à la VM DNS et aux machines rattachées.", "T.Sub", 0);
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body };
             var right = new Border { Style = S("Glass"), Padding = new Thickness(16), Child = scroll };
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
-            Content = grid;
+            Content = _main = grid;
         }
 
-        public void Resume() => _ = Refresh();
+        public void Resume()
+        {
+            _ = Refresh();
+#if DEBUG
+            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=sdn")) { _auto = true; _ = AutoWizard(); }
+#endif
+        }
+
+#if DEBUG
+        private bool _auto;
+
+        /// <summary>Banc d'essai : « --wizard=sdn » ouvre l'assistant et le parcourt, voir <see cref="StepWizard.Autopilot"/>.</summary>
+        private async Task AutoWizard()
+        {
+            ShotMode.Holds++;
+            try
+            {
+                await OpenWizard();
+                if (Content is StepWizard w) await w.Autopilot("sdn");
+            }
+            finally { ShotMode.Holds--; }
+        }
+#endif
 
         public void Suspend() { }
 
@@ -166,6 +190,29 @@ namespace Vigie.Views.Pages
             _dirty = false;
             Open(z.Id);
             FillZones();
+        }
+
+        /// <summary>Ouvre l'assistant, sauf s'il est déjà affiché : Déployer y entre directement, comme pour ses autres assistants.</summary>
+        public void ShowWizard()
+        {
+            if (Content is StepWizard) return;
+            _ = OpenWizard();
+        }
+
+        /// <summary>Assistant pas à pas à la place du panneau ; la zone créée s'ouvre à sa fermeture.</summary>
+        private async Task OpenWizard()
+        {
+            if (!Entitlements.Allows(Feature.HyperV)) { _ = Gate.Pass(Feature.HyperV); return; }
+            if (_dirty && !await Dlg.Confirm("Modifications non enregistrées", "Les changements de la zone " + _editOf + " seront perdus.", "Abandonner", Risk.Caution)) return;
+            _snap = await VmNet.Read();
+            var w = new SdnWizard(_snap);
+            w.View.Closed += () =>
+            {
+                Content = _main;
+                if (w.ZoneId != null && Sdn.Store.Zones.Any(z => z.Id == w.ZoneId)) { _editOf = null; _dirty = false; Open(w.ZoneId); }
+                _ = Refresh();
+            };
+            Content = w.View;
         }
 
         /// <summary>Le Default Switch quand il existe : il fournit Internet et la vue de l'hôte sans réglage.</summary>

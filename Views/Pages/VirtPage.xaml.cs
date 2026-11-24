@@ -39,7 +39,7 @@ namespace Vigie.Views.Pages
     {
         private readonly ObservableCollection<TermTab> _tabs = new ObservableCollection<TermTab>();
         private bool _loading;
-        private string _appsSummary, _hubSummary, _wslSummary, _vmSummary, _netSummary, _sdnSummary, _boxSummary, _projSummary, _resSummary;
+        private string _appsSummary, _hubSummary, _sdnSummary, _wslSummary, _vmSummary, _netSummary, _boxSummary, _projSummary, _resSummary;
 
         public VirtPage()
         {
@@ -55,6 +55,14 @@ namespace Vigie.Views.Pages
                 Vms.ShowNext(id);
                 Sections.SelectedIndex = VmIndex;
             };
+            // Le catalogue des systèmes vit dans celui des applications ; la flotte, dans son propre onglet.
+            WireHangar(Apps.Systems);
+            WireHangar(Hub);
+            DeploySdn.Summary += text =>
+            {
+                _sdnSummary = text;
+                if (HubTab && _deployView == 3) Sub.Text = text;
+            };
             Apps.OpenProject += folder =>
             {
                 ShowProjects.IsChecked = true;
@@ -65,22 +73,6 @@ namespace Vigie.Views.Pages
                 _hubSummary = text;
                 if (HubTab && _deployView == 1) Sub.Text = text;
             };
-            Hub.OpenWsl += name =>
-            {
-                Sections.SelectedIndex = WslIndex;
-                _ = Refresh();
-                OpenTerminal(name);
-            };
-            Hub.OpenVm += id =>
-            {
-                Vms.ShowNext(id);
-                Sections.SelectedIndex = VmIndex;
-            };
-            Hub.CreateVm += os =>
-            {
-                Sections.SelectedIndex = VmIndex;
-                _ = Vms.ShowWizard(os);
-            };
             Vms.Summary += text =>
             {
                 _vmSummary = text;
@@ -90,11 +82,6 @@ namespace Vigie.Views.Pages
             {
                 _netSummary = text;
                 if (NetTab) Sub.Text = text;
-            };
-            Sdns.Summary += text =>
-            {
-                _sdnSummary = text;
-                if (SdnTab) Sub.Text = text;
             };
             Boxes.Summary += text =>
             {
@@ -124,14 +111,20 @@ namespace Vigie.Views.Pages
             {
                 _opened = true;
                 var tab = Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--tab="))?.Substring(6);
-                var index = Array.IndexOf(new[] { "deployer", "wsl", "vm", "reseau", "sdn", "docker", "ressources" }, tab);
+                var index = Array.IndexOf(new[] { "deployer", "wsl", "vm", "reseau", "docker", "ressources" }, tab);
                 if (tab == "conteneurs") index = BoxIndex;
                 if (index > 0 && index < Sections.Items.Count) Sections.SelectedIndex = index;
-                if (tab == "hangar" || tab == "systemes") ShowSystems.IsChecked = true;
+                if (tab == "hangar" || tab == "flotte") ShowFleet.IsChecked = true;
+                if (tab == "systemes") Apps.ShowSystems();
                 if (tab == "projets") ShowProjects.IsChecked = true;
+                // Les réseaux SDN vivent dans Déployer, où ils s'ouvrent sur leur assistant.
+                if (tab == "sdn") ShowSdn.IsChecked = true;
                 // --app= ouvre l'assistant d'une application du catalogue.
                 var app = AppCatalog.Find(Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--app="))?.Substring(6));
                 if (app != null) Apps.Show(app);
+#if DEBUG
+                if (Environment.GetCommandLineArgs().Contains("--wizard=wsl")) _ = AutoWsl();
+#endif
             }
             // L'état d'Hyper-V sert à presque tous les onglets : on le lit dès l'entrée, une fois pour la session.
             if (Entitlements.Allows(Feature.HyperV)) _ = HyperV.Ready();
@@ -141,41 +134,72 @@ namespace Vigie.Views.Pages
             if (VmTab) Vms.Resume();
             else _ = Vms.Refresh();
             if (NetTab) Nets.Resume();
-            if (SdnTab) Sdns.Resume();
             if (BoxTab) Boxes.Resume();
             if (ResTab) Res.Resume();
+        }
+
+        /// <summary>Les deux vues du Hangar (catalogue des systèmes, flotte) ouvrent les mêmes onglets.</summary>
+        private void WireHangar(HangarPanel hangar)
+        {
+            hangar.OpenWsl += name =>
+            {
+                Sections.SelectedIndex = WslIndex;
+                _ = Refresh();
+                OpenTerminal(name);
+            };
+            hangar.OpenVm += id =>
+            {
+                Vms.ShowNext(id);
+                Sections.SelectedIndex = VmIndex;
+            };
+            hangar.CreateVm += os =>
+            {
+                Sections.SelectedIndex = VmIndex;
+                _ = Vms.ShowWizard(os);
+            };
         }
 
         public void OnLeave()
         {
             Vms.Suspend();
             Nets.Suspend();
-            Sdns.Suspend();
             Boxes.Suspend();
             Res.Suspend();
         }
 
-        private const int WslIndex = 1, VmIndex = 2, NetIndex = 3, SdnIndex = 4, BoxIndex = 5, ResIndex = 6;
+        private const int WslIndex = 1, VmIndex = 2, NetIndex = 3, BoxIndex = 4, ResIndex = 5;
 
-        /// <summary>Vue ouverte dans Déployer : 0 applications, 1 systèmes du Hangar, 2 projets Compose.</summary>
+        /// <summary>Vue ouverte dans Déployer : 0 applications et systèmes, 1 flotte, 2 projets Compose, 3 réseaux SDN.</summary>
         private int _deployView;
 
-        private string DeploySummary => _deployView == 0 ? _appsSummary : _deployView == 1 ? _hubSummary : _projSummary;
+        private string DeploySummary => _deployView == 0 ? _appsSummary : _deployView == 1 ? _hubSummary : _deployView == 2 ? _projSummary : _sdnSummary;
 
         private void ResumeDeploy()
         {
             if (_deployView == 0) Apps.Resume();
             else if (_deployView == 1) _ = Hub.Refresh();
-            else Projects.Resume();
+            else if (_deployView == 2) Projects.Resume();
+            else DeploySdn.Resume();
         }
 
         private void OnDeployView(object s, RoutedEventArgs e)
         {
-            if (Apps == null || Hub == null || Projects == null) return;
-            _deployView = ShowSystems.IsChecked == true ? 1 : ShowProjects.IsChecked == true ? 2 : 0;
+            if (Apps == null || Hub == null || Projects == null || DeploySdn == null) return;
+            // Les réseaux SDN reposent sur Hyper-V : sans l'offre, on revient où l'on était et on présente l'offre.
+            if (ShowSdn.IsChecked == true && !Entitlements.Allows(Feature.HyperV))
+            {
+                (_deployView == 1 ? ShowFleet : _deployView == 2 ? ShowProjects : ShowApps).IsChecked = true;
+                _ = Gate.Pass(Feature.HyperV);
+                return;
+            }
+            var was = _deployView;
+            _deployView = ShowFleet.IsChecked == true ? 1 : ShowProjects.IsChecked == true ? 2 : ShowSdn.IsChecked == true ? 3 : 0;
+            // Comme les autres assistants de Déployer : choisir « Réseaux SDN » ouvre l'assistant pas à pas ; le fermer mène aux zones.
+            if (_deployView == 3 && was != 3) DeploySdn.ShowWizard();
             Apps.Visibility = _deployView == 0 ? Visibility.Visible : Visibility.Collapsed;
             Hub.Visibility = _deployView == 1 ? Visibility.Visible : Visibility.Collapsed;
             Projects.Visibility = _deployView == 2 ? Visibility.Visible : Visibility.Collapsed;
+            DeploySdn.Visibility = _deployView == 3 ? Visibility.Visible : Visibility.Collapsed;
             if (!HubTab) return;
             Sub.Text = DeploySummary;
             ResumeDeploy();
@@ -185,7 +209,6 @@ namespace Vigie.Views.Pages
         private bool WslTab => Sections.SelectedIndex == WslIndex;
         private bool VmTab => Sections.SelectedIndex == VmIndex;
         private bool NetTab => Sections.SelectedIndex == NetIndex;
-        private bool SdnTab => Sections.SelectedIndex == SdnIndex;
         private bool BoxTab => Sections.SelectedIndex == BoxIndex;
         private bool ResTab => Sections.SelectedIndex == ResIndex;
 
@@ -193,20 +216,19 @@ namespace Vigie.Views.Pages
         {
             // Les listes internes font remonter leur propre SelectionChanged jusqu'ici.
             if (e.OriginalSource != Sections) return;
-            if ((VmTab || NetTab || SdnTab) && !Entitlements.Allows(Feature.HyperV))
+            if ((VmTab || NetTab) && !Entitlements.Allows(Feature.HyperV))
             {
                 Sections.SelectedIndex = 0;
                 _ = Gate.Pass(Feature.HyperV);
                 return;
             }
             WslTools.Visibility = WslTab ? Visibility.Visible : Visibility.Collapsed;
-            Sub.Text = HubTab ? DeploySummary : VmTab ? _vmSummary : NetTab ? _netSummary : SdnTab ? _sdnSummary : BoxTab ? _boxSummary : ResTab ? _resSummary : _wslSummary;
+            Sub.Text = HubTab ? DeploySummary : VmTab ? _vmSummary : NetTab ? _netSummary : BoxTab ? _boxSummary : ResTab ? _resSummary : _wslSummary;
             if (HubTab) ResumeDeploy();
             if (VmTab) Vms.Resume();
             else Vms.Suspend();
             if (NetTab) Nets.Resume();
             else Nets.Suspend();
-            if (SdnTab) Sdns.Resume();
             if (BoxTab) Boxes.Resume();
             else Boxes.Suspend();
             if (ResTab) Res.Resume();
@@ -222,14 +244,22 @@ namespace Vigie.Views.Pages
             if (_loading) return;
             _loading = true;
             var keep = Picked?.Name;
+            // Première lecture : l'anneau dit que la liste arrive, au lieu d'un cadre vide.
+            WslLoad.Show(Distros.ItemsSource == null);
+            try { await ReadDistros(keep); }
+            finally
+            {
+                WslLoad.Show(false);
+                _loading = false;
+            }
+        }
+
+        private async Task ReadDistros(string keep)
+        {
             // Une fois prêt, WSL le reste pour la session : inutile de relire l'état à chaque action.
             if (_wslState != WslState.Ready) _wslState = Wsl.Available ? await Wsl.Diagnose() : WslState.NotOffered;
             ShowWslState();
-            if (_wslState != WslState.Ready)
-            {
-                _loading = false;
-                return;
-            }
+            if (_wslState != WslState.Ready) return;
 
             var list = await Wsl.List();
             Distros.ItemsSource = list;
@@ -238,7 +268,6 @@ namespace Vigie.Views.Pages
             if (WslTab) Sub.Text = _wslSummary;
             ListEmpty.Text = list.Count == 0 ? "Aucune distribution installée.\nInstallez-en une pour commencer." : "";
             ListEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _loading = false;
         }
 
         private void OnRefresh(object s, RoutedEventArgs e) => _ = Refresh();
@@ -248,12 +277,30 @@ namespace Vigie.Views.Pages
         private WslState? _wslState;
         private bool _enabling;
 
+#if DEBUG
+        /// <summary>Banc d'essai : « --wizard=wsl » ouvre l'assistant d'installation une fois WSL lu, laisse venir le catalogue, puis le parcourt.</summary>
+        private async Task AutoWsl()
+        {
+            ShotMode.Holds++;
+            try
+            {
+                for (var i = 0; i < 40 && !InstallBtn.IsEnabled; i++) await Task.Delay(500);
+                OpenWslWizard();
+                await Task.Delay(4000);
+                if (WslWizardHost.Content is StepWizard w) await w.Autopilot("wsl");
+            }
+            finally { ShotMode.Holds--; }
+        }
+#endif
+
         private void ShowWslState()
         {
             var ready = _wslState == WslState.Ready;
-            WslMain.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+            // L'assistant d'installation ouvert garde la place : l'onglet reparaît à sa fermeture.
+            var wizard = WslWizardHost.Visibility == Visibility.Visible;
+            WslMain.Visibility = ready && !wizard ? Visibility.Visible : Visibility.Collapsed;
             WslCard.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
-            InstallBtn.IsEnabled = ImportBtn.IsEnabled = ready;
+            InstallBtn.IsEnabled = ImportBtn.IsEnabled = ready && !wizard;
             WslActBtn.Visibility = _wslState == WslState.Disabled ? Visibility.Visible : Visibility.Collapsed;
             switch (_wslState)
             {
@@ -406,47 +453,29 @@ namespace Vigie.Views.Pages
 
         // ---------- Catalogue ----------
 
-        private async void OnShowCatalog(object s, RoutedEventArgs e)
+        private void OnShowCatalog(object s, RoutedEventArgs e)
         {
-            if (!AllowWrites()) return;
-            Packages.Visibility = Visibility.Collapsed;
-            Catalog.Visibility = Visibility.Visible;
-            TermPane.Visibility = TermEmpty.Visibility = Visibility.Collapsed;
-            CatalogSub.Text = "Lecture du catalogue Microsoft…";
-            OnlineList.ItemsSource = null;
+            if (AllowWrites()) OpenWslWizard();
+        }
+
+        private void OpenWslWizard()
+        {
             var installed = (Distros.ItemsSource as System.Collections.Generic.IEnumerable<WslDistro>)?.Select(d => d.Name).ToList() ?? new System.Collections.Generic.List<string>();
-            var online = (await Wsl.Online()).Where(o => !installed.Contains(o.Name, StringComparer.OrdinalIgnoreCase)).ToList();
-            if (Catalog.Visibility != Visibility.Visible) return;
-            OnlineList.ItemsSource = online;
-            CatalogSub.Text = online.Count == 0
-                ? "Catalogue injoignable. Vérifiez la connexion Internet."
-                : online.Count + " distributions proposées par Microsoft. L'image est téléchargée puis installée par WSL.";
-        }
-
-        private void OnHideCatalog(object s, RoutedEventArgs e)
-        {
-            Catalog.Visibility = Visibility.Collapsed;
-            UpdateTermPane();
-        }
-
-        private void OnOnlinePicked(object s, SelectionChangedEventArgs e) => ConfirmInstall.IsEnabled = OnlineList.SelectedItem != null;
-
-        private async void OnInstall(object s, RoutedEventArgs e)
-        {
-            if (!(OnlineList.SelectedItem is WslOnline o)) return;
-            var folder = InstallFolder.Text.Trim();
-            await Guarded(async () =>
+            var w = new WslWizard(installed);
+            w.View.Closed += () =>
             {
-                ConfirmInstall.IsEnabled = false;
-                var ok = await Wsl.Install(o.Name, folder);
-                ConfirmInstall.IsEnabled = OnlineList.SelectedItem != null;
-                await Refresh();
-                if (!ok) return;
-                OnHideCatalog(null, null);
+                WslWizardHost.Content = null;
+                WslWizardHost.Visibility = Visibility.Collapsed;
+                WslMain.Visibility = Visibility.Visible;
+                InstallBtn.IsEnabled = ImportBtn.IsEnabled = true;
+                _ = Refresh();
                 // Le premier lancement demande de créer le compte Linux : il doit se faire dans un vrai terminal.
-                Toast.Show(o.Title + " installée. Créez votre compte dans le terminal.", ToastKind.Success);
-                OpenTerminal(o.Name);
-            });
+                if (w.Installed != null && w.OpenTerminal && Wsl.TerminalAvailable) OpenTerminal(w.Installed);
+            };
+            WslWizardHost.Content = w.View;
+            WslWizardHost.Visibility = Visibility.Visible;
+            WslMain.Visibility = Visibility.Collapsed;
+            InstallBtn.IsEnabled = ImportBtn.IsEnabled = false;
         }
 
         // ---------- Paquets ----------
@@ -455,7 +484,7 @@ namespace Vigie.Views.Pages
         {
             var d = Picked;
             if (d == null || d.Managed) return;
-            Catalog.Visibility = TermPane.Visibility = TermEmpty.Visibility = Visibility.Collapsed;
+            TermPane.Visibility = TermEmpty.Visibility = Visibility.Collapsed;
             Packages.Visibility = Visibility.Visible;
             await Packages.Open(new WslTarget(d.Name));
             _ = Refresh(); // la lecture a pu démarrer la distribution
@@ -500,7 +529,7 @@ namespace Vigie.Views.Pages
             TermHost.Children.Add(tab.View);
             _tabs.Add(tab);
             Tabs.SelectedItem = tab;
-            Catalog.Visibility = Packages.Visibility = Visibility.Collapsed;
+            Packages.Visibility = Visibility.Collapsed;
             UpdateTermPane();
             _ = RefreshSoon();
         }

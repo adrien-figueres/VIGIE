@@ -59,7 +59,7 @@ namespace Vigie.Views.Pages
                 if (!Entitlements.Allows(Feature.HyperV)) _hvProblem = "Le réglage des VM Hyper-V fait partie de l'offre Pro.";
                 else
                 {
-                    var state = await HyperV.Diagnose();
+                    var state = await HyperV.Ready();
                     if (state == HvState.Ready) _hyperV = true;
                     else _hvProblem = "Hyper-V n'est pas prêt sur ce poste : voir l'onglet Machines virtuelles.";
                 }

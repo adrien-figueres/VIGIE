@@ -17,7 +17,7 @@ namespace Vigie.Core.Licensing
 
         public static async void PickTheme(string id)
         {
-            if (id != ThemeManager.FreeTheme && !await Pass(Feature.AllThemes)) return;
+            if (!ThemeManager.IsFree(id) && !await Pass(Feature.AllThemes)) return;
             ThemeManager.Apply(id);
             Settings.Current.Theme = id;
             Settings.Save();

@@ -70,6 +70,8 @@ namespace Vigie.Views
             Dlg.PromptSink = PromptAsync;
             Nav.Navigated += ShowPage;
             Nav.ModeChanged += OnModeChanged;
+            Core.Ad.AdLink.Changed += () => { if (Nav.Mode == AppMode.Domaine) UpdateRailDomain(); };
+            Core.Ad.AdPresence.Updated += () => { if (Nav.Mode == AppMode.Domaine) UpdateRailDomain(); };
             LicenseManager.Changed += OnLicenseChanged;
             AccountClient.ReachableChanged += () => Dispatcher.BeginInvoke(new Action(UpdateAccount));
             // Ne relance que ce qui a déjà échoué : sans appel préalable, Vigie ne contacte aucun serveur.
@@ -105,9 +107,20 @@ namespace Vigie.Views
                 var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?.Substring(7);
                 Nav.Go(page ?? Nav.HomeId);
                 _ = Health.Refresh();
-                if (!Nav.ModeChosen) Root.Children.Add(new ModeChooser(true, Nav.SetMode));
+                if (WelcomeWizard.Needed) ShowWelcome(false);
+                else if (!Nav.ModeChosen) Root.Children.Add(new ModeChooser(true, Nav.SetMode));
             };
             PreviewKeyDown += OnGlobalKey;
+            Root.SizeChanged += (s, e) => PlaceShell();
+            Closing += (s, e) => Vigie.Visual.AppHost.ReleaseAll();
+            Closed += (s, e) => { _cmd?.CloseAll(); _ps?.CloseAll(); };
+        }
+
+        /// <summary>Assistant de bienvenue par-dessus tout le reste ; relancé depuis les Réglages, il se ferme à tout moment.</summary>
+        internal void ShowWelcome(bool replay)
+        {
+            foreach (var w in Root.Children.OfType<WelcomeWizard>().ToList()) Root.Children.Remove(w);
+            Root.Children.Add(new WelcomeWizard(replay));
         }
 
         private void ApplyVignette() => VignetteEdge.Color = ThemeManager.Current.Light ? Color.FromArgb(0x18, 0, 0, 0) : Color.FromArgb(0x70, 0, 0, 0);
@@ -117,8 +130,11 @@ namespace Vigie.Views
         private void BuildDock()
         {
             Dock.Items.Clear();
+            RailItems.Children.Clear();
             _dockButtons.Clear();
             _dockIcons.Clear();
+            ApplyShell();
+            if (Nav.Mode == AppMode.Domaine) { BuildRail(); return; }
             foreach (var m in Nav.Visible)
             {
                 var icon = new TextBlock { Text = m.Glyph, Style = (Style)FindResource("T.Icon"), FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
@@ -145,6 +161,98 @@ namespace Vigie.Views
                 Dock.Items.Add(b);
             }
         }
+
+        // ---------- Mode Serveur AD : barre latérale et fond calme ----------
+
+        // Le mode Serveur AD a sa propre allure : barre latérale rangée par usage, fond « plan » statique, pas de constellation.
+        private static readonly string[] RailDirectory = { "adhome", "domain" };
+        private static readonly string[] RailBottom = { "account", "settings" };
+
+        private void ApplyShell()
+        {
+            var ad = Nav.Mode == AppMode.Domaine;
+            Rail.Visibility = ad ? Visibility.Visible : Visibility.Collapsed;
+            DockBar.Visibility = Credit.Visibility = ad ? Visibility.Collapsed : Visibility.Visible;
+            Living.Visibility = ad ? Visibility.Collapsed : Visibility.Visible;
+            Blueprint.Visibility = ad ? Visibility.Visible : Visibility.Collapsed;
+            Stage.Margin = ad ? new Thickness(256, 8, 20, 14) : new Thickness(20, 8, 20, 4);
+            if (ad) UpdateRailDomain();
+        }
+
+        /// <summary>Dock resserré pour une page en plein écran (Application Embarquée) : plus petit, marges réduites, crédit masqué.</summary>
+        public void CompactDock(bool on)
+        {
+            DockBar.LayoutTransform = on ? new ScaleTransform(.82, .82) : Transform.Identity;
+            DockBar.Margin = on ? new Thickness(0, 2, 0, 6) : new Thickness(0, 4, 0, 12);
+            if (Nav.Mode != AppMode.Domaine) Credit.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void BuildRail()
+        {
+            var modules = Nav.Visible.ToList();
+            void Section(string title, IEnumerable<Module> items, double top)
+            {
+                RailItems.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("T.Label"), FontSize = 10, Margin = new Thickness(10, top, 0, 6) });
+                foreach (var m in items) RailItems.Children.Add(RailButton(m));
+            }
+            Section("ACTIVE DIRECTORY", modules.Where(m => RailDirectory.Contains(m.Id)), 2);
+            Section("DIAGNOSTIC", modules.Where(m => !RailDirectory.Contains(m.Id) && !RailBottom.Contains(m.Id)), 16);
+            Section("VIGIE", modules.Where(m => RailBottom.Contains(m.Id)), 16);
+        }
+
+        private Button RailButton(Module m)
+        {
+            var on = new Border { CornerRadius = new CornerRadius(10), Opacity = 0 };
+            on.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+            var bar = new Border { Width = 3, Height = 18, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 0) };
+            bar.SetResourceReference(Border.BackgroundProperty, "B.Accent");
+            on.Child = bar;
+
+            var icon = new TextBlock { Text = m.Glyph, Style = (Style)FindResource("T.Icon"), FontSize = 15, Width = 22, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 10, 0) };
+            var title = new TextBlock { Text = m.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var mark = new Vigie.Visual.LockMark { Module = m.Id, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 8, 0) };
+            var row = new DockPanel { Height = 38, LastChildFill = true };
+            DockPanel.SetDock(icon, System.Windows.Controls.Dock.Left);
+            DockPanel.SetDock(mark, System.Windows.Controls.Dock.Right);
+            row.Children.Add(icon);
+            row.Children.Add(mark);
+            row.Children.Add(title);
+
+            var b = new Button
+            {
+                Style = (Style)FindResource("Btn.Ghost"),
+                Content = new Grid { Children = { on, row } },
+                Padding = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Margin = new Thickness(0, 1, 0, 1),
+                ToolTip = m.Tagline,
+                Tag = on
+            };
+            b.Click += (s, e) => Nav.Go(m.Id);
+            _dockButtons[m.Id] = b;
+            _dockIcons[m.Id] = icon;
+            return b;
+        }
+
+        /// <summary>Carte du bas de la barre : le domaine connecté et ses postes en ligne, mise à jour en direct.</summary>
+        private void UpdateRailDomain()
+        {
+            var s = Core.Ad.AdLink.Session;
+            if (s == null)
+            {
+                RailDomainName.Text = "Aucun domaine";
+                RailDomainSub.Text = "Pas encore connecté";
+                RailDot.SetResourceReference(Shape.FillProperty, "B.Dim");
+                return;
+            }
+            var hosts = Core.Ad.AdLink.Objects.Where(o => o.Kind == Core.Ad.AdKind.Computer && (o.Uac & 0x2000) == 0).Select(Core.Ad.AdOrg.HostOf).ToList();
+            var online = Core.Ad.AdPresence.OnlineCount(hosts);
+            RailDomainName.Text = s.Domain.DnsName;
+            RailDomainSub.Text = online + "/" + hosts.Count + " postes en ligne · " + s.Domain.Server;
+            RailDot.SetResourceReference(Shape.FillProperty, "B.Good");
+        }
+
+        private void OnRailDomain(object s, RoutedEventArgs e) => Nav.Go("adhome");
 
         // ---------- Mode : poste ou serveur Active Directory ----------
 
@@ -230,7 +338,8 @@ namespace Vigie.Views
                 }
                 _pages[key] = page;
                 // Page outil gardée en texture devant le fond animé. L'accueil s'en passe : sa constellation la repeindrait à chaque image.
-                if (key != "home") page.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
+                // L'arborescence AD aussi : ses pastilles pulsent.
+                if (key != "home" && key != "adhome") page.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
                 Stage.Children.Add(page);
                 page.Visibility = Visibility.Collapsed;
             }
@@ -249,7 +358,8 @@ namespace Vigie.Views
                 ((Border)kv.Value.Tag).Opacity = kv.Key == id ? 1 : 0;
 
             // Voile retiré de l'arbre une fois effacé : même transparent, un rectangle plein écran se recompose à chaque image du fond.
-            var home = id == "home";
+            // En mode Serveur AD, le fond est déjà calme : pas de voile.
+            var home = id == "home" || Nav.Mode == AppMode.Domaine;
             var fade = new DoubleAnimation(home ? 0 : .62, TimeSpan.FromMilliseconds(320));
             if (home) fade.Completed += (s, e) => { if (_current == page) Scrim.Visibility = Visibility.Hidden; };
             else Scrim.Visibility = Visibility.Visible;
@@ -324,7 +434,60 @@ namespace Vigie.Views
                 if (DialogHost.Visibility == Visibility.Visible) CloseDialog(null);
                 else if (Palette.Visibility == Visibility.Visible) ClosePalette();
                 else if (Drawer.Visibility == Visibility.Visible) ToggleDrawer();
+                // Dans le shell, Échap lui appartient (effacer la ligne) : le panneau se masque seulement hors du terminal.
+                else if (_shellOpen != null && !inTerminal) HideShell(_shellOpen);
             }
+        }
+
+        // ---------- Invites de commande ----------
+
+        private ShellPanel _cmd, _ps, _shellOpen;
+        private Button _shellAnchor;
+
+        private void OnCmd(object s, RoutedEventArgs e) => ToggleShell(ref _cmd, ShellKind.Cmd, CmdBtn);
+        private void OnPs(object s, RoutedEventArgs e) => ToggleShell(ref _ps, ShellKind.PowerShell, PsBtn);
+
+        private void ToggleShell(ref ShellPanel panel, ShellKind kind, Button anchor)
+        {
+            if (panel == null)
+            {
+                var p = panel = new ShellPanel(kind) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+                p.Hidden += () => HideShell(p);
+                p.Emptied += () => HideShell(p);
+                ShellHost.Children.Add(p);
+            }
+            if (_shellOpen == panel) { HideShell(panel); return; }
+            if (_shellOpen != null) HideShell(_shellOpen);
+            _shellOpen = panel;
+            _shellAnchor = anchor;
+            PlaceShell();
+            panel.Visibility = Visibility.Visible;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var shift = new TranslateTransform();
+            panel.RenderTransform = shift;
+            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+            panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            panel.Shown();
+        }
+
+        private void HideShell(ShellPanel panel)
+        {
+            if (panel == null) return;
+            panel.Visibility = Visibility.Collapsed;
+            if (_shellOpen == panel) { _shellOpen = null; _shellAnchor = null; }
+        }
+
+        /// <summary>Le panneau s'aligne sur le bord droit de son bouton, juste dessous, et tient dans la fenêtre.</summary>
+        private void PlaceShell()
+        {
+            if (_shellOpen == null || _shellAnchor == null || Root.ActualWidth < 1) return;
+            var corner = _shellAnchor.TranslatePoint(new Point(_shellAnchor.ActualWidth, _shellAnchor.ActualHeight), Root);
+            var width = Math.Min(860, Root.ActualWidth - 32);
+            var right = Math.Max(16, Root.ActualWidth - corner.X);
+            if (Root.ActualWidth - right - width < 16) right = Math.Max(16, Root.ActualWidth - width - 16);
+            _shellOpen.Width = width;
+            _shellOpen.Height = Math.Max(240, Math.Min(500, Root.ActualHeight - corner.Y - 40));
+            _shellOpen.Margin = new Thickness(0, corner.Y + 6, right, 0);
         }
 
         // ---------- Boîte noire ----------
@@ -371,7 +534,7 @@ namespace Vigie.Views
                 _paletteAll.Add(new PaletteItem
                 {
                     Glyph = "", Title = "Thème " + t.Name, Sub = t.Tagline, Kind = "THÈME",
-                    Gated = t.Id == ThemeManager.FreeTheme ? (Feature?)null : Feature.AllThemes,
+                    Gated = t.Free ? (Feature?)null : Feature.AllThemes,
                     Run = () => Gate.PickTheme(t.Id)
                 });
             foreach (var a in ActionCatalog.All)

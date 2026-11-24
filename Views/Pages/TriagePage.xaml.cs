@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
@@ -21,6 +25,8 @@ namespace Vigie.Views.Pages
             public string Title { get; set; }
             public string Hint { get; set; }
             public string Last { get; set; }
+            public double Dim { get; set; } = 1;
+            public int Score;
         }
 
         public static readonly DependencyProperty ZoomProperty =
@@ -38,6 +44,7 @@ namespace Vigie.Views.Pages
         private readonly List<NodeRow> _rows = new List<NodeRow>();
         private CancellationTokenSource _cts;
         private Runbook _book;
+        private RunbookResult _last;
         private double _zoom;
 
         private static bool Motion => Settings.Motion > 0;
@@ -58,22 +65,100 @@ namespace Vigie.Views.Pages
             Zoom = new ScaleTransform(z, z);
         }
 
-        public void OnEnter() => FillCards();
+        public void OnEnter()
+        {
+            FillCards();
+            ShotRun();
+        }
 
         // Un diagnostic n'a de sens que regardé, et ses mesures chargent la machine : on le coupe en partant.
         public void OnLeave() => _cts?.Cancel();
 
+        private List<Card> _cards = new List<Card>();
+
         private void FillCards()
         {
-            Cards.ItemsSource = Runbooks.All.Select(b =>
+            _cards = Runbooks.All.Select(b =>
             {
                 var l = Runbooks.Latest(b.Id);
+                var when = l == null ? "" : l.Ended.Date == DateTime.Today ? "à " + l.Ended.ToString("HH:mm") : "le " + l.Ended.ToString("dd/MM");
                 return new Card
                 {
                     Id = b.Id, Glyph = b.Glyph, Title = b.Title, Hint = b.Hint,
-                    Last = l == null ? b.Count + " contrôles" : "Dernier verdict à " + l.Ended.ToString("HH:mm") + " : " + Runbooks.StatusLabel(l.Worst)
+                    Last = l == null ? b.Count + " contrôles" : "Dernier verdict " + when + " : " + Runbooks.StatusLabel(l.Worst)
                 };
             }).ToList();
+            ForgetBtn.Visibility = Runbooks.Archive().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ApplySearch();
+        }
+
+        // ---------- Recherche par symptôme ----------
+
+        /// <summary>Minuscules sans accents : « écran » et « ecran » doivent se trouver.</summary>
+        private static string Fold(string s)
+        {
+            var d = (s ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var b = new StringBuilder(d.Length);
+            foreach (var c in d)
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
+            return b.ToString();
+        }
+
+        private static readonly HashSet<string> StopWords = new HashSet<string>
+        {
+            "le", "la", "les", "de", "des", "du", "un", "une", "mon", "ma", "mes", "pc", "est", "et", "ou", "pas", "plus", "ne", "il", "en", "sur", "je", "qui", "que", "tres", "trop", "ordinateur"
+        };
+
+        private void ApplySearch()
+        {
+            var words = Regex.Split(Fold(Search.Query), @"[^a-z0-9+.#-]+").Select(w => w.Trim('.', '-'))
+                .Where(w => w.Length >= 2 && !StopWords.Contains(w)).ToList();
+            foreach (var c in _cards)
+            {
+                var b = Runbooks.All.First(x => x.Id == c.Id);
+                var hay = Fold(b.Title + " " + b.Hint + " " + b.Keywords);
+                // Un mot compte s'il ouvre un mot du parcours : « imprim » trouve « imprimante », « son » ne trouve pas « raison ».
+                c.Score = words.Count(w => Regex.IsMatch(hay, @"(^|[^a-z0-9])" + Regex.Escape(w)));
+                c.Dim = words.Count == 0 || c.Score > 0 ? 1 : .28;
+            }
+            Cards.ItemsSource = null;
+            Cards.ItemsSource = _cards;
+            var hits = _cards.Count(c => c.Score > 0);
+            Search.Count = words.Count == 0 ? "" : hits == 0 ? "aucun parcours" : hits + " parcours";
+        }
+
+        private void OnSearch(object s, TextChangedEventArgs e) => ApplySearch();
+
+        private void OnSearchKey(object s, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            var best = _cards.Where(c => c.Score > 0).OrderByDescending(c => c.Score).FirstOrDefault();
+            if (best == null) return;
+            e.Handled = true;
+            Launch(best.Id);
+        }
+
+        private async void OnForget(object s, RoutedEventArgs e)
+        {
+            if (!await Dlg.Confirm("Oublier les passages", "Les diagnostics précédents ne serviront plus de point de comparaison. Le Rapport de cette session n'est pas touché.", "Oublier", Risk.Caution)) return;
+            Runbooks.ForgetArchive();
+            FillCards();
+        }
+
+        private void OnCopy(object s, RoutedEventArgs e)
+        {
+            if (_last == null) return;
+            try
+            {
+                Clipboard.SetText(Runbooks.Text(_last));
+                Toast.Show("Compte rendu copié dans le presse-papiers.", ToastKind.Success);
+            }
+            catch (System.Runtime.InteropServices.ExternalException) { Toast.Show("Presse-papiers occupé par une autre application, réessayer.", ToastKind.Warn); }
+        }
+
+        private void OnElevate(object s, RoutedEventArgs e)
+        {
+            if (!Elevation.Relaunch("triage")) Toast.Show("Élévation refusée.", ToastKind.Warn);
         }
 
         private void OnCard(object s, RoutedEventArgs e) => Launch((string)((Button)s).Tag);
@@ -85,14 +170,38 @@ namespace Vigie.Views.Pages
             _cts?.Cancel();
             FillCards();
             RunView.Visibility = Visibility.Collapsed;
-            Cards.Visibility = Visibility.Visible;
-            BackBtn.Visibility = AgainBtn.Visibility = StopBtn.Visibility = Visibility.Collapsed;
+            CardsView.Visibility = Visibility.Visible;
+            BackBtn.Visibility = AgainBtn.Visibility = StopBtn.Visibility = CopyBtn.Visibility = ElevBtn.Visibility = Visibility.Collapsed;
             Head.Text = "Diagnostic";
             Sub.Text = Pitch;
         }
 
         /// <summary>Lance un parcours par son id, depuis une carte ou depuis un autre module.</summary>
-        public async void Launch(string id)
+        public async void Launch(string id) => await Start(id);
+
+        /// <summary>
+        /// Banc d'essai visuel : « --shots=dossier --only=triage --triage=audio » déroule un parcours et photographie son verdict.
+        /// Sans --shots, l'argument est ignoré : il ne lance jamais un diagnostic au démarrage d'un usage normal.
+        /// </summary>
+        private async void ShotRun()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var id = args.FirstOrDefault(a => a.StartsWith("--triage=", StringComparison.OrdinalIgnoreCase))?.Substring(9);
+            if (_shot || id == null || !args.Any(a => a.StartsWith("--shots=", StringComparison.OrdinalIgnoreCase))) return;
+            _shot = true;
+            ShotMode.Holds++;
+            try
+            {
+                await Start(id);
+                await System.Threading.Tasks.Task.Delay(800);
+                ShotMode.Capture("triage-" + id);
+            }
+            finally { ShotMode.Holds--; }
+        }
+
+        private bool _shot;
+
+        private async System.Threading.Tasks.Task Start(string id)
         {
             var book = Runbooks.All.FirstOrDefault(b => b.Id == id);
             if (book == null) return;
@@ -100,13 +209,14 @@ namespace Vigie.Views.Pages
             var cts = new CancellationTokenSource();
             _cts = cts;
             _book = book;
+            _last = null;
 
-            Cards.Visibility = Visibility.Collapsed;
+            CardsView.Visibility = Visibility.Collapsed;
             RunView.Visibility = Visibility.Visible;
             Head.Text = book.Title;
             Sub.Text = book.Count + " contrôles automatiques, en lecture seule.";
             BackBtn.Visibility = StopBtn.Visibility = Visibility.Visible;
-            AgainBtn.Visibility = Visibility.Collapsed;
+            AgainBtn.Visibility = CopyBtn.Visibility = ElevBtn.Visibility = Visibility.Collapsed;
 
             Nodes.Children.Clear();
             FixList.Children.Clear();
@@ -122,7 +232,7 @@ namespace Vigie.Views.Pages
 
             VerdictLabel.Text = "DIAGNOSTIC EN COURS";
             VerdictText.Text = "Premier contrôle…";
-            CauseText.Visibility = Visibility.Collapsed;
+            CauseText.Visibility = TrendText.Visibility = Visibility.Collapsed;
             VerdictIcon.Text = "";
             ProgressText.Text = "0/" + book.Count;
             Progress.BeginAnimation(Ring.ValueProperty, null);
@@ -135,8 +245,11 @@ namespace Vigie.Views.Pages
             })), cts.Token, Motion ? 320 : 0);
 
             if (_cts != cts) return;
+            _last = res.Interrupted ? null : res;
             StopBtn.Visibility = Visibility.Collapsed;
             AgainBtn.Visibility = Visibility.Visible;
+            CopyBtn.Visibility = res.Interrupted ? Visibility.Collapsed : Visibility.Visible;
+            ElevBtn.Visibility = !res.Interrupted && res.NeedsAdmin && !Elevation.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
             // Après les derniers BeginInvoke des nœuds, pour que le verdict arrive une fois la ligne complète.
             await Dispatcher.InvokeAsync(() => Conclude(res), System.Windows.Threading.DispatcherPriority.Background);
         }
@@ -173,6 +286,11 @@ namespace Vigie.Views.Pages
             {
                 CauseText.Text = r.Cause;
                 CauseText.Visibility = Visibility.Visible;
+            }
+            if (!string.IsNullOrEmpty(r.Trend))
+            {
+                TrendText.Text = r.Trend;
+                TrendText.Visibility = Visibility.Visible;
             }
             if (Motion) VerdictBox.BeginAnimation(OpacityProperty, new DoubleAnimation(.35, 1, TimeSpan.FromMilliseconds(420)));
 
@@ -280,6 +398,7 @@ namespace Vigie.Views.Pages
             private readonly TextBlock _title = new TextBlock { Opacity = .55 };
             private readonly TextBlock _state = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, FontSize = 13.5 };
             private readonly TextBlock _finding = new TextBlock { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 2, 0, 0) };
+            private readonly TextBlock _before = new TextBlock { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 3, 0, 0), FontSize = 13 };
             private readonly ScaleTransform _haloScale = new ScaleTransform(1, 1, 15, 15);
             private readonly ScaleTransform _dotScale = new ScaleTransform(1, 1, 15, 15);
             private readonly ScaleTransform _fillScale = new ScaleTransform(1, 0);
@@ -327,6 +446,9 @@ namespace Vigie.Views.Pages
                 _finding.SetResourceReference(StyleProperty, "T.Sub");
                 _finding.FontSize = 14;
                 text.Children.Add(_finding);
+                _before.SetResourceReference(TextBlock.FontFamilyProperty, "FontUi");
+                _before.FontWeight = FontWeights.SemiBold;
+                text.Children.Add(_before);
                 SetColumn(text, 1);
                 Children.Add(text);
             }
@@ -340,6 +462,8 @@ namespace Vigie.Views.Pages
                 CheckStatus.Skipped => "",
                 _ => ""
             };
+
+            private static int Rank(CheckStatus s) => s == CheckStatus.Bad ? 2 : s == CheckStatus.Warn ? 1 : 0;
 
             private static string BrushFor(CheckStatus s) => s switch
             {
@@ -384,6 +508,13 @@ namespace Vigie.Views.Pages
                 {
                     _finding.Text = st.Finding;
                     _finding.Visibility = Visibility.Visible;
+                }
+                if (st.Before.HasValue)
+                {
+                    var better = Rank(st.Status) < Rank(st.Before.Value);
+                    _before.Text = (better ? "\u2191 Amélioré" : "\u2193 Dégradé") + " : " + Runbooks.StatusLabel(st.Before.Value) + " au passage précédent";
+                    _before.SetResourceReference(TextBlock.ForegroundProperty, better ? "B.Good" : "B.Bad");
+                    _before.Visibility = Visibility.Visible;
                 }
 
                 if (!Motion)

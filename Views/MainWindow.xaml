@@ -13,6 +13,8 @@
 
     <Grid x:Name="Root" ClipToBounds="True">
         <v:LivingBackground x:Name="Living" />
+        <!-- Mode Serveur AD : fond calme et statique, à la place du fond animé -->
+        <v:Blueprint x:Name="Blueprint" Visibility="Collapsed" />
 
         <!-- Vignette : assombrit les bords pour que l'interface reste au premier plan -->
         <Rectangle IsHitTestVisible="False">
@@ -50,6 +52,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="{StaticResource Img.Mascot}" Width="28" Height="28" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="VIGIE" FontFamily="{StaticResource FontNum}" FontWeight="Bold" FontSize="21" Foreground="{DynamicResource B.Gradient}" VerticalAlignment="Center" />
                     <TextBlock x:Name="HostText" Margin="12,1,0,0" Style="{StaticResource T.Sub}" VerticalAlignment="Center" TextWrapping="NoWrap" />
                     <Button x:Name="ServerBtn" Style="{StaticResource Btn}" Padding="9,3" Margin="12,0,0,0" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
@@ -83,7 +86,37 @@
                 </Button>
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="AccountBtn" Style="{StaticResource Btn.Primary}" Padding="11,5" Margin="0,0,10,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
+                    <StackPanel x:Name="CpuPanel" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="Charge CPU et mémoire en direct">
+                        <TextBlock Text="CPU" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CpuText" Text="0 %" Margin="5,0,0,0" FontFamily="{StaticResource FontNum}" FontSize="12" Width="34" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" />
+                        <TextBlock Text="RAM" Margin="6,0,0,0" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RamText" Text="0 %" Margin="5,0,0,0" FontFamily="{StaticResource FontNum}" FontSize="12" Width="34" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button x:Name="PsBtn" Style="{StaticResource Btn.Ghost}" Padding="9,5" Margin="0,0,2,0" ToolTip="Invite PowerShell intégrée" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnPs">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE756;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="PS" Margin="6,0,0,0" FontSize="11.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <!-- Invites de commande intégrées : popup sous le bouton, plusieurs onglets, les shells survivent au masquage. -->
+                    <Button x:Name="CmdBtn" Style="{StaticResource Btn.Ghost}" Padding="9,5" Margin="0,0,10,0" ToolTip="Invite de commande (CMD) intégrée" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnCmd">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE756;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="CMD" Margin="6,0,0,0" FontSize="11.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <Border x:Name="GhostChip" Style="{StaticResource Chip}" Margin="0,0,6,0" Visibility="Collapsed" Background="{DynamicResource B.AccentSoft}"
+                            ToolTip="Mode Fantôme : Vigie n'écrit rien sur le disque">
+                        <TextBlock Text="FANTÔME" Style="{StaticResource T.Label}" Foreground="{DynamicResource B.Accent}" />
+                    </Border>
+                    <Button x:Name="ElevateBtn" Style="{StaticResource Btn}" Padding="10,4" Margin="0,0,6,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnElevate"
+                            ToolTip="Relancer Vigie en administrateur pour débloquer toutes les actions">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{DynamicResource B.Warn}" />
+                            <TextBlock x:Name="ElevateText" Text="Élever" Margin="6,0,0,0" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="AccountBtn" Style="{StaticResource Btn.Primary}" Padding="11,5" Margin="0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE77B;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             <TextBlock x:Name="AccountText" Margin="7,0,0,0" MaxWidth="200" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -100,25 +133,7 @@
                             </Border>
                         </StackPanel>
                     </Button>
-                    <StackPanel x:Name="CpuPanel" Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Charge CPU et mémoire en direct">
-                        <TextBlock Text="CPU" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="CpuText" Text="0 %" Margin="5,0,0,0" FontFamily="{StaticResource FontNum}" FontSize="12" Width="34" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" />
-                        <TextBlock Text="RAM" Margin="6,0,0,0" Style="{StaticResource T.Label}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="RamText" Text="0 %" Margin="5,0,0,0" FontFamily="{StaticResource FontNum}" FontSize="12" Width="34" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" />
-                    </StackPanel>
-
-                    <Button x:Name="ElevateBtn" Style="{StaticResource Btn}" Padding="10,4" Margin="0,0,6,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnElevate"
-                            ToolTip="Relancer Vigie en administrateur pour débloquer toutes les actions">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE7EF;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{DynamicResource B.Warn}" />
-                            <TextBlock x:Name="ElevateText" Text="Élever" Margin="6,0,0,0" FontSize="12" />
-                        </StackPanel>
-                    </Button>
-                    <Border x:Name="GhostChip" Style="{StaticResource Chip}" Margin="0,0,6,0" Visibility="Collapsed" Background="{DynamicResource B.AccentSoft}"
-                            ToolTip="Mode Fantôme : Vigie n'écrit rien sur le disque">
-                        <TextBlock Text="FANTÔME" Style="{StaticResource T.Label}" Foreground="{DynamicResource B.Accent}" />
-                    </Border>
-                    <Button x:Name="BlackboxBtn" Style="{StaticResource Btn.Icon}" Content="&#xE9D9;" ToolTip="Boîte noire (Ctrl J)" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnBlackbox" />
+                    <Button x:Name="BlackboxBtn" Style="{StaticResource Btn.Icon}" Content="&#xE9D9;" Margin="6,0,0,0" ToolTip="Boîte noire (Ctrl J)" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnBlackbox" />
                     <Rectangle Width="1" Height="18" Fill="{DynamicResource B.Stroke}" Margin="6,0" />
                     <Button Style="{StaticResource Btn.Icon}" Content="&#xE921;" FontSize="10" Padding="12" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMinimize" />
                     <Button x:Name="MaxBtn" Style="{StaticResource Btn.Icon}" Content="&#xE922;" FontSize="10" Padding="12" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMaximize" />
@@ -153,10 +168,36 @@
                 <Grid.RenderTransform><ScaleTransform x:Name="StageScale" /></Grid.RenderTransform>
             </Grid>
 
-            <TextBlock Grid.Row="3" Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Label}" FontWeight="Normal" Margin="20,0,0,16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity=".75" />
+            <TextBlock x:Name="Credit" Grid.Row="3" Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Label}" FontWeight="Normal" Margin="20,0,0,16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity=".75" />
+
+            <!-- Mode Serveur AD : barre latérale à la place du dock -->
+            <Border x:Name="Rail" Grid.Row="2" Grid.RowSpan="2" Width="224" HorizontalAlignment="Left" Margin="16,8,0,14" Style="{StaticResource Glass}" Padding="10,12" CornerRadius="18" Visibility="Collapsed">
+                <Border.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Border.CacheMode>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <Button x:Name="RailDomain" Style="{StaticResource Btn}" HorizontalContentAlignment="Stretch" Padding="12,10" Click="OnRailDomain" ToolTip="Revenir à l'arborescence du domaine">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse x:Name="RailDot" Width="9" Height="9" Margin="0,0,10,0" VerticalAlignment="Center" Fill="{DynamicResource B.Dim}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock x:Name="RailDomainName" Text="Aucun domaine" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="RailDomainSub" Text="Pas encore connecté" Style="{StaticResource T.Sub}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <TextBlock Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Label}" FontWeight="Normal" FontSize="9.5" Margin="4,10,0,0" Opacity=".7" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="RailItems" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
 
             <!-- Dock orbital -->
-            <Border Grid.Row="3" HorizontalAlignment="Center" Margin="0,4,0,12" Style="{StaticResource Glass}" Padding="8,6" CornerRadius="20">
+            <Border x:Name="DockBar" Grid.Row="3" HorizontalAlignment="Center" Margin="0,4,0,12" Style="{StaticResource Glass}" Padding="8,6" CornerRadius="20">
                 <Border.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Border.CacheMode>
                 <ItemsControl x:Name="Dock">
                     <ItemsControl.ItemsPanel>
@@ -238,6 +279,9 @@
                            Style="{StaticResource T.Sub}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Width="260" />
             </Grid>
         </Border>
+
+        <!-- Invites de commande : chaque panneau s'accroche sous son bouton (placé dans ShowShell) -->
+        <Grid x:Name="ShellHost" />
 
         <!-- Palette de commandes -->
         <Grid x:Name="Palette" Visibility="Collapsed" Background="{DynamicResource B.Overlay}" MouseDown="OnPaletteBackdrop">

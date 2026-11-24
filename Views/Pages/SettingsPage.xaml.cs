@@ -15,7 +15,7 @@ namespace Vigie.Views.Pages
             public string Id { get; set; }
             public string Name { get; set; }
             public string Tagline { get; set; }
-            public Feature? Gated => Id == ThemeManager.FreeTheme ? (Feature?)null : Feature.AllThemes;
+            public Feature? Gated => ThemeManager.IsFree(Id) ? (Feature?)null : Feature.AllThemes;
         }
 
         private bool _loading = true;
@@ -44,6 +44,11 @@ namespace Vigie.Views.Pages
         private void OnTheme(object s, RoutedEventArgs e)
         {
             Gate.PickTheme((string)((Button)s).Tag);
+        }
+
+        private void OnWelcome(object s, RoutedEventArgs e)
+        {
+            if (Window.GetWindow(this) is MainWindow w) w.ShowWelcome(true);
         }
 
         private void OnMotion(object s, RoutedEventArgs e)

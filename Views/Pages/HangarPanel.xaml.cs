@@ -26,6 +26,37 @@ namespace Vigie.Views.Pages
         public event Action<Guid> OpenVm;
         public event Action<OsEntry> CreateVm;
 
+        private string _part = "";
+        private string _query = "";
+
+        /// <summary>
+        /// Partie affichée : « Flotte » (systèmes installés seuls, avec les compteurs), « Catalogue » (systèmes à installer seuls,
+        /// fusionnés au catalogue des applications) ; vide, les deux côte à côte.
+        /// </summary>
+        public string Part
+        {
+            get => _part;
+            set
+            {
+                _part = value ?? "";
+                var fleet = _part != "Catalogue";
+                var catalog = _part != "Flotte";
+                FleetPart.Visibility = fleet ? Visibility.Visible : Visibility.Collapsed;
+                CatalogPart.Visibility = catalog ? Visibility.Visible : Visibility.Collapsed;
+                Tiles.Visibility = fleet ? Visibility.Visible : Visibility.Collapsed;
+                FleetCol.Width = fleet ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+                GapCol.Width = fleet && catalog ? new GridLength(12) : new GridLength(0);
+                CatalogCol.Width = catalog ? new GridLength(1.25, GridUnitType.Star) : new GridLength(0);
+            }
+        }
+
+        /// <summary>Recherche commune avec le catalogue des applications : filtre les systèmes par nom et description.</summary>
+        public void Filter(string query)
+        {
+            _query = (query ?? "").Trim().ToLowerInvariant();
+            OnFilter(null, null);
+        }
+
         public HangarPanel()
         {
             InitializeComponent();
@@ -42,8 +73,14 @@ namespace Vigie.Views.Pages
             _loading = true;
             try
             {
+                // Le catalogue se lit pendant la flotte : réseau d'un côté, wsl.exe et PowerShell de l'autre, aucune n'attend l'autre.
+                // La flotte seule n'a pas besoin du catalogue en ligne : seul le compte du Hangar l'intéresse.
+                var catalog = _part == "Flotte" ? ShowStock() : _images == null || _images.Count == 0 || !_online ? ReadCatalog() : Task.CompletedTask;
                 var keep = PickedFleet?.Key;
+                // L'anneau ne sert qu'à la première lecture : ensuite la liste reste affichée pendant qu'elle se met à jour.
+                FleetLoad.Show(Fleet.ItemsSource == null);
                 var fleet = await Hangar.Fleet();
+                FleetLoad.Show(false);
                 Fleet.ItemsSource = fleet;
                 Fleet.SelectedItem = fleet.FirstOrDefault(f => f.Key == keep) ?? fleet.FirstOrDefault();
 
@@ -55,18 +92,35 @@ namespace Vigie.Views.Pages
                 FleetHint.Text = Entitlements.Allows(Feature.HyperV) ? "Tous vos systèmes, WSL et VM, sur une seule liste." : "Vos distributions WSL. Les VM rejoignent cette liste avec l'offre Pro.";
                 Summary?.Invoke(fleet.Count + (fleet.Count > 1 ? " systèmes, " : " système, ") + fleet.Count(f => f.Running) + " en marche");
 
-                if (_images == null || _images.Count == 0 || !_online)
-                {
-                    CatalogHint.Text = "Lecture des catalogues officiels…";
-                    (_images, _online) = await Hangar.Images();
-                }
-                ShowCatalog();
+                // Catalogue déjà lu : seul l'état « gardé » de ses entrées a pu changer.
+                if (catalog.IsCompleted && _part != "Flotte") ShowCatalog();
+                await catalog;
             }
             finally { _loading = false; }
         }
 
+        /// <summary>La dernière copie gardée s'affiche tout de suite, la version en ligne la remplace dès qu'elle arrive.</summary>
+        private async Task ReadCatalog()
+        {
+            if (_images == null)
+            {
+                var cached = await Hangar.CachedImages();
+                if (cached.Count > 0 && _images == null)
+                {
+                    _images = cached;
+                    ShowCatalog();
+                }
+            }
+            CatalogLoad.Show(_images == null || _images.Count == 0);
+            CatalogHint.Text = "Lecture des catalogues officiels…";
+            try { (_images, _online) = await Hangar.Images(); }
+            finally { CatalogLoad.Show(false); }
+            ShowCatalog();
+        }
+
         private void ShowCatalog()
         {
+            if (_images == null) return;
             var keep = PickedItem?.Title;
             _items = Hangar.Items(_images ?? new List<WslImage>());
             OnFilter(null, null);
@@ -75,7 +129,15 @@ namespace Vigie.Views.Pages
             var wsl = _items.Count(i => i.Wsl != null);
             CatalogHint.Text = _images.Count == 0 ? "Catalogue injoignable. Vérifiez la connexion Internet."
                 : (_online ? "" : "Hors ligne : dernière copie du catalogue. ") + _items.Count + " systèmes, " + wsl + " en WSL, tous contrôlés par empreinte SHA-256.";
-            var stock = Hangar.Stock();
+            _ = ShowStock();
+        }
+
+        /// <summary>Le contenu du Hangar se compte hors de l'interface : un dossier d'ISO sur un disque lent ne doit pas la figer.</summary>
+        private async Task ShowStock()
+        {
+            (int Files, long Bytes) stock;
+            try { stock = await Task.Run(Hangar.Stock); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { stock = (0, 0); }
             StockText.Text = stock.Files == 0 ? "Vide" : Fmt.Size(stock.Bytes);
             PlaceText.Text = "Hangar : " + Hangar.Folder + (stock.Files > 0 ? " · " + stock.Files + (stock.Files > 1 ? " fichiers" : " fichier") : "");
         }
@@ -83,7 +145,8 @@ namespace Vigie.Views.Pages
         private void OnFilter(object s, RoutedEventArgs e)
         {
             if (Items == null) return; // les boutons se cochent pendant InitializeComponent
-            Items.ItemsSource = _items.Where(i => ShowWsl.IsChecked == true ? i.Wsl != null : ShowVm.IsChecked == true ? i.Vm != null : ShowKept.IsChecked != true || i.Stored).ToList();
+            Items.ItemsSource = _items.Where(i => (ShowWsl.IsChecked == true ? i.Wsl != null : ShowVm.IsChecked == true ? i.Vm != null : ShowKept.IsChecked != true || i.Stored)
+                && (_query.Length == 0 || (i.Title + " " + i.Hint + " " + i.Forms).ToLowerInvariant().Contains(_query))).ToList();
         }
 
         private void OnItemPicked(object s, SelectionChangedEventArgs e)

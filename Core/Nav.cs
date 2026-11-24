@@ -41,22 +41,24 @@ namespace Vigie.Core
         public static readonly IReadOnlyList<Module> Modules = new[]
         {
             M("home",     "Pont",        "", "Vue d'ensemble de la machine",                     () => new HomePage(), AppMode.Poste),
+            M("adhome",   "Accueil",     "", "Arborescence vivante du domaine : contrôleurs, forêt, groupes, utilisateurs et leurs postes en ligne", () => new AdHomePage(), AppMode.Domaine),
             M("domain",   "Domaine",     "", "Active Directory : contrôleurs, comptes, groupes, UO, stratégies et scripts", () => new DomainPage(), AppMode.Domaine),
             M("triage",   "Diagnostic",   "", "Partir du symptôme, obtenir un verdict",           () => new TriagePage(), AppMode.Poste),
             M("arsenal",  "Arsenal",     "", "Toutes les commandes utiles, classées et expliquées", () => new ArsenalPage(), AppMode.Both),
             M("debloat",  "Épuration",   "", "Retirer applis, télémétrie et pubs de Windows",    () => new DebloatPage(), AppMode.Poste),
             M("clean",    "Nettoyage",   "", "Récupérer de l'espace, effacer les traces d'usage", () => new CleanPage(), AppMode.Poste),
-            M("disks",    "Disques",     "", "Santé SMART, volumes et carte de l'occupation",    () => new DisksPage(), AppMode.Both),
+            M("disks",    "Disques",     "", "Santé SMART, volumes et carte de l'occupation",    () => new DisksPage(), AppMode.Poste),
             M("files",    "Autopsie",    "", "Autopsie d'un fichier, doublons",                  () => new FilesPage(), AppMode.Poste),
             M("network",  "Réseau",      "", "Cartes, IP, DNS, outils et balayage LAN",          () => new NetworkPage(), AppMode.Both),
             M("system",   "Système",     "", "Processus, services, démarrage, pilotes",          () => new SystemPage(), AppMode.Both),
-            M("planner",  "Planificateur", "", "Tâches planifiées : arrêt, sauvegarde, rappels et travaux de Vigie", () => new SchedulePage(), AppMode.Both),
-            M("virt",     "Virtualisation", "", "Applications prêtes à l'emploi, Hangar d'OS, WSL, VM Hyper-V et Docker",        () => new VirtPage(), AppMode.Poste),
+            M("planner",  "Planificateur", "", "Tâches planifiées : arrêt, sauvegarde, rappels et travaux de Vigie", () => new SchedulePage(), AppMode.Poste),
+            M("virt",     "Virtualisation", "", "Applications et systèmes prêts à l'emploi, flotte, WSL, VM Hyper-V, réseaux SDN et Docker",        () => new VirtPage(), AppMode.Poste),
             M("connect",  "Connexions", "", "SSH, SFTP, RDP, VNC, Telnet, série, S3… dans un coffre chiffré", () => new ConnectPage(), AppMode.Both),
-            M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage(), AppMode.Both),
+            M("applis",   "Application Embarquée", "", "Les logiciels du PC embarqués dans Vigie, chacun dans son onglet", () => new EmbedPage(), AppMode.Both),
+            M("code",     "Atelier",     "", "Éditeur de code et assistants IA par abonnement, avec analyse réseau", () => new CodePage(), AppMode.Both),
+            M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage(), AppMode.Poste),
             M("firewall", "Pare-feu",   "", "Profils, règles, journal et sauvegarde du pare-feu Windows", () => new FirewallPage(), AppMode.Both),
             M("events",   "Journal d'événement",   "", "Journaux Windows expliqués, écrans bleus",         () => new EventsPage(), AppMode.Both),
-            M("report",   "Rapport",     "", "Fiche d'intervention prête à joindre au ticket",   () => new ReportPage(), AppMode.Both),
             M("account",  "Compte",     "\uE77B", "Connexion, offres et appareils",                  () => new AccountPage(), AppMode.Both),
             M("settings", "Réglages",    "", "Thèmes, animations, mode Fantôme",                 () => new SettingsPage(), AppMode.Both),
         };
@@ -77,7 +79,7 @@ namespace Vigie.Core
 
         public static AppMode Mode => Settings.Current.Mode == "domaine" ? AppMode.Domaine : AppMode.Poste;
 
-        public static string HomeId => Mode == AppMode.Domaine ? "domain" : "home";
+        public static string HomeId => Mode == AppMode.Domaine ? "adhome" : "home";
 
         /// <summary>Modules du mode en cours, dans l'ordre du dock.</summary>
         public static IEnumerable<Module> Visible => Modules.Where(m => (m.Modes & Mode) != 0);

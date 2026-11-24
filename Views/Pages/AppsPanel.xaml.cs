@@ -28,6 +28,8 @@ namespace Vigie.Views.Pages
     {
         private const string NewVmKey = "new";
         private const string All = "Toutes";
+        /// <summary>Catégorie des systèmes WSL et VM du Hangar, fusionnés à ce catalogue.</summary>
+        public const string SystemsCategory = "Systèmes WSL et VM";
 
         /// <summary>Contrôles de l'assistant ouvert, relus au moment de déployer.</summary>
         private sealed class Form
@@ -68,9 +70,18 @@ namespace Vigie.Views.Pages
             ShowIntro();
         }
 
+        /// <summary>Ouvre la catégorie des systèmes (WSL et VM) du catalogue commun.</summary>
+        public void ShowSystems()
+        {
+            _category = SystemsCategory;
+            ShowCategories();
+            ShowCards();
+        }
+
         public void Resume()
         {
             Summary?.Invoke(SummaryText());
+            if (_category == SystemsCategory) _ = Systems.Refresh();
             _ = Discover();
         }
 
@@ -119,6 +130,21 @@ namespace Vigie.Views.Pages
                 r.Checked += (s, e) => { _category = name; ShowCards(); };
                 Categories.Children.Add(r);
             }
+            var sys = new RadioButton
+            {
+                Content = SystemsCategory,
+                GroupName = "AppCategory",
+                IsChecked = _category == SystemsCategory,
+                Margin = new Thickness(0, 0, 6, 6),
+                ToolTip = "Distributions Linux pour WSL et systèmes pour VM Hyper-V (Linux, Windows, BSD), depuis leur image officielle contrôlée par empreinte. Vos systèmes installés sont dans l'onglet Flotte."
+            };
+            sys.Checked += (s, e) =>
+            {
+                _category = SystemsCategory;
+                ShowCards();
+                _ = Systems.Refresh();
+            };
+            Categories.Children.Add(sys);
         }
 
         private void OnSearch(object s, TextChangedEventArgs e) => ShowCards();
@@ -132,6 +158,11 @@ namespace Vigie.Views.Pages
 
         private void ShowCards()
         {
+            var systems = _category == SystemsCategory;
+            AppsBody.Visibility = systems ? Visibility.Collapsed : Visibility.Visible;
+            Systems.Visibility = systems ? Visibility.Visible : Visibility.Collapsed;
+            Systems.Filter(Search.Text);
+            if (systems) return;
             Cards.Children.Clear();
             foreach (var a in Visible()) Cards.Children.Add(CardFor(a));
             if (Cards.Children.Count == 0) Cards.Children.Add(Note("Aucune application ne correspond à cette recherche.", "T.Sub", 12));
@@ -761,7 +792,7 @@ namespace Vigie.Views.Pages
             if (buttons.Count > 0) Side.Children.Add(Buttons(buttons.ToArray()));
             Side.Children.Add(Knob("Déployer une autre application", (s, e) => { _run = null; _picked = null; _form = null; ShowCards(); ShowIntro(); Summary?.Invoke(SummaryText()); }, "Btn.Ghost", 8));
             if (run.Folder != null)
-                Side.Children.Add(Note("Les secrets restent dans le .env du projet, lisible par vous seul. Démarrer, arrêter, mettre à jour : onglet Projets Compose.", "T.Label", 6));
+                Side.Children.Add(Note("Les secrets restent dans le .env du projet, lisible par vous seul. Démarrer, arrêter, mettre à jour : onglet Assistant de création de projet Docker Compose.", "T.Label", 6));
         }
 
         /// <summary>Un accès : masqué s'il est secret, avec boutons pour l'afficher et le copier.</summary>

@@ -42,6 +42,9 @@ namespace Vigie.Core.Term
         public event Action<byte[], int> Output;
         public event Action Exited;
 
+        /// <summary>Identifiant du processus lancé, 0 avant le démarrage : sert à suivre ses connexions réseau.</summary>
+        public int ProcessId { get; private set; }
+
         /// <param name="exe">Chemin absolu : jamais de recherche, qui commencerait à côté de Vigie.</param>
         /// <param name="args">Arguments déjà échappés, sans le nom de l'exécutable.</param>
         /// <param name="env">Variables ajoutées à celles de Vigie, ou qui les remplacent. Null : l'environnement de Vigie tel quel.</param>
@@ -72,6 +75,7 @@ namespace Vigie.Core.Term
                     throw new Win32Exception();
 
                 _process = pi.Process;
+                ProcessId = pi.ProcessId;
                 _job = KillWithVigie(pi.Process);
                 ResumeThread(pi.Thread);
                 CloseHandle(pi.Thread);

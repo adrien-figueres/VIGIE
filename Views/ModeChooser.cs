@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Vigie.Core;
+using Vigie.Core.Ad;
 using Vigie.Core.Licensing;
 using Vigie.Views.Pages;
 
@@ -56,6 +57,8 @@ namespace Vigie.Views
 
         private Button Card(AppMode mode, string glyph, string title, string text, string plan)
         {
+            // Le mode AD n'a de sens que sur un poste du domaine, ouvert avec un compte du domaine qui a les droits d'administrateur.
+            var blocked = mode == AppMode.Domaine ? AdCompat.Why : null;
             var current = Nav.ModeChosen && Nav.Mode == mode;
             var content = new StackPanel { Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Top };
             var icon = new TextBlock { Text = glyph, FontSize = 26, Margin = new Thickness(0, 0, 0, 8) };
@@ -64,7 +67,7 @@ namespace Vigie.Views
             content.Children.Add(icon);
             content.Children.Add(PanelKit.Head(title));
             content.Children.Add(PanelKit.Note(text, "T.Body", 6));
-            content.Children.Add(PanelKit.Note(current ? "Mode actuel" : plan, "T.Label", 10));
+            content.Children.Add(PanelKit.Note(blocked != null ? AdCompat.Label + " : " + blocked : current ? "Mode actuel" : plan, "T.Label", 10));
 
             var b = new Button
             {
@@ -75,6 +78,12 @@ namespace Vigie.Views
                 VerticalContentAlignment = VerticalAlignment.Top
             };
             b.SetResourceReference(StyleProperty, current ? "Btn.Primary" : "Btn");
+            if (blocked != null && !current)
+            {
+                b.IsEnabled = false;
+                b.ToolTip = AdCompat.Label + " : " + blocked;
+                ToolTipService.SetShowOnDisabled(b, true);
+            }
             b.Click += (s, e) => { Close(); _picked(mode); };
             return b;
         }

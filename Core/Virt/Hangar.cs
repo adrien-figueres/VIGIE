@@ -89,7 +89,7 @@ namespace Vigie.Core.Virt
 
         // ---------- Dossiers ----------
 
-        /// <summary>Un dossier Hangar posé à côté de Vigie l'emporte : copier les deux sur une clé suffit à tout retrouver sur un autre poste.</summary>
+        /// <summary>Par défaut à côté de Vigie : copier les deux sur une clé suffit à tout retrouver sur un autre poste.</summary>
         public static string Folder
         {
             get
@@ -97,8 +97,8 @@ namespace Vigie.Core.Virt
                 var chosen = Settings.Current.HangarFolder;
                 if (!string.IsNullOrEmpty(chosen)) return chosen;
                 var beside = Path.Combine(Settings.ExeDir, "Hangar");
-                if (Directory.Exists(beside) && HyperV.IsSafePath(beside)) return beside;
-                return Path.GetPathRoot(HyperV.DefaultFolder()) + "Hangar";
+                if (HyperV.IsSafePath(beside) && (Directory.Exists(beside) || Settings.Beside("Hangar") != null)) return beside;
+                return Path.GetPathRoot(HyperV.FallbackFolder()) + "Hangar";
             }
         }
 
@@ -107,8 +107,21 @@ namespace Vigie.Core.Virt
         public static string PointDir => Path.Combine(Folder, "Points");
         private static string CacheFile => Path.Combine(Folder, "catalogue.json");
 
-        /// <summary>Emplacement proposé pour une distribution : un disque fixe, jamais la clé USB du Hangar.</summary>
-        public static string DefaultWslFolder(string name) => Path.GetPathRoot(HyperV.DefaultFolder()) + @"WSL\" + name;
+        /// <summary>Emplacement proposé pour une distribution : à côté de Vigie s'il est sur un disque fixe, jamais sur une clé USB.</summary>
+        public static string DefaultWslFolder(string name) => Path.Combine(WslRoot, name);
+
+        /// <summary>Dossier où s'installent les distributions : choisi dans l'assistant de bienvenue, sinon à côté de Vigie s'il est sur un disque fixe.</summary>
+        public static string WslRoot
+        {
+            get
+            {
+                var chosen = Settings.Current.WslFolder;
+                if (!string.IsNullOrEmpty(chosen) && CheckFolder(chosen) == null) return chosen;
+                var beside = Settings.Beside("WSL");
+                if (beside != null && HyperV.IsSafePath(beside) && OnFixedDisk(beside)) return beside;
+                return Path.GetPathRoot(HyperV.FallbackFolder()) + "WSL";
+            }
+        }
 
         /// <summary>Message d'erreur, ou null si le Hangar peut vivre ici. Une clé USB convient, pas le dossier effacé par le mode Fantôme.</summary>
         public static string CheckFolder(string folder)
@@ -158,8 +171,12 @@ namespace Vigie.Core.Virt
 
         private static async Task<List<WslImage>> Fetch(CancellationToken ct)
         {
-            var list = ParseManifest(await IsoFetcher.ReadText(Manifest, ct).ConfigureAwait(false));
-            var alpine = await IsoFetcher.Resolve(OsCatalog.AlpineWsl, ct).ConfigureAwait(false);
+            // Le manifeste de Microsoft et la page d'Alpine se lisent en même temps.
+            var manifest = IsoFetcher.ReadText(Manifest, ct);
+            var resolve = IsoFetcher.Resolve(OsCatalog.AlpineWsl, ct);
+            await Task.WhenAll(manifest, resolve).ConfigureAwait(false);
+            var list = ParseManifest(manifest.Result);
+            var alpine = resolve.Result;
             list.Add(new WslImage { Name = "alpine", Title = OsCatalog.AlpineWsl.Title, Url = alpine.Url, Sha256 = alpine.Hash });
             return list;
         }
@@ -190,6 +207,9 @@ namespace Vigie.Core.Virt
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
+
+        /// <summary>Dernière copie du catalogue, lue sur le disque : de quoi afficher une liste avant que la version en ligne n'arrive.</summary>
+        public static Task<List<WslImage>> CachedImages() => Task.Run(LoadCache);
 
         private static List<WslImage> LoadCache()
         {
@@ -317,25 +337,34 @@ namespace Vigie.Core.Virt
 
         // ---------- Flotte ----------
 
-        private static async Task<Dictionary<Guid, long>> VmDisks()
+        // Lignes marquées T = 'D' : lues dans le même PowerShell que la liste des VM, un seul module Hyper-V chargé.
+        private const string DiskScript = "Get-VM | Get-VMHardDiskDrive | ForEach-Object { @{ T = 'D'; Id = $_.VMId.ToString(); Path = $_.Path } }";
+
+        private static async Task<List<FleetItem>> FleetVms()
         {
+            if (!Entitlements.Allows(Feature.HyperV) || await HyperV.Ready().ConfigureAwait(false) != HvState.Ready) return new List<FleetItem>();
+            var rows = await HyperV.Rows(HyperV.ListScript + "; " + DiskScript).ConfigureAwait(false);
             var disks = new Dictionary<Guid, long>();
-            foreach (var row in await HyperV.Rows("Get-VM | Get-VMHardDiskDrive | ForEach-Object { @{ Id = $_.VMId.ToString(); Path = $_.Path } }").ConfigureAwait(false))
+            foreach (var row in rows.Where(r => r.S("T") == "D"))
             {
                 if (!Guid.TryParse(row.S("Id"), out var id) || !File.Exists(row.S("Path"))) continue;
                 disks[id] = (disks.TryGetValue(id, out var sum) ? sum : 0) + new FileInfo(row.S("Path")).Length;
             }
-            return disks;
+            return HyperV.ToVms(rows).Select(v => new FleetItem { Vm = v, DiskBytes = disks.TryGetValue(v.Id, out var size) ? size : 0 }).ToList();
         }
 
-        /// <summary>Distributions et VM sur une même liste. Les VM n'y figurent qu'avec l'offre Pro, et si Hyper-V est prêt.</summary>
+        /// <summary>
+        /// Distributions et VM sur une même liste. Les VM n'y figurent qu'avec l'offre Pro, et si Hyper-V est prêt.
+        /// WSL et Hyper-V se lisent en même temps : aucune des deux lectures n'attend l'autre.
+        /// </summary>
         public static async Task<List<FleetItem>> Fleet()
         {
-            var fleet = (await Wsl.List().ConfigureAwait(false)).Select(d => new FleetItem { Wsl = d, DiskBytes = d.DiskBytes }).ToList();
-            if (!Entitlements.Allows(Feature.HyperV) || await HyperV.Ready().ConfigureAwait(false) != HvState.Ready) return fleet;
-            var vms = await HyperV.List().ConfigureAwait(false);
-            var disks = await VmDisks().ConfigureAwait(false);
-            fleet.AddRange(vms.Select(v => new FleetItem { Vm = v, DiskBytes = disks.TryGetValue(v.Id, out var size) ? size : 0 }));
+            var wsl = Wsl.List();
+            var vms = FleetVms();
+            await Task.WhenAll(wsl, vms).ConfigureAwait(false);
+            var fleet = wsl.Result.Select(d => new FleetItem { Wsl = d, DiskBytes = d.DiskBytes }).ToList();
+            if (vms.Result.Count == 0) return fleet;
+            fleet.AddRange(vms.Result);
             return fleet.OrderByDescending(f => f.Running).ThenBy(f => f.Name).ToList();
         }
 

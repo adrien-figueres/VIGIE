@@ -199,7 +199,7 @@
   "Élevé, Vigie vérifie qui peut modifier Vigie.exe et son dossier (Elevation.ExeWriters) et affiche un avertissement si ce n'est pas réservé aux administrateurs, à SYSTEM et à TrustedInstaller."
  ],
  "limits": [
-  "Le contenu de la Boîte noire disparaît à la fermeture, sauf copie ou fiche d'intervention.",
+  "Le contenu de la Boîte noire disparaît à la fermeture, sauf copie.",
   "La relance élevée ferme puis rouvre Vigie : l'état des pages en mémoire est perdu, seule la page courante est rouverte.",
   "Le dépôt de fichiers en mode élevé ne prend qu'un seul élément.",
   "Le débit réseau ne compte que les statistiques IPv4 des cartes actives hors bouclage.",

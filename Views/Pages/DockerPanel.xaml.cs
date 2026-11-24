@@ -44,12 +44,50 @@ namespace Vigie.Views.Pages
         {
             _poll.Start();
             _ = Refresh(true);
+#if DEBUG
+            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=docker")) { _auto = true; _ = AutoWizard(); }
+#endif
         }
+
+#if DEBUG
+        private bool _auto;
+
+        /// <summary>Banc d'essai : « --wizard=docker » attend la lecture des moteurs, ouvre l'assistant et le parcourt.</summary>
+        private async Task AutoWizard()
+        {
+            ShotMode.Holds++;
+            try
+            {
+                for (var i = 0; i < 60 && (_reading || _engines.Count == 0); i++) await Task.Delay(500);
+                OpenNetWizard(null);
+                if (Content is StepWizard w) await w.Autopilot("docker");
+            }
+            finally { ShotMode.Holds--; }
+        }
+#endif
 
         public void Suspend() => _poll.Stop();
 
         private void OnRefresh(object s, RoutedEventArgs e) => _ = Refresh(true);
         private void OnFit(object s, RoutedEventArgs e) => Map.Fit();
+        private void OnNewNet(object s, RoutedEventArgs e) => OpenNetWizard(null);
+
+        /// <summary>Assistant de création d'un réseau, à la place de la carte, sur les moteurs déjà lus. La lecture de fond s'arrête le temps de l'assistant.</summary>
+        public void OpenNetWizard(string engineKey)
+        {
+            var engines = _machines.Where(m => _engines.ContainsKey(m.Key)).Select(m => _engines[m.Key]).ToList();
+            if (!engines.Any(e => e.Read && e.SameAs == null)) { Toast.Show("Aucun moteur Docker lu : démarrez Docker, puis actualisez la carte.", ToastKind.Warn); return; }
+            var w = new DockerNetWizard(engines, engineKey, _net);
+            var main = Content;
+            _poll.Stop();
+            w.View.Closed += () =>
+            {
+                Content = main;
+                _poll.Start();
+                _ = Refresh(false);
+            };
+            Content = w.View;
+        }
 
         /// <summary>Machines candidates. Une distribution WSL arrêtée n'est pas démarrée pour être lue : elle n'apparaît qu'en marche.</summary>
         public static async Task<(List<EngineRef> Machines, NetSnapshot Net)> Discover()
@@ -229,6 +267,7 @@ namespace Vigie.Views.Pages
             if (e.Cpus > 0) Detail.Children.Add(Row("Ressources", e.Cpus + " CPU · " + Fmt.Size(e.MemTotal)));
             Detail.Children.Add(Row("Réseaux", e.Nets.Count(n => !n.Builtin) + " créés, " + e.Nets.Count(n => n.Builtin) + " par défaut"));
             Detail.Children.Add(Row("Swarm", e.Swarm ? "Actif" : "Inactif"));
+            if (e.SameAs == null) Detail.Children.Add(Knob("Créer un réseau sur cette machine", (s, a) => OpenNetWizard(e.Ref.Key)));
             var noLimit = e.Boxes.Where(b => b.Running).ToList();
             if (noLimit.Count > 0)
                 Detail.Children.Add(Note("Les limites de CPU et de mémoire par conteneur se règlent dans les projets : l'onglet Ressources montre ce que consomment les moteurs sur l'hôte.", "T.Label", 10));

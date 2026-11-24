@@ -31,7 +31,7 @@ namespace Vigie.Core
     }
 
     /// <summary>
-    /// Télécharge les paquets du Catalogue dans le dossier Téléchargements, sans rien installer.
+    /// Télécharge les paquets du Catalogue à côté de Vigie (sinon dans Téléchargements), sans rien installer.
     /// Un fichier n'y prend son nom définitif qu'une fois son SHA-256 égal à celui publié par Microsoft.
     /// </summary>
     public sealed class DriverDownloader
@@ -55,7 +55,9 @@ namespace Vigie.Core
             _root = rootFolder ?? DefaultRoot;
         }
 
-        public static string DefaultRoot => Path.Combine(DownloadsFolder(), "Vigie");
+        public static string DefaultRoot => !string.IsNullOrEmpty(Settings.Current.DriversFolder) && Virt.HyperV.IsSafePath(Settings.Current.DriversFolder)
+            ? Settings.Current.DriversFolder
+            : Settings.Beside("Pilotes") ?? Path.Combine(DownloadsFolder(), "Vigie");
 
         public async Task<DriverDownloadResult> DownloadAsync(string updateId, string folderName, IProgress<DriverDownloadProgress> progress, CancellationToken ct)
         {

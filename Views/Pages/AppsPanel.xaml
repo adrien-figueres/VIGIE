@@ -1,48 +1,61 @@
 <UserControl x:Class="Vigie.Views.Pages.AppsPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pages="clr-namespace:Vigie.Views.Pages">
     <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="12" />
-            <ColumnDefinition Width="430" />
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <!-- Catalogue -->
-        <Border Style="{StaticResource Glass}" Padding="14">
+        <!-- Catalogue commun : applications et systèmes, une recherche et une barre de catégories -->
+        <Border Style="{StaticResource Glass}" Padding="14,12,14,6" Margin="0,0,0,10">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="240" />
+                        <ColumnDefinition Width="260" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="Applications prêtes à l'emploi" Style="{StaticResource T.H2}" />
+                        <TextBlock Text="Applications et systèmes prêts à l'emploi" Style="{StaticResource T.H2}" />
                         <TextBlock Style="{StaticResource T.Sub}" TextWrapping="Wrap"
-                                   Text="Choisissez, réglez, déployez : Vigie installe l'application sur cette machine ou dans une VM dédiée, et suit chaque étape." />
+                                   Text="Choisissez, réglez, déployez : une application sur cette machine ou dans une VM dédiée, ou un système WSL ou VM depuis son image officielle." />
                     </StackPanel>
                     <Grid Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <TextBox x:Name="Search" Padding="30,6,8,6" TextChanged="OnSearch" ToolTip="Rechercher une application, une catégorie ou un usage." />
+                        <TextBox x:Name="Search" Padding="30,6,8,6" TextChanged="OnSearch" ToolTip="Rechercher une application, un système, une catégorie ou un usage." />
                         <TextBlock Text="&#xE721;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{DynamicResource B.Dim}" Margin="10,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" />
                     </Grid>
                 </Grid>
-                <WrapPanel x:Name="Categories" Grid.Row="1" Margin="0,12,0,8" />
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <WrapPanel x:Name="Cards" Margin="0,4,0,0" />
-                </ScrollViewer>
+                <WrapPanel x:Name="Categories" Grid.Row="1" Margin="0,12,0,0" />
             </Grid>
         </Border>
 
-        <!-- Réglages, puis suivi du déploiement -->
-        <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="14">
-            <ScrollViewer x:Name="SideScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="Side" Margin="0,0,6,0" />
-            </ScrollViewer>
-        </Border>
+        <Grid x:Name="AppsBody" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="430" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Glass}" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <WrapPanel x:Name="Cards" />
+                </ScrollViewer>
+            </Border>
+
+            <!-- Réglages, puis suivi du déploiement -->
+            <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="14">
+                <ScrollViewer x:Name="SideScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="Side" Margin="0,0,6,0" />
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- Systèmes du Hangar à installer : la flotte installée a son propre onglet -->
+        <pages:HangarPanel x:Name="Systems" x:FieldModifier="public" Grid.Row="1" Part="Catalogue" Visibility="Collapsed" />
     </Grid>
 </UserControl>

@@ -16,42 +16,42 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <UniformGrid Columns="4" Margin="0,0,0,10">
+        <UniformGrid x:Name="Tiles" Columns="4" Margin="0,0,0,10">
             <Border Style="{StaticResource Tile}" Margin="0,0,8,0">
                 <StackPanel>
                     <TextBlock Text="SYSTÈMES" Style="{StaticResource T.Label}" />
-                    <TextBlock x:Name="CountText" Style="{StaticResource T.Num}" FontSize="20" />
+                    <TextBlock x:Name="CountText" Text="…" Style="{StaticResource T.Num}" FontSize="20" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Tile}" Margin="0,0,8,0">
                 <StackPanel>
                     <TextBlock Text="EN MARCHE" Style="{StaticResource T.Label}" />
-                    <TextBlock x:Name="RunningText" Style="{StaticResource T.Num}" FontSize="20" />
+                    <TextBlock x:Name="RunningText" Text="…" Style="{StaticResource T.Num}" FontSize="20" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Tile}" Margin="0,0,8,0">
                 <StackPanel>
                     <TextBlock Text="DISQUE DES SYSTÈMES" Style="{StaticResource T.Label}" />
-                    <TextBlock x:Name="DiskText" Style="{StaticResource T.Num}" FontSize="20" />
+                    <TextBlock x:Name="DiskText" Text="…" Style="{StaticResource T.Num}" FontSize="20" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Tile}">
                 <StackPanel>
                     <TextBlock Text="GARDÉ DANS LE HANGAR" Style="{StaticResource T.Label}" />
-                    <TextBlock x:Name="StockText" Style="{StaticResource T.Num}" FontSize="20" />
+                    <TextBlock x:Name="StockText" Text="…" Style="{StaticResource T.Num}" FontSize="20" />
                 </StackPanel>
             </Border>
         </UniformGrid>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="1.25*" />
+                <ColumnDefinition x:Name="FleetCol" Width="*" />
+                <ColumnDefinition x:Name="GapCol" Width="12" />
+                <ColumnDefinition x:Name="CatalogCol" Width="1.25*" />
             </Grid.ColumnDefinitions>
 
             <!-- Flotte -->
-            <Border Style="{StaticResource Glass}" Padding="12">
+            <Border x:Name="FleetPart" Style="{StaticResource Glass}" Padding="12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -88,6 +88,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <v:Spinner x:Name="FleetLoad" Grid.Row="1" Text="Lecture de vos systèmes WSL et VM…" />
 
                     <UniformGrid x:Name="FleetActions" Grid.Row="2" Columns="3" Margin="0,8,0,0" IsEnabled="False">
                         <Button x:Name="OpenBtn" Content="Ouvrir" Style="{StaticResource Btn.Primary}" Margin="0,0,3,6" Click="OnFleetOpen" />
@@ -124,7 +125,7 @@
             </Border>
 
             <!-- Catalogue -->
-            <Border Grid.Column="2" Style="{StaticResource Glass}" Padding="12">
+            <Border x:Name="CatalogPart" Grid.Column="2" Style="{StaticResource Glass}" Padding="12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -139,7 +140,7 @@
                             <RadioButton x:Name="ShowKept" Content="Gardés" GroupName="HangarForm" Checked="OnFilter" ToolTip="Seulement les images et ISO déjà téléchargés dans le Hangar, prêts à servir sans Internet." />
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="Catalogue" Style="{StaticResource T.H2}" />
+                            <TextBlock Text="Systèmes WSL et VM" Style="{StaticResource T.H2}" />
                             <TextBlock x:Name="CatalogHint" Style="{StaticResource T.Sub}" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
@@ -173,6 +174,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <v:Spinner x:Name="CatalogLoad" Grid.Row="1" Text="Lecture des catalogues officiels…" />
                     <WrapPanel x:Name="ItemActions" Grid.Row="2" Margin="0,8,0,0" IsEnabled="False">
                         <Button x:Name="InstallBtn" Style="{StaticResource Btn.Primary}" Margin="0,0,6,6" Click="OnInstall" ToolTip="Installer en WSL : crée une nouvelle distribution Linux depuis l'image gardée, en quelques secondes et sans Internet. Vous pouvez en créer autant que voulu, chacune indépendante.">
                             <StackPanel Orientation="Horizontal">

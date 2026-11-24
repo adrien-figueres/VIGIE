@@ -174,6 +174,22 @@ namespace Vigie.Core.Ad
             }
         });
 
+        /// <summary>
+        /// Attribue un poste à un utilisateur par l'attribut « géré par » (managedBy) de l'ordinateur ; null retire l'attribution.
+        /// Les deux objets viennent de l'annuaire déjà lu, jamais d'une saisie : seul un DN d'utilisateur existant est écrit.
+        /// </summary>
+        public Task SetOwner(AdObject computer, AdObject user) => Write(computer.Name + (user == null ? " : attribution retirée" : " attribué à " + user.Name), () =>
+        {
+            if (computer?.Kind != AdKind.Computer) throw new ArgumentException("Seul un ordinateur s'attribue.");
+            if (user != null && user.Kind != AdKind.User) throw new ArgumentException("Un poste s'attribue à un utilisateur.");
+            using (var e = Entry(computer.Dn))
+            {
+                if (user == null) e.Properties["managedBy"].Clear();
+                else e.Properties["managedBy"].Value = user.Dn;
+                e.CommitChanges();
+            }
+        });
+
         /// <summary>Exécute sur un fil de travail, trace le résultat et rend une erreur lisible.</summary>
         private Task Write(string title, Action change) => Task.Run(() =>
         {

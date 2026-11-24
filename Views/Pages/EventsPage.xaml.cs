@@ -94,6 +94,52 @@ namespace Vigie.Views.Pages
             if (!Elevation.Relaunch("events")) Toast.Show("Élévation refusée.", ToastKind.Warn);
         }
 
+        // ---------- Effacement ----------
+
+        private async void OnClearAll(object s, RoutedEventArgs e)
+        {
+            if (!Elevation.IsAdmin)
+            {
+                if (await Dlg.Confirm("Vider les journaux", "Effacer les journaux d'événements exige les droits administrateur. Relancer Vigie avec élévation ?", "Relancer", Risk.Caution)
+                    && !Elevation.Relaunch("events"))
+                    Toast.Show("Élévation refusée.", ToastKind.Warn);
+                return;
+            }
+            if (!await Dlg.Confirm("Vider tous les journaux ?",
+                    "Tous les journaux d'événements Windows seront effacés : Système, Application, Sécurité, Installation et chaque journal d'application ou de service.\n\n"
+                    + "L'historique des erreurs, des plantages et des démarrages sera perdu, et l'analyse de Vigie repartira de zéro. Windows note l'effacement du journal Sécurité (événement 1102).\n\nCette action est irréversible.",
+                    "Tout effacer", Risk.Danger))
+                return;
+
+            ClearAllBtn.IsEnabled = false;
+            Sub.Text = "Effacement des journaux…";
+            var (ok, failed) = await Task.Run(() =>
+            {
+                int n = 0;
+                var ko = new List<string>();
+                using (var session = new System.Diagnostics.Eventing.Reader.EventLogSession())
+                {
+                    foreach (var name in session.GetLogNames())
+                    {
+                        try { session.ClearLog(name); n++; }
+                        catch (Exception ex) { ko.Add(name + " : " + ex.Message); }
+                    }
+                }
+                return (n, ko);
+            });
+            ClearAllBtn.IsEnabled = true;
+
+            // Les journaux analytiques ou de débogage actifs refusent l'effacement : c'est normal, on les signale sans alarmer.
+            Journal.Note("Journaux d'événements effacés", ok + " journal(aux) vidé(s)" + (failed.Count > 0 ? ", " + failed.Count + " refusé(s) :\n" + string.Join("\n", failed) : "."),
+                failed.Count == 0 ? JournalLevel.Success : JournalLevel.Warning);
+            Toast.Show(ok + " journal(aux) vidé(s)" + (failed.Count > 0 ? ", " + failed.Count + " refusé(s) (détail dans la Boîte noire)." : "."), failed.Count == 0 ? ToastKind.Success : ToastKind.Warn);
+
+            Timeline.Selected = -1;
+            _ = Load();
+            _ = LoadCrashes();
+            _ = LoadBoots();
+        }
+
         // ---------- Lecture ----------
 
         private async Task Load()

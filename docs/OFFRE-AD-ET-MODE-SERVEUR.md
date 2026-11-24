@@ -99,7 +99,7 @@ Chaque module déclare dans `Core/Nav.cs` les modes où il a sa place :
 
 | Seulement en mode Poste | Dans les deux modes | Seulement en mode Serveur AD |
 |---|---|---|
-| Pont (accueil), Diagnostic, Épuration, Nettoyage, Autopsie, Virtualisation | Arsenal, Disques, Réseau, Système, Planificateur, Connexions, Sécurité, Pare-feu, Journal d'événement, Rapport, Compte, Réglages | Domaine |
+| Pont (accueil), Diagnostic, Épuration, Nettoyage, Autopsie, Virtualisation | Arsenal, Disques, Réseau, Système, Planificateur, Connexions, Sécurité, Pare-feu, Journal d'événement, Compte, Réglages | Domaine |
 
 Un serveur n'a pas besoin du nettoyage du poste ni de l'épuration de Windows ; il garde tout ce qui sert à l'administrer. La page d'accueil suit le mode (Pont ou Domaine). Le dock et la palette de commandes se reconstruisent dès que le mode change.
 

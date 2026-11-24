@@ -11,11 +11,16 @@ namespace Vigie.Core.Ad
     /// <summary>Un modèle de script : ce qu'il fait, le paramètre qu'il attend et la charge PowerShell exécutée sur chaque poste.</summary>
     public sealed class DeployTemplate
     {
-        public string Id, Title, Detail, ParamLabel, ParamDefault;
-        public Func<string, string> Payload;
+        // Des propriétés, pas des champs : la liste déroulante les lit par liaison WPF.
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string Detail { get; set; }
+        public string ParamLabel { get; set; }
+        public string ParamDefault { get; set; }
+        public Func<string, string> Payload { get; set; }
         // Contrôle du paramètre saisi : null si valide, sinon le message à afficher.
-        public Func<string, string> Check = _ => null;
-        public bool NeedsOutput;
+        public Func<string, string> Check { get; set; } = _ => null;
+        public bool NeedsOutput { get; set; }
     }
 
     /// <summary>

@@ -53,6 +53,17 @@ namespace Vigie.Core.Virt
         /// </summary>
         public static async Task<string> CreateRouter(SdnZone z, string folder, Action<string> log, IProgress<double> progress, CancellationToken ct)
         {
+            var error = await CreateRouterVm(z, folder, log, progress, ct);
+            if (error != null) return error;
+            error = await BootRouter(z, log, ct);
+            if (error != null) return error;
+            ct.ThrowIfCancellationRequested();
+            return await Apply(z, log, ct);
+        }
+
+        /// <summary>Commutateur, image vérifiée puis disque et VM : la VM existe, éteinte. Pour l'assistant, qui suit chaque morceau à part.</summary>
+        public static async Task<string> CreateRouterVm(SdnZone z, string folder, Action<string> log, IProgress<double> progress, CancellationToken ct)
+        {
             if (Ghost != null) return Ghost;
             progress ??= new Progress<double>(_ => { }); // HyperV.BuildDisk la rapporte sans contrôle
             var s = await VmNet.Read();
@@ -79,15 +90,22 @@ namespace Vigie.Core.Virt
             z.RouterMac = Sdn.NewMac();
             z.Applied = null;
             Sdn.Save();
+            return null;
+        }
 
+        /// <summary>Premier démarrage de la VM DNS, jusqu'à ce qu'elle réponde en SSH. Sans effet si elle tourne déjà et répond.</summary>
+        public static async Task<string> BootRouter(SdnZone z, Action<string> log, CancellationToken ct)
+        {
+            if (Ghost != null) return Ghost;
+            if (!(z.RouterId is Guid id)) return "La zone n'a pas de VM DNS.";
             log("Premier démarrage : compte vigie sans mot de passe, clé SSH propre à cette VM");
             var vm = (await HyperV.List()).FirstOrDefault(v => v.Id == id);
             if (vm == null) return "La VM créée est introuvable dans Hyper-V.";
-            if (!await HyperV.Start(vm)) return "La VM n'a pas démarré, voir la Boîte noire.";
-            if (!await CloudVm.Finish(id.Value, FirstBootSeconds))
-                return "Le routeur n'a pas répondu en SSH dans les " + FirstBootSeconds / 60 + " minutes. Ouvrez son écran dans l'onglet Machines virtuelles, puis Appliquer reprendra.";
+            if (!vm.Running && !await HyperV.Start(vm)) return "La VM n'a pas démarré, voir la Boîte noire.";
             ct.ThrowIfCancellationRequested();
-            return await Apply(z, log, ct);
+            if (!await CloudVm.Finish(id, FirstBootSeconds))
+                return "Le routeur n'a pas répondu en SSH dans les " + FirstBootSeconds / 60 + " minutes. Ouvrez son écran dans l'onglet Machines virtuelles, puis Appliquer reprendra.";
+            return null;
         }
 
         // ---------- Application ----------

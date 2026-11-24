@@ -88,6 +88,7 @@ namespace Vigie.Views.Pages
             // Une fermeture brutale de Vigie a pu laisser une configuration ou une clé déchiffrée : rien n'est encore ouvert ici.
             SshLaunch.CleanLeftovers();
             ExternalLaunch.CleanLeftovers();
+            Scratch.CleanLeftovers();
         }
 
         public void OnEnter()
@@ -665,6 +666,7 @@ namespace Vigie.Views.Pages
             }
 
             var view = new TerminalView(session);
+            view.Highlight = e.Opt("highlight", "1") == "1";
             FrameworkElement host = view;
             ConnFiles files = null;
             if (e.Kind == ConnKind.Ssh && e.Opt("files", "1") == "1")

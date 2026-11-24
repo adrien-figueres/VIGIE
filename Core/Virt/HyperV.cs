@@ -108,6 +108,24 @@ namespace Vigie.Core.Virt
             return canManage ? HvState.Ready : HvState.AccessDenied;
         }
 
+        /// <summary>État de plusieurs fonctionnalités en une requête, dans l'ordre demandé (0 si absente). Les noms sont des constantes du code, jamais une saisie.</summary>
+        internal static int[] FeatureStates(params string[] features)
+        {
+            var states = new int[features.Length];
+            try
+            {
+                using var q = new ManagementObjectSearcher("SELECT Name, InstallState FROM Win32_OptionalFeature WHERE " + string.Join(" OR ", features.Select(f => "Name='" + f + "'")));
+                foreach (var o in q.Get().Cast<ManagementObject>())
+                    using (o)
+                    {
+                        var i = Array.FindIndex(features, f => string.Equals(f, o["Name"] as string, StringComparison.OrdinalIgnoreCase));
+                        if (i >= 0) states[i] = Convert.ToInt32(o["InstallState"]);
+                    }
+            }
+            catch (ManagementException) { }
+            return states;
+        }
+
         /// <summary>Le nom est une constante du code, jamais une saisie.</summary>
         internal static int FeatureState(string feature)
         {
@@ -241,8 +259,17 @@ namespace Vigie.Core.Virt
             return null;
         }
 
-        /// <summary>Premier disque de données assez grand, sinon celui du système : les VM occupent vite des dizaines de Go.</summary>
+        /// <summary>Dossier VM à côté de Vigie, s'il convient à Hyper-V (disque fixe NTFS ou ReFS, écriture permise).</summary>
         public static string DefaultFolder()
+        {
+            var chosen = Settings.Current.VmFolder;
+            if (!string.IsNullOrEmpty(chosen) && CheckFolder(chosen) == null) return chosen;
+            var beside = Settings.Beside("VM");
+            return beside != null && CheckFolder(beside) == null ? beside : FallbackFolder();
+        }
+
+        /// <summary>Premier disque de données assez grand, sinon celui du système : les VM occupent vite des dizaines de Go.</summary>
+        public static string FallbackFolder()
         {
             var system = Path.GetPathRoot(Environment.SystemDirectory);
             try

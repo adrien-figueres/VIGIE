@@ -52,7 +52,8 @@ namespace Vigie.Core.Licensing
                     "Disques et journaux Windows expliqués",
                     "Pare-feu Windows : profils, règles et sauvegarde",
                     "Distributions WSL et terminal intégré",
-                    "Sessions SSH en coffre chiffré, avec arborescence des fichiers"
+                    "Sessions SSH en coffre chiffré, avec arborescence des fichiers",
+                    "Cinq thèmes fixes, clairs ou sombres"
                 }
             },
             new PlanOffer
@@ -63,9 +64,11 @@ namespace Vigie.Core.Licensing
                     "Hangar : une vingtaine de systèmes téléchargés, vérifiés et gardés",
                     "Plusieurs copies du même OS, clones et points de retour WSL",
                     "Une seule flotte : WSL et VM Hyper-V guidées, schéma réseau à la souris",
-                    "Tous les modules : Arsenal, Épuration, Autopsie, Réseau, Système, Sécurité, Rapport",
+                    "Tous les modules : Arsenal, Épuration, Autopsie, Réseau, Système, Sécurité",
                     "Correctifs d'audit, réputation des fichiers, partitions",
                     "Connexions RDP, VNC, SFTP, FTP, S3, Telnet, série et tunnels SSH",
+                    "Application Embarquée : vos logiciels dans des onglets de Vigie",
+                    "Atelier : éditeur de code et assistants IA par abonnement, sans clé d'API",
                     "Tous les thèmes animés · 5 appareils",
                     "Remise de " + ProDiscount + " pour une souscription ultérieure à l'offre AD Windows Hosting"
                 }
@@ -110,8 +113,9 @@ namespace Vigie.Core.Licensing
             Row("Votre poste", "Autopsie de fichiers", "Inspecter sans exécuter, puis confronter à trois services de réputation.", No, No, Yes),
             Row("Votre poste", "Audit de sécurité", "52 contrôles avec score, puis correctifs confirmés un par un.", No, No, Yes),
             Row("Votre poste", "Pare-feu Windows", "Profils, règles, journal et sauvegarde, avec garde-fous.", "Console à part", Yes, Yes),
-            Row("Votre poste", "Tâches planifiées", "Arrêt, sauvegarde, rappels à l'heure dite, et travaux de Vigie sans l'ouvrir.", "Console à part", "Sauf sécurité et fiche", Yes),
-            Row("Votre poste", "Fiche d'intervention", "Un rapport HTML à remettre, secrets filtrés.", No, No, Yes),
+            Row("Votre poste", "Tâches planifiées", "Arrêt, sauvegarde, rappels à l'heure dite, et travaux de Vigie sans l'ouvrir.", "Console à part", "Sauf sécurité", Yes),
+            Row("Votre poste", "Atelier de code et assistants IA", "Claude Code, Codex, Gemini CLI… par votre abonnement, et l'analyseur réseau qui montre où partent vos données.", No, No, Yes),
+            Row("Votre poste", "Application Embarquée", "Vos logiciels dans des onglets de Vigie, rendus au bureau d'un clic.", No, No, Yes),
 
             Row("Active Directory", "Domaine et contrôleurs en un coup d'œil", "Niveaux fonctionnels, rôles FSMO, sites, sous-réseaux et adresses.", "Plusieurs consoles", No, No, Yes),
             Row("Active Directory", "Utilisateurs, groupes, ordinateurs, UO", "Créer, désactiver, déverrouiller, déplacer, réinitialiser.", "Console à part", No, No, Yes),
@@ -119,7 +123,7 @@ namespace Vigie.Core.Licensing
             Row("Active Directory", "Scripts déployés sur les postes", "Un script relu avant envoi, par WinRM ou WMI.", "À écrire", No, No, Yes),
             Row("Active Directory", "Carte du domaine", "Unités d'organisation et contrôleurs dessinés, chaque nœud cliquable.", No, No, No, Yes),
 
-            Row("Confort", "Thèmes animés", "L'animation réagit à la charge du poste.", No, "Sobre", "Tous"),
+            Row("Confort", "Thèmes", "Cinq thèmes fixes pour tous ; les scènes animées réagissent à la charge du poste.", No, "5 fixes", "Tous, animés compris"),
             Row("Confort", "Appareils", "Une place libérée redevient disponible.", "—", "Sans compte", "5"),
             Row("Confort", "Paiement", "Une seule fois, aucun prélèvement ensuite.", "—", "Aucun", "19,99 €", "29,99 €")
         };
@@ -128,7 +132,7 @@ namespace Vigie.Core.Licensing
         private static readonly Dictionary<string, PlanTier> ModuleTier = new Dictionary<string, PlanTier>
         {
             ["arsenal"] = PlanTier.Pro, ["debloat"] = PlanTier.Pro, ["files"] = PlanTier.Pro, ["network"] = PlanTier.Pro,
-            ["system"] = PlanTier.Pro, ["security"] = PlanTier.Pro, ["report"] = PlanTier.Pro, ["domain"] = PlanTier.Ad
+            ["system"] = PlanTier.Pro, ["security"] = PlanTier.Pro, ["applis"] = PlanTier.Pro, ["code"] = PlanTier.Pro, ["domain"] = PlanTier.Ad, ["adhome"] = PlanTier.Ad
         };
 
         private static readonly Dictionary<string, string> ModuleValue = new Dictionary<string, string>
@@ -139,7 +143,9 @@ namespace Vigie.Core.Licensing
             ["network"] = "Testez, comparez et voyez qui est sur le réseau, depuis une seule page.",
             ["system"] = "Processus, services, démarrage et pilotes réunis, avec recherche de mises à jour.",
             ["security"] = "Un score et une liste claire de ce qui expose ce poste.",
-            ["report"] = "Une fiche d'intervention prête à remettre, secrets filtrés.",
+            ["applis"] = "Vos logiciels habituels ouverts dans Vigie, chacun dans son onglet : une seule fenêtre pour dépanner, et chaque application rendue au bureau intacte d'un clic.",
+            ["code"] = "Un éditeur de code pour tous les langages, avec Claude Code, Codex, Gemini CLI et d'autres assistants connectés par votre abonnement, sans clé d'API, et un analyseur réseau qui montre où partent vos données.",
+            ["adhome"] = "Votre domaine en un arbre vivant : contrôleurs, forêt, groupes, utilisateurs et leurs postes, avec leur adresse IP et une pastille de présence en temps réel.",
             ["domain"] = "Tout votre domaine Active Directory dans Vigie : contrôleurs, comptes, groupes, UO, stratégies de groupe et scripts déployés sur les postes.",
         };
 

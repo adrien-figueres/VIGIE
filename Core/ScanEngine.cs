@@ -578,7 +578,7 @@ namespace Vigie.Core
         }
 
         public static string Arguments(ScanTarget t, string report) =>
-            "--database=" + ToolFetcher.Q(DbDir) + " --recursive --log=" + ToolFetcher.Q(report) + " --exclude-dir=Vigie-outils- " + string.Join(" ", Paths(t).Select(ToolFetcher.Q));
+            "--database=" + ToolFetcher.Q(DbDir) + " --recursive --log=" + ToolFetcher.Q(report) + " --exclude-dir=Vigie-outils " + string.Join(" ", Paths(t).Select(ToolFetcher.Q));
 
         public static ScanFinding ParseLine(string x)
         {

@@ -52,6 +52,8 @@ namespace Vigie.Core
         public string Finding = "";
         public TimeSpan Took;
         public List<RunFix> Fixes = new List<RunFix>();
+        public CheckStatus? Before;        // Statut au passage précédent, seulement s'il a changé
+        public bool NeedsAdmin;            // Indisponible faute d'élévation
     }
 
     /// <summary>Le compte rendu d'un runbook, conservé en mémoire pour le module Rapport.</summary>
@@ -61,6 +63,8 @@ namespace Vigie.Core
         public DateTime Started, Ended;
         public CheckStatus Worst;
         public bool Interrupted;
+        public string Trend;               // Comparaison avec le passage précédent du même parcours
+        public bool NeedsAdmin => Steps.Any(s => s.NeedsAdmin);
         public List<RunStep> Steps = new List<RunStep>();
         public List<RunFix> Fixes = new List<RunFix>();
     }
@@ -75,6 +79,7 @@ namespace Vigie.Core
     {
         public string Title;
         public Func<RunContext, Task<CheckResult>> Probe;
+        public TimeSpan? Timeout;          // Au-delà, le contrôle est abandonné : un WMI figé ne bloque plus tout le parcours
     }
 
     public sealed class Runbook
@@ -83,6 +88,8 @@ namespace Vigie.Core
         public string Title { get; set; }
         public string Hint { get; set; }
         public string Glyph { get; set; }
+        public string Keywords = "";       // Mots du quotidien pour la recherche par symptôme
+        public bool NoHalt;                // Bilan : on mesure tout, même après une couche fautive
         public string StopNote = "Non testé : la couche précédente est déjà en cause.";
         public List<RunCheck> Checks = new List<RunCheck>();
         public int Count => Checks.Count;
@@ -93,7 +100,7 @@ namespace Vigie.Core
     /// Aucun contrôle ne modifie la machine ; les correctifs ne sont que proposés.
     /// Le verdict reste une « cause probable » : Vigie mesure des symptômes, pas des certitudes.
     /// </summary>
-    public static class Runbooks
+    public static partial class Runbooks
     {
         private const string NeedAdmin = "Nécessite les droits administrateur : relancer Vigie avec élévation.";
 
@@ -127,8 +134,10 @@ namespace Vigie.Core
                 step.Status = CheckStatus.Running;
                 onStep?.Invoke(i, step);
                 var sw = Stopwatch.StartNew();
-                var r = await Safe(book.Checks[i].Probe, ctx).ConfigureAwait(false);
+                var r = await Bounded(book.Checks[i], ctx, ct).ConfigureAwait(false);
                 sw.Stop();
+                // Le bilan mesure tout : une couche fautive y est un constat parmi d'autres, pas une raison de s'arrêter.
+                if (book.NoHalt) r.Stop = false;
                 // Un registre se lit en une milliseconde : le rythme laisse à l'œil le temps de suivre le déroulé.
                 if (sw.ElapsedMilliseconds < paceMs) try { await Task.Delay(paceMs - (int)sw.ElapsedMilliseconds, ct).ConfigureAwait(false); } catch (TaskCanceledException) { }
                 if (ct.IsCancellationRequested) { step.Status = CheckStatus.Pending; res.Interrupted = true; onStep?.Invoke(i, step); break; }
@@ -137,6 +146,7 @@ namespace Vigie.Core
                 step.Status = r.Status;
                 step.Finding = r.Finding;
                 step.Fixes = r.Fixes;
+                step.NeedsAdmin = r.Status == CheckStatus.Unavailable && !Elevation.IsAdmin && r.Finding.Contains(NeedAdmin);
                 outcomes.Add(r);
                 onStep?.Invoke(i, step);
                 if (r.Stop) stopped = true;
@@ -150,21 +160,72 @@ namespace Vigie.Core
             }
 
             Conclude(res, outcomes);
+            Compare(res, Latest(id: book.Id));
             lock (History) History.Add(res);
+            Remember(res);
             HistoryChanged?.Invoke();
             Journal.Note("Diagnostic : " + book.Title, Summary(res),
                 res.Worst == CheckStatus.Bad ? JournalLevel.Error : res.Worst == CheckStatus.Warn ? JournalLevel.Warning : JournalLevel.Success);
             return res;
         }
 
-        public static RunbookResult Latest(string id)
+        private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(45);
+
+        /// <summary>
+        /// Exécute une sonde avec un délai maximal. Une requête WMI figée ou un journal corrompu ne bloquent plus le parcours :
+        /// la sonde est abandonnée (annulée si elle sait l'être) et le contrôle passe en Indisponible.
+        /// </summary>
+        private static async Task<CheckResult> Bounded(RunCheck check, RunContext ctx, CancellationToken ct)
         {
-            lock (History) return History.LastOrDefault(h => h.RunbookId == id);
+            var limit = check.Timeout ?? DefaultTimeout;
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(limit);
+            ctx.Ct = cts.Token;
+            var probe = Safe(check.Probe, ctx);
+            var watchdog = Task.Delay(limit + TimeSpan.FromSeconds(1), ct);
+            var done = await Task.WhenAny(probe, watchdog).ConfigureAwait(false);
+            ctx.Ct = ct;
+            if (ct.IsCancellationRequested) return Na("Interrompu.");
+            if (done == probe && !(cts.IsCancellationRequested && probe.Result.Status == CheckStatus.Unavailable)) return probe.Result;
+            // La sonde continue peut-être en arrière-plan : on observe son exception pour qu'elle ne remonte pas plus tard.
+            _ = probe.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            return Na("Pas de réponse en " + (int)limit.TotalSeconds + " s : contrôle abandonné. Le service interrogé (WMI, journaux, PowerShell) est peut-être figé ; relancer le parcours, ou redémarrer le poste si cela se répète.");
         }
 
-        public static List<RunbookResult> Snapshot()
+        /// <summary>Le dernier passage d'un parcours : cette session d'abord, sinon les passages conservés sur disque.</summary>
+        public static RunbookResult Latest(string id)
         {
-            lock (History) return History.ToList();
+            lock (History)
+            {
+                var r = History.LastOrDefault(h => h.RunbookId == id);
+                if (r != null) return r;
+            }
+            return Archive().LastOrDefault(h => h.RunbookId == id);
+        }
+
+        private static int Severity(CheckStatus s) => s == CheckStatus.Ok ? 0 : s == CheckStatus.Warn ? 1 : s == CheckStatus.Bad ? 2 : -1;
+
+        /// <summary>
+        /// Rapproche chaque contrôle de son résultat au passage précédent. C'est ce qui dit si un correctif a servi,
+        /// ou si un symptôme intermittent est revenu.
+        /// </summary>
+        private static void Compare(RunbookResult now, RunbookResult before)
+        {
+            if (before == null) return;
+            int better = 0, worse = 0;
+            foreach (var s in now.Steps)
+            {
+                var p = before.Steps.FirstOrDefault(x => x.Title == s.Title);
+                if (p == null) continue;
+                int a = Severity(p.Status), b = Severity(s.Status);
+                if (a < 0 || b < 0 || a == b) continue;
+                s.Before = p.Status;
+                if (b < a) better++; else worse++;
+            }
+            var when = before.Ended.Date == DateTime.Today ? "à " + before.Ended.ToString("HH:mm") : "le " + before.Ended.ToString("dd/MM à HH:mm");
+            now.Trend = better == 0 && worse == 0
+                ? "Comme au passage " + when + " : aucun contrôle n'a changé de statut."
+                : "Depuis le passage " + when + " : " + (better > 0 ? better + " contrôle(s) amélioré(s)" : "") + (better > 0 && worse > 0 ? ", " : "") + (worse > 0 ? worse + " dégradé(s)" : "") + ".";
         }
 
         private static async Task<CheckResult> Safe(Func<RunContext, Task<CheckResult>> probe, RunContext ctx)
@@ -224,8 +285,18 @@ namespace Vigie.Core
         {
             var l = new List<string> { r.Verdict };
             if (r.Cause != null) l.Add(r.Cause);
-            l.AddRange(r.Steps.Select(s => "- [" + StatusLabel(s.Status) + "] " + s.Title + " : " + s.Finding));
+            if (r.Trend != null) l.Add(r.Trend);
+            l.AddRange(r.Steps.Select(s => "- [" + StatusLabel(s.Status) + "] " + s.Title + " : " + s.Finding + (s.Before.HasValue ? " (avant : " + StatusLabel(s.Before.Value) + ")" : "")));
             return string.Join(Environment.NewLine, l);
+        }
+
+        /// <summary>Compte rendu en texte brut, prêt à coller dans un ticket ou un courriel.</summary>
+        public static string Text(RunbookResult r)
+        {
+            var nl = Environment.NewLine;
+            var head = "Diagnostic Vigie : " + r.Title + nl + Environment.MachineName + ", " + r.Started.ToString("dd/MM/yyyy HH:mm") + " (" + Math.Max(1, (int)(r.Ended - r.Started).TotalSeconds) + " s)" + nl + nl;
+            var fixes = r.Fixes.Count == 0 ? "" : nl + nl + "Correctifs proposés :" + nl + string.Join(nl, r.Fixes.Select(f => "- " + f.Title + (f.Why != null ? " : " + f.Why : "")));
+            return head + Summary(r) + fixes + nl + nl + "Les causes sont des hypothèses déduites des mesures, pas des certitudes.";
         }
 
         public static string StatusLabel(CheckStatus s) => s switch
@@ -246,7 +317,8 @@ namespace Vigie.Core
         private static CheckResult Bad(string f) => new CheckResult { Status = CheckStatus.Bad, Finding = f };
         private static CheckResult Na(string f) => new CheckResult { Status = CheckStatus.Unavailable, Finding = f };
 
-        private static RunCheck C(string title, Func<RunContext, Task<CheckResult>> p) => new RunCheck { Title = title, Probe = p };
+        private static RunCheck C(string title, Func<RunContext, Task<CheckResult>> p, int seconds = 0)
+            => new RunCheck { Title = title, Probe = p, Timeout = seconds > 0 ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null };
 
         /// <summary>Contrôle synchrone (WMI, registre, fichiers) déporté hors du fil appelant.</summary>
         private static RunCheck S(string title, Func<CheckResult> p) => new RunCheck { Title = title, Probe = _ => Task.Run(p) };
@@ -261,7 +333,16 @@ namespace Vigie.Core
         {
             new Runbook
             {
+                Id = "quick", Title = "Bilan express", Hint = "Tout l'essentiel d'un coup, sans symptôme précis", Glyph = "", NoHalt = true,
+                Keywords = "bilan général complet tout check-up santé vérifier contrôle global état machine",
+                Checks = { S("Pression mémoire", MemoryPressure), S("Espace sur les volumes", Volumes), S("Arrêts inattendus (Kernel-Power 41)", Kernel41), S("Erreurs matérielles WHEA", Whea),
+                    S("Erreurs de disque", DiskErrors), S("Périphériques en erreur", DevicesInError), S("Protection antivirus", DefenderState), C("Dernier correctif", WuLastPatch, 60),
+                    S("Redémarrage en attente", WuReboot), S("Indice de stabilité", Stability), C("Sortie HTTPS", NetHttps), S("Durée de fonctionnement", UptimeCheck) }
+            },
+            new Runbook
+            {
                 Id = "slow", Title = "Le PC est lent", Hint = "Processeur, mémoire, disque, antivirus, démarrage", Glyph = "",
+                Keywords = "lent lenteur rame ralenti freeze saccade performances ventilateur 100% gourmand",
                 Checks = { C("Charge du processeur sur 5 secondes", CpuLoad), S("Pression mémoire", MemoryPressure), S("Fichier d'échange", PageFile),
                     C("Activité du disque système", DiskBusy), S("Antivirus installés", Antivirus), S("Temps de démarrage", BootTime),
                     S("Programmes au démarrage", StartupApps), C("Plan d'alimentation et fréquence", PowerAndFreq), S("Durée de fonctionnement", UptimeCheck) }
@@ -269,43 +350,85 @@ namespace Vigie.Core
             new Runbook
             {
                 Id = "net", Title = "Pas de réseau ou d'Internet", Hint = "Carte, IP, passerelle, DNS, HTTPS, proxy", Glyph = "",
+                Keywords = "internet réseau wifi wi-fi connexion câble dns site web navigateur box ethernet déconnecté hors ligne",
                 StopNote = "Non testé : inutile tant que la couche précédente ne répond pas.",
-                Checks = { S("Carte réseau active", NetAdapter), S("Liaison câble ou Wi-Fi", NetLink), S("Adresse IP", NetIp), C("Passerelle joignable", NetGateway),
-                    C("Sortie Internet par IP", NetPing), C("Résolution DNS", NetDns), S("Proxy", NetProxy), C("Sortie HTTPS", NetHttps), S("Heure système", NetClock) }
+                Checks = { S("Carte réseau active", NetAdapter), C("Liaison câble ou Wi-Fi", NetLink), S("Adresse IP", NetIp), C("Passerelle joignable", NetGateway),
+                    C("Sortie Internet par IP", NetPing), C("Résolution DNS", NetDns), C("Proxy", NetProxy), C("Sortie HTTPS", NetHttps), C("Heure système", NetClock) }
             },
             new Runbook
             {
                 Id = "disk", Title = "Disque plein", Hint = "Volumes, corbeille, temporaires, hibernation, vidages", Glyph = "",
+                Keywords = "disque plein espace stockage saturé place c: go manque",
                 Checks = { S("Espace sur les volumes", Volumes), S("Corbeille", RecycleBin), S("Fichiers temporaires", TempFolders), S("Hibernation et fichier d'échange", HiberPage),
                     S("Cache de Windows Update", WuCache), S("Vidages mémoire", DumpFiles), S("Dossiers du profil", ProfileFolders), C("Clichés instantanés", ShadowCopies) }
             },
             new Runbook
             {
                 Id = "bsod", Title = "Écrans bleus et plantages", Hint = "Codes d'arrêt, arrêts brutaux, pilotes, matériel", Glyph = "",
+                Keywords = "écran bleu bsod plantage crash redémarre tout seul reboot bugcheck minidump",
                 Checks = { S("Minidumps récents", CrashDumps), S("Codes d'arrêt (événement 1001)", CrashCodes), S("Arrêts inattendus (Kernel-Power 41)", Kernel41), S("Erreurs matérielles WHEA", Whea),
-                    S("Pilotes tiers récents", RecentDrivers), C("Dernière mise à jour de pilote", DriverUpdates), S("Température", Thermal), S("Mémoire vive", RamCheck), S("Erreurs de disque", DiskErrors) }
+                    S("Pilotes tiers récents", RecentDrivers), C("Dernière mise à jour de pilote", DriverUpdates, 90), S("Température", Thermal), S("Mémoire vive", RamCheck), S("Erreurs de disque", DiskErrors) }
+            },
+            new Runbook
+            {
+                Id = "apps", Title = "Une application plante", Hint = "Plantages, blocages, module fautif, dépendances", Glyph = "",
+                Keywords = "application logiciel programme plante ferme quitte ne répond pas se fige bloque erreur dll runtime .net visual c++",
+                Checks = { S("Plantages d'applications", AppCrashes), S("Applications qui ne répondent plus", AppHangs), S("Module fautif commun", CrashModules), S("Erreurs .NET", DotNetErrors),
+                    S("Bibliothèques Visual C++", VcRedist), S("Pression mémoire", MemoryPressure), S("Antivirus installés", Antivirus), S("Indice de stabilité", Stability) }
             },
             new Runbook
             {
                 Id = "wu", Title = "Windows Update bloqué", Hint = "Services, espace, erreurs, redémarrage, stratégies", Glyph = "",
+                Keywords = "mise à jour update windows update bloqué échec erreur 0x8 correctif patch",
                 Checks = { S("Services de mise à jour", WuServices), S("Espace disque", WuSpace), S("Erreurs dans les journaux", WuErrors), S("Redémarrage en attente", WuReboot),
-                    C("Dernier correctif", WuLastPatch), S("Stratégies de mise à jour", WuPolicy), C("Serveurs Microsoft joignables", WuReach), C("Santé de l'image (DISM)", DismCheck) }
+                    C("Dernier correctif", WuLastPatch, 60), S("Stratégies de mise à jour", WuPolicy), C("Serveurs Microsoft joignables", WuReach), C("Santé de l'image (DISM)", DismCheck, 240) }
             },
             new Runbook
             {
                 Id = "print", Title = "Impression en panne", Hint = "Spouleur, file, imprimante par défaut, pilotes", Glyph = "",
+                Keywords = "imprimante impression imprimer file d'attente spouleur papier",
                 Checks = { S("Service spouleur", Spooler), S("Imprimantes installées", Printers), S("Imprimante par défaut", DefaultPrinter), S("Travaux bloqués", PrintJobs),
                     S("Fichiers en file", SpoolFolder), S("Pilotes d'impression", PrintDrivers), C("Joignabilité de l'imprimante", PrinterReach), S("Erreurs d'impression récentes", PrintErrors) }
             },
             new Runbook
             {
+                Id = "audio", Title = "Pas de son", Hint = "Services audio, sortie par défaut, volume, pilote", Glyph = "",
+                Keywords = "son audio haut-parleur casque enceinte muet silence volume bluetooth hdmi",
+                Checks = { S("Services audio", AudioServices), S("Cartes son", AudioHardware), S("Sorties audio", AudioEndpoints), S("Sortie par défaut", DefaultOutput),
+                    S("Volume et sourdine", OutputVolume), S("Pilote audio", AudioDriver), S("Erreurs audio récentes", AudioErrors) }
+            },
+            new Runbook
+            {
+                Id = "devices", Title = "Périphérique non reconnu", Hint = "USB, pilotes manquants, codes d'erreur, veille USB", Glyph = "",
+                Keywords = "usb périphérique clé souris clavier non reconnu pilote driver gestionnaire point d'exclamation webcam manette",
+                Checks = { S("Périphériques en erreur", DevicesInError), S("Pilotes manquants", MissingDrivers), S("Échecs de chargement de pilote", DriverLoadErrors), S("Erreurs USB récentes", UsbErrors),
+                    C("Mise en veille sélective USB", UsbSuspend), S("Pilotes tiers récents", RecentDrivers), S("Redémarrage en attente", WuReboot) }
+            },
+            new Runbook
+            {
+                Id = "malware", Title = "Comportement suspect", Hint = "Antivirus, menaces, hosts, DNS, navigateur, persistance", Glyph = "",
+                Keywords = "virus malware maliciel pub publicité popup redirection navigateur piraté infecté suspect rançongiciel extension moteur de recherche",
+                Checks = { S("Protection antivirus", DefenderState), S("Menaces détectées", RecentThreats), S("Fichier hosts", HostsFile), C("Proxy", NetProxy),
+                    S("Serveurs DNS", DnsServers), S("Stratégies imposées au navigateur", BrowserPolicies), S("Lancements depuis des dossiers utilisateur", SuspiciousRun), C("Tâches planifiées suspectes", SuspiciousTasks, 60) }
+            },
+            new Runbook
+            {
                 Id = "boot", Title = "Démarrage lent", Hint = "Durée mesurée, programmes, services, disque", Glyph = "",
-                Checks = { S("Durée du démarrage", BootTime), S("Programmes au démarrage", StartupApps), S("Services tiers automatiques", ThirdPartyServices), C("Tâches planifiées à l'ouverture", BootTasks),
+                Keywords = "démarrage allumage boot lent long attendre",
+                Checks = { S("Durée du démarrage", BootTime), S("Programmes au démarrage", StartupApps), S("Services tiers automatiques", ThirdPartyServices), C("Tâches planifiées à l'ouverture", BootTasks, 60),
                     S("Démarrage rapide", FastStartup), S("Disque système", SystemDiskKind), S("Espace sur C:", WuSpace), S("Durée de fonctionnement", UptimeCheck) }
             },
             new Runbook
             {
+                Id = "logon", Title = "Session lente ou profil temporaire", Hint = "Profil, stratégies, domaine, lecteurs réseau", Glyph = "",
+                Keywords = "session ouverture connexion profil temporaire bureau vide fichiers disparus domaine gpo stratégie lecteur réseau",
+                Checks = { S("Profil utilisateur", TempProfile), S("Erreurs du service de profils", ProfileErrors), S("Durée des stratégies de groupe", GpoTime), C("Contrôleur de domaine", DomainReach),
+                    C("Lecteurs réseau", MappedDrives), S("Programmes au démarrage", StartupApps), C("Tâches planifiées à l'ouverture", BootTasks, 60) }
+            },
+            new Runbook
+            {
                 Id = "heat", Title = "Surchauffe, batterie, arrêts brutaux", Hint = "Température, bridage, batterie, coupures", Glyph = "",
+                Keywords = "chaud chauffe surchauffe ventilateur bruit batterie autonomie s'éteint coupure arrêt brutal",
                 Checks = { S("Température", Thermal), C("Charge du processeur sur 5 secondes", CpuLoad), S("Bridage du processeur", Throttling), S("Arrêts inattendus (Kernel-Power 41)", Kernel41),
                     S("Erreurs matérielles WHEA", Whea), S("Batterie", Battery), S("Usure de la batterie", BatteryWear), C("Plan d'alimentation et fréquence", PowerAndFreq) }
             }
@@ -597,14 +720,14 @@ namespace Vigie.Core
             return Ok(live.Count + " carte(s) active(s). Principale : " + main.Name + " (" + main.Description + ").");
         }
 
-        private static CheckResult NetLink()
+        private static async Task<CheckResult> NetLink(RunContext ctx)
         {
             var main = MainAdapter();
             if (main == null) return Na("Aucune carte active.");
             var speed = main.Speed > 0 ? main.Speed >= 1000000000 ? (main.Speed / 1000000000.0).ToString("0.#") + " Gb/s" : (main.Speed / 1000000) + " Mb/s" : "débit inconnu";
             if (main.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
             {
-                var o = Sh.Run(Sh.System32("netsh.exe"), "wlan show interfaces").Result.Out;
+                var o = (await Sh.Run(Sh.System32("netsh.exe"), "wlan show interfaces", null, ctx.Ct).ConfigureAwait(false)).Out;
                 var m = Regex.Match(o, @"(\d{1,3})\s*%");
                 var sig = m.Success ? int.Parse(m.Groups[1].Value) : -1;
                 if (sig >= 0 && sig < 35) return Warn("Wi-Fi faible : signal à " + sig + " %, liaison " + speed + ".").Because("signal Wi-Fi faible", 2).With(RunFix.Act("wifi-iface"), RunFix.Act("wifi-networks"));
@@ -657,28 +780,41 @@ namespace Vigie.Core
         private static async Task<CheckResult> NetDns(RunContext ctx)
         {
             var servers = MainAdapter()?.GetIPProperties().DnsAddresses.Where(d => d.AddressFamily == AddressFamily.InterNetwork).Select(d => d.ToString()).ToList() ?? new List<string>();
-            var sw = Stopwatch.StartNew();
-            var look = Dns.GetHostAddressesAsync("www.microsoft.com");
-            var done = await Task.WhenAny(look, Task.Delay(5000, ctx.Ct)).ConfigureAwait(false);
-            sw.Stop();
             var list = servers.Count > 0 ? string.Join(", ", servers) : "aucun serveur";
-            var ok = done == look && look.Status == TaskStatus.RanToCompletion && look.Result.Length > 0;
-            if (ok) return Ok("www.microsoft.com résolu en " + sw.ElapsedMilliseconds + " ms via " + list + ".");
+            // Deux noms d'hébergeurs différents : un seul nom en panne chez son hébergeur ne fait pas conclure à un DNS cassé.
+            foreach (var name in new[] { "www.microsoft.com", "www.cloudflare.com" })
+            {
+                var sw = Stopwatch.StartNew();
+                var look = Dns.GetHostAddressesAsync(name);
+                var done = await Task.WhenAny(look, Task.Delay(5000, ctx.Ct)).ConfigureAwait(false);
+                sw.Stop();
+                if (done == look && look.Status == TaskStatus.RanToCompletion && look.Result.Length > 0)
+                {
+                    var msg = name + " résolu en " + sw.ElapsedMilliseconds + " ms via " + list + ".";
+                    if (sw.ElapsedMilliseconds > 1500) return Warn(msg + " C'est lent : chaque nouvelle page attend le DNS.").Because("résolution DNS lente", 2).With(RunFix.Act("flushdns"), RunFix.Go("network", "Ouvrir Réseau"));
+                    return Ok(msg);
+                }
+            }
 
+            // Contre-épreuve : le même nom demandé directement à un résolveur public, sans passer par ceux de la carte.
+            var direct = await Sh.Run(Sh.System32("nslookup.exe"), "-type=A -timeout=3 -retry=1 www.microsoft.com 1.1.1.1", null, ctx.Ct).ConfigureAwait(false);
+            var publicOk = Regex.Matches(direct.Out, @"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b").Cast<Match>().Any(m => m.Value != "1.1.1.1");
             var ping = ctx.Bag.TryGetValue("ping", out var p) && (bool)p;
-            var r = Bad("Le DNS ne répond pas (serveurs : " + list + ").").With(RunFix.Act("flushdns"), RunFix.Act("nslookup"), RunFix.Act("hosts"), RunFix.Go("network", "Ouvrir Réseau"));
+            var r = Bad("Le DNS du poste ne répond pas (serveurs : " + list + ")." + (publicOk ? " Le résolveur public 1.1.1.1, lui, répond." : ""))
+                .With(RunFix.Act("flushdns"), RunFix.Act("nslookup"), RunFix.Act("hosts"), RunFix.Go("network", "Ouvrir Réseau"));
+            if (publicOk) return r.Because("Internet répond mais les serveurs DNS configurés (" + list + ") non : changer de serveur DNS ou redémarrer la box suffit en général.").Halt();
             return r.Because(ping
-                ? "La carte, la passerelle et Internet répondent, le DNS non : le problème est le DNS."
+                ? "La carte, la passerelle et Internet répondent, le DNS non, même vers un résolveur public : un filtrage du port 53 est probable."
                 : "La carte et la passerelle répondent, le DNS non : le problème est le DNS, ou la sortie Internet.").Halt();
         }
 
-        private static CheckResult NetProxy()
+        private static async Task<CheckResult> NetProxy(RunContext ctx)
         {
             using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
             var on = k?.GetValue("ProxyEnable") is int i && i != 0;
             var srv = k?.GetValue("ProxyServer")?.ToString();
             var pac = k?.GetValue("AutoConfigURL")?.ToString();
-            var win = Sh.Run(Sh.System32("netsh.exe"), "winhttp show proxy").Result.Out;
+            var win = (await Sh.Run(Sh.System32("netsh.exe"), "winhttp show proxy", null, ctx.Ct).ConfigureAwait(false)).Out;
             var winProxy = Regex.IsMatch(win, @":\s*\S+:\d+");
             if (on || !string.IsNullOrEmpty(pac) || winProxy)
                 return Warn("Proxy configuré : " + (on ? srv : !string.IsNullOrEmpty(pac) ? pac : "WinHTTP") + ". À vérifier si le poste n'est pas sur un réseau d'entreprise.")
@@ -689,12 +825,19 @@ namespace Vigie.Core
         private static async Task<CheckResult> NetHttps(RunContext ctx)
         {
             var (ok, code, date, err) = await Head("https://www.microsoft.com/", ctx.Ct).ConfigureAwait(false);
-            ctx.Bag["serverDate"] = date;
+            if (date.HasValue) ctx.Bag["skew"] = (DateTime.UtcNow - date.Value).TotalSeconds;
             if (ok) return Ok("HTTPS fonctionne : www.microsoft.com répond (" + code + ").");
+
+            // Un second site, hébergé ailleurs, sépare la panne d'un serveur d'un blocage de toute la sortie HTTPS.
+            var (ok2, code2, date2, _) = await Head("https://www.cloudflare.com/", ctx.Ct).ConfigureAwait(false);
+            if (date2.HasValue) ctx.Bag["skew"] = (DateTime.UtcNow - date2.Value).TotalSeconds;
+            if (ok2) return Warn("www.microsoft.com échoue (" + err + ") mais www.cloudflare.com répond (" + code2 + ") : la sortie HTTPS fonctionne, un filtrage vise certains sites.")
+                .Because("un filtrage bloque certains sites, pas toute la sortie", 3).With(RunFix.Act("proxy"), RunFix.Act("hosts"));
+
             var r = Bad("HTTPS échoue : " + err).With(RunFix.Act("proxy"), RunFix.Act("portcheck"));
-            if (err.IndexOf("certificat", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("trust", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (err.IndexOf("certificat", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("trust", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("TLS", StringComparison.OrdinalIgnoreCase) >= 0)
                 return r.Because("La connexion s'établit mais TLS échoue : vérifier l'heure du poste, l'antivirus et l'inspection HTTPS.").With(RunFix.Act("time-status")).Halt();
-            return r.Because("Le DNS répond mais HTTPS non : le trafic est bloqué, par un pare-feu, un proxy ou le fournisseur.").Halt();
+            return r.Because("Le DNS répond mais HTTPS non, sur deux hébergeurs différents : le trafic est bloqué, par un pare-feu, un proxy ou le fournisseur.").Halt();
         }
 
         private static async Task<(bool ok, int code, DateTime? date, string err)> Head(string url, CancellationToken ct)
@@ -720,17 +863,26 @@ namespace Vigie.Core
             }, ct).ConfigureAwait(false);
         }
 
+        /// <summary>Date du serveur en UTC : l'en-tête est en GMT, le comparer à l'heure locale ferait compter le fuseau.</summary>
         private static DateTime? HttpDate(HttpWebResponse a)
-            => DateTime.TryParse(a.Headers["Date"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : (DateTime?)null;
+            => DateTime.TryParse(a.Headers["Date"], System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var d) ? d : (DateTime?)null;
 
-        private static CheckResult NetClock()
+        private static async Task<CheckResult> NetClock(RunContext ctx)
         {
-            // L'en-tête Date du contrôle HTTPS évite de dépendre de w32tm, réservé aux administrateurs.
-            var (ok, _, date, _) = Head("https://www.microsoft.com/", default).Result;
-            if (!ok || date == null) return Na("Pas de référence de temps disponible sans sortie HTTPS.");
-            var skew = (DateTime.Now - date.Value).TotalSeconds;
-            var msg = "Horloge " + (Math.Abs(skew) < 2 ? "à l'heure" : "décalée de " + Math.Round(Math.Abs(skew)) + " s") + " par rapport aux serveurs Microsoft.";
-            if (Math.Abs(skew) > 300) return Bad(msg).Because("l'horloge du poste est décalée, ce qui casse TLS et Kerberos", 3).With(RunFix.Act("time-resync"));
+            // L'en-tête Date du contrôle HTTPS évite de dépendre de w32tm, réservé aux administrateurs. L'écart est mesuré
+            // à la réception de la réponse, pas au moment de ce contrôle, sinon le rythme d'affichage compterait.
+            double skew;
+            if (ctx.Bag.TryGetValue("skew", out var v)) skew = (double)v;
+            else
+            {
+                var (ok, _, date, _) = await Head("https://www.microsoft.com/", ctx.Ct).ConfigureAwait(false);
+                if (!ok || date == null) return Na("Pas de référence de temps disponible sans sortie HTTPS.");
+                skew = (DateTime.UtcNow - date.Value).TotalSeconds;
+            }
+            // L'en-tête est à la seconde près : en dessous de 3 s, l'écart n'est pas mesurable.
+            var msg = "Horloge " + (Math.Abs(skew) < 3 ? "à l'heure" : (skew > 0 ? "en avance" : "en retard") + " de " + Fmt.Span(TimeSpan.FromSeconds(Math.Abs(skew)))) + " par rapport aux serveurs web.";
+            if (Math.Abs(skew) > 300) return Bad(msg).Because("l'horloge du poste est décalée, ce qui casse TLS et Kerberos", 3).With(RunFix.Act("time-resync"), RunFix.Act("time-status"));
             if (Math.Abs(skew) > 60) return Warn(msg).With(RunFix.Act("time-resync"));
             return Ok(msg);
         }
@@ -741,6 +893,8 @@ namespace Vigie.Core
         {
             var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
             if (drives.Count == 0) return Na("Aucun volume fixe lisible.");
+            drives = drives.Where(d => d.TotalSize > 0).ToList();
+            if (drives.Count == 0) return Na("Aucun volume fixe de taille lisible.");
             var worst = drives.OrderBy(d => (double)d.AvailableFreeSpace / d.TotalSize).First();
             var msg = string.Join(" · ", drives.Select(d => d.Name.TrimEnd('\\') + " " + Fmt.Size(d.AvailableFreeSpace) + " libres sur " + Fmt.Size(d.TotalSize)));
             var free = (double)worst.AvailableFreeSpace / worst.TotalSize;

@@ -23,7 +23,7 @@
         </Grid>
 
         <TabControl x:Name="Sections" Grid.Row="1" SelectionChanged="OnSection">
-            <TabItem ToolTip="Point de départ du module : applications prêtes à l'emploi, systèmes du Hangar et projets Compose.">
+            <TabItem ToolTip="Point de départ du module : applications et systèmes prêts à l'emploi, flotte installée, projets Compose et réseaux SDN.">
                 <TabItem.Header>
                     <Border Background="{DynamicResource B.Gradient}" CornerRadius="7" Padding="10,3,12,3" Margin="-6,-2,-6,-2">
                         <StackPanel Orientation="Horizontal">
@@ -40,32 +40,41 @@
                     <Border Background="{DynamicResource B.PanelHi}" CornerRadius="10" Padding="3" HorizontalAlignment="Left" Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="ShowApps" GroupName="Deploy" IsChecked="True" Checked="OnDeployView"
-                                         ToolTip="Logiciels prêts à l'emploi (n8n, Grafana, Nextcloud, GitLab, Plesk, Windows Server…) installés et réglés pour vous, avec le suivi de chaque étape.">
+                                         ToolTip="Un seul catalogue : logiciels prêts à l'emploi (n8n, Grafana, Nextcloud, GitLab, Plesk, Windows Server…) installés et réglés pour vous, et systèmes WSL ou VM depuis leur image officielle.">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE71D;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                    <TextBlock Text="Applications" VerticalAlignment="Center" />
+                                    <TextBlock Text="Applications et Systèmes" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton x:Name="ShowSystems" GroupName="Deploy" Checked="OnDeployView"
-                                         ToolTip="Le Hangar : vos systèmes WSL et VM, et les images gardées pour en créer de nouveaux en quelques secondes.">
+                            <RadioButton x:Name="ShowFleet" GroupName="Deploy" Checked="OnDeployView"
+                                         ToolTip="La flotte : tous vos systèmes installés, WSL et VM, sur une seule liste. Ouvrir, arrêter, déplacer, cloner, points de retour.">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE7F4;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                    <TextBlock Text="Systèmes" VerticalAlignment="Center" />
+                                    <TextBlock Text="Flotte" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="ShowProjects" GroupName="Deploy" Checked="OnDeployView"
                                          ToolTip="Projets Docker Compose : ceux créés par les applications et les vôtres. Modifier, démarrer, arrêter, mettre à jour.">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8F1;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                    <TextBlock Text="Projets Compose" VerticalAlignment="Center" />
+                                    <TextBlock Text="Assistant de création de projet Docker Compose" VerticalAlignment="Center" />
                                     <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="ShowSdn" GroupName="Deploy" Checked="OnDeployView"
+                                         ToolTip="Réseaux SDN façon Proxmox : zones, réseaux (VNet) et sous-réseaux, servis par une VM DNS qui fait passerelle, DHCP et DNS. L'assistant guide pas à pas.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE968;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                    <TextBlock Text="Réseaux SDN (Proxmox)" VerticalAlignment="Center" />
+                                    <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>
                     </Border>
                     <pages:AppsPanel x:Name="Apps" Grid.Row="1" />
-                    <pages:HangarPanel x:Name="Hub" Grid.Row="1" Visibility="Collapsed" />
+                    <pages:HangarPanel x:Name="Hub" Grid.Row="1" Part="Flotte" Visibility="Collapsed" />
                     <pages:ComposePanel x:Name="Projects" Grid.Row="1" Visibility="Collapsed" />
+                    <pages:SdnPanel x:Name="DeploySdn" Grid.Row="1" Visibility="Collapsed" />
                 </Grid>
             </TabItem>
             <TabItem Header="Sous-systèmes WSL">
@@ -126,6 +135,7 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                     <TextBlock x:Name="ListEmpty" Style="{StaticResource T.Sub}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16" />
+                    <v:Spinner x:Name="WslLoad" Text="Lecture des distributions…" Visibility="Collapsed" />
 
                     <StackPanel x:Name="Actions" Grid.Row="1" Margin="2,8,2,2" IsEnabled="False">
                         <Button x:Name="OpenBtn" Content="Ouvrir un terminal" Style="{StaticResource Btn.Primary}" Margin="0,0,0,6" Click="OnOpen" />
@@ -178,53 +188,12 @@
                         <TextBlock x:Name="TermHint" Text="Double-cliquez sur une distribution pour ouvrir un terminal." Style="{StaticResource T.Sub}" HorizontalAlignment="Center" />
                     </StackPanel>
 
-                    <!-- Catalogue Microsoft -->
-                    <Grid x:Name="Catalog" Visibility="Collapsed" Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid Margin="0,0,0,8">
-                            <StackPanel>
-                                <TextBlock Text="Installer une distribution" Style="{StaticResource T.H2}" />
-                                <TextBlock x:Name="CatalogSub" Style="{StaticResource T.Sub}" />
-                            </StackPanel>
-                            <Button Content="&#xE711;" Style="{StaticResource Btn.Icon}" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip="Fermer" Click="OnHideCatalog" />
-                        </Grid>
-                        <ListBox x:Name="OnlineList" Grid.Row="1" SelectionChanged="OnOnlinePicked" MouseDoubleClick="OnInstall">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                    <Setter Property="Padding" Value="10,7" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource OsBadge}" Tag="{Binding Family}" Margin="0,0,12,0" />
-                                        <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource T.Label}" Margin="10,0,0,0" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <Grid Grid.Row="2" Margin="0,10,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Dossier (facultatif)" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBox x:Name="InstallFolder" Grid.Column="1" ToolTip="Laissez vide pour l'emplacement par défaut de WSL, dans votre profil. Exemple : D:\WSL\Debian" />
-                            <Button x:Name="ConfirmInstall" Grid.Column="2" Content="Installer" Style="{StaticResource Btn.Primary}" Margin="10,0,0,0" IsEnabled="False" Click="OnInstall" />
-                        </Grid>
-                    </Grid>
-
                     <pages:PkgPanel x:Name="Packages" Visibility="Collapsed" Closed="OnPackagesClosed" />
                 </Grid>
             </Border>
         </Grid>
+        <!-- Assistant d'installation, à la place de l'onglet le temps de l'installation -->
+        <ContentControl x:Name="WslWizardHost" Visibility="Collapsed" />
         </Grid>
             </TabItem>
             <TabItem>
@@ -244,15 +213,6 @@
                     </StackPanel>
                 </TabItem.Header>
                 <pages:NetPanel x:Name="Nets" />
-            </TabItem>
-            <TabItem ToolTip="Zones, réseaux et sous-réseaux façon Proxmox, servis par une VM DNS qui fait passerelle, DHCP et DNS.">
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Réseaux SDN" VerticalAlignment="Center" />
-                        <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
-                    </StackPanel>
-                </TabItem.Header>
-                <pages:SdnPanel x:Name="Sdns" />
             </TabItem>
             <TabItem Header="Docker">
                 <pages:DockerPanel x:Name="Boxes" />

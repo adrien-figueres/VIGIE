@@ -21,7 +21,9 @@
     <Version>1.1.0</Version>
     <Product>Vigie</Product>
     <Description>Vigie - la tour de contrôle du poste Windows</Description>
-    <Copyright>Adrien Figueres</Copyright>
+    <Company>Adrien FIGUERES</Company>
+    <Authors>Adrien FIGUERES</Authors>
+    <Copyright>© 2026 Adrien FIGUERES</Copyright>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
     <NoWarn>$(NoWarn);CS0649;CS0169;CA1416</NoWarn>
   </PropertyGroup>
@@ -37,6 +39,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="Microsoft.VisualBasic" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.DirectoryServices" />
     <Reference Include="System.Management" />

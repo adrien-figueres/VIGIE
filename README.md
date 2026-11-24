@@ -26,7 +26,7 @@ Sans signature de code, SmartScreen peut avertir au premier lancement sur un pos
 ## Ce qu'il y a dedans
 
 - **Pont** : la machine dessinée en constellation vivante, avec score de santé et signaux détectés.
-- **Diagnostic** : partir du symptôme. 8 parcours de contrôles automatiques, un verdict, une cause probable, des correctifs.
+- **Diagnostic** : partir du symptôme, décrit en mots simples. 14 parcours de contrôles automatiques (dont un bilan express, le son, les applications qui plantent, les périphériques, un comportement suspect et l'ouverture de session), un verdict, une cause probable, des correctifs, et la comparaison avec le passage précédent.
 - **Arsenal** : les outils Windows du quotidien en un clic, et plus de 160 commandes classées, expliquées, avec niveau de risque.
 - **Épuration** : 123 applications connues, 66 réglages de confidentialité et de confort, 18 services. Tout est réversible sauf le retrait d'application, qui se répare par le Store.
 - **Nettoyage** : 43 cibles, mesure préalable, suppression qui ne suit jamais les liens ni les jonctions.
@@ -38,7 +38,6 @@ Sans signature de code, SmartScreen peut avertir au premier lancement sur un pos
 - **Sécurité** : audit de 52 contrôles avec score et correctifs confirmés ; analyses Defender, ClamAV, MSERT et Sysinternals, avec choix de conserver ou supprimer les traces de scan.
 - **Pare-feu** : le pare-feu Windows au complet, dans toutes les offres : profils, type de réseau, cartes exclues, règles (création, modification, activation, suppression), journal des blocages, IPsec, sauvegarde et réinitialisation.
 - **Journal d'événement** : journaux regroupés et expliqués (78 événements commentés), écrans bleus, historique des démarrages.
-- **Rapport** : fiche d'intervention HTML autonome, secrets filtrés.
 - **9 thèmes** à scène animée : Aurore, Abysse, Néon 84, Phosphore, Nébuleuse, Magma, Ruche, Anneau, Aube (clair). L'animation réagit à la charge CPU et au réseau. Le thème **Sobre**, à fond uni, accompagne l'offre Gratuite.
 - **Compte** : connexion, offres et appareils.
 

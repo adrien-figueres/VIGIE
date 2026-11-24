@@ -36,6 +36,13 @@ namespace Vigie.Visual
 
         public TermSession Session => _session;
 
+        /// <summary>Surbrillance des mots-clés (erreurs, succès, adresses…) sur le texte que le serveur laisse sans couleur.</summary>
+        public bool Highlight
+        {
+            get => _surface.Highlight;
+            set => _surface.Highlight = value;
+        }
+
         public TerminalView(TermSession session)
         {
             _session = session;
@@ -258,11 +265,13 @@ namespace Vigie.Visual
             var copy = new MenuItem { Header = "Copier", InputGestureText = "Ctrl+Maj+C" };
             var paste = new MenuItem { Header = "Coller", InputGestureText = "Ctrl+V" };
             var all = new MenuItem { Header = "Tout sélectionner" };
+            var marks = new MenuItem { Header = "Surbrillance des mots-clés", IsCheckable = true, ToolTip = "Erreurs, avertissements, succès, adresses IP, liens et dates mis en couleur quand le serveur ne colore pas lui-même." };
             copy.Click += (s, e) => Copy();
             paste.Click += (s, e) => _ = Paste();
             all.Click += (s, e) => SelectAll();
-            var menu = new ContextMenu { Items = { copy, paste, all } };
-            menu.Opened += (s, e) => copy.IsEnabled = _hasSelection;
+            marks.Click += (s, e) => Highlight = marks.IsChecked;
+            var menu = new ContextMenu { Items = { copy, paste, all, new Separator(), marks } };
+            menu.Opened += (s, e) => { copy.IsEnabled = _hasSelection; marks.IsChecked = Highlight; };
             return menu;
         }
 
@@ -394,7 +403,13 @@ namespace Vigie.Visual
         private GlyphTypeface _regular, _bold, _italic;
         private List<GlyphTypeface> _extra;
         private float _dip = 1;
-        private bool _light;
+        private bool _light, _highlight = true, _alt;
+
+        public bool Highlight
+        {
+            get => _highlight;
+            set { if (_highlight == value) return; _highlight = value; Stale = true; }
+        }
 
         public double CellWidth { get; private set; } = 8;
         public double CellHeight { get; private set; } = 17;
@@ -438,9 +453,10 @@ namespace Vigie.Visual
         {
             if (_regular == null) return;
             var theme = ThemeManager.Current;
-            if (_light != theme.Light || Stale)
+            if (_light != theme.Light || Stale || _alt != grid.OnAltScreen)
             {
                 _light = theme.Light;
+                _alt = grid.OnAltScreen;
                 _brushes.Clear();
                 _hashes.Clear();
             }
@@ -502,6 +518,17 @@ namespace Vigie.Visual
             var theme = ThemeManager.Current;
             var cells = line.Cells;
             var n = Math.Min(cells.Length, cols);
+            // Écran alternatif : vim, htop ou less dessinent leur propre interface, la surbrillance s'y effacerait mal.
+            var roles = _highlight && !_alt ? TermHighlight.Mark(line, n) : null;
+            int Fore(int i)
+            {
+                if (roles != null && roles[i] != TermHighlight.Role.None)
+                {
+                    var c = TermPalette.At(TermHighlight.PaletteIndex(roles[i]), _light);
+                    return cells[i].Attr.HasFlag(CellAttr.Dim) ? c | unchecked((int)0x80000000) : c;
+                }
+                return ForeOf(cells[i], theme);
+            }
 
             // Fonds d'abord, regroupés : un rectangle par case laisserait des joints visibles.
             for (var i = 0; i < n;)
@@ -520,7 +547,7 @@ namespace Vigie.Visual
             {
                 var c = cells[i];
                 if (c.Code == 0 || c.Code == ' ' || c.Code == -1) { Decorate(dc, c, i, 1, theme); i++; continue; }
-                var fg = ForeOf(c, theme);
+                var fg = Fore(i);
                 var face = FaceFor(c.Code, c.Attr);
                 if (face == null) { i++; continue; }
 
@@ -530,7 +557,7 @@ namespace Vigie.Visual
                 while (i < n)
                 {
                     var d = cells[i];
-                    if (d.Code == 0 || d.Code == ' ' || d.Code == -1 || d.Attr != c.Attr || ForeOf(d, theme) != fg) break;
+                    if (d.Code == 0 || d.Code == ' ' || d.Code == -1 || d.Attr != c.Attr || Fore(i) != fg) break;
                     if (FaceFor(d.Code, d.Attr) != face) break;
                     var width = i + 1 < n && cells[i + 1].Code == -1 ? 2 : 1;
                     glyphs.Add(face.CharacterToGlyphMap[d.Code]);

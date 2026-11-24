@@ -4,8 +4,14 @@
              xmlns:v="clr-namespace:Vigie.Visual">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <TextBlock Text="Réglages" Style="{StaticResource T.Page}" />
-            <TextBlock Text="Survolez une vignette pour animer sa scène, cliquez pour l'adopter." Style="{StaticResource T.Sub}" Margin="0,0,0,12" />
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="Réglages" Style="{StaticResource T.Page}" />
+                    <TextBlock Text="Survolez une vignette pour animer sa scène, cliquez pour l'adopter." Style="{StaticResource T.Sub}" Margin="0,0,0,12" />
+                </StackPanel>
+                <Button Content="Assistant de bienvenue" Style="{StaticResource Btn}" Click="OnWelcome" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        ToolTip="Thème, mode, droits, dossiers de Vigie et offres, en cinq étapes" />
+            </Grid>
 
             <ItemsControl x:Name="Gallery">
                 <ItemsControl.ItemsPanel>
@@ -65,11 +71,14 @@
             </Grid>
 
             <Border Style="{StaticResource Glass}" Margin="0,12,0,0">
-                <StackPanel>
-                    <TextBlock Text="Vigie" Style="{StaticResource T.H2}" />
-                    <TextBlock Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Body}" Margin="0,4,0,0" />
-                    <TextBlock x:Name="VersionText" Style="{StaticResource T.Sub}" FontSize="11.5" Margin="0,2,0,0" />
-                </StackPanel>
+                <DockPanel>
+                    <Image Source="{StaticResource Img.Mascot}" Width="64" Height="64" Margin="0,0,16,0" VerticalAlignment="Center" ToolTip="La chouette de Vigie veille sur votre poste." />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Vigie" Style="{StaticResource T.H2}" />
+                        <TextBlock Text="Application créée par Adrien FIGUERES" Style="{StaticResource T.Body}" Margin="0,4,0,0" />
+                        <TextBlock x:Name="VersionText" Style="{StaticResource T.Sub}" FontSize="11.5" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
             </Border>
 
             <Border Style="{StaticResource Glass}" Margin="0,12,0,0">

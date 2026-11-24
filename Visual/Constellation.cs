@@ -104,7 +104,6 @@ namespace Vigie.Visual
                 case "firewall": return () => "Règles";
                 case "planner": return () => "Tâches";
                 case "events": return () => Health.Ready ? Health.RecentErrors + " err. 24 h" : "…";
-                case "report": return () => "Fiche";
                 default: return () => "";
             }
         }

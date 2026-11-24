@@ -16,8 +16,19 @@ namespace Vigie.Core
         public int Motion { get; set; } = 2;      // 0 figé, 1 éco (15 i/s), 2 fluide (30 i/s)
         public bool Ghost { get; set; }           // aucune écriture sur disque
         public bool Reactive { get; set; } = true; // le fond réagit à la charge CPU et au réseau
-        public string HangarFolder { get; set; }  // vide : dossier Hangar à côté de Vigie, sinon sur le disque de données
+        public string HangarFolder { get; set; }  // vide : dossier Hangar à côté de Vigie, sinon sur le disque de données si l'emplacement de Vigie refuse l'écriture
         public string Mode { get; set; }          // "poste" ou "domaine" (Serveur AD) ; vide tant que l'utilisateur n'a pas choisi
+        public string VmFolder { get; set; }      // vide : dossier VM à côté de Vigie, sinon sur le disque de données
+        public string WslFolder { get; set; }     // vide : dossier WSL à côté de Vigie s'il est sur un disque fixe
+        public string DriversFolder { get; set; } // vide : dossier Pilotes à côté de Vigie, sinon Téléchargements\Vigie
+        public bool SetupDone { get; set; }       // l'assistant de bienvenue a été mené jusqu'au bout
+        public int SetupStep { get; set; }        // 0 : jamais ouvert ; N : étape N+1 en cours, seule reprise permise après une relance élevée
+        public bool AlwaysAdmin { get; set; }     // demander l'élévation à chaque ouverture
+        public string CodeFolder { get; set; }    // Atelier : dernier dossier de projet ouvert
+        public List<string> CodeRecent { get; set; } = new List<string>(); // Atelier : projets récents, le plus récent d'abord
+        public bool CodeQuiet { get; set; } = true; // Atelier : couper la télémétrie des assistants qui le permettent
+        public bool CodeAccountOnly { get; set; } = true; // Atelier : retirer les clés d'API pour forcer la connexion par abonnement
+        public List<Code.CustomAgentData> CodeAgents { get; set; } = new List<Code.CustomAgentData>(); // Atelier : assistants ajoutés à la main
     }
 
     /// <summary>
@@ -31,6 +42,14 @@ namespace Vigie.Core
         public static string DataDir => Path.Combine(ExeDir, "Vigie.data");
         private static string FilePath => Path.Combine(DataDir, "settings.json");
         public static bool Writable { get; private set; }
+
+        private static readonly Lazy<bool> ExeDirWritable = new Lazy<bool>(CanWrite);
+
+        /// <summary>
+        /// Dossier à côté de Vigie.exe où tombent par défaut ses téléchargements (ISO, images, VM, outils, pilotes),
+        /// ou null si l'emplacement refuse l'écriture (Program Files, clé verrouillée) : l'appelant garde alors son repli.
+        /// </summary>
+        public static string Beside(string name) => ExeDirWritable.Value ? Path.Combine(ExeDir, name) : null;
 
         /// <summary>
         /// Niveau d'animation réellement appliqué : en bureau à distance ou sans accélération graphique,
@@ -110,6 +129,24 @@ namespace Vigie.Core
             return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
+        /// <summary>
+        /// Au lancement, si l'utilisateur l'a demandé : relance Vigie élevé avec les mêmes arguments, puis rend true pour que
+        /// ce Vigie-ci s'arrête. Un refus de l'UAC rend false : Vigie s'ouvre alors normalement, sans élévation.
+        /// </summary>
+        public static bool ElevateAtStartup(string[] args)
+        {
+            if (IsAdmin || !Settings.Current.AlwaysAdmin) return false;
+            try
+            {
+                // Guillemets retirés d'un argument plutôt qu'échappés : aucun argument de Vigie n'en contient.
+                var line = string.Join(" ", args.Select(a => a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0 ? a : "\"" + a.Replace("\"", "") + "\""));
+                Process.Start(new ProcessStartInfo(Assembly.GetEntryAssembly().Location, line) { UseShellExecute = true, Verb = "runas" });
+                return true;
+            }
+            catch (System.ComponentModel.Win32Exception) { return false; }
+            catch (InvalidOperationException) { return false; }
+        }
+
         private static readonly SecurityIdentifier TrustedInstaller = new SecurityIdentifier("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
 
         /// <summary>
@@ -164,7 +201,8 @@ namespace Vigie.Core
         }
 
         /// <summary>Relance Vigie élevé en conservant la page courante. False si l'utilisateur refuse l'UAC.</summary>
-        public static bool Relaunch(string page)
+        /// <param name="extra">Arguments ajoutés, par exemple l'étape de l'assistant de bienvenue où reprendre.</param>
+        public static bool Relaunch(string page, string extra = null)
         {
             // La relance ferme Vigie : les shells ouverts mourraient avec lui, travail en cours compris.
             if (Term.ConPty.Active > 0)
@@ -174,7 +212,7 @@ namespace Vigie.Core
             }
             try
             {
-                var args = "--page=" + page + (Settings.Current.Ghost ? " --ghost" : "");
+                var args = "--page=" + page + (Settings.Current.Ghost ? " --ghost" : "") + (string.IsNullOrEmpty(extra) ? "" : " " + extra);
                 Process.Start(new ProcessStartInfo(Assembly.GetEntryAssembly().Location, args)
                 {
                     UseShellExecute = true,

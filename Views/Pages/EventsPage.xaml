@@ -27,6 +27,7 @@
                 <CheckBox x:Name="WarnBox" Style="{StaticResource Toggle}" Content="Avertissements" Margin="14,0,0,0" Click="OnPeriod" />
                 <CheckBox x:Name="NoiseBox" Style="{StaticResource Toggle}" Content="Masquer le bruit" Margin="14,0,8,0" Click="OnNoise" />
                 <Button Style="{StaticResource Btn.Icon}" Content="&#xE72C;" ToolTip="Relire les journaux" Click="OnRefresh" />
+                <Button x:Name="ClearAllBtn" Style="{StaticResource Btn.Icon}" Content="&#xE74D;" ToolTip="Vider tous les journaux d'événements Windows (administrateur)" Margin="4,0,0,0" Click="OnClearAll" />
             </StackPanel>
         </Grid>
 

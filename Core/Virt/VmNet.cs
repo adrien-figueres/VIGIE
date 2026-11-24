@@ -23,6 +23,9 @@ namespace Vigie.Core.Virt
 
         /// <summary>VM cloud dont le disque de premier démarrage est encore branché.</summary>
         public bool FirstBoot { get; set; }
+
+        /// <summary>Disposition du clavier de l'invité pour « Coller dans la VM » (<see cref="GuestKeyboard"/>), null tant qu'elle n'a pas été choisie.</summary>
+        public string Keyboard { get; set; }
     }
 
     /// <summary>Disposition du schéma et réseaux créés par Vigie. Rien d'autre : l'état réel se relit toujours sur Hyper-V.</summary>

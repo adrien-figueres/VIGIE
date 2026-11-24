@@ -181,7 +181,7 @@
                                 <RadioButton x:Name="WmiRadio" Content="WMI (DCOM) : sans WinRM, sans retour" />
 
                                 <TextBlock Text="POSTES" Style="{StaticResource T.Label}" Margin="0,14,0,4" />
-                                <ComboBox x:Name="TargetUnitBox" DisplayMemberPath="Location" SelectionChanged="OnTargetUnit" ToolTip="Ne montrer que les ordinateurs de ce conteneur" />
+                                <ComboBox x:Name="TargetUnitBox" DisplayMemberPath="Value" SelectionChanged="OnTargetUnit" ToolTip="Ne montrer que les ordinateurs de ce conteneur" />
                                 <DockPanel Margin="0,6,0,6">
                                     <TextBlock x:Name="TargetCount" Style="{StaticResource T.Sub}" VerticalAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

@@ -25,7 +25,8 @@ namespace Vigie.Core.Virt
         }
 
         /// <summary>Crée la VM éteinte, disque de premier démarrage branché. Une étape qui échoue ne laisse ni VM, ni disque, ni clé.</summary>
-        public static async Task<Guid?> Create(VmSpec s, string image, Action<string> log, IProgress<double> progress, CancellationToken ct)
+        /// <param name="keyboard">Disposition XKB à poser dans la VM (« fr »), ou null pour garder le QWERTY US de l'image.</param>
+        public static async Task<Guid?> Create(VmSpec s, string image, Action<string> log, IProgress<double> progress, CancellationToken ct, string keyboard = null)
         {
             await HyperV.BuildDisk(s, image, log, progress, ct);
             var id = await HyperV.Create(s, log);
@@ -36,7 +37,7 @@ namespace Vigie.Core.Virt
                 var account = await VmKeys.Ensure(vm);
                 var host = await VmKeys.NewHostKey(vm);
                 var iso = Path.Combine(s.Folder, s.Name, CloudSeed.FileName);
-                await Task.Run(() => CloudSeed.Write(iso, CloudSeed.UserData(s.Name, VmKeys.Authorized(account), host.Private, host.Public), CloudSeed.MetaData(vm, s.Name)));
+                await Task.Run(() => CloudSeed.Write(iso, CloudSeed.UserData(s.Name, VmKeys.Authorized(account), host.Private, host.Public, keyboard), CloudSeed.MetaData(vm, s.Name)));
                 if (!await HyperV.AttachSeed(vm, iso))
                 {
                     File.Delete(iso);
@@ -52,6 +53,8 @@ namespace Vigie.Core.Virt
             var entry = VmNet.VmEntry(vm);
             entry.SshUser = CloudSeed.Account;
             entry.FirstBoot = true;
+            // Sans réglage, l'image garde son QWERTY US : « Coller dans la VM » doit le savoir.
+            entry.Keyboard = (keyboard == null || keyboard == "us" ? GuestKeyboard.UsQwerty : GuestKeyboard.Host).ToString();
             VmNet.Save();
             return vm;
         }

@@ -23,6 +23,7 @@
             <TextBlock Text="Machines" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="0,0,10,0" />
             <WrapPanel x:Name="MachineList" Grid.Column="1" VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button Content="Nouveau réseau" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Assistant pas à pas : machine, type, adressage et conteneurs à brancher" Click="OnNewNet" />
                 <Button Content="&#xE740;" Style="{StaticResource Btn.Icon}" ToolTip="Tout cadrer" Click="OnFit" />
                 <Button Content="&#xE72C;" Style="{StaticResource Btn.Icon}" ToolTip="Relire les moteurs Docker" Click="OnRefresh" />
             </StackPanel>

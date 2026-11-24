@@ -30,6 +30,10 @@ namespace Vigie.Views.Pages
         private string _container;
         private AdObject _selected;
         private bool _triedLocal, _busy;
+        private int _seen = -1;
+
+        /// <summary>Objet à montrer dans l'annuaire à la prochaine ouverture (venu de l'arborescence de l'accueil).</summary>
+        public static string PendingDn;
 
         public DomainPage()
         {
@@ -41,8 +45,11 @@ namespace Vigie.Views.Pages
 
         public void OnEnter()
         {
+            // La session est partagée avec l'accueil : on reprend la sienne, ou ce qu'il a relu depuis.
+            if (AdLink.Session != null && (AdLink.Session != _session || AdLink.Version != _seen)) { _ = Adopt(); return; }
+            if (_session != null) { RevealPending(); return; }
             // Sur un poste ou un serveur du domaine, la connexion se fait seule avec la session Windows, une fois.
-            if (_session != null || _triedLocal) return;
+            if (_triedLocal) return;
             _triedLocal = true;
             if (!string.IsNullOrEmpty(IPGlobalProperties.GetIPGlobalProperties().DomainName)) _ = Connect(null, null, null);
         }
@@ -62,7 +69,7 @@ namespace Vigie.Views.Pages
 
         private void OnOther(object s, RoutedEventArgs e)
         {
-            _session?.Dispose();
+            AdLink.Clear();
             _session = null;
             Tabs.Visibility = OtherBtn.Visibility = RefreshBtn.Visibility = Visibility.Collapsed;
             ConnectPanel.Visibility = Visibility.Visible;
@@ -77,13 +84,8 @@ namespace Vigie.Views.Pages
             Say("Connexion au domaine…", false);
             try
             {
-                var session = await AdSession.Open(server, user, password);
-                _session?.Dispose();
-                _session = session;
-                await Reload();
-                ConnectPanel.Visibility = Visibility.Collapsed;
-                Tabs.Visibility = OtherBtn.Visibility = RefreshBtn.Visibility = Visibility.Visible;
-                Journal.Note("Active Directory · connecté à " + session.Domain.DnsName, "Contrôleur " + session.Domain.Server + ", compte " + session.Account);
+                await AdLink.Connect(server, user, password);
+                await Adopt();
             }
             catch (Exception ex)
             {
@@ -118,8 +120,43 @@ namespace Vigie.Views.Pages
         /// <summary>Relit tout l'annuaire puis remet la sélection : après chaque écriture, l'écran montre l'état réel.</summary>
         private async Task Reload()
         {
-            var keep = _selected?.Dn;
             _objects = await _session.Objects();
+            AdLink.Publish(_session, _objects);
+            _seen = AdLink.Version;
+            await Render();
+        }
+
+        /// <summary>Reprend la session et l'annuaire partagés, déjà lus par l'accueil ou par une connexion.</summary>
+        private async Task Adopt()
+        {
+            _session = AdLink.Session;
+            _objects = AdLink.Objects.ToList();
+            _seen = AdLink.Version;
+            ConnectPanel.Visibility = Visibility.Collapsed;
+            Tabs.Visibility = OtherBtn.Visibility = RefreshBtn.Visibility = Visibility.Visible;
+            await Render();
+            RevealPending();
+        }
+
+        /// <summary>Ouvre dans l'annuaire l'objet choisi depuis l'arborescence de l'accueil.</summary>
+        private void RevealPending()
+        {
+            var dn = PendingDn;
+            PendingDn = null;
+            var o = dn == null ? null : _objects.FirstOrDefault(x => string.Equals(x.Dn, dn, StringComparison.OrdinalIgnoreCase));
+            if (o == null) return;
+            if (o.Kind == AdKind.Unit || o.Kind == AdKind.Container) { OpenUnit(o.Dn); return; }
+            SearchBox.Text = "";
+            OpenUnit(o.Parent);
+            _selected = o;
+            ObjectGrid.SelectedItem = o;
+            if (ObjectGrid.SelectedItem != null) ObjectGrid.ScrollIntoView(o);
+            ShowDetail();
+        }
+
+        private async Task Render()
+        {
+            var keep = _selected?.Dn;
             var d = _session.Domain;
             Sub.Text = d.DnsName + (d.NetBios != null ? " (" + d.NetBios + ")" : "") + " · contrôleur " + d.Server + " · " + _session.Account
                 + (_session.Truncated ? " · annuaire tronqué à 50 000 objets" : "");

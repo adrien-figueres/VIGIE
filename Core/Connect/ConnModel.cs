@@ -134,6 +134,8 @@ namespace Vigie.Core.Connect
             F(ConnKeys.Passphrase, "Phrase secrète de la clé", FieldType.Secret, group: "Authentification"),
         };
 
+        private static ConnField Highlight => F("highlight", "Surbrillance des mots-clés", FieldType.Bool, "1", "Erreurs en rouge, succès en vert, adresses IP, liens et dates, sur le texte que le serveur ne colore pas. Aussi dans le menu du terminal.", "Affichage");
+
         private static readonly string[] Terms = { "xterm-256color", "xterm", "vt100", "linux" };
 
         public static readonly IReadOnlyList<ConnKindInfo> All = new[]
@@ -147,6 +149,7 @@ namespace Vigie.Core.Connect
                     F("compression", "Compression", FieldType.Bool, "0", group: "Réseau"),
                     F("files", "Arborescence des fichiers", FieldType.Bool, "1", "Panneau SFTP à côté du terminal.", "Affichage"),
                     C("term", "Type de terminal", "xterm-256color", Terms, Terms, group: "Affichage"),
+                    Highlight,
                     F("command", "Commande à l'ouverture", help: "Laisser vide pour le shell du compte.", group: "Affichage"),
                     F("x11", "Affichage X11", FieldType.Bool, "0", "Les programmes graphiques s'ouvrent ici. Demande un serveur X sur ce poste.", "Sécurité"),
                     F("agentfwd", "Prêter l'agent SSH", FieldType.Bool, "0", "Déconseillé : un administrateur de la machine distante pourrait utiliser vos clés pendant la session.", "Sécurité"),
@@ -163,6 +166,7 @@ namespace Vigie.Core.Connect
             {
                 Host, Port(23),
                 C("term", "Type de terminal", "xterm-256color", Terms, Terms, group: "Affichage"),
+                Highlight,
                 C("newline", "Touche Entrée", "crlf", new[] { "crlf", "cr", "lf" }, new[] { "CR LF", "CR", "LF" }, group: "Affichage"),
             }),
             K(ConnKind.Rlogin, "Rsh / Rlogin", "", "Terminal Unix historique, non chiffré", false, 513, ConnSurface.Terminal, new[]

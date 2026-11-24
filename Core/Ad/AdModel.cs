@@ -43,13 +43,29 @@ namespace Vigie.Core.Ad
     /// <summary>Un objet de l'annuaire. Ce qui en vient est affiché, jamais inséré tel quel dans un filtre ou un script.</summary>
     public sealed class AdObject
     {
-        public AdKind Kind;
-        public string Dn, Name, Sam, Upn, DisplayName, Description, Mail, Os, DnsHost, ManagedBy, Parent;
-        public int Uac, GroupType, Members;
-        public DateTime? LastLogon, PasswordSet, Created, LockedSince;
-        public List<string> MemberOf = new List<string>();
-        public string GpLink;
-        public bool BlockInheritance;
+        // Des propriétés, pas des champs : les tableaux et listes WPF ne lisent que des propriétés par liaison.
+        public AdKind Kind { get; set; }
+        public string Dn { get; set; }
+        public string Name { get; set; }
+        public string Sam { get; set; }
+        public string Upn { get; set; }
+        public string DisplayName { get; set; }
+        public string Description { get; set; }
+        public string Mail { get; set; }
+        public string Os { get; set; }
+        public string DnsHost { get; set; }
+        public string ManagedBy { get; set; }
+        public string Parent { get; set; }
+        public int Uac { get; set; }
+        public int GroupType { get; set; }
+        public int Members { get; set; }
+        public DateTime? LastLogon { get; set; }
+        public DateTime? PasswordSet { get; set; }
+        public DateTime? Created { get; set; }
+        public DateTime? LockedSince { get; set; }
+        public List<string> MemberOf { get; set; } = new List<string>();
+        public string GpLink { get; set; }
+        public bool BlockInheritance { get; set; }
 
         public bool Disabled => (Uac & 0x2) != 0;
         public bool Locked => LockedSince.HasValue;
@@ -64,10 +80,14 @@ namespace Vigie.Core.Ad
 
     public sealed class AdGpo
     {
-        public string Guid, Name, Dn, WmiFilter;
-        public int Version, Flags;
-        public DateTime? Changed;
-        public List<AdGpoLink> Links = new List<AdGpoLink>();
+        public string Guid { get; set; }
+        public string Name { get; set; }
+        public string Dn { get; set; }
+        public string WmiFilter { get; set; }
+        public int Version { get; set; }
+        public int Flags { get; set; }
+        public DateTime? Changed { get; set; }
+        public List<AdGpoLink> Links { get; set; } = new List<AdGpoLink>();
 
         public bool UserOff => (Flags & 1) != 0;
         public bool ComputerOff => (Flags & 2) != 0;
@@ -78,14 +98,19 @@ namespace Vigie.Core.Ad
 
     public sealed class AdGpoLink
     {
-        public string Target, TargetDn;
-        public bool Disabled, Enforced;
+        public string Target { get; set; }
+        public string TargetDn { get; set; }
+        public bool Disabled { get; set; }
+        public bool Enforced { get; set; }
     }
 
     /// <summary>Un réglage lu dans SYSVOL, déjà mis en mots.</summary>
     public sealed class GpoSetting
     {
-        public string Scope, Area, Name, Value;
+        public string Scope { get; set; }
+        public string Area { get; set; }
+        public string Name { get; set; }
+        public string Value { get; set; }
     }
 
     /// <summary>Textes affichés : niveaux fonctionnels, types de groupes, approbations.</summary>

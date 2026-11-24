@@ -13,6 +13,12 @@ namespace Vigie.Core
         public string Id, Name, Tagline;
         public SceneKind Scene;
         public bool Light;
+
+        /// <summary>Motif fixe des thèmes sans animation : uni, degrade, points, grille ou halo.</summary>
+        public string Pattern = "uni";
+
+        /// <summary>Les thèmes sans animation sont offerts à tous ; les scènes animées viennent avec Pro.</summary>
+        public bool Free => Scene == SceneKind.Plain;
         public Color Bg, Accent, Accent2, Text, Dim;
         public Color Good = C("#34D399"), Warn = C("#FBBF24"), Bad = C("#FB5A6A");
 
@@ -38,6 +44,17 @@ namespace Vigie.Core
             T("ruche",    "Ruche",     "Alvéoles qui s'allument à chaque onde",       SceneKind.Hive,      "#0F0C05", "#FFC02E", "#FF8A1E"),
             T("anneau",   "Anneau",    "Lames de console et anneau de lumière",       SceneKind.Blades,    "#07140B", "#84D21F", "#DCEBD2"),
             T(FreeTheme,  "Sobre",     "Fond uni, sans animation",                    SceneKind.Plain,     "#14171C", "#8FA3BF", "#B7C3D4"),
+            Fixed("ardoise", "Ardoise", "Dégradé bleu nuit, accent ciel",              "degrade", "#0C1522", "#5AA9FF", "#7DD3FC"),
+            Fixed("sylve",   "Sylve",   "Grille de plan sur vert profond",             "grille",  "#0A1510", "#4ADE80", "#A3E635"),
+            Fixed("encre",   "Encre",   "Halo violet sur noir d'encre",                "halo",    "#0B0A12", "#A78BFA", "#F472B6"),
+            new ThemeDef
+            {
+                Id = "papier", Name = "Papier", Tagline = "Thème clair : trame de points sur papier crème",
+                Scene = SceneKind.Plain, Pattern = "points", Light = true,
+                Bg = ThemeDef.C("#F3EFE6"), Accent = ThemeDef.C("#C2410C"), Accent2 = ThemeDef.C("#B45309"),
+                Text = ThemeDef.C("#1F1A14"), Dim = ThemeDef.C("#6B6255"),
+                Good = ThemeDef.C("#15803D"), Warn = ThemeDef.C("#A16207"), Bad = ThemeDef.C("#C81E3A")
+            },
             new ThemeDef
             {
                 Id = "aube", Name = "Aube", Tagline = "Thème clair : courbes de niveau, pour les salles lumineuses",
@@ -58,6 +75,16 @@ namespace Vigie.Core
             Text = ThemeDef.C("#EEF3F8"), Dim = ThemeDef.C("#93A0B2")
         };
 
+        private static ThemeDef Fixed(string id, string name, string tag, string pattern, string bg, string a, string a2)
+        {
+            var t = T(id, name, tag, SceneKind.Plain, bg, a, a2);
+            t.Pattern = pattern;
+            return t;
+        }
+
+        /// <summary>Thème permis sans offre : un thème inconnu ne l'est pas.</summary>
+        public static bool IsFree(string id) => All.FirstOrDefault(x => x.Id == id)?.Free == true;
+
         public static Color Alpha(Color c, double a) => Color.FromArgb((byte)(Math.Max(0, Math.Min(1, a)) * 255), c.R, c.G, c.B);
 
         public static Color Mix(Color a, Color b, double t) => Color.FromRgb(
@@ -72,7 +99,7 @@ namespace Vigie.Core
 
         public static void Apply(string id)
         {
-            if (!Licensing.Entitlements.Allows(Licensing.Feature.AllThemes)) id = FreeTheme;
+            if (!IsFree(id) && !Licensing.Entitlements.Allows(Licensing.Feature.AllThemes)) id = FreeTheme;
             var t = All.FirstOrDefault(x => x.Id == id) ?? All[0];
             Current = t;
             var r = Application.Current.Resources;
