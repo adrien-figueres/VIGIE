@@ -85,6 +85,15 @@ namespace Vigie.Core
                 Application.Current.Shutdown();
                 return;
             }
+            // --bureau : disposition Bureau, menu Démarrer, dossier, fenêtres superposées, réduites, agrandies, puis retour au dock.
+            if (args.Any(a => a.Equals("--bureau", StringComparison.OrdinalIgnoreCase)))
+            {
+                try { await DesktopBench(dir, win); }
+                catch (Exception ex) { Journal.Note("Banc du bureau interrompu", ex.ToString(), JournalLevel.Error); }
+                File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
+                Application.Current.Shutdown();
+                return;
+            }
             foreach (var m in Nav.Modules.Where(m => only == null || only.Contains(m.Id)))
             {
                 Nav.Go(m.Id);
@@ -96,6 +105,39 @@ namespace Vigie.Core
                 await Smoke(dir, win);
             File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
             Application.Current.Shutdown();
+        }
+
+        private static async Task DesktopBench(string dir, MainWindow win)
+        {
+            void Shot(string name) => Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-bureau-" + name + ".png"));
+            var desk = win.Desk;
+            win.SetLayout("bureau");
+            await Task.Delay(1500);
+            Shot("1-vide");
+            desk.ToggleStart();
+            await Task.Delay(800);
+            Shot("2-demarrer");
+            desk.CloseStart();
+            desk.OpenGroup("diagnostic");
+            await Task.Delay(1200);
+            Shot("3-dossier");
+            Nav.Go("disks");
+            await Task.Delay(2500);
+            Nav.Go("network");
+            await Task.Delay(2500);
+            Shot("4-fenetres");
+            desk.Arrange(1);
+            await Task.Delay(1000);
+            Shot("5-agrandie");
+            Nav.Go("settings");
+            await Task.Delay(1500);
+            Shot("6-reglages");
+            win.SetLayout("dock");
+            await Task.Delay(1500);
+            Shot("7-retour-dock");
+            win.SetLayout("bureau");
+            await Task.Delay(1500);
+            Shot("8-rebureau");
         }
 
         /// <summary>Exerce la palette, la Boîte noire et les dialogues avec une action en lecture seule.</summary>

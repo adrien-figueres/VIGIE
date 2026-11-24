@@ -41,10 +41,17 @@ namespace Vigie.Views
         private UserControl _current;
         private PlanTier _shownPlan = LicenseManager.Plan;
         private TaskCompletionSource<string> _dlg;
+        private readonly Desktop.DesktopShell _desktop;
+        internal Desktop.DesktopShell Desk => _desktop;
 
         public MainWindow()
         {
             InitializeComponent();
+            _desktop = new Desktop.DesktopShell(ResolvePage) { Visibility = Visibility.Collapsed };
+            Grid.SetRow(_desktop, 2);
+            Grid.SetRowSpan(_desktop, 2);
+            ((Grid)Stage.Parent).Children.Add(_desktop);
+            _desktop.Busy += busy => Living.Dimmed = busy;
             Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/vigie.ico"));
 
             HostText.Text = Environment.MachineName;
@@ -105,7 +112,8 @@ namespace Vigie.Views
             {
                 ElevatedDrop.Attach(this, OnFileDropped);
                 var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?.Substring(7);
-                Nav.Go(page ?? Nav.HomeId);
+                // En disposition Bureau, l'accueil est le bureau lui-même : aucune fenêtre ouverte d'office.
+                if (page != null || !Nav.Desktop) Nav.Go(page ?? Nav.HomeId);
                 _ = Health.Refresh();
                 if (WelcomeWizard.Needed) ShowWelcome(false);
                 else if (!Nav.ModeChosen) Root.Children.Add(new ModeChooser(true, Nav.SetMode));
@@ -171,8 +179,20 @@ namespace Vigie.Views
         private void ApplyShell()
         {
             var ad = Nav.Mode == AppMode.Domaine;
+            var desk = Nav.Desktop;
             Rail.Visibility = ad ? Visibility.Visible : Visibility.Collapsed;
-            DockBar.Visibility = Credit.Visibility = ad ? Visibility.Collapsed : Visibility.Visible;
+            DockBar.Visibility = Credit.Visibility = ad || desk ? Visibility.Collapsed : Visibility.Visible;
+            // Disposition Bureau : fenêtres et barre des tâches à la place de la scène et du dock ; l'horloge et la charge passent dans la barre.
+            _desktop.Visibility = desk ? Visibility.Visible : Visibility.Collapsed;
+            Stage.Visibility = desk ? Visibility.Collapsed : Visibility.Visible;
+            CpuPanel.Visibility = desk ? Visibility.Collapsed : Visibility.Visible;
+            if (!desk) _desktop.Reset();
+            else
+            {
+                Scrim.BeginAnimation(OpacityProperty, null);
+                Scrim.Opacity = 0;
+                Scrim.Visibility = Visibility.Hidden;
+            }
             Living.Visibility = ad ? Visibility.Collapsed : Visibility.Visible;
             Blueprint.Visibility = ad ? Visibility.Visible : Visibility.Collapsed;
             Stage.Margin = ad ? new Thickness(256, 8, 20, 14) : new Thickness(20, 8, 20, 4);
@@ -182,6 +202,7 @@ namespace Vigie.Views
         /// <summary>Dock resserré pour une page en plein écran (Application Embarquée) : plus petit, marges réduites, crédit masqué.</summary>
         public void CompactDock(bool on)
         {
+            if (Nav.Desktop) return;
             DockBar.LayoutTransform = on ? new ScaleTransform(.82, .82) : Transform.Identity;
             DockBar.Margin = on ? new Thickness(0, 2, 0, 6) : new Thickness(0, 4, 0, 12);
             if (Nav.Mode != AppMode.Domaine) Credit.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
@@ -266,7 +287,7 @@ namespace Vigie.Views
             UpdateModeButton();
             _paletteAll.Clear();
             BuildPalette();
-            Nav.Go(Nav.HomeId);
+            if (!Nav.Desktop) Nav.Go(Nav.HomeId);
         }
 
         private void UpdateModeButton()
@@ -291,7 +312,8 @@ namespace Vigie.Views
             ThemeManager.Apply(Settings.Current.Theme);
             Living.Refresh();
             UpdateDock();
-            Nav.Go(Nav.CurrentId);
+            if (Nav.Desktop) _desktop.Refresh();
+            else Nav.Go(Nav.CurrentId);
         }
 
         private void UpdateAccount()
@@ -323,25 +345,70 @@ namespace Vigie.Views
 
         // ---------- Navigation ----------
 
+        /// <summary>
+        /// Page du module, créée une seule fois puis gardée : la même instance passe de la scène du dock aux fenêtres du bureau.
+        /// Null si le module n'a pas pu s'ouvrir.
+        /// </summary>
+        private UserControl GetPage(Module module, string key)
+        {
+            if (_pages.TryGetValue(key, out var page)) return page;
+            try { page = key.StartsWith(LockedKey) ? new Pages.LockedPage() : module.Create(); }
+            catch (Exception ex)
+            {
+                Journal.Note("Module " + module.Title + " indisponible", ex.ToString(), JournalLevel.Error);
+                Toast.Show("Le module " + module.Title + " n'a pas pu s'ouvrir.", ToastKind.Error);
+                return null;
+            }
+            _pages[key] = page;
+            // Page outil gardée en texture devant le fond animé. L'accueil s'en passe : sa constellation la repeindrait à chaque image.
+            // L'arborescence AD aussi : ses pastilles pulsent.
+            if (key != "home" && key != "adhome") page.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
+            page.Visibility = Visibility.Collapsed;
+            return page;
+        }
+
+        /// <summary>Bureau : chaque fenêtre a sa page, verrouillée comprise, puisque plusieurs modules s'affichent à la fois.</summary>
+        private UserControl ResolvePage(Module module)
+        {
+            var page = GetPage(module, Entitlements.Allows(module.Id) ? module.Id : LockedKey + ":" + module.Id);
+            (page as Pages.LockedPage)?.Show(module);
+            return page;
+        }
+
+        /// <summary>Passe de la disposition dock à la disposition Bureau, ou l'inverse, sans relancer Vigie.</summary>
+        public void SetLayout(string layout)
+        {
+            if (layout != "dock" && layout != "bureau") return;
+            if (Settings.Current.Layout == layout) return;
+            var keep = Nav.CurrentId;
+            Settings.Current.Layout = layout;
+            Settings.Save();
+            if (_current != null)
+            {
+                (_current as IPage)?.OnLeave();
+                _current.Visibility = Visibility.Collapsed;
+                _current = null;
+            }
+            BuildDock();
+            UpdateDock();
+            if (Nav.Mode == AppMode.Domaine) { Toast.Show("La disposition Bureau s'applique au mode Poste.", ToastKind.Info); return; }
+            // Le bureau tient lieu d'accueil : depuis le Pont, on arrive sur un bureau sans fenêtre.
+            if (!(Nav.Desktop && keep == Nav.HomeId)) Nav.Go(keep);
+        }
+
         private void ShowPage(string id, Point? origin)
         {
             var module = Nav.Modules.First(m => m.Id == id);
+            if (Nav.Desktop) { _desktop.Open(module, origin); return; }
             var key = Entitlements.Allows(id) ? id : LockedKey;
-            if (!_pages.TryGetValue(key, out var page))
+            var page = GetPage(module, key);
+            if (page == null) return;
+            if (page.Parent != Stage)
             {
-                try { page = key == LockedKey ? new Pages.LockedPage() : module.Create(); }
-                catch (Exception ex)
-                {
-                    Journal.Note("Module " + module.Title + " indisponible", ex.ToString(), JournalLevel.Error);
-                    Toast.Show("Le module " + module.Title + " n'a pas pu s'ouvrir.", ToastKind.Error);
-                    return;
-                }
-                _pages[key] = page;
-                // Page outil gardée en texture devant le fond animé. L'accueil s'en passe : sa constellation la repeindrait à chaque image.
-                // L'arborescence AD aussi : ses pastilles pulsent.
-                if (key != "home" && key != "adhome") page.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
-                Stage.Children.Add(page);
+                // Revenue du bureau, la page quitte sa fenêtre pour la scène du dock.
+                Desktop.DesktopWindow.Detach(page);
                 page.Visibility = Visibility.Collapsed;
+                Stage.Children.Add(page);
             }
 
             if (_current != null && _current != page)
@@ -418,7 +485,7 @@ namespace Vigie.Views
         /// <summary>Dépôt reçu en élévation : la page ouverte le prend si elle sait quoi en faire, sinon il part à l'Autopsie.</summary>
         private void OnFileDropped(string path)
         {
-            if (_current is IFileDrop target) { target.AcceptFile(path); return; }
+            if ((Nav.Desktop ? _desktop.ActiveBody : _current) is IFileDrop target) { target.AcceptFile(path); return; }
             Pages.FilesPage.PendingFile = path;
             Nav.Go("files");
         }
@@ -530,6 +597,11 @@ namespace Vigie.Views
         {
             foreach (var m in Nav.Visible)
                 _paletteAll.Add(new PaletteItem { Glyph = m.Glyph, Title = m.Title, Sub = m.Tagline, Kind = "MODULE", Module = m.Id, Run = () => Nav.Go(m.Id) });
+            if (Nav.Mode == AppMode.Poste)
+            {
+                _paletteAll.Add(new PaletteItem { Glyph = "\uE7F4", Title = "Disposition Bureau", Sub = "Fenêtres, barre des tâches et menu Démarrer, modules rangés par dossier", Kind = "DISPOSITION", Run = () => SetLayout("bureau") });
+                _paletteAll.Add(new PaletteItem { Glyph = "\uE8A1", Title = "Disposition Dock", Sub = "Une page à la fois, modules dans le dock du bas", Kind = "DISPOSITION", Run = () => SetLayout("dock") });
+            }
             foreach (var t in ThemeManager.All)
                 _paletteAll.Add(new PaletteItem
                 {

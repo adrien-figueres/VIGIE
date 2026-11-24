@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Vigie.Core;
@@ -29,6 +30,9 @@ namespace Vigie.Views.Pages
             (s.Motion == 0 ? Motion0 : s.Motion == 1 ? Motion1 : Motion2).IsChecked = true;
             Reactive.IsChecked = s.Reactive;
             Ghost.IsChecked = s.Ghost;
+            SyncLayout();
+            // La disposition se change aussi depuis le menu Démarrer ou la palette : les boutons suivent à chaque affichage.
+            IsVisibleChanged += (o, e) => { if (IsVisible) SyncLayout(); };
             UpdateStorage();
             VersionText.Text = "Version " + typeof(SettingsPage).Assembly.GetName().Version.ToString(3);
             _loading = false;
@@ -39,6 +43,24 @@ namespace Vigie.Views.Pages
             StorageText.Text = Settings.Current.Ghost ? "Réglages conservés en mémoire pour cette session seulement."
                 : Settings.Writable ? "Réglages enregistrés dans : " + Settings.DataDir
                 : "Emplacement en lecture seule : réglages conservés en mémoire.";
+        }
+
+        private void SyncLayout()
+        {
+            var was = _loading;
+            _loading = true;
+            (Settings.Current.Layout == "bureau" ? LayoutDesk : LayoutDock).IsChecked = true;
+            LayoutDesk.IsEnabled = Nav.Mode == AppMode.Poste;
+            LayoutDesk.ToolTip = Nav.Mode == AppMode.Poste ? null : "Réservée au mode Poste pour l'instant";
+            _loading = was;
+        }
+
+        private void OnLayout(object s, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            var layout = (string)((RadioButton)s).Tag;
+            // Après le clic : la page va changer de parent (scène du dock ou fenêtre du bureau).
+            Dispatcher.BeginInvoke(new Action(() => (Window.GetWindow(this) as MainWindow)?.SetLayout(layout)));
         }
 
         private void OnTheme(object s, RoutedEventArgs e)

@@ -17,6 +17,7 @@ namespace Vigie.Core
         public bool Ghost { get; set; }           // aucune écriture sur disque
         public bool Reactive { get; set; } = true; // le fond réagit à la charge CPU et au réseau
         public string HangarFolder { get; set; }  // vide : dossier Hangar à côté de Vigie, sinon sur le disque de données si l'emplacement de Vigie refuse l'écriture
+        public string Layout { get; set; } = "dock"; // "dock" ou "bureau" (fenêtres, barre des tâches, menu Démarrer), mode Poste seulement
         public string Mode { get; set; }          // "poste" ou "domaine" (Serveur AD) ; vide tant que l'utilisateur n'a pas choisi
         public string VmFolder { get; set; }      // vide : dossier VM à côté de Vigie, sinon sur le disque de données
         public string WslFolder { get; set; }     // vide : dossier WSL à côté de Vigie s'il est sur un disque fixe

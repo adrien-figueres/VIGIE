@@ -39,6 +39,24 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <Border Style="{StaticResource Glass}" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Disposition" Style="{StaticResource T.H2}" />
+                        <TextBlock x:Name="LayoutText" Style="{StaticResource T.Sub}" Margin="0,2,0,0"
+                                   Text="Dock : une page à la fois, modules en bas. Bureau : chaque module dans sa fenêtre, rangé par dossier, avec barre des tâches et menu Démarrer. Valable avec tous les thèmes." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton x:Name="LayoutDock" Content="Dock" GroupName="Layout" Checked="OnLayout" Tag="dock" />
+                        <RadioButton x:Name="LayoutDesk" Content="Bureau" GroupName="Layout" Checked="OnLayout" Tag="bureau" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <Grid Margin="0,6,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

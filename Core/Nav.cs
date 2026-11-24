@@ -32,6 +32,9 @@ namespace Vigie.Core
     public sealed class Module
     {
         public string Id, Title, Glyph, Tagline;
+
+        /// <summary>Dossier du bureau qui range le module (voir <see cref="Nav.Groups"/>).</summary>
+        public string Group;
         public AppMode Modes;
         public Func<UserControl> Create;
     }
@@ -40,31 +43,49 @@ namespace Vigie.Core
     {
         public static readonly IReadOnlyList<Module> Modules = new[]
         {
-            M("home",     "Pont",        "", "Vue d'ensemble de la machine",                     () => new HomePage(), AppMode.Poste),
-            M("adhome",   "Accueil",     "", "Arborescence vivante du domaine : contrôleurs, forêt, groupes, utilisateurs et leurs postes en ligne", () => new AdHomePage(), AppMode.Domaine),
-            M("domain",   "Domaine",     "", "Active Directory : contrôleurs, comptes, groupes, UO, stratégies et scripts", () => new DomainPage(), AppMode.Domaine),
-            M("triage",   "Diagnostic",   "", "Partir du symptôme, obtenir un verdict",           () => new TriagePage(), AppMode.Poste),
-            M("arsenal",  "Arsenal",     "", "Toutes les commandes utiles, classées et expliquées", () => new ArsenalPage(), AppMode.Both),
-            M("debloat",  "Épuration",   "", "Retirer applis, télémétrie et pubs de Windows",    () => new DebloatPage(), AppMode.Poste),
-            M("clean",    "Nettoyage",   "", "Récupérer de l'espace, effacer les traces d'usage", () => new CleanPage(), AppMode.Poste),
-            M("disks",    "Disques",     "", "Santé SMART, volumes et carte de l'occupation",    () => new DisksPage(), AppMode.Poste),
-            M("files",    "Autopsie",    "", "Autopsie d'un fichier, doublons",                  () => new FilesPage(), AppMode.Poste),
-            M("network",  "Réseau",      "", "Cartes, IP, DNS, outils et balayage LAN",          () => new NetworkPage(), AppMode.Both),
-            M("system",   "Système",     "", "Processus, services, démarrage, pilotes",          () => new SystemPage(), AppMode.Both),
-            M("planner",  "Planificateur", "", "Tâches planifiées : arrêt, sauvegarde, rappels et travaux de Vigie", () => new SchedulePage(), AppMode.Poste),
-            M("virt",     "Virtualisation", "", "Applications et systèmes prêts à l'emploi, flotte, WSL, VM Hyper-V, réseaux SDN et Docker",        () => new VirtPage(), AppMode.Poste),
-            M("connect",  "Connexions", "", "SSH, SFTP, RDP, VNC, Telnet, série, S3… dans un coffre chiffré", () => new ConnectPage(), AppMode.Both),
-            M("applis",   "Application Embarquée", "", "Les logiciels du PC embarqués dans Vigie, chacun dans son onglet", () => new EmbedPage(), AppMode.Both),
-            M("code",     "Atelier",     "", "Éditeur de code et assistants IA par abonnement, avec analyse réseau", () => new CodePage(), AppMode.Both),
-            M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage(), AppMode.Poste),
-            M("firewall", "Pare-feu",   "", "Profils, règles, journal et sauvegarde du pare-feu Windows", () => new FirewallPage(), AppMode.Both),
-            M("events",   "Journal d'événement",   "", "Journaux Windows expliqués, écrans bleus",         () => new EventsPage(), AppMode.Both),
-            M("account",  "Compte",     "\uE77B", "Connexion, offres et appareils",                  () => new AccountPage(), AppMode.Both),
-            M("settings", "Réglages",    "", "Thèmes, animations, mode Fantôme",                 () => new SettingsPage(), AppMode.Both),
+            M("home",     "Pont",        "", "Vue d'ensemble de la machine",                     () => new HomePage(), AppMode.Poste, "vigie"),
+            M("adhome",   "Accueil",     "", "Arborescence vivante du domaine : contrôleurs, forêt, groupes, utilisateurs et leurs postes en ligne", () => new AdHomePage(), AppMode.Domaine, "vigie"),
+            M("domain",   "Domaine",     "", "Active Directory : contrôleurs, comptes, groupes, UO, stratégies et scripts", () => new DomainPage(), AppMode.Domaine, "reseau"),
+            M("triage",   "Diagnostic",   "", "Partir du symptôme, obtenir un verdict",           () => new TriagePage(), AppMode.Poste, "diagnostic"),
+            M("arsenal",  "Arsenal",     "", "Toutes les commandes utiles, classées et expliquées", () => new ArsenalPage(), AppMode.Both, "outils"),
+            M("debloat",  "Épuration",   "", "Retirer applis, télémétrie et pubs de Windows",    () => new DebloatPage(), AppMode.Poste, "entretien"),
+            M("clean",    "Nettoyage",   "", "Récupérer de l'espace, effacer les traces d'usage", () => new CleanPage(), AppMode.Poste, "entretien"),
+            M("disks",    "Disques",     "", "Santé SMART, volumes et carte de l'occupation",    () => new DisksPage(), AppMode.Poste, "diagnostic"),
+            M("files",    "Autopsie",    "", "Autopsie d'un fichier, doublons",                  () => new FilesPage(), AppMode.Poste, "diagnostic"),
+            M("network",  "Réseau",      "", "Cartes, IP, DNS, outils et balayage LAN",          () => new NetworkPage(), AppMode.Both, "reseau"),
+            M("system",   "Système",     "", "Processus, services, démarrage, pilotes",          () => new SystemPage(), AppMode.Both, "entretien"),
+            M("planner",  "Planificateur", "", "Tâches planifiées : arrêt, sauvegarde, rappels et travaux de Vigie", () => new SchedulePage(), AppMode.Poste, "entretien"),
+            M("virt",     "Virtualisation", "", "Applications et systèmes prêts à l'emploi, flotte, WSL, VM Hyper-V, réseaux SDN et Docker",        () => new VirtPage(), AppMode.Poste, "virt"),
+            M("connect",  "Connexions", "", "SSH, SFTP, RDP, VNC, Telnet, série, S3… dans un coffre chiffré", () => new ConnectPage(), AppMode.Both, "reseau"),
+            M("applis",   "Application Embarquée", "", "Les logiciels du PC embarqués dans Vigie, chacun dans son onglet", () => new EmbedPage(), AppMode.Both, "virt"),
+            M("code",     "Atelier",     "", "Éditeur de code et assistants IA par abonnement, avec analyse réseau", () => new CodePage(), AppMode.Both, "outils"),
+            M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage(), AppMode.Poste, "securite"),
+            M("firewall", "Pare-feu",   "", "Profils, règles, journal et sauvegarde du pare-feu Windows", () => new FirewallPage(), AppMode.Both, "securite"),
+            M("events",   "Journal d'événement",   "", "Journaux Windows expliqués, écrans bleus",         () => new EventsPage(), AppMode.Both, "diagnostic"),
+            M("account",  "Compte",     "\uE77B", "Connexion, offres et appareils",                  () => new AccountPage(), AppMode.Both, "vigie"),
+            M("settings", "Réglages",    "", "Thèmes, animations, mode Fantôme",                 () => new SettingsPage(), AppMode.Both, "vigie"),
         };
 
-        private static Module M(string id, string title, string glyph, string tag, Func<UserControl> make, AppMode modes)
-            => new Module { Id = id, Title = title, Glyph = glyph, Tagline = tag, Create = make, Modes = modes };
+        private static Module M(string id, string title, string glyph, string tag, Func<UserControl> make, AppMode modes, string group)
+            => new Module { Id = id, Title = title, Glyph = glyph, Tagline = tag, Create = make, Modes = modes, Group = group };
+
+        /// <summary>Dossiers de la disposition Bureau, dans l'ordre du bureau et du menu Démarrer.</summary>
+        public static readonly IReadOnlyList<ModuleGroup> Groups = new[]
+        {
+            new ModuleGroup("diagnostic", "Diagnostic",       "", "Comprendre une panne : symptômes, journaux, disques, fichiers suspects"),
+            new ModuleGroup("entretien",  "Entretien",        "", "Nettoyer, alléger et surveiller Windows, planifier les tâches"),
+            new ModuleGroup("reseau",     "Réseau et accès",  "", "Cartes et LAN, sessions distantes en coffre chiffré"),
+            new ModuleGroup("securite",   "Sécurité",         "", "Durcissement, antivirus et pare-feu"),
+            new ModuleGroup("virt",       "Virtualisation",   "", "VM, WSL, Docker et logiciels embarqués"),
+            new ModuleGroup("outils",     "Outils",           "", "Commandes expliquées, éditeur de code et assistants IA"),
+            new ModuleGroup("vigie",      "Vigie",            "", "Vue d'ensemble, compte et réglages"),
+        };
+
+        /// <summary>Disposition Bureau : fenêtres, barre des tâches et menu Démarrer. Réservée au mode Poste.</summary>
+        public static bool Desktop => Mode == AppMode.Poste && Settings.Current.Layout == "bureau";
+
+        /// <summary>La fenêtre au premier plan change sans navigation : la relance élevée rouvrira celle-là.</summary>
+        public static void SetCurrent(string id) { if (Modules.Any(m => m.Id == id)) CurrentId = id; }
 
         public static string CurrentId { get; private set; } = "home";
 
@@ -100,6 +121,12 @@ namespace Vigie.Core
             CurrentId = id;
             Navigated?.Invoke(id, origin);
         }
+    }
+
+    public sealed class ModuleGroup
+    {
+        public readonly string Id, Title, Glyph, Tagline;
+        public ModuleGroup(string id, string title, string glyph, string tagline) { Id = id; Title = title; Glyph = glyph; Tagline = tagline; }
     }
 
     public enum ToastKind { Info, Success, Warn, Error }
