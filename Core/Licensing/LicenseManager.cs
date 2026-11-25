@@ -92,14 +92,56 @@ namespace Vigie.Core.Licensing
             _accessUntil = _lastRenew = default;
             DeviceLimit = false;
 
-            var stored = LicenseStore.Load();
-            if (stored == null) return;
-            _session = stored;
+            // Sous le verrou : une autre instance peut être en train de remplacer le fichier, et le réécrire ici avec un
+            // jeton de renouvellement dépassé ferait fermer la session au prochain renouvellement.
+            using (LicenseStore.Acquire())
+            {
+                var stored = LicenseStore.Load();
+                if (stored == null) return;
+                _session = stored;
 
+                var now = DateTime.UtcNow;
+                TakeAccess(stored, now);
+                if (!RolledBack(stored.LastSeenTicks, now)) License = Check(stored.License, now);
+                stored.LastSeenTicks = Math.Max(stored.LastSeenTicks, now.Ticks);
+                LicenseStore.Save(stored);
+            }
+        }
+
+        private static bool AccessValid => _access != null && DateTime.UtcNow < _accessUntil;
+
+        private static void TakeAccess(StoredSession s, DateTime now)
+        {
+            if (string.IsNullOrEmpty(s.AccessToken) || s.AccessUntilTicks <= now.Ticks) return;
+            _access = s.AccessToken;
+            _accessUntil = new DateTime(s.AccessUntilTicks, DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// Reprend ce qu'une autre instance de Vigie a écrit depuis notre lecture : ses jetons, ou toute sa session si elle
+        /// s'est connectée à un autre compte. À appeler sous LicenseStore.Acquire, juste après LicenseStore.Load.
+        /// </summary>
+        private static void Adopt(StoredSession disk)
+        {
+            if (disk == null || string.IsNullOrEmpty(disk.RefreshToken) || disk.RefreshToken == _session.RefreshToken) return;
             var now = DateTime.UtcNow;
-            if (!RolledBack(stored.LastSeenTicks, now)) License = Check(stored.License, now);
-            stored.LastSeenTicks = Math.Max(stored.LastSeenTicks, now.Ticks);
-            LicenseStore.Save(stored);
+            if (!string.IsNullOrEmpty(_session.UserId) && !string.IsNullOrEmpty(disk.UserId) && disk.UserId != _session.UserId)
+            {
+                disk.LastSeenTicks = Math.Max(disk.LastSeenTicks, _session.LastSeenTicks);
+                _session = disk;
+                _access = null;
+                _accessUntil = default;
+                TakeAccess(disk, now);
+                License = RolledBack(disk.LastSeenTicks, now) ? null : Check(disk.License, now);
+                Raise();
+                return;
+            }
+            _session.RefreshToken = disk.RefreshToken;
+            _session.UserId = disk.UserId ?? _session.UserId;
+            _session.Email = disk.Email ?? _session.Email;
+            _session.AccessToken = disk.AccessToken;
+            _session.AccessUntilTicks = disk.AccessUntilTicks;
+            TakeAccess(disk, now);
         }
 
         /// <summary>À appeler sur le fil UI une fois la fenêtre ouverte.</summary>
@@ -155,6 +197,8 @@ namespace Vigie.Core.Licensing
                 var r = await AccountClient.SignIn(email, password).ConfigureAwait(false);
                 if (!r.Ok) return AccountClient.Explain(r);
                 Accept(r);
+                // Une connexion neuve remplace ce qu'il y a sur disque, sans rien en reprendre.
+                using (await Task.Run(LicenseStore.Acquire).ConfigureAwait(false)) Save();
                 return await Issue().ConfigureAwait(false);
             }
             finally { Lock.Release(); }
@@ -173,14 +217,24 @@ namespace Vigie.Core.Licensing
         }
 
         // Hors ligne, on garde le jeton : c'est tout l'intérêt de ses 7 jours.
+        // Le serveur fait tourner le jeton de renouvellement à chaque usage et ferme la session si l'ancien revient : tout le
+        // renouvellement se fait donc sous le verrou commun, après avoir repris ce qu'une autre instance a déjà obtenu.
         private static async Task<string> EnsureAccess()
         {
             if (!SignedIn) return "Connectez-vous d'abord.";
-            if (_access != null && DateTime.UtcNow < _accessUntil) return null;
-            var r = await AccountClient.Refresh(_session.RefreshToken).ConfigureAwait(false);
-            if (r.Ok) { Accept(r); return null; }
-            if (r.Status >= 400 && r.Status < 500 && r.Status != 429) Forget();
-            return AccountClient.Explain(r);
+            if (AccessValid) return null;
+            using (await Task.Run(LicenseStore.Acquire).ConfigureAwait(false))
+            {
+                Adopt(LicenseStore.Load());
+                if (!SignedIn) return "Connectez-vous d'abord.";
+                if (AccessValid) return null;
+                var r = await AccountClient.Refresh(_session.RefreshToken).ConfigureAwait(false);
+                if (r.Ok && !string.IsNullOrEmpty(r.Row?.S("refresh_token"))) { Accept(r); Save(); return null; }
+                // Seul un refus explicite du jeton ferme la session. Un 403 de pare-feu (Cloudflare), un 400 ou un 5xx
+                // ne disent rien du jeton : on le garde et on réessaiera.
+                if (r.Status == 401) { Forget(); return "Session expirée ou fermée : reconnectez-vous."; }
+                return r.Ok ? "Réponse inattendue du service de compte." : AccountClient.Explain(r);
+            }
         }
 
         private static void Accept(ApiReply r)
@@ -190,9 +244,10 @@ namespace Vigie.Core.Licensing
             _access = row.S("access_token");
             _accessUntil = DateTime.UtcNow.AddSeconds(Math.Max(0, row.L("expires_in") - 60));
             _session.RefreshToken = row.S("refresh_token");
+            _session.AccessToken = _access;
+            _session.AccessUntilTicks = _accessUntil.Ticks;
             _session.UserId = user?.S("id") ?? _session.UserId;
             _session.Email = user?.S("email") ?? _session.Email;
-            Store();
         }
 
         private static async Task<string> Issue()
@@ -230,7 +285,18 @@ namespace Vigie.Core.Licensing
             Raise();
         }
 
+        /// <summary>Écrit la session en gardant les jetons qu'une autre instance aurait obtenus entre-temps.</summary>
         private static void Store()
+        {
+            using (LicenseStore.Acquire())
+            {
+                Adopt(LicenseStore.Load());
+                Save();
+            }
+        }
+
+        /// <summary>Écriture brute : sous LicenseStore.Acquire seulement.</summary>
+        private static void Save()
         {
             _session.LastSeenTicks = Math.Max(_session.LastSeenTicks, DateTime.UtcNow.Ticks);
             LicenseStore.Save(_session);
@@ -241,6 +307,7 @@ namespace Vigie.Core.Licensing
             _session = new StoredSession();
             License = null;
             _access = null;
+            _accessUntil = default;
             DeviceLimit = false;
             LicenseStore.Clear();
             Raise();

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32;
 
 namespace Vigie.Core.Licensing
@@ -15,6 +16,10 @@ namespace Vigie.Core.Licensing
         public string RefreshToken { get; set; }
         public string License { get; set; }
         public long LastSeenTicks { get; set; }
+        // Gardé pour que les autres instances (fenêtre, tâche planifiée) s'en servent au lieu de renouveler : chaque
+        // renouvellement fait tourner le jeton de renouvellement, et l'ancien, rejoué, ferme la session sur le serveur.
+        public string AccessToken { get; set; }
+        public long AccessUntilTicks { get; set; }
     }
 
     /// <summary>
@@ -95,6 +100,42 @@ namespace Vigie.Core.Licensing
             }
             catch (Exception ex) when (ex is CryptographicException || ex is IOException || ex is UnauthorizedAccessException
                 || ex is System.Security.SecurityException) { }
+        }
+
+        /// <summary>
+        /// Verrou commun à toutes les instances de Vigie de cette session Windows, pris pendant qu'on lit, renouvelle ou écrit la
+        /// session : deux instances qui renouvellent avec le même jeton font fermer la session par le serveur. Un sémaphore
+        /// plutôt qu'un mutex, car il se libère depuis n'importe quel fil après un await. Si une instance meurt en le tenant,
+        /// l'attente bornée laisse passer les autres. Bloquant : à appeler hors du fil UI quand l'attente peut durer.
+        /// </summary>
+        public static IDisposable Acquire()
+        {
+            var name = @"Local\Vigie.Compte." + (LicenseConfig.Current.Id.Length == 0 ? "principal" : LicenseConfig.Current.Id);
+            Semaphore sem;
+            try { sem = new Semaphore(1, 1, name); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException || ex is WaitHandleCannotBeOpenedException)
+            {
+                return new Held(null, false);   // ouvert par une instance élevée : on continue sans verrou plutôt que de bloquer
+            }
+            bool got;
+            try { got = sem.WaitOne(TimeSpan.FromSeconds(30)); }
+            catch (AbandonedMutexException) { got = true; }
+            return new Held(sem, got);
+        }
+
+        private sealed class Held : IDisposable
+        {
+            private Semaphore _sem;
+            private readonly bool _got;
+            public Held(Semaphore sem, bool got) { _sem = sem; _got = got; }
+            public void Dispose()
+            {
+                var sem = Interlocked.Exchange(ref _sem, null);
+                if (sem == null) return;
+                try { if (_got) sem.Release(); }
+                catch (SemaphoreFullException) { }
+                sem.Dispose();
+            }
         }
 
         public static void Clear()
