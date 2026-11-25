@@ -34,6 +34,8 @@ namespace Vigie.Core
         public bool CodeQuiet { get; set; } = true; // Atelier : couper la télémétrie des assistants qui le permettent
         public bool CodeAccountOnly { get; set; } = true; // Atelier : retirer les clés d'API pour forcer la connexion par abonnement
         public List<Code.CustomAgentData> CodeAgents { get; set; } = new List<Code.CustomAgentData>(); // Atelier : assistants ajoutés à la main
+        public List<string> CodePanes { get; set; } // Atelier : outils empilés à gauche, de haut en bas ; vide = l'explorateur seul
+        public List<string> CodeGroups { get; set; } // Atelier : groupes de conversations avec les agents, dans l'ordre affiché
     }
 
     /// <summary>

@@ -55,7 +55,7 @@ namespace Vigie.Core.Code
             {
                 Id = "claude", Name = "Claude Code", Vendor = "Anthropic", Account = "Abonnement Claude Pro ou Max", Glyph = "",
                 Commands = new[] { "claude" },
-                KnownPaths = new[] { @"%USERPROFILE%\.local\bin\claude.exe", @"%APPDATA%\npm\claude.cmd" },
+                KnownPaths = new[] { @"%USERPROFILE%\.local\bin\claude.exe", @"%APPDATA%\npm\claude.cmd", @"%LOCALAPPDATA%\Microsoft\WinGet\Links\claude.exe" },
                 InstallScript = "irm https://claude.ai/install.ps1 | iex", InstallSource = "installateur officiel claude.ai (sans Node.js)",
                 LoginHint = "Au premier lancement, choisissez « Claude account with subscription » puis validez dans le navigateur. /login change de compte.",
                 ApiVariables = new[] { "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN" },
@@ -66,7 +66,7 @@ namespace Vigie.Core.Code
             {
                 Id = "codex", Name = "Codex", Vendor = "OpenAI", Account = "Compte ChatGPT Plus, Pro, Business ou Edu", Glyph = "",
                 Commands = new[] { "codex" },
-                KnownPaths = new[] { @"%APPDATA%\npm\codex.cmd" },
+                KnownPaths = new[] { @"%APPDATA%\npm\codex.cmd", @"%LOCALAPPDATA%\Microsoft\WinGet\Links\codex.exe", @"%USERPROFILE%\.local\bin\codex.exe" },
                 NpmPackage = "@openai/codex",
                 LoginArgs = "login",
                 LoginHint = "« Se connecter » ouvre le navigateur sur « Sign in with ChatGPT » : l'usage est compté sur votre forfait ChatGPT.",
@@ -132,7 +132,7 @@ namespace Vigie.Core.Code
                 {
                     var d = Environment.ExpandEnvironmentVariables(p.Trim().Trim('"'));
                     // Un dossier relatif (« . ») ferait chercher dans le projet ouvert : jamais.
-                    if (d.Length == 0 || !Path.IsPathRooted(d)) continue;
+                    if (d.Length == 0 || d.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathRooted(d)) continue;
                     if (!parts.Any(x => x.Equals(d, StringComparison.OrdinalIgnoreCase))) parts.Add(d);
                 }
             }
@@ -203,6 +203,52 @@ namespace Vigie.Core.Code
         /// <summary>Ligne de commande d'un assistant personnalisé, interprétée par cmd.exe comme si l'utilisateur la tapait.</summary>
         public static (string exe, string args) LaunchCustom(string line) => (Sh.System32("cmd.exe"), "/d /s /k \"" + line + "\"");
 
+        /// <summary>
+        /// Script de désinstallation, choisi d'après l'endroit où l'agent a été trouvé : paquet npm global, ou installateur
+        /// officiel de Claude Code. Null quand Vigie ne sait pas le retirer proprement ; <paramref name="summary"/> dit alors pourquoi.
+        /// Les réglages et la connexion de l'agent (dossier de configuration dans le profil) ne sont pas touchés.
+        /// </summary>
+        public static string UninstallScript(AiAgent a, string located, out string summary, out bool appsSettings)
+        {
+            summary = null;
+            appsSettings = false;
+            if (a.IsCustom || string.IsNullOrEmpty(located)) return null;
+            string full;
+            try { full = Path.GetFullPath(located); }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException) { summary = "Emplacement illisible : " + located; return null; }
+            string Q(string s) => "'" + s.Replace("'", "''") + "'";
+            bool Under(string dir) => full.StartsWith(Environment.ExpandEnvironmentVariables(dir).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+            var sb = new StringBuilder();
+            sb.AppendLine("$ErrorActionPreference = 'Stop'");
+
+            var package = a.NpmPackage ?? (a.Id == "claude" ? "@anthropic-ai/claude-code" : null);
+            if (package != null && Under(@"%APPDATA%\npm"))
+            {
+                var npm = Npm();
+                if (npm == null) { summary = a.Name + " vient de npm, mais npm est introuvable : impossible de le désinstaller d'ici."; return null; }
+                sb.AppendLine("& " + Q(npm) + " uninstall -g " + package);
+                summary = "npm uninstall -g " + package + "\n(paquet npm global ; vos réglages et votre connexion restent dans votre profil)";
+                return sb.ToString();
+            }
+            if (a.Id == "claude" && full.Equals(Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\.local\bin\claude.exe"), StringComparison.OrdinalIgnoreCase))
+            {
+                var versions = Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\.local\share\claude");
+                sb.AppendLine("Remove-Item -LiteralPath " + Q(full) + " -Force");
+                sb.AppendLine("if (Test-Path -LiteralPath " + Q(versions) + ") { Remove-Item -LiteralPath " + Q(versions) + " -Recurse -Force }");
+                sb.AppendLine("Write-Host 'Claude Code est désinstallé.'");
+                summary = "Suppression de " + full + "\net de " + versions + "\n(installateur officiel ; vos réglages et votre connexion restent dans %USERPROFILE%\\.claude)";
+                return sb.ToString();
+            }
+            if (Under(@"%LOCALAPPDATA%\Microsoft\WinGet") || Under(@"%ProgramFiles%") || Under(@"%ProgramFiles(x86)%"))
+            {
+                summary = a.Name + " a été installé comme une application (" + full + ") : désinstallez-le depuis Paramètres › Applications.";
+                appsSettings = true;
+                return null;
+            }
+            summary = a.Name + " a été installé hors de Vigie (" + full + ") : désinstallez-le avec l'outil qui l'a installé.";
+            return null;
+        }
+
         /// <summary>Script d'installation montré tel quel avant d'être lancé : Node.js d'abord s'il manque, puis le paquet.</summary>
         public static string InstallScript(AiAgent a, out string summary)
         {
@@ -219,7 +265,7 @@ namespace Vigie.Core.Code
                 if (Npm() == null)
                 {
                     lines.Add("winget install -e --id OpenJS.NodeJS.LTS");
-                    sb.AppendLine("winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements");
+                    sb.AppendLine("winget install -e --id OpenJS.NodeJS.LTS --silent --accept-package-agreements --accept-source-agreements");
                     sb.AppendLine("$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')");
                 }
                 lines.Add("npm install -g " + a.NpmPackage);

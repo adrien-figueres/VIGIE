@@ -257,12 +257,15 @@ namespace Vigie.Core
             if (page == null)
             {
                 page = new Views.Pages.CodePage();
-                host = new Window { Width = 1500, Height = 900, Content = new System.Windows.Controls.Grid { Margin = new Thickness(16), Children = { page } }, Title = "Banc Atelier" };
+                host = new Window { Width = 1600, Height = 960, Content = new System.Windows.Controls.Grid { Children = { page } }, Title = "Banc Atelier" };
                 host.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "B.Bg");
                 host.Show();
                 page.OnEnter();
                 await Task.Delay(1000);
             }
+            page.BenchReset();
+            await Task.Delay(400);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-accueil.png"));
             page.BenchOpen(folder);
             var first = Directory.EnumerateFiles(folder).FirstOrDefault();
             if (first != null) page.BenchFile(first);
@@ -271,17 +274,45 @@ namespace Vigie.Core
             if (first != null) File.AppendAllText(first, "\n# ligne ajoutée hors de l'éditeur\n");
             File.WriteAllText(Path.Combine(folder, "cree-par-assistant.txt"), "nouveau");
             await Task.Delay(1500);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-editeur.png"));
+            page.BenchSearch("def");
+            await Task.Delay(1500);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-recherche.png"));
+            page.BenchExplorer();
+            page.BenchQuick("py");
+            await Task.Delay(700);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-ouverture.png"));
+            page.BenchQuickHide();
+            page.BenchTerminal();
+            await Task.Delay(2500);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-terminal.png"));
             page.BenchAgents();
             await Task.Delay(800);
             Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-assistants.png"));
             // Une « session » qui contacte des serveurs connus : de quoi remplir l'analyseur sans assistant installé.
             var curl = Sh.System32("curl.exe");
-            page.BenchRun("Banc réseau", "\"" + curl + "\" -s -o NUL https://api.anthropic.com & \"" + curl + "\" -s -o NUL https://api.github.com & \"" + curl + "\" -s -o NUL https://registry.npmjs.org & ping -n 4 127.0.0.1 > NUL & \"" + curl + "\" -s -o NUL https://chatgpt.com");
+            // Quelques conversations rangées en groupes : la liste de droite, ses points d'activité et ses groupes.
+            page.BenchGroup("Refonte du calcul");
+            page.BenchGroup("Bugs");
+            page.BenchRun("Question rapide", "echo Bonjour");
+            page.BenchRun("Revue de calc.py", "ping -n 3 127.0.0.1 > NUL & echo Analyse de calc.py terminee", "Refonte du calcul");
+            page.BenchRun("Banc réseau", "\"" + curl + "\" -s -o NUL https://api.anthropic.com & \"" + curl + "\" -s -o NUL https://api.github.com & \"" + curl + "\" -s -o NUL https://registry.npmjs.org & ping -n 4 127.0.0.1 > NUL & \"" + curl + "\" -s -o NUL https://chatgpt.com", "Bugs");
             await Task.Delay(6000);
             Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-session.png"));
             page.BenchView(2);
             await Task.Delay(2500);
             Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-reseau.png"));
+            // Aperçu Markdown côte à côte, puis un JSON tassé que le bouton de formatage remet en forme.
+            var readme = Path.Combine(folder, "README.md");
+            File.WriteAllText(readme, "# Projet de banc\n\nUn **petit** projet pour essayer l'*aperçu* de l'Atelier.\n\n## Étapes\n\n1. Ouvrir `calc.py`\n2. Lancer un assistant\n3. Relire le résultat\n\n- [x] Formatage JSON\n- [ ] Aperçu en thème clair\n\n> Une citation, pour voir.\n\n```python\ndef carre(x):\n    return x * x\n```\n\n| Fichier | Rôle |\n|---|---|\n| calc.py | calculs |\n| README.md | cette page |\n\nVoir [calc.py](calc.py) ou [le site](https://example.com).\n");
+            page.BenchPreview(readme);
+            await Task.Delay(1500);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-markdown.png"));
+            var json = Path.Combine(folder, "reglages.json");
+            File.WriteAllText(json, "{\"nom\":\"banc\",\"version\":2,\"options\":{\"actif\":true,\"seuils\":[1,2,3]},\"vide\":[]}");
+            page.BenchFormat(json);
+            await Task.Delay(1000);
+            Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-json.png"));
         }
 #endif
 
