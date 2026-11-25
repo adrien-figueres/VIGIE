@@ -34,14 +34,14 @@
              Chaque page de la scène reçoit le sien dans ShowPage, sauf l'accueil qui cache lui-même ses panneaux fixes. -->
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="52" />
+                <RowDefinition x:Name="TopRow" Height="52" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Barre du haut -->
-            <Grid Margin="16,0,6,0">
+            <!-- Barre du haut (absente en disposition Bureau : la barre des tâches la remplace) -->
+            <Grid x:Name="TopBar" Margin="16,0,6,0">
                 <Grid.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Grid.CacheMode>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />

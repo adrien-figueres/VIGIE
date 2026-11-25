@@ -57,7 +57,7 @@ namespace Vigie.Views
             HostText.Text = Environment.MachineName;
             ElevateText.Text = Elevation.IsAdmin ? "Admin" : "Élever";
             ElevateBtn.IsHitTestVisible = !Elevation.IsAdmin;
-            AdminBanner.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+            ShowAdminBanner();
             if (Elevation.IsAdmin) _ = WarnUnsafeFolder();
             GhostChip.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
 
@@ -186,12 +186,20 @@ namespace Vigie.Views
             _desktop.Visibility = desk ? Visibility.Visible : Visibility.Collapsed;
             Stage.Visibility = desk ? Visibility.Collapsed : Visibility.Visible;
             CpuPanel.Visibility = desk ? Visibility.Collapsed : Visibility.Visible;
+            // Bureau : plus de barre du haut, Vigie occupe l'écran comme un système. La barre des tâches porte tout ce qu'elle contenait.
+            TopBar.Visibility = desk ? Visibility.Collapsed : Visibility.Visible;
+            TopRow.Height = new GridLength(desk ? 0 : 52);
+            System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight = desk ? 0 : 52;
+            Drawer.Margin = desk ? new Thickness(0, 0, 0, 62) : new Thickness(0, 52, 0, 0);
+            ShowAdminBanner();
             if (!desk) _desktop.Reset();
             else
             {
                 Scrim.BeginAnimation(OpacityProperty, null);
                 Scrim.Opacity = 0;
                 Scrim.Visibility = Visibility.Hidden;
+                if (WindowState == WindowState.Normal) WindowState = WindowState.Maximized;
+                _desktop.UpdateTray();
             }
             Living.Visibility = ad ? Visibility.Collapsed : Visibility.Visible;
             Blueprint.Visibility = ad ? Visibility.Visible : Visibility.Collapsed;
@@ -463,7 +471,31 @@ namespace Vigie.Views
             if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
         }
 
-        private void OnAdminBannerClose(object s, RoutedEventArgs e) => AdminBanner.Visibility = Visibility.Collapsed;
+        private void OnAdminBannerClose(object s, RoutedEventArgs e)
+        {
+            _bannerClosed = true;
+            AdminBanner.Visibility = Visibility.Collapsed;
+        }
+
+        private bool _bannerClosed, _unsafeFolder;
+
+        /// <summary>
+        /// Le manque de droits se lit déjà sur le bouclier de la barre des tâches : en Bureau, le bandeau ne reste que pour
+        /// l'alerte de sécurité sur le dossier de Vigie.
+        /// </summary>
+        private void ShowAdminBanner()
+        {
+            var wanted = _unsafeFolder || (!Elevation.IsAdmin && !Nav.Desktop);
+            AdminBanner.Visibility = wanted && !_bannerClosed ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // ---------- Accès depuis la barre des tâches du Bureau ----------
+
+        internal void ToggleCmd(Button anchor) => ToggleShell(ref _cmd, ShellKind.Cmd, anchor);
+        internal void TogglePs(Button anchor) => ToggleShell(ref _ps, ShellKind.PowerShell, anchor);
+        internal void ToggleBlackbox() => ToggleDrawer();
+        internal void Elevate() => OnElevate(null, null);
+        internal void ChooseMode() => OnModeSwitch(null, null);
 
         // Élevé, Vigie ne doit vivre que dans un dossier que seuls les administrateurs modifient : sinon un programme lancé
         // avec le compte de l'utilisateur a pu échanger l'exe ou y déposer une DLL juste avant la relance.
@@ -477,7 +509,9 @@ namespace Vigie.Views
             AdminAction.Click -= OnElevate;
             AdminAction.Click += (s, e) => SysTools.Reveal(System.Reflection.Assembly.GetEntryAssembly().Location);
             AdminBanner.ToolTip = "Peuvent modifier Vigie.exe ou son dossier : " + string.Join(", ", writers);
-            AdminBanner.Visibility = Visibility.Visible;
+            _unsafeFolder = true;
+            _bannerClosed = false;
+            ShowAdminBanner();
             Journal.Note("Dossier de Vigie modifiable sans droits", "Vigie tourne élevé, mais ces comptes peuvent remplacer Vigie.exe ou ajouter un fichier à côté : "
                 + string.Join(", ", writers) + ". Un dossier sous Program Files n'est modifiable que par les administrateurs.", JournalLevel.Warning);
         }
@@ -512,6 +546,7 @@ namespace Vigie.Views
         private Button _shellAnchor;
 
         private void OnCmd(object s, RoutedEventArgs e) => ToggleShell(ref _cmd, ShellKind.Cmd, CmdBtn);
+
         private void OnPs(object s, RoutedEventArgs e) => ToggleShell(ref _ps, ShellKind.PowerShell, PsBtn);
 
         private void ToggleShell(ref ShellPanel panel, ShellKind kind, Button anchor)
@@ -553,6 +588,16 @@ namespace Vigie.Views
             var right = Math.Max(16, Root.ActualWidth - corner.X);
             if (Root.ActualWidth - right - width < 16) right = Math.Max(16, Root.ActualWidth - width - 16);
             _shellOpen.Width = width;
+            // Bouton de la barre des tâches, en bas : le panneau s'ouvre au-dessus, aligné sur son bord gauche.
+            if (corner.Y > Root.ActualHeight / 2)
+            {
+                var top = corner.Y - _shellAnchor.ActualHeight;
+                var x = _shellAnchor.TranslatePoint(new Point(0, 0), Root).X;
+                right = Math.Max(16, Root.ActualWidth - Math.Max(16, x) - width);
+                _shellOpen.Height = Math.Max(240, Math.Min(560, top - 40));
+                _shellOpen.Margin = new Thickness(0, Math.Max(8, top - 8 - _shellOpen.Height), right, 0);
+                return;
+            }
             _shellOpen.Height = Math.Max(240, Math.Min(500, Root.ActualHeight - corner.Y - 40));
             _shellOpen.Margin = new Thickness(0, corner.Y + 6, right, 0);
         }
@@ -623,15 +668,25 @@ namespace Vigie.Views
         internal void OpenPalette()
         {
             // La carte s'ouvre sous le bouton, sans déborder d'une fenêtre étroite.
-            var x = SearchBtn.TranslatePoint(new Point(0, 0), Palette).X;
-            PaletteCard.Margin = new Thickness(Math.Max(0, Math.Min(x, ActualWidth - PaletteCard.Width - 16)), 56, 0, 0);
+            if (Nav.Desktop)
+            {
+                // Bureau : la recherche est dans la barre des tâches, la palette s'ouvre juste au-dessus.
+                PaletteCard.VerticalAlignment = VerticalAlignment.Bottom;
+                PaletteCard.Margin = new Thickness(Math.Min(170, Math.Max(0, ActualWidth - PaletteCard.Width - 16)), 0, 0, 62);
+            }
+            else
+            {
+                var x = SearchBtn.TranslatePoint(new Point(0, 0), Palette).X;
+                PaletteCard.VerticalAlignment = VerticalAlignment.Top;
+                PaletteCard.Margin = new Thickness(Math.Max(0, Math.Min(x, ActualWidth - PaletteCard.Width - 16)), 56, 0, 0);
+            }
             Palette.Visibility = Visibility.Visible;
             PaletteInput.Text = "";
             FilterPalette("");
             Dispatcher.BeginInvoke(new Action(() => { PaletteInput.Focus(); Keyboard.Focus(PaletteInput); }), DispatcherPriority.Input);
         }
 
-        private void ClosePalette() => Palette.Visibility = Visibility.Collapsed;
+        internal void ClosePalette() => Palette.Visibility = Visibility.Collapsed;
 
         private void FilterPalette(string q)
         {

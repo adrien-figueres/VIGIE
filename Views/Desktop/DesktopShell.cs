@@ -14,16 +14,15 @@ using Vigie.Core.Licensing;
 namespace Vigie.Views.Desktop
 {
     /// <summary>
-    /// Disposition Bureau du mode Poste : icônes de dossiers sur le bureau, chaque module dans sa fenêtre,
-    /// barre des tâches et menu Démarrer. Les pages restent celles de MainWindow : le bureau ne fait que les ranger.
+    /// Disposition Bureau du mode Poste, qui remplace toute l'interface de Vigie : tous les modules sur le bureau, rangés
+    /// par groupe et ouverts d'un clic, chacun dans sa fenêtre ; barre des tâches avec recherche, terminaux, zone de notification
+    /// et commandes de la fenêtre ; menu Démarrer. Les pages restent celles de MainWindow : le bureau ne fait que les ranger.
     /// </summary>
     public sealed class DesktopShell : Grid
     {
-        private const string FolderPrefix = "dossier:";
-
         private readonly Func<Module, UserControl> _resolve;
         private readonly Canvas _layer = new Canvas { ClipToBounds = true };
-        private readonly WrapPanel _icons = new WrapPanel { Orientation = Orientation.Vertical, Margin = new Thickness(14, 12, 0, 12) };
+        private readonly WrapPanel _icons = new WrapPanel { Orientation = Orientation.Vertical, Margin = new Thickness(14, 14, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
         private readonly StackPanel _tasks = new StackPanel { Orientation = Orientation.Horizontal };
         private readonly List<DesktopWindow> _windows = new List<DesktopWindow>();
         private readonly Dictionary<DesktopWindow, Button> _taskButtons = new Dictionary<DesktopWindow, Button>();
@@ -35,8 +34,15 @@ namespace Vigie.Views.Desktop
         private readonly TextBox _search = new TextBox { FontSize = 14, Padding = new Thickness(12, 8, 12, 8) };
         private readonly StackPanel _startList = new StackPanel();
         private readonly TextBlock _accountText = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 230 };
-        private readonly Button _startBtn;
-        private Border _selectedIcon;
+        private readonly Button _startBtn, _elevate, _maxBtn;
+        private readonly Border _ghost, _server;
+        private readonly TextBlock _serverText = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        private readonly System.Windows.Shapes.Ellipse _serverDot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock _modeText = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
+
+        /// <summary>Boutons des invites de commande : chaque panneau s'ouvre au-dessus du sien.</summary>
+        internal Button CmdButton { get; }
+        internal Button PsButton { get; }
         private int _z, _cascade;
         private List<DesktopWindow> _shownBeforePeek;
 
@@ -51,7 +57,6 @@ namespace Vigie.Views.Desktop
 
             // Bureau : icônes, puis calque des fenêtres par-dessus.
             var desk = new Grid { Background = Brushes.Transparent };
-            desk.MouseLeftButtonDown += (s, e) => { if (e.OriginalSource == desk || e.OriginalSource == _icons) Select(null); };
             desk.ContextMenu = DeskMenu();
             // Le menu du bureau ne s'ouvre que sur le bureau : un clic droit dans une fenêtre remonterait jusqu'ici.
             desk.ContextMenuOpening += (s, e) => { if (!IsDesk(e.OriginalSource as DependencyObject)) e.Handled = true; };
@@ -63,46 +68,83 @@ namespace Vigie.Views.Desktop
             _layer.Background = null;
             Children.Add(desk);
 
-            // Barre des tâches
-            _startBtn = new Button { Style = Res<Style>("Btn.Ghost"), Padding = new Thickness(10, 5, 12, 5), ToolTip = "Menu Démarrer : tous les modules, rangés par dossier", Focusable = false };
+            // Barre des tâches : Démarrer, recherche et terminaux à gauche, fenêtres au milieu, notification et fenêtre de Vigie à droite.
+            _startBtn = new Button { Style = Res<Style>("Btn.Ghost"), Padding = new Thickness(10, 5, 12, 5), ToolTip = "Menu Démarrer : tous les modules, rangés par groupe", Focusable = false };
             _startBtn.Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Children =
                 {
                     new Image { Source = Res<ImageSource>("Img.Mascot"), Width = 24, Height = 24, Margin = new Thickness(0, 0, 8, 0) },
-                    Themed(new TextBlock { Text = "Démarrer", FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.Text")
+                    Themed(new TextBlock { Text = "VIGIE", FontFamily = Res<FontFamily>("FontNum"), FontSize = 15, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }, "B.Gradient")
                 }
             };
             _startBtn.Click += (s, e) => ToggleStart();
 
+            var search = new Button { Style = Res<Style>("Btn"), Padding = new Thickness(11, 6, 11, 6), Margin = new Thickness(6, 0, 4, 0), Width = 250, HorizontalContentAlignment = HorizontalAlignment.Stretch, Focusable = false, ToolTip = "Chercher une commande, un module, un réglage (Ctrl K)" };
+            var searchGrid = new DockPanel();
+            var kbd = new Border { Style = Res<Style>("Chip"), Padding = new Thickness(6, 1, 6, 1), Child = new TextBlock { Text = "Ctrl K", Style = Res<Style>("T.Label"), FontSize = 10 } };
+            DockPanel.SetDock(kbd, Dock.Right);
+            searchGrid.Children.Add(kbd);
+            searchGrid.Children.Add(Themed(new TextBlock { Text = "\uE721", Style = Res<Style>("T.Icon"), FontSize = 12 }, "B.Dim"));
+            searchGrid.Children.Add(Themed(new TextBlock { Text = "Rechercher", FontSize = 12.5, Margin = new Thickness(9, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, "B.Dim"));
+            search.Content = searchGrid;
+            search.Click += (s, e) => { CloseStart(); Host?.OpenPalette(); };
+
+            PsButton = Launcher("PS", "Invite PowerShell intégrée", b => Host?.TogglePs(b));
+            CmdButton = Launcher("CMD", "Invite de commande (CMD) intégrée", b => Host?.ToggleCmd(b));
+
+            var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _startBtn, search, PsButton, CmdButton } };
+
+            // Zone de notification
             var tray = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            tray.Children.Add(Label("CPU"));
+            _server = new Border { Style = Res<Style>("Chip"), Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed, Cursor = Cursors.Hand,
+                Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _serverDot, Themed(_serverText, "B.Text") } } };
+            _server.MouseLeftButtonUp += (s, e) => Nav.Go("account");
+            tray.Children.Add(_server);
+            _ghost = new Border { Style = Res<Style>("Chip"), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Mode Fantôme : Vigie n'écrit rien sur le disque",
+                Child = Themed(new TextBlock { Text = "FANTÔME", Style = Res<Style>("T.Label") }, "B.Accent") };
+            _ghost.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+            tray.Children.Add(_ghost);
+            _elevate = TrayIcon("\uE7EF", "", () => Host?.Elevate());
+            tray.Children.Add(_elevate);
+            tray.Children.Add(TrayIcon("\uE9D9", "Boîte noire : tout ce que Vigie a fait (Ctrl J)", () => Host?.ToggleBlackbox()));
+            tray.Children.Add(Spaced(Label("CPU"), 10));
             tray.Children.Add(Spaced(Themed(_cpu, "B.Text"), 5));
             tray.Children.Add(Spaced(Label("RAM"), 4));
             tray.Children.Add(Spaced(Themed(_ram, "B.Text"), 5));
             _cpu.FontFamily = _ram.FontFamily = Res<FontFamily>("FontNum");
-            var clock = new StackPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Children = { Themed(_clock, "B.Text"), Themed(_date, "B.Dim") } };
+            var clock = new StackPanel { Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Children = { Themed(_clock, "B.Text"), Themed(_date, "B.Dim") } };
             tray.Children.Add(clock);
-            var peek = new Button { Style = Res<Style>("Btn.Ghost"), Width = 10, Height = 34, Padding = new Thickness(0), Focusable = false, ToolTip = "Afficher le bureau" };
+            tray.Children.Add(Separator());
+            // Commandes de la fenêtre de Vigie elle-même : la barre du haut n'existe plus en Bureau.
+            tray.Children.Add(TrayIcon("\uE921", "Réduire Vigie", () => { var w = Window.GetWindow(this); if (w != null) w.WindowState = WindowState.Minimized; }, 9));
+            _maxBtn = TrayIcon("\uE922", "Agrandir ou restaurer Vigie", ToggleHostMaximize, 9);
+            tray.Children.Add(_maxBtn);
+            tray.Children.Add(TrayIcon("\uE8BB", "Quitter Vigie", () => Window.GetWindow(this)?.Close(), 9));
+            var peek = new Button { Style = Res<Style>("Btn.Ghost"), Width = 8, Height = 34, Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(0), Focusable = false, ToolTip = "Afficher le bureau" };
             peek.Click += (s, e) => PeekDesktop();
-            tray.Children.Add(new Border { Width = 1, Height = 22, Margin = new Thickness(2, 0, 2, 0), Child = null });
-            ((Border)tray.Children[tray.Children.Count - 1]).SetResourceReference(Border.BackgroundProperty, "B.Stroke");
             tray.Children.Add(peek);
 
-            var bar = new DockPanel { LastChildFill = true };
-            DockPanel.SetDock(_startBtn, Dock.Left);
+            var bar = new DockPanel { LastChildFill = true, Background = Brushes.Transparent };
+            DockPanel.SetDock(left, Dock.Left);
             DockPanel.SetDock(tray, Dock.Right);
-            var sep = new Border { Width = 1, Height = 22, Margin = new Thickness(6, 0, 8, 0) };
-            sep.SetResourceReference(Border.BackgroundProperty, "B.Stroke");
+            var sep = Separator();
             DockPanel.SetDock(sep, Dock.Left);
-            bar.Children.Add(_startBtn);
+            bar.Children.Add(left);
             bar.Children.Add(tray);
             bar.Children.Add(sep);
             bar.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _tasks });
 
-            var taskbar = new Border { Style = Res<Style>("Glass"), CornerRadius = new CornerRadius(14), Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(10, 6, 10, 10), Child = bar };
+            var taskbar = new Border { Style = Res<Style>("Glass"), CornerRadius = new CornerRadius(14), Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(8, 4, 8, 8), Child = bar };
             taskbar.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
+            // La barre des tâches tient lieu de barre de titre : on y attrape la fenêtre de Vigie, double-clic pour agrandir.
+            bar.MouseLeftButtonDown += (s, e) =>
+            {
+                if (e.ClickCount == 2) { ToggleHostMaximize(); return; }
+                var w = Window.GetWindow(this);
+                if (w != null && w.WindowState == WindowState.Normal && e.ButtonState == MouseButtonState.Pressed) w.DragMove();
+            };
             SetRow(taskbar, 1);
             Children.Add(taskbar);
 
@@ -118,15 +160,80 @@ namespace Vigie.Views.Desktop
 
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (s, e) => Tick();
-            Loaded += (s, e) => { Tick(); timer.Start(); };
+            Loaded += (s, e) =>
+            {
+                Tick();
+                timer.Start();
+                var w = Window.GetWindow(this);
+                if (w != null && !_hooked) { _hooked = true; w.StateChanged += (x, y) => UpdateMaxGlyph(); }
+                UpdateMaxGlyph();
+                UpdateTray();
+            };
             Unloaded += (s, e) => timer.Stop();
             Telemetry.Tick += () => { _cpu.Text = Fmt.Pct(Telemetry.Cpu); _ram.Text = Fmt.Pct(Telemetry.Ram); };
-            LicenseManager.Changed += () => Dispatcher.BeginInvoke(new Action(UpdateAccount));
+            LicenseManager.Changed += () => Dispatcher.BeginInvoke(new Action(() => { UpdateAccount(); UpdateTray(); }));
+            AccountClient.ReachableChanged += () => Dispatcher.BeginInvoke(new Action(UpdateTray));
             PreviewKeyDown += OnKey;
             UpdateAccount();
         }
 
         private static T Res<T>(string key) => (T)Application.Current.FindResource(key);
+
+        private bool _hooked;
+
+        private MainWindow Host => Window.GetWindow(this) as MainWindow;
+
+        private static Border Separator()
+        {
+            var b = new Border { Width = 1, Height = 22, Margin = new Thickness(6, 0, 6, 0) };
+            b.SetResourceReference(Border.BackgroundProperty, "B.Stroke");
+            return b;
+        }
+
+        private Button Launcher(string text, string tip, Action<Button> run)
+        {
+            var b = new Button { Style = Res<Style>("Btn.Ghost"), Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(2, 0, 0, 0), ToolTip = tip, Focusable = false };
+            var icon = new TextBlock { Text = "\uE756", Style = Res<Style>("T.Icon"), FontSize = 12 };
+            icon.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
+            b.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = text, Margin = new Thickness(6, 0, 0, 0), FontSize = 11.5, FontWeight = FontWeights.SemiBold } } };
+            b.Click += (s, e) => { CloseStart(); run(b); };
+            return b;
+        }
+
+        private Button TrayIcon(string glyph, string tip, Action run, double size = 14)
+        {
+            var b = new Button { Style = Res<Style>("Btn.Icon"), Content = glyph, FontSize = size, ToolTip = tip, Focusable = false, Padding = new Thickness(size < 12 ? 11 : 8) };
+            b.Click += (s, e) => run();
+            return b;
+        }
+
+        private void ToggleHostMaximize()
+        {
+            var w = Window.GetWindow(this);
+            if (w != null) w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        }
+
+        private void UpdateMaxGlyph()
+        {
+            var w = Window.GetWindow(this);
+            _maxBtn.Content = w?.WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        }
+
+        /// <summary>Droits, mode Fantôme et serveur de test : ce que montrait la barre du haut, en icônes de notification.</summary>
+        public void UpdateTray()
+        {
+            _elevate.ToolTip = Elevation.IsAdmin ? "Vigie tourne en administrateur" : "Vigie tourne sans droits administrateur : cliquer pour relancer en administrateur et débloquer toutes les actions";
+            _elevate.SetResourceReference(Control.ForegroundProperty, Elevation.IsAdmin ? "B.Good" : "B.Warn");
+            _elevate.IsHitTestVisible = true;
+            _ghost.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
+            if (!LicenseConfig.Switchable) return;
+            var server = LicenseConfig.Current;
+            var offline = AccountClient.Reachable == false;
+            _server.Visibility = Visibility.Visible;
+            _server.ToolTip = "Serveur de test : " + server.ApiUrl + (offline ? " (injoignable)" : "") + ". Se change dans la page Compte.";
+            _serverText.Text = server.Name;
+            _serverDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, offline ? "B.Bad" : server.Id.Length == 0 ? "B.Warn" : "B.Good");
+        }
 
         private static T Themed<T>(T t, string brush) where T : TextBlock
         {
@@ -186,81 +293,61 @@ namespace Vigie.Views.Desktop
             return m;
         }
 
+        /// <summary>
+        /// Tous les modules sont sur le bureau, chacun à un clic, rangés en groupes encadrés : on ne traverse plus de dossier.
+        /// Les groupes s'empilent en colonnes de deux icônes, de haut en bas puis vers la droite.
+        /// </summary>
         private void BuildIcons()
         {
             _icons.Children.Clear();
-            var home = Modules.FirstOrDefault(m => m.Id == Nav.HomeId);
-            if (home != null) _icons.Children.Add(Icon(home.Glyph, home.Title, home.Tagline, false, p => Nav.Go(home.Id, p)));
             foreach (var g in Nav.Groups)
             {
                 var items = Modules.Where(m => m.Group == g.Id).ToList();
                 if (items.Count == 0) continue;
-                var tip = g.Tagline + "\n" + string.Join(" · ", items.Select(m => m.Title));
-                _icons.Children.Add(Icon(g.Glyph, g.Title, tip, true, p => OpenFolder(g, p)));
+                var gl = Themed(new TextBlock { Text = g.Glyph, Style = Res<Style>("T.Icon"), FontSize = 11, Margin = new Thickness(0, 0, 7, 0) }, "B.Accent");
+                var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 4), ToolTip = g.Tagline,
+                    Children = { gl, new TextBlock { Text = g.Title.ToUpperInvariant(), Style = Res<Style>("T.Label"), FontSize = 10 } } };
+                var wrap = new WrapPanel { Width = 2 * CellWidth };
+                foreach (var m in items) wrap.Children.Add(Icon(m));
+                var fence = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(6, 8, 6, 2), Margin = new Thickness(0, 0, 10, 10),
+                    Child = new StackPanel { Children = { head, wrap } } };
+                fence.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
+                fence.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
+                _icons.Children.Add(fence);
             }
         }
 
-        /// <summary>Icône du bureau : un clic la sélectionne, un double-clic l'ouvre, comme sous Windows.</summary>
-        private Border Icon(string glyph, string title, string tip, bool folder, Action<Point?> open)
-        {
-            var tile = new Border { Width = 54, Height = 54, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center };
-            tile.SetResourceReference(Border.BackgroundProperty, folder ? "B.AccentSoft" : "B.Panel");
-            tile.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
-            var g = new TextBlock { Text = glyph, Style = Res<Style>("T.Icon"), FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center };
-            g.SetResourceReference(TextBlock.ForegroundProperty, folder ? "B.Accent" : "B.Accent2");
-            tile.Child = g;
+        private const double CellWidth = 86;
 
-            var visual = new Grid { Width = 58, Height = 60 };
-            if (folder)
-            {
-                // Onglet de chemise : distingue un dossier d'un raccourci au premier coup d'œil.
-                var tab = new Border { Width = 22, Height = 8, CornerRadius = new CornerRadius(4, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6, 0, 0, 0) };
-                tab.SetResourceReference(Border.BackgroundProperty, "B.Accent");
-                tab.Opacity = .8;
-                visual.Children.Add(tab);
-            }
-            tile.VerticalAlignment = VerticalAlignment.Bottom;
-            visual.Children.Add(tile);
+        /// <summary>Icône de module : un seul clic l'ouvre, comme dans un menu ; la fenêtre déjà ouverte revient devant.</summary>
+        private Border Icon(Module m)
+        {
+            var g = new TextBlock { Text = m.Glyph, Style = Res<Style>("T.Icon"), FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center };
+            g.SetResourceReference(TextBlock.ForegroundProperty, Entitlements.Allows(m.Id) ? "B.Accent" : "B.Dim");
+            var tile = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), Child = g };
+            tile.SetResourceReference(Border.BackgroundProperty, "B.Panel");
+            tile.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
+            var mark = new Vigie.Visual.LockMark { Module = m.Id, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -6, 0) };
+            var visual = new Grid { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Center, Children = { tile, mark } };
 
             var label = new TextBlock
             {
-                Text = title, FontSize = 12, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
-                MaxHeight = 34, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 6, ShadowDepth = 1, Opacity = ThemeManager.Current.Light ? 0 : .8, Color = Colors.Black }
+                Text = m.Title, FontSize = 11.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
+                LineHeight = 14, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 28, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0)
             };
             label.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
 
             var cell = new Border
             {
-                Width = 96, Padding = new Thickness(4, 8, 4, 8), Margin = new Thickness(0, 0, 4, 6), CornerRadius = new CornerRadius(10),
-                BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent,
-                Child = new StackPanel { Children = { visual, label } },
-                ToolTip = tip + "\nDouble-cliquer pour ouvrir.", Focusable = true, Cursor = Cursors.Hand
+                Width = CellWidth, Height = 92, Padding = new Thickness(3, 6, 3, 4), Margin = new Thickness(0, 0, 0, 4), CornerRadius = new CornerRadius(10),
+                Background = Brushes.Transparent, Child = new StackPanel { Children = { visual, label } },
+                ToolTip = m.Title + " : " + m.Tagline, Focusable = true, Cursor = Cursors.Hand
             };
-            cell.MouseEnter += (s, e) => { if (_selectedIcon != cell) cell.SetResourceReference(Border.BackgroundProperty, "B.Hover"); };
-            cell.MouseLeave += (s, e) => { if (_selectedIcon != cell) cell.Background = Brushes.Transparent; };
-            cell.MouseLeftButtonDown += (s, e) =>
-            {
-                Select(cell);
-                if (e.ClickCount == 2) open(cell.PointToScreen(new Point(cell.ActualWidth / 2, 30)));
-                e.Handled = true;
-            };
-            cell.KeyDown += (s, e) => { if (e.Key == Key.Enter) { open(null); e.Handled = true; } };
+            cell.MouseEnter += (s, e) => cell.SetResourceReference(Border.BackgroundProperty, "B.Hover");
+            cell.MouseLeave += (s, e) => cell.Background = Brushes.Transparent;
+            cell.MouseLeftButtonUp += (s, e) => { Nav.Go(m.Id, cell.PointToScreen(new Point(cell.ActualWidth / 2, 30))); e.Handled = true; };
+            cell.KeyDown += (s, e) => { if (e.Key == Key.Enter) { Nav.Go(m.Id); e.Handled = true; } };
             return cell;
-        }
-
-        private void Select(Border cell)
-        {
-            if (_selectedIcon != null)
-            {
-                _selectedIcon.Background = Brushes.Transparent;
-                _selectedIcon.BorderBrush = Brushes.Transparent;
-            }
-            _selectedIcon = cell;
-            if (cell == null) return;
-            cell.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
-            cell.SetResourceReference(Border.BorderBrushProperty, "B.Accent");
-            cell.Focus();
         }
 
         // ---------- Fenêtres ----------
@@ -280,8 +367,6 @@ namespace Vigie.Views.Desktop
             Show(w);
         }
 
-        public void OpenGroup(string id) => OpenFolder(Nav.Groups.First(g => g.Id == id), null);
-
         /// <summary>Banc d'essai : 1 agrandit la fenêtre active.</summary>
         internal void Arrange(int how)
         {
@@ -289,26 +374,14 @@ namespace Vigie.Views.Desktop
             if (how == 1 && w != null && !w.Maximized) w.ToggleMaximize();
         }
 
-        private void OpenFolder(ModuleGroup g, Point? origin)
-        {
-            var key = FolderPrefix + g.Id;
-            var w = _windows.FirstOrDefault(x => x.Key == key);
-            if (w == null)
-            {
-                w = NewWindow(key, null, g.Title, g.Glyph, FolderView(g));
-                var items = Modules.Count(m => m.Group == g.Id);
-                var b = w.Bounds;
-                w.Place(new Rect(b.X, b.Y, 640, Math.Min(_layer.ActualHeight - b.Y - 8, 150 + ((items + 2) / 3) * 118)));
-                w.Pop(Local(origin));
-            }
-            Show(w);
-        }
-
         private Point? Local(Point? screen)
         {
             if (!screen.HasValue || PresentationSource.FromVisual(_layer) == null) return null;
             return _layer.PointFromScreen(screen.Value);
         }
+
+        /// <summary>Bord gauche des nouvelles fenêtres : à droite des icônes s'il reste la place d'une page lisible.</summary>
+        private double Left(Size area) => Math.Max(10, Math.Min(_icons.ActualWidth + 20, area.Width - 1000));
 
         private DesktopWindow NewWindow(string key, Module m, string title, string glyph, UIElement body)
         {
@@ -320,7 +393,7 @@ namespace Vigie.Views.Desktop
 
             // En cascade depuis le coin haut gauche, à droite des icônes, sans déborder du bureau.
             var area = new Size(Math.Max(700, _layer.ActualWidth), Math.Max(460, _layer.ActualHeight));
-            var left = 124.0;
+            var left = Left(area);
             var step = 30 * (_cascade++ % 6);
             var width = Math.Min(1180, area.Width - left - step - 16);
             var height = Math.Min(820, area.Height - step - 20);
@@ -414,7 +487,7 @@ namespace Vigie.Views.Desktop
                 w.SetBody(page);
                 if (!w.Minimized) (page as IPage)?.OnEnter();
             }
-            foreach (var w in _windows.Where(x => x.Module == null)) w.SetBody(FolderView(Nav.Groups.First(g => FolderPrefix + g.Id == w.Key)));
+            BuildIcons();
             RefreshStart();
         }
 
@@ -441,7 +514,7 @@ namespace Vigie.Views.Desktop
                 if (w.Maximized) w.ToggleMaximize();
                 var step = 30 * (_cascade++ % 6);
                 var b = w.Bounds;
-                w.Place(new Rect(124 + step, 10 + step, b.Width, b.Height));
+                w.Place(new Rect(Left(new Size(_layer.ActualWidth, _layer.ActualHeight)) + step, 10 + step, b.Width, b.Height));
             }
             UpdateCover();
         }
@@ -506,48 +579,6 @@ namespace Vigie.Views.Desktop
             }
         }
 
-        // ---------- Dossiers ----------
-
-        private UIElement FolderView(ModuleGroup g)
-        {
-            var root = new DockPanel();
-            var head = new TextBlock { Text = g.Tagline, Style = Res<Style>("T.Sub"), Margin = new Thickness(4, 0, 0, 12) };
-            DockPanel.SetDock(head, Dock.Top);
-            root.Children.Add(head);
-            var grid = new WrapPanel();
-            foreach (var m in Modules.Where(x => x.Group == g.Id)) grid.Children.Add(FolderItem(m));
-            root.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = grid });
-            return root;
-        }
-
-        private UIElement FolderItem(Module m)
-        {
-            var g = new TextBlock { Text = m.Glyph, Style = Res<Style>("T.Icon"), FontSize = 22 };
-            g.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent");
-            var tile = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(12), Child = g, HorizontalAlignment = HorizontalAlignment.Left };
-            tile.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
-            var mark = new Vigie.Visual.LockMark { Module = m.Id, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
-            var title = new TextBlock { Text = m.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
-            title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
-            var sub = new TextBlock { Text = m.Tagline, Style = Res<Style>("T.Sub"), FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxHeight = 34, TextTrimming = TextTrimming.CharacterEllipsis };
-            var card = new Border
-            {
-                Width = 188, Height = 116, Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(12),
-                BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = m.Tagline + "\nDouble-cliquer pour ouvrir.",
-                Child = new StackPanel { Children = { new Grid { Children = { tile, mark } }, title, sub } }
-            };
-            card.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
-            card.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
-            card.MouseEnter += (s, e) => card.SetResourceReference(Border.BorderBrushProperty, "B.Accent");
-            card.MouseLeave += (s, e) => card.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
-            card.MouseLeftButtonDown += (s, e) =>
-            {
-                if (e.ClickCount == 2) { Nav.Go(m.Id, card.PointToScreen(new Point(card.ActualWidth / 2, card.ActualHeight / 2))); e.Handled = true; }
-            };
-            if (!Entitlements.Allows(m.Id)) tile.Opacity = .5;
-            return card;
-        }
-
         // ---------- Menu Démarrer ----------
 
         private Border BuildStart()
@@ -597,18 +628,33 @@ namespace Vigie.Views.Desktop
             footLine.SetResourceReference(Border.BackgroundProperty, "B.Stroke");
             var credit = new TextBlock { Text = "Application créée par Adrien FIGUERES", Style = Res<Style>("T.Label"), FontWeight = FontWeights.Normal, FontSize = 10, Margin = new Thickness(10, 6, 0, 0), Opacity = .7 };
 
+            // En-tête : la machine et le mode, que montrait la barre du haut.
+            var modeBtn = new Button { Style = Res<Style>("Btn"), Padding = new Thickness(10, 4, 10, 4), Focusable = false, ToolTip = "Passer en mode Poste ou Serveur AD", VerticalAlignment = VerticalAlignment.Center,
+                Content = new TextBlock { Text = "Changer de mode", FontSize = 11.5 } };
+            modeBtn.Click += (s, e) => { CloseStart(); Host?.ChooseMode(); };
+            var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Themed(new TextBlock { Text = Environment.MachineName, FontSize = 15, FontWeight = FontWeights.SemiBold }, "B.Text"), Themed(_modeText, "B.Dim") } };
+            _modeText.Text = "Poste de travail · Windows " + (Environment.Is64BitOperatingSystem ? "64 bits" : "32 bits");
+            var header = new DockPanel { Margin = new Thickness(2, 0, 0, 12) };
+            DockPanel.SetDock(modeBtn, Dock.Right);
+            var owl = new Image { Source = Res<ImageSource>("Img.Mascot"), Width = 34, Height = 34, Margin = new Thickness(0, 0, 10, 0) };
+            DockPanel.SetDock(owl, Dock.Left);
+            header.Children.Add(modeBtn);
+            header.Children.Add(owl);
+            header.Children.Add(who);
+
             var body = new DockPanel();
-            DockPanel.SetDock(searchBox, Dock.Top);
+            var top = new StackPanel { Children = { header, searchBox } };
+            DockPanel.SetDock(top, Dock.Top);
             var bottom = new StackPanel { Children = { footLine, foot, credit } };
             DockPanel.SetDock(bottom, Dock.Bottom);
-            body.Children.Add(searchBox);
+            body.Children.Add(top);
             body.Children.Add(bottom);
             body.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0), Content = _startList });
 
             var card = new Border
             {
-                Style = Res<Style>("Glass"), Width = 600, Height = 560, Padding = new Thickness(14), CornerRadius = new CornerRadius(16),
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 0, 0, 66),
+                Style = Res<Style>("Glass"), Width = 600, Height = 620, Padding = new Thickness(14), CornerRadius = new CornerRadius(16),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 0, 62),
                 Child = body, RenderTransform = new TranslateTransform()
             };
             card.SetResourceReference(Border.BackgroundProperty, "B.Bg");
