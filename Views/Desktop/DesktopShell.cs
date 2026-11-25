@@ -31,6 +31,17 @@ namespace Vigie.Views.Desktop
         private readonly TextBlock _cpu = new TextBlock { FontSize = 11.5, Width = 34 }, _ram = new TextBlock { FontSize = 11.5, Width = 34 };
         private readonly Grid _startHost = new Grid { Visibility = Visibility.Collapsed, Background = Brushes.Transparent };
         private readonly Border _start;
+        private readonly WallpaperPicker _picker = new WallpaperPicker();
+
+        /// <summary>Ouvre le choix du fond d'écran (clic droit sur le bureau, menu Démarrer).</summary>
+        public void OpenWallpaper()
+        {
+            CloseStart();
+            _picker.Open();
+            UpdateCover();
+        }
+
+        public void CloseWallpaper() => _picker.Close();
         private readonly TextBox _search = new TextBox { FontSize = 14, Padding = new Thickness(12, 8, 12, 8) };
         private readonly StackPanel _startList = new StackPanel();
         private readonly TextBlock _accountText = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 230 };
@@ -108,6 +119,7 @@ namespace Vigie.Views.Desktop
             tray.Children.Add(_ghost);
             _elevate = TrayIcon("\uE7EF", "", () => Host?.Elevate());
             tray.Children.Add(_elevate);
+            tray.Children.Add(BuildBell());
             tray.Children.Add(TrayIcon("\uE9D9", "Boîte noire : tout ce que Vigie a fait (Ctrl J)", () => Host?.ToggleBlackbox()));
             tray.Children.Add(Spaced(Label("CPU"), 10));
             tray.Children.Add(Spaced(Themed(_cpu, "B.Text"), 5));
@@ -154,6 +166,12 @@ namespace Vigie.Views.Desktop
             _startHost.MouseDown += (s, e) => { if (e.OriginalSource == _startHost) CloseStart(); };
             SetRowSpan(_startHost, 2);
             Children.Add(_startHost);
+
+            // Fond d'écran : panneau au-dessus de la barre des tâches, fermé au clic en dehors.
+            _picker.Closed += UpdateCover;
+            Wallpaper.Changed += BuildIcons;
+            SetRowSpan(_picker, 2);
+            Children.Add(_picker);
 
             BuildIcons();
             RefreshStart();
@@ -205,6 +223,108 @@ namespace Vigie.Views.Desktop
             var b = new Button { Style = Res<Style>("Btn.Icon"), Content = glyph, FontSize = size, ToolTip = tip, Focusable = false, Padding = new Thickness(size < 12 ? 11 : 8) };
             b.Click += (s, e) => run();
             return b;
+        }
+
+        // ---------- Notifications ----------
+
+        /// <summary>Alerte rangée derrière la cloche de la barre des tâches, plutôt qu'un bandeau en travers de l'écran.</summary>
+        private sealed class Notice
+        {
+            public string Key, Title, Detail, Tip, ActionText;
+            public Action Action;
+        }
+
+        private readonly List<Notice> _notices = new List<Notice>();
+        private Button _bell;
+        private Border _bellDot;
+        private System.Windows.Controls.Primitives.Popup _bellPopup;
+        private StackPanel _bellList;
+
+        private FrameworkElement BuildBell()
+        {
+            _bell = TrayIcon("", "Notifications", ToggleNotices);
+            _bellDot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 5, 5, 0), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            _bellDot.SetResourceReference(Border.BackgroundProperty, "B.Warn");
+            _bellList = new StackPanel();
+            var card = new Border { Width = 380, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8),
+                Child = new StackPanel { Children = { new TextBlock { Text = "NOTIFICATIONS", Style = Res<Style>("T.Label"), Margin = new Thickness(0, 0, 0, 8) }, _bellList } } };
+            card.SetResourceReference(Border.BackgroundProperty, "B.Bg");
+            card.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
+            // Le popup hérite la police de la cloche, une police d'icônes : sans cela, le texte sort en symboles.
+            System.Windows.Documents.TextElement.SetFontFamily(card, Res<FontFamily>("FontUi"));
+            TextOptions.SetTextFormattingMode(card, TextFormattingMode.Display);
+            _bellPopup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = _bell, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, StaysOpen = false,
+                AllowsTransparency = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade, Child = card
+            };
+            var host = new Grid { Children = { _bell, _bellDot } };
+            UpdateBell();
+            return host;
+        }
+
+        /// <summary>Ajoute ou remplace l'alerte de même clé ; la cloche passe en orange tant qu'il en reste une.</summary>
+        public void Notify(string key, string title, string detail, string tip = null, string actionText = null, Action action = null)
+        {
+            _notices.RemoveAll(n => n.Key == key);
+            _notices.Add(new Notice { Key = key, Title = title, Detail = detail, Tip = tip, ActionText = actionText, Action = action });
+            UpdateBell();
+        }
+
+        private void ToggleNotices()
+        {
+            CloseStart();
+            RenderNotices();
+            _bellPopup.IsOpen = !_bellPopup.IsOpen;
+        }
+
+        private void RenderNotices()
+        {
+            _bellList.Children.Clear();
+            if (_notices.Count == 0)
+            {
+                _bellList.Children.Add(Themed(new TextBlock { Text = "Aucune notification.", FontSize = 12.5 }, "B.Dim"));
+                return;
+            }
+            foreach (var n in _notices)
+            {
+                var icon = Themed(new TextBlock { Text = "", Style = Res<Style>("T.Icon"), FontSize = 15, Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top }, "B.Warn");
+                var text = new StackPanel { Children =
+                {
+                    Themed(new TextBlock { Text = n.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }, "B.Text"),
+                    Themed(new TextBlock { Text = n.Detail, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) }, "B.Dim")
+                } };
+                if (n.Tip != null) text.Children.Add(Themed(new TextBlock { Text = n.Tip, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "B.Dim"));
+                var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+                if (n.Action != null)
+                {
+                    var go = new Button { Style = Res<Style>("Btn.Primary"), Content = n.ActionText, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Focusable = false };
+                    var act = n.Action;
+                    go.Click += (s, e) => { _bellPopup.IsOpen = false; act(); };
+                    buttons.Children.Add(go);
+                }
+                var drop = new Button { Style = Res<Style>("Btn"), Content = "Masquer", Padding = new Thickness(10, 4, 10, 4), Focusable = false };
+                var notice = n;
+                drop.Click += (s, e) => { _notices.Remove(notice); UpdateBell(); RenderNotices(); };
+                buttons.Children.Add(drop);
+                text.Children.Add(buttons);
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+                DockPanel.SetDock(icon, Dock.Left);
+                row.Children.Add(icon);
+                row.Children.Add(text);
+                _bellList.Children.Add(row);
+            }
+        }
+
+        private void UpdateBell()
+        {
+            if (_bell == null) return;
+            var any = _notices.Count > 0;
+            _bellDot.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            _bell.ToolTip = any ? _notices.Count + " notification" + (_notices.Count > 1 ? "s" : "") + " : " + _notices[0].Title : "Aucune notification";
+            if (any) _bell.SetResourceReference(Control.ForegroundProperty, "B.Warn");
+            else _bell.ClearValue(Control.ForegroundProperty);
         }
 
         private void ToggleHostMaximize()
@@ -285,6 +405,8 @@ namespace Vigie.Views.Desktop
                 i.Click += (s, e) => run();
                 m.Items.Add(i);
             }
+            Item("Changer de fond d'écran…", OpenWallpaper);
+            m.Items.Add(new Separator());
             Item("Afficher le bureau", PeekDesktop);
             Item("Réorganiser les fenêtres en cascade", Cascade);
             Item("Fermer toutes les fenêtres", () => { foreach (var w in _windows.ToList()) Close(w); });
@@ -311,7 +433,8 @@ namespace Vigie.Views.Desktop
                 foreach (var m in items) wrap.Children.Add(Icon(m));
                 var fence = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(6, 8, 6, 2), Margin = new Thickness(0, 0, 10, 10),
                     Child = new StackPanel { Children = { head, wrap } } };
-                fence.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
+                // Sur une image ou un dégradé, le cadre devient un panneau dépoli : noms d'icônes lisibles quel que soit le fond.
+                fence.SetResourceReference(Border.BackgroundProperty, Wallpaper.Animated ? "B.PanelHi" : "B.Panel");
                 fence.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
                 _icons.Children.Add(fence);
             }
@@ -322,11 +445,7 @@ namespace Vigie.Views.Desktop
         /// <summary>Icône de module : un seul clic l'ouvre, comme dans un menu ; la fenêtre déjà ouverte revient devant.</summary>
         private Border Icon(Module m)
         {
-            var g = new TextBlock { Text = m.Glyph, Style = Res<Style>("T.Icon"), FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center };
-            g.SetResourceReference(TextBlock.ForegroundProperty, Entitlements.Allows(m.Id) ? "B.Accent" : "B.Dim");
-            var tile = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), Child = g };
-            tile.SetResourceReference(Border.BackgroundProperty, "B.Panel");
-            tile.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
+            var tile = IconArt.Tile(m, 48);
             var mark = new Vigie.Visual.LockMark { Module = m.Id, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -6, 0) };
             var visual = new Grid { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Center, Children = { tile, mark } };
 
@@ -469,6 +588,7 @@ namespace Vigie.Views.Desktop
         public void Reset()
         {
             CloseStart();
+            _picker.Close();
             foreach (var w in _windows.ToList()) Close(w);
             _z = 0;
         }
@@ -527,7 +647,7 @@ namespace Vigie.Views.Desktop
         /// </summary>
         private void UpdateCover()
         {
-            var startOpen = _startHost.Visibility == Visibility.Visible;
+            var startOpen = _startHost.Visibility == Visibility.Visible || _picker.IsOpen;
             var shown = _windows.Where(x => !x.Minimized).ToList();
             foreach (var w in shown)
             {
@@ -543,7 +663,8 @@ namespace Vigie.Views.Desktop
 
         private void AddTask(DesktopWindow w)
         {
-            var icon = new TextBlock { Text = w.Glyph, Style = Res<Style>("T.Icon"), FontSize = 14 };
+            var icon = IconArt.Tile(w.Module, 20, w.Glyph);
+            icon.VerticalAlignment = VerticalAlignment.Center;
             var text = new TextBlock { Text = w.Title, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 140, TextTrimming = TextTrimming.CharacterEllipsis };
             var line = new Border { Height = 3, Width = 18, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 3, 0, 0) };
             line.SetResourceReference(Border.BackgroundProperty, "B.Accent");
@@ -617,6 +738,7 @@ namespace Vigie.Views.Desktop
                 Children =
                 {
                     Foot("", "Réglages", () => Nav.Go("settings")),
+                    Foot("", "Changer de fond d'écran", () => { CloseStart(); OpenWallpaper(); }),
                     Foot("", "Revenir à la disposition dock", () => { CloseStart(); (Window.GetWindow(this) as MainWindow)?.SetLayout("dock"); }),
                     Foot("", "Quitter Vigie", () => Window.GetWindow(this)?.Close())
                 }
@@ -699,9 +821,10 @@ namespace Vigie.Views.Desktop
 
         private Button StartItem(Module m)
         {
-            var g = new TextBlock { Text = m.Glyph, Style = Res<Style>("T.Icon"), FontSize = 15, Width = 22, Margin = new Thickness(0, 0, 9, 0) };
-            g.SetResourceReference(TextBlock.ForegroundProperty, Entitlements.Allows(m.Id) ? "B.Accent" : "B.Dim");
-            var t = Themed(new TextBlock { Text = m.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130 }, "B.Text");
+            var g = IconArt.Tile(m, 24);
+            g.Margin = new Thickness(0, 0, 9, 0);
+            g.VerticalAlignment = VerticalAlignment.Center;
+            var t =Themed(new TextBlock { Text = m.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130 }, "B.Text");
             var mark = new Vigie.Visual.LockMark { Module = m.Id, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
             var b = new Button
             {

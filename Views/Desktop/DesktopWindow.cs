@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -19,7 +20,13 @@ namespace Vigie.Views.Desktop
         private const double TitleHeight = 38, MinW = 520, MinH = 320;
 
         private readonly Border _title, _host;
-        private readonly TextBlock _glyph, _text, _maxGlyph;
+        private readonly TextBlock _glyph, _text, _sub, _maxGlyph;
+        private readonly string _moduleTitle;
+        private TextBlock _pageTitle, _pageSub;
+        private readonly StackPanel _actions;
+        private Panel _pageHead;
+        private Grid _liftHead;
+        private readonly System.Collections.Generic.List<(UIElement El, int Index, object VAlign)> _moved = new System.Collections.Generic.List<(UIElement, int, object)>();
         private readonly Border _veil, _frame, _shadow;
         private Rect _restore;
         private Point _grab;
@@ -31,7 +38,7 @@ namespace Vigie.Views.Desktop
         /// <summary>Module montré, ou null pour une fenêtre de dossier.</summary>
         public Module Module { get; }
 
-        public string Title => _text.Text;
+        public string Title => _moduleTitle;
         public string Glyph => _glyph.Text;
         public UIElement Body => _host.Child;
         public bool Maximized { get; private set; }
@@ -47,6 +54,7 @@ namespace Vigie.Views.Desktop
         {
             Key = key;
             Module = module;
+            _moduleTitle = title;
             SnapsToDevicePixels = true;
             // Ombre portée par un cadre vide placé dessous : posée sur la fenêtre elle-même, l'effet repeindrait toute la page à chaque changement.
             _shadow = new Border
@@ -76,7 +84,16 @@ namespace Vigie.Views.Desktop
             DockPanel.SetDock(_glyph, Dock.Left);
             bar.Children.Add(buttons);
             bar.Children.Add(_glyph);
+            // Titre et description de la page montent dans la barre : la page n'a plus à répéter son en-tête.
+            _sub = new TextBlock { FontSize = 12, Margin = new Thickness(10, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
+            _sub.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
+            DockPanel.SetDock(_text, Dock.Left);
+            // Boutons d'en-tête de la page (Nouvelle tâche, Actualiser, recherche…), juste avant réduire, agrandir et fermer.
+            _actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0) };
+            DockPanel.SetDock(_actions, Dock.Right);
+            bar.Children.Add(_actions);
             bar.Children.Add(_text);
+            bar.Children.Add(_sub);
 
             _title = new Border { Height = TitleHeight, Child = bar, Background = Brushes.Transparent };
             _title.MouseLeftButtonDown += OnTitleDown;
@@ -165,14 +182,149 @@ namespace Vigie.Views.Desktop
             Detach(body);
             _host.Child = body;
             body.Visibility = Visibility.Visible;
+            Absorb(body);
             ScanNative();
         }
 
         public UIElement TakeBody()
         {
+            Release();
             var b = _host.Child;
             _host.Child = null;
             return b;
+        }
+
+        // ---------- En-tête de la page dans la barre de titre ----------
+
+        /// <summary>
+        /// Le grand titre de la page répète le nom du module, déjà écrit dans la barre de titre : on le masque, et sa ligne
+        /// de description monte à côté du nom. Liaison et non copie : la page continue d'écrire son état comme avant.
+        /// </summary>
+        private void Absorb(UIElement body)
+        {
+            Release();
+            // La page verrouillée centre son titre et son message dans une carte : elle les garde.
+            if (Module == null || body is Vigie.Views.Pages.LockedPage) return;
+            var title = FindTitle(body);
+            if (title == null) return;
+            _pageTitle = title;
+            _pageSub = FindSub(title);
+            title.Visibility = Visibility.Collapsed;
+            _text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = title });
+            LiftActions(body, title);
+            if (_pageSub == null) return;
+            _pageSub.Visibility = Visibility.Collapsed;
+            _sub.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = _pageSub, Converter = OneLine.Instance });
+            _sub.SetBinding(TextBlock.ToolTipProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = _pageSub });
+            _sub.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = _pageSub });
+            _sub.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Les voisins du bloc titre dans la même rangée de l'en-tête (boutons, recherche, filtres) passent dans la barre de titre.
+        /// Ce sont les mêmes contrôles, déplacés : leurs clics, leur état et leur visibilité restent ceux que la page pilote.
+        /// L'en-tête vidé disparaît, avec sa marge.
+        /// </summary>
+        private void LiftActions(UIElement body, TextBlock title)
+        {
+            // Bloc titre : le panneau qui porte la description, sinon celui du titre (au-dessus de la rangée titre + pastilles).
+            FrameworkElement block = _pageSub?.Parent as FrameworkElement ?? title.Parent as FrameworkElement;
+            if (block is StackPanel sp && sp.Orientation == Orientation.Horizontal && sp.Parent is StackPanel up) block = up;
+            if (!(block?.Parent is Grid head)) return;
+            _liftHead = head;
+            var row = Grid.GetRow(block);
+            var lift = new System.Collections.Generic.List<UIElement>();
+            foreach (UIElement c in head.Children)
+                if (c != block && Grid.GetRow(c) == row && Grid.GetRowSpan(c) == 1 && !(c is TabControl)) lift.Add(c);
+            foreach (var c in lift)
+            {
+                _moved.Add((c, head.Children.IndexOf(c), c.ReadLocalValue(VerticalAlignmentProperty)));
+                head.Children.Remove(c);
+                if (c is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Center;
+                _actions.Children.Add(c);
+            }
+            if (lift.Count > 0 && body is FrameworkElement page)
+                _actions.SetBinding(DataContextProperty, new System.Windows.Data.Binding(nameof(DataContext)) { Source = page });
+            // L'en-tête n'a plus rien de visible : il disparaît, sa marge avec.
+            var empty = true;
+            foreach (UIElement c in head.Children) if (c.Visibility == Visibility.Visible && !IsEmptyBlock(c)) { empty = false; break; }
+            if (empty && head != body) { _pageHead = head; head.Visibility = Visibility.Collapsed; }
+        }
+
+        /// <summary>Bloc titre dont tout le contenu est masqué.</summary>
+        private static bool IsEmptyBlock(UIElement e)
+        {
+            if (!(e is Panel p)) return false;
+            foreach (UIElement c in p.Children) if (c.Visibility == Visibility.Visible && !IsEmptyBlock(c)) return false;
+            return true;
+        }
+
+        /// <summary>Une seule ligne dans la barre de titre : les retours à la ligne deviennent des espaces.</summary>
+        private sealed class OneLine : System.Windows.Data.IValueConverter
+        {
+            public static readonly OneLine Instance = new OneLine();
+            public object Convert(object v, Type t, object p, System.Globalization.CultureInfo c)
+                => System.Text.RegularExpressions.Regex.Replace(v as string ?? "", @"\s*[\r\n]+\s*", " ");
+            public object ConvertBack(object v, Type t, object p, System.Globalization.CultureInfo c) => throw new NotSupportedException();
+        }
+
+        /// <summary>Rend à la page son en-tête : elle peut repartir dans le dock, où il n'y a pas de barre de titre.</summary>
+        private void Release()
+        {
+            if (_pageTitle == null) return;
+            System.Windows.Data.BindingOperations.ClearAllBindings(_text);
+            System.Windows.Data.BindingOperations.ClearAllBindings(_sub);
+            _text.Text = _moduleTitle;
+            _sub.Text = "";
+            _sub.Visibility = Visibility.Collapsed;
+            _sub.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
+            _pageTitle.Visibility = Visibility.Visible;
+            if (_pageSub != null) _pageSub.Visibility = Visibility.Visible;
+            // Les boutons retournent à leur place, dans l'ordre d'origine.
+            _actions.Children.Clear();
+            System.Windows.Data.BindingOperations.ClearBinding(_actions, DataContextProperty);
+            if (_liftHead is Grid g)
+                foreach (var m in _moved.OrderBy(x => x.Index))
+                {
+                    g.Children.Insert(Math.Min(m.Index, g.Children.Count), m.El);
+                    if (m.VAlign == DependencyProperty.UnsetValue) m.El.ClearValue(VerticalAlignmentProperty);
+                    else m.El.SetValue(VerticalAlignmentProperty, m.VAlign);
+                }
+            _moved.Clear();
+            _liftHead = null;
+            if (_pageHead != null) { _pageHead.Visibility = Visibility.Visible; _pageHead = null; }
+            _pageTitle = _pageSub = null;
+        }
+
+        /// <summary>Premier titre de page (style T.Page) qui porte le nom du module : l'accueil, dont le titre est le nom du poste, garde le sien.</summary>
+        private TextBlock FindTitle(DependencyObject o)
+        {
+            var style = Res<Style>("T.Page");
+            var queue = new System.Collections.Generic.Queue<object>();
+            queue.Enqueue(o);
+            while (queue.Count > 0)
+            {
+                var n = queue.Dequeue();
+                if (n is TextBlock t && t.Style == style)
+                    return string.Equals(t.Text, _moduleTitle, StringComparison.OrdinalIgnoreCase) ? t : null;
+                if (n is DependencyObject d)
+                    foreach (var c in LogicalTreeHelper.GetChildren(d)) queue.Enqueue(c);
+            }
+            return null;
+        }
+
+        /// <summary>La description suit le titre dans le même panneau, ou suit la rangée horizontale qui porte le titre et ses pastilles.</summary>
+        private static TextBlock FindSub(FrameworkElement title)
+        {
+            FrameworkElement node = title;
+            while (node.Parent is Panel p)
+            {
+                var i = p.Children.IndexOf(node);
+                if (i >= 0 && i + 1 < p.Children.Count && p.Children[i + 1] is TextBlock sub) return sub;
+                if (p is StackPanel sp && sp.Orientation == Orientation.Horizontal) { node = sp; continue; }
+                return null;
+            }
+            return null;
         }
 
         public static void Detach(UIElement e)

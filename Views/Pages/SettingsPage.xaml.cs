@@ -20,6 +20,7 @@ namespace Vigie.Views.Pages
         }
 
         private bool _loading = true;
+        private readonly Desktop.WallpaperGallery _wallpapers = new Desktop.WallpaperGallery();
 
         public SettingsPage()
         {
@@ -30,9 +31,13 @@ namespace Vigie.Views.Pages
             (s.Motion == 0 ? Motion0 : s.Motion == 1 ? Motion1 : Motion2).IsChecked = true;
             Reactive.IsChecked = s.Reactive;
             Ghost.IsChecked = s.Ghost;
+            Tray.IsChecked = s.MinimizeToTray;
             SyncLayout();
             // La disposition se change aussi depuis le menu Démarrer ou la palette : les boutons suivent à chaque affichage.
             IsVisibleChanged += (o, e) => { if (IsVisible) SyncLayout(); };
+            // Fond d'écran : la galerie se remplit à l'affichage (le fond de Windows a pu changer) et rend ses vignettes en partant.
+            WallpaperHost.Content = _wallpapers;
+            IsVisibleChanged += (o, e) => { if (IsVisible) _wallpapers.Build(); else _wallpapers.Release(); };
             UpdateStorage();
             VersionText.Text = "Version " + typeof(SettingsPage).Assembly.GetName().Version.ToString(3);
             _loading = false;
@@ -52,6 +57,7 @@ namespace Vigie.Views.Pages
             (Settings.Current.Layout == "bureau" ? LayoutDesk : LayoutDock).IsChecked = true;
             LayoutDesk.IsEnabled = Nav.Mode == AppMode.Poste;
             LayoutDesk.ToolTip = Nav.Mode == AppMode.Poste ? null : "Réservée au mode Poste pour l'instant";
+            WallpaperText.Text = Desktop.WallpaperGallery.Intro + (Nav.Desktop ? "" : " Il s'affiche en disposition Bureau ; en Dock, le fond animé du thème reste en place.");
             _loading = was;
         }
 
@@ -84,6 +90,12 @@ namespace Vigie.Views.Pages
         private void OnReactive(object s, RoutedEventArgs e)
         {
             Settings.Current.Reactive = Reactive.IsChecked == true;
+            Settings.Save();
+        }
+
+        private void OnTray(object s, RoutedEventArgs e)
+        {
+            Settings.Current.MinimizeToTray = Tray.IsChecked == true;
             Settings.Save();
         }
 

@@ -45,6 +45,10 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Disposition" Style="{StaticResource T.H2}" />
                         <TextBlock x:Name="LayoutText" Style="{StaticResource T.Sub}" Margin="0,2,0,0"
@@ -54,7 +58,17 @@
                         <RadioButton x:Name="LayoutDock" Content="Dock" GroupName="Layout" Checked="OnLayout" Tag="dock" />
                         <RadioButton x:Name="LayoutDesk" Content="Bureau" GroupName="Layout" Checked="OnLayout" Tag="bureau" />
                     </StackPanel>
+                    <CheckBox x:Name="Tray" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Toggle}" Margin="0,14,0,0" Click="OnTray"
+                              Content="Réduit, Vigie se range dans la zone de notification, à côté de l'horloge (la croix le ferme toujours)" />
                 </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Glass}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Fond d'écran du Bureau" Style="{StaticResource T.H2}" />
+                    <TextBlock x:Name="WallpaperText" Style="{StaticResource T.Sub}" Margin="0,2,0,12" TextWrapping="Wrap" />
+                    <ContentControl x:Name="WallpaperHost" Focusable="False" />
+                </StackPanel>
             </Border>
 
             <Grid Margin="0,6,0,0">

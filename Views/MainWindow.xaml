@@ -15,6 +15,10 @@
         <v:LivingBackground x:Name="Living" />
         <!-- Mode Serveur AD : fond calme et statique, à la place du fond animé -->
         <v:Blueprint x:Name="Blueprint" Visibility="Collapsed" />
+        <!-- Disposition Bureau : fond d'écran choisi (image ou dégradé) à la place du fond animé, sous un voile du thème -->
+        <Border x:Name="WallpaperLayer" Visibility="Collapsed" IsHitTestVisible="False">
+            <Rectangle x:Name="WallpaperVeil" Fill="{DynamicResource B.Bg}" />
+        </Border>
 
         <!-- Vignette : assombrit les bords pour que l'interface reste au premier plan -->
         <Rectangle IsHitTestVisible="False">

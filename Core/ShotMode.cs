@@ -85,6 +85,32 @@ namespace Vigie.Core
                 Application.Current.Shutdown();
                 return;
             }
+            // --tray : réduire range Vigie dans la zone de notification, un clic sur la chouette le rend tel qu'il était.
+            if (args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase)))
+            {
+                var before = win.WindowState;
+                win.WindowState = WindowState.Minimized;
+                await Task.Delay(1500);
+                var hidden = !win.IsVisible && win.Tray.Hidden;
+                win.Tray.Restore();
+                await Task.Delay(1500);
+                var back = win.IsVisible && !win.Tray.Hidden && win.WindowState == before;
+                Journal.Note("Banc zone de notification", "Caché après réduction : " + hidden + "\nRendu tel qu'avant (" + before + ") : " + back,
+                    hidden && back ? JournalLevel.Success : JournalLevel.Error);
+                Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-tray-rendu.png"));
+                File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
+                Application.Current.Shutdown();
+                return;
+            }
+            // --fond : choix du fond d'écran du Bureau, dégradé, fond de Windows, image adoptée, voile et ajustement, puis retour au fond animé.
+            if (args.Any(a => a.Equals("--fond", StringComparison.OrdinalIgnoreCase)))
+            {
+                try { await WallpaperBench(dir, win); }
+                catch (Exception ex) { Journal.Note("Banc du fond d'écran interrompu", ex.ToString(), JournalLevel.Error); }
+                File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
+                Application.Current.Shutdown();
+                return;
+            }
             // --bureau : disposition Bureau, menu Démarrer, dossier, fenêtres superposées, réduites, agrandies, puis retour au dock.
             if (args.Any(a => a.Equals("--bureau", StringComparison.OrdinalIgnoreCase)))
             {
@@ -111,6 +137,8 @@ namespace Vigie.Core
         {
             void Shot(string name) => Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-bureau-" + name + ".png"));
             var desk = win.Desk;
+            // L'assistant de bienvenue du premier lancement (mode Fantôme) masquerait les fenêtres.
+            foreach (var w in win.Root.Children.OfType<WelcomeWizard>().ToList()) win.Root.Children.Remove(w);
             win.SetLayout("bureau");
             await Task.Delay(1500);
             Shot("1-vide");
@@ -126,6 +154,10 @@ namespace Vigie.Core
             Nav.Go("disks");
             await Task.Delay(2500);
             Nav.Go("network");
+            await Task.Delay(2500);
+            Nav.Go("clean");
+            await Task.Delay(2000);
+            Nav.Go("planner");
             await Task.Delay(2500);
             Shot("4-fenetres");
             win.ToggleCmd(desk.CmdButton);
@@ -144,6 +176,55 @@ namespace Vigie.Core
             win.SetLayout("bureau");
             await Task.Delay(1500);
             Shot("8-rebureau");
+        }
+
+        private static async Task WallpaperBench(string dir, MainWindow win)
+        {
+            void Shot(string name) => Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-fond-" + name + ".png"));
+            var desk = win.Desk;
+            win.SetLayout("bureau");
+            await Task.Delay(1500);
+            desk.OpenWallpaper();
+            await Task.Delay(900);
+            Shot("1-choix");
+            Wallpaper.Set("preset:aube");
+            await Task.Delay(700);
+            Shot("2-degrade");
+            desk.CloseWallpaper();
+            Nav.Go("disks");
+            await Task.Delay(2000);
+            Shot("3-degrade-fenetre");
+            var winImage = Wallpaper.WindowsImage();
+            Journal.Note("Fond de Windows", winImage ?? "(aucun fichier)", JournalLevel.Info);
+            if (winImage != null)
+            {
+                Wallpaper.Set("windows");
+                await Task.Delay(1000);
+                Shot("4-windows");
+                var copy = Path.Combine(dir, "fond-windows.jpg");
+                File.Copy(winImage, copy, true);
+                var refused = Wallpaper.Adopt(copy);
+                Journal.Note("Image adoptée", refused ?? "acceptée, fond = " + Wallpaper.Current, refused == null ? JournalLevel.Success : JournalLevel.Error);
+                Wallpaper.SetFill(false);
+                Wallpaper.SetVeil(.6);
+                desk.OpenWallpaper();
+                await Task.Delay(1000);
+                Shot("5-image-entiere-voile");
+                desk.CloseWallpaper();
+            }
+            var bad = Path.Combine(dir, "pas-une-image.png");
+            File.WriteAllText(bad, "texte");
+            Journal.Note("Faux PNG refusé", Wallpaper.Adopt(bad) ?? "ACCEPTÉ À TORT", JournalLevel.Info);
+            Wallpaper.SetFill(true);
+            Wallpaper.SetVeil(.2);
+            Wallpaper.Set("preset:ocean");
+            Nav.Go("settings");
+            desk.Arrange(1);
+            await Task.Delay(1800);
+            Shot("7-reglages");
+            Wallpaper.Set("");
+            await Task.Delay(1200);
+            Shot("6-anime");
         }
 
         /// <summary>Exerce la palette, la Boîte noire et les dialogues avec une action en lecture seule.</summary>

@@ -43,6 +43,7 @@ namespace Vigie.Views
         private TaskCompletionSource<string> _dlg;
         private readonly Desktop.DesktopShell _desktop;
         internal Desktop.DesktopShell Desk => _desktop;
+        internal TrayIcon Tray { get; }
 
         public MainWindow()
         {
@@ -52,6 +53,8 @@ namespace Vigie.Views
             Grid.SetRowSpan(_desktop, 2);
             ((Grid)Stage.Parent).Children.Add(_desktop);
             _desktop.Busy += busy => Living.Dimmed = busy;
+            Wallpaper.Changed += OnWallpaperChanged;
+            Tray = new TrayIcon(this);
             Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/vigie.ico"));
 
             HostText.Text = Environment.MachineName;
@@ -201,10 +204,30 @@ namespace Vigie.Views
                 if (WindowState == WindowState.Normal) WindowState = WindowState.Maximized;
                 _desktop.UpdateTray();
             }
-            Living.Visibility = ad ? Visibility.Collapsed : Visibility.Visible;
+            var wallpaper = !ad && desk && ApplyWallpaper();
+            if (ad || !desk) WallpaperLayer.Visibility = Visibility.Collapsed;
+            // Un fond fixe choisi : la scène animée s'arrête, elle ne coûte plus rien.
+            Living.Visibility = ad || wallpaper ? Visibility.Collapsed : Visibility.Visible;
             Blueprint.Visibility = ad ? Visibility.Visible : Visibility.Collapsed;
             Stage.Margin = ad ? new Thickness(256, 8, 20, 14) : new Thickness(20, 8, 20, 4);
             if (ad) UpdateRailDomain();
+        }
+
+        /// <summary>Pose le fond d'écran du Bureau. False pour le fond animé du thème, ou si l'image n'est plus lisible.</summary>
+        private bool ApplyWallpaper()
+        {
+            var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            var brush = Wallpaper.Animated ? null : Wallpaper.Brush(SystemParameters.VirtualScreenWidth * dpi);
+            WallpaperLayer.Background = brush;
+            WallpaperVeil.Opacity = Wallpaper.Veil;
+            WallpaperLayer.Visibility = brush != null ? Visibility.Visible : Visibility.Collapsed;
+            return brush != null;
+        }
+
+        private void OnWallpaperChanged()
+        {
+            if (Nav.Mode == AppMode.Domaine || !Nav.Desktop) return;
+            Living.Visibility = ApplyWallpaper() ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>Dock resserré pour une page en plein écran (Application Embarquée) : plus petit, marges réduites, crédit masqué.</summary>
@@ -485,7 +508,8 @@ namespace Vigie.Views
         /// </summary>
         private void ShowAdminBanner()
         {
-            var wanted = _unsafeFolder || (!Elevation.IsAdmin && !Nav.Desktop);
+            // En Bureau, aucune alerte ne barre l'écran : elles passent par la cloche de la barre des tâches.
+            var wanted = !Nav.Desktop && (_unsafeFolder || !Elevation.IsAdmin);
             AdminBanner.Visibility = wanted && !_bannerClosed ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -494,6 +518,7 @@ namespace Vigie.Views
         internal void ToggleCmd(Button anchor) => ToggleShell(ref _cmd, ShellKind.Cmd, anchor);
         internal void TogglePs(Button anchor) => ToggleShell(ref _ps, ShellKind.PowerShell, anchor);
         internal void ToggleBlackbox() => ToggleDrawer();
+        internal void OpenBlackbox() => ToggleDrawer(true);
         internal void Elevate() => OnElevate(null, null);
         internal void ChooseMode() => OnModeSwitch(null, null);
 
@@ -512,6 +537,8 @@ namespace Vigie.Views
             _unsafeFolder = true;
             _bannerClosed = false;
             ShowAdminBanner();
+            _desktop.Notify("unsafe-folder", AdminTitle.Text, AdminDetail.Text, "Peuvent le modifier : " + string.Join(", ", writers),
+                "Ouvrir le dossier", () => SysTools.Reveal(System.Reflection.Assembly.GetEntryAssembly().Location));
             Journal.Note("Dossier de Vigie modifiable sans droits", "Vigie tourne élevé, mais ces comptes peuvent remplacer Vigie.exe ou ajouter un fichier à côté : "
                 + string.Join(", ", writers) + ". Un dossier sous Program Files n'est modifiable que par les administrateurs.", JournalLevel.Warning);
         }
