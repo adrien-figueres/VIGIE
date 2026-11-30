@@ -43,7 +43,7 @@ namespace Vigie.Visual
         {
             Focusable = false;
             ClipToBounds = false;
-            var mods = Nav.Modules.Where(m => (m.Modes & AppMode.Poste) != 0 && m.Id != "home" && m.Id != "settings").ToList();
+            var mods = Nav.Modules.Where(m => !m.Hidden && (m.Modes & AppMode.Poste) != 0 && m.Id != "home" && m.Id != "settings").ToList();
             for (var i = 0; i < mods.Count; i++)
                 _stars.Add(new Star
                 {

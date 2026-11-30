@@ -36,6 +36,9 @@ namespace Vigie.Core
         /// <summary>Dossier du bureau qui range le module (voir <see cref="Nav.Groups"/>).</summary>
         public string Group;
         public AppMode Modes;
+
+        /// <summary>Module masqué : absent du dock, du bureau, de la palette et des offres ; Nav.Go et les bancs l'ouvrent encore.</summary>
+        public bool Hidden;
         public Func<UserControl> Create;
     }
 
@@ -58,7 +61,7 @@ namespace Vigie.Core
             M("virt",     "Virtualisation", "", "Applications et systèmes prêts à l'emploi, flotte, WSL, VM Hyper-V, réseaux SDN et Docker",        () => new VirtPage(), AppMode.Poste, "virt"),
             M("connect",  "Connexions", "", "SSH, SFTP, RDP, VNC, Telnet, série, S3… dans un coffre chiffré", () => new ConnectPage(), AppMode.Both, "reseau"),
             M("applis",   "Application Embarquée", "", "Les logiciels du PC embarqués dans Vigie, chacun dans son onglet", () => new EmbedPage(), AppMode.Both, "virt"),
-            M("code",     "Atelier",     "", "Éditeur de code et assistants IA par abonnement, avec analyse réseau", () => new CodePage(), AppMode.Both, "outils"),
+            M("code",     "Atelier",     "", "Éditeur de code et assistants IA par abonnement, avec analyse réseau", () => new CodePage(), AppMode.Both, "outils", hidden: true),
             M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage(), AppMode.Poste, "securite"),
             M("firewall", "Pare-feu",   "", "Profils, règles, journal et sauvegarde du pare-feu Windows", () => new FirewallPage(), AppMode.Both, "securite"),
             M("events",   "Journal d'événement",   "", "Journaux Windows expliqués, écrans bleus",         () => new EventsPage(), AppMode.Both, "diagnostic"),
@@ -66,8 +69,8 @@ namespace Vigie.Core
             M("settings", "Réglages",    "", "Thèmes, animations, mode Fantôme",                 () => new SettingsPage(), AppMode.Both, "vigie"),
         };
 
-        private static Module M(string id, string title, string glyph, string tag, Func<UserControl> make, AppMode modes, string group)
-            => new Module { Id = id, Title = title, Glyph = glyph, Tagline = tag, Create = make, Modes = modes, Group = group };
+        private static Module M(string id, string title, string glyph, string tag, Func<UserControl> make, AppMode modes, string group, bool hidden = false)
+            => new Module { Id = id, Title = title, Glyph = glyph, Tagline = tag, Create = make, Modes = modes, Group = group, Hidden = hidden };
 
         /// <summary>Dossiers de la disposition Bureau, dans l'ordre du bureau et du menu Démarrer.</summary>
         public static readonly IReadOnlyList<ModuleGroup> Groups = new[]
@@ -77,7 +80,7 @@ namespace Vigie.Core
             new ModuleGroup("reseau",     "Réseau et accès",  "", "Cartes et LAN, sessions distantes en coffre chiffré"),
             new ModuleGroup("securite",   "Sécurité",         "", "Durcissement, antivirus et pare-feu"),
             new ModuleGroup("virt",       "Virtualisation",   "", "VM, WSL, Docker et logiciels embarqués"),
-            new ModuleGroup("outils",     "Outils",           "", "Commandes expliquées, éditeur de code et assistants IA"),
+            new ModuleGroup("outils",     "Outils",           "", "Commandes utiles, classées et expliquées"),
             new ModuleGroup("vigie",      "Vigie",            "", "Vue d'ensemble, compte et réglages"),
         };
 
@@ -103,7 +106,7 @@ namespace Vigie.Core
         public static string HomeId => Mode == AppMode.Domaine ? "adhome" : "home";
 
         /// <summary>Modules du mode en cours, dans l'ordre du dock.</summary>
-        public static IEnumerable<Module> Visible => Modules.Where(m => (m.Modes & Mode) != 0);
+        public static IEnumerable<Module> Visible => Modules.Where(m => !m.Hidden && (m.Modes & Mode) != 0);
 
         /// <summary>Le choix est gardé dans les réglages, à côté de l'exe, et reste réversible à tout moment.</summary>
         public static void SetMode(AppMode mode)

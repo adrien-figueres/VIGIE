@@ -68,7 +68,6 @@ namespace Vigie.Core.Licensing
                     "Correctifs d'audit, réputation des fichiers, partitions",
                     "Connexions RDP, VNC, SFTP, FTP, S3, Telnet, série et tunnels SSH",
                     "Application Embarquée : vos logiciels dans des onglets de Vigie",
-                    "Atelier : éditeur de code et assistants IA par abonnement, sans clé d'API",
                     "Tous les thèmes animés · 5 appareils",
                     "Remise de " + ProDiscount + " pour une souscription ultérieure à l'offre AD Windows Hosting"
                 }
@@ -114,7 +113,6 @@ namespace Vigie.Core.Licensing
             Row("Votre poste", "Audit de sécurité", "52 contrôles avec score, puis correctifs confirmés un par un.", No, No, Yes),
             Row("Votre poste", "Pare-feu Windows", "Profils, règles, journal et sauvegarde, avec garde-fous.", "Console à part", Yes, Yes),
             Row("Votre poste", "Tâches planifiées", "Arrêt, sauvegarde, rappels à l'heure dite, et travaux de Vigie sans l'ouvrir.", "Console à part", "Sauf sécurité", Yes),
-            Row("Votre poste", "Atelier de code et assistants IA", "Claude Code, Codex, Gemini CLI… par votre abonnement, et l'analyseur réseau qui montre où partent vos données.", No, No, Yes),
             Row("Votre poste", "Application Embarquée", "Vos logiciels dans des onglets de Vigie, rendus au bureau d'un clic.", No, No, Yes),
 
             Row("Active Directory", "Domaine et contrôleurs en un coup d'œil", "Niveaux fonctionnels, rôles FSMO, sites, sous-réseaux et adresses.", "Plusieurs consoles", No, No, Yes),
