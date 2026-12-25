@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.001.00-blue" alt="Version 1.001.00">
+  <img src="https://img.shields.io/badge/version-1.001.01-blue" alt="Version 1.001.01">
 </p>
 
 ## Fonctionnalités
