@@ -139,8 +139,9 @@ try {
         $signataire = (Get-AuthenticodeSignature $executable).SignerCertificate.Thumbprint
         $notes += "`n`nCertificat auto-signe : Windows peut afficher un editeur inconnu. Empreinte du certificat : $signataire"
     }
+    # Chemin relatif : gh prend ce qui suit un # pour un libelle, et le dossier parent peut en contenir un.
     Invoke-Outil 'Echec de la release GitHub.' {
-        gh release create "v$affichee" $executable --repo $depot --verify-tag --title "Vigie $affichee" --notes $notes
+        gh release create "v$affichee" dist\Vigie.exe --repo $depot --verify-tag --title "Vigie $affichee" --notes $notes
     }
     "Vigie $affichee est publiee."
 }
