@@ -41,14 +41,6 @@ Copiez `Vigie.exe` à l'emplacement de votre choix, clé USB comprise, puis lanc
 
 Même en mode Fantôme, Windows garde ses propres traces d'exécution (Prefetch, journaux).
 
-## Offres
-
-| Offre | Prix | Contenu |
-| --- | --- | --- |
-| **Gratuite** | 0 €, sans compte | Diagnostic, nettoyage, disques en lecture seule, pare-feu, journaux, WSL, sessions SSH |
-| **Pro** | 19,99 €, paiement unique | Tous les modules hors Active Directory, VM Hyper-V, partitions, correctifs d'audit, 5 appareils |
-| **AD Windows Hosting** | 29,99 €, paiement unique (10 € depuis Pro) | Tout Pro, plus le mode Serveur AD |
-
 ## Principes
 
 - **Transparence** : chaque action est consignée dans la Boîte noire, avec sa sortie complète.
