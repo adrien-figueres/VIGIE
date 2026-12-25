@@ -59,12 +59,6 @@
                     <Image Source="{StaticResource Img.Mascot}" Width="28" Height="28" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="VIGIE" FontFamily="{StaticResource FontNum}" FontWeight="Bold" FontSize="21" Foreground="{DynamicResource B.Gradient}" VerticalAlignment="Center" />
                     <TextBlock x:Name="HostText" Margin="12,1,0,0" Style="{StaticResource T.Sub}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                    <Button x:Name="ServerBtn" Style="{StaticResource Btn}" Padding="9,3" Margin="12,0,0,0" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse x:Name="ServerDot" Width="8" Height="8" VerticalAlignment="Center" />
-                            <TextBlock x:Name="ServerText" Margin="7,0,0,0" FontSize="12" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </Button>
                     <Button x:Name="ModeBtn" Style="{StaticResource Btn}" Padding="9,3" Margin="12,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnModeSwitch">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="ModeIcon" Style="{StaticResource T.Icon}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}" />
@@ -120,23 +114,6 @@
                             <TextBlock x:Name="ElevateText" Text="Élever" Margin="6,0,0,0" FontSize="12" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="AccountBtn" Style="{StaticResource Btn.Primary}" Padding="11,5" Margin="0" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAccount">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE77B;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            <TextBlock x:Name="AccountText" Margin="7,0,0,0" MaxWidth="200" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            <TextBlock x:Name="OfflineMark" Text="&#xE871;" Style="{StaticResource T.Icon}" FontSize="13" Foreground="{DynamicResource B.Bad}" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <!-- Couleurs fixes : l'or reste de l'or dans tous les thèmes, clairs comme sombres. -->
-                            <Border x:Name="PlanBadge" Margin="9,0,0,0" Padding="8,2" CornerRadius="8" BorderBrush="#FFE9A8" BorderThickness="1" VerticalAlignment="Center" Visibility="Collapsed">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#FFD66B" Offset="0" />
-                                        <GradientStop Color="#F59E0B" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                                <TextBlock x:Name="PlanText" FontSize="10.5" FontWeight="Bold" Foreground="#3B2300" />
-                            </Border>
-                        </StackPanel>
-                    </Button>
                     <Button x:Name="BlackboxBtn" Style="{StaticResource Btn.Icon}" Content="&#xE9D9;" Margin="6,0,0,0" ToolTip="Boîte noire (Ctrl J)" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnBlackbox" />
                     <Rectangle Width="1" Height="18" Fill="{DynamicResource B.Stroke}" Margin="6,0" />
                     <Button Style="{StaticResource Btn.Icon}" Content="&#xE921;" FontSize="10" Padding="12" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMinimize" />
@@ -146,7 +123,8 @@
             </Grid>
 
             <!-- Sans élévation : avertissement refermable, le temps de la session seulement (rien n'est écrit sur le disque) -->
-            <Border x:Name="AdminBanner" Grid.Row="1" Margin="20,0,20,4" CornerRadius="10" Background="{DynamicResource B.Bg}" Visibility="Collapsed">
+            <StackPanel Grid.Row="1">
+            <Border x:Name="AdminBanner" Margin="20,0,20,4" CornerRadius="10" Background="{DynamicResource B.Bg}" Visibility="Collapsed">
                 <Border.CacheMode><BitmapCache SnapsToDevicePixels="True" /></Border.CacheMode>
                 <Border CornerRadius="10" Background="{DynamicResource B.WarnSoft}" BorderBrush="{DynamicResource B.Warn}" BorderThickness="1" Padding="12,6">
                     <Grid>
@@ -166,6 +144,28 @@
                     </Grid>
                 </Border>
             </Border>
+
+            <!-- Nouvelle version de Vigie : l'icône et le titre clignotent légèrement (MainWindow.Update.cs). En Bureau, la cloche s'en charge. -->
+            <Border x:Name="UpdateBanner" Margin="20,0,20,4" CornerRadius="10" Background="{DynamicResource B.Bg}" Visibility="Collapsed">
+                <Border CornerRadius="10" Background="{DynamicResource B.AccentSoft}" BorderBrush="{DynamicResource B.Accent}" BorderThickness="1" Padding="12,6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel x:Name="UpdateSignal" Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" Style="{StaticResource T.Icon}" FontSize="15" Foreground="{DynamicResource B.Accent}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Mise à jour disponible" Style="{StaticResource T.Body}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="UpdateDetail" Grid.Column="1" Style="{StaticResource T.Body}" FontSize="12.5" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <Button x:Name="UpdateAction" Grid.Column="2" Style="{StaticResource Btn.Primary}" Content="Mettre à jour" Padding="12,5" FontSize="12" Margin="12,0,4,0" Click="OnUpdate" />
+                        <Button x:Name="UpdateClose" Grid.Column="3" Style="{StaticResource Btn.Icon}" Content="&#xE8BB;" FontSize="10" ToolTip="Masquer jusqu'au prochain lancement" Click="OnUpdateBannerClose" />
+                    </Grid>
+                </Border>
+            </Border>
+            </StackPanel>
 
             <!-- Scène des pages -->
             <Grid x:Name="Stage" Grid.Row="2" Margin="20,8,20,4" RenderTransformOrigin=".5,.5">
@@ -313,7 +313,6 @@
                                         <TextBlock Text="{Binding Title}" Style="{StaticResource T.Body}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Sub}" Style="{StaticResource T.Sub}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <v:LockMark Grid.Column="2" Feature="{Binding Gated}" Module="{Binding Module}" Margin="10,0,0,0" />
                                     <v:AdminMark Grid.Column="3" Needed="{Binding NeedsAdmin}" Margin="6,0,0,0" />
                                     <TextBlock Grid.Column="4" Text="{Binding Kind}" Style="{StaticResource T.Label}" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </Grid>

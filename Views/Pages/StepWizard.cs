@@ -153,7 +153,10 @@ namespace Vigie.Views.Pages
         /// <summary>Relit la page en cours : utile quand une donnée lue en arrière-plan arrive.</summary>
         public void Redraw()
         {
-            if (InRun) return;
+            if (InRun)
+            {
+                return;
+            }
             var offset = _pageScroll.VerticalOffset;
             Show(_at);
             _pageScroll.ScrollToVerticalOffset(offset);
@@ -172,12 +175,21 @@ namespace Vigie.Views.Pages
             t.FontSize = 20;
             t.Margin = new Thickness(0, 12, 0, 0);
             page.Children.Add(t);
-            if (step.Hint != null) page.Children.Add(Note(step.Hint, "T.Sub", 4));
+            if (step.Hint != null)
+            {
+                page.Children.Add(Note(step.Hint, "T.Sub", 4));
+            }
             var content = step.Build();
-            if (content is FrameworkElement fe) fe.Margin = new Thickness(0, 16, 0, 0);
+            if (content is FrameworkElement fe)
+            {
+                fe.Margin = new Thickness(0, 16, 0, 0);
+            }
             page.Children.Add(content);
             _page.Content = page;
-            if (moved) _pageScroll.ScrollToTop();
+            if (moved)
+            {
+                _pageScroll.ScrollToTop();
+            }
             _back.Visibility = i == 0 ? Visibility.Hidden : Visibility.Visible;
             _next.Content = i == _steps.Count - 1 ? _finishText : "Suivant : " + _steps[i + 1].Title;
             _next.IsEnabled = true;
@@ -191,7 +203,9 @@ namespace Vigie.Views.Pages
             p.Children.Add(new TextBlock { Text = "ÉTAPE " + (i + 1) + " SUR " + _steps.Count, Style = S("T.Label"), Foreground = B("B.Accent"), FontWeight = FontWeights.SemiBold });
             var bar = new UniformGrid { Columns = _steps.Count, Margin = new Thickness(0, 6, 0, 0) };
             for (var k = 0; k < _steps.Count; k++)
+            {
                 bar.Children.Add(new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(k == 0 ? 0 : 3, 0, 0, 0), Background = B(k <= i ? "B.Accent" : "B.Stroke") });
+            }
             p.Children.Add(bar);
             return p;
         }
@@ -204,25 +218,56 @@ namespace Vigie.Views.Pages
 
         private void OnBack()
         {
-            if (_running || InRun || _at == 0) return;
+            if (_running || InRun || _at == 0)
+            {
+                return;
+            }
             Show(_at - 1);
         }
 
         private async Task OnNext()
         {
-            if (_running) return;
-            if (_finished) { Closed?.Invoke(); return; }
-            if (InRun) { await Execute(); return; }
+            if (_running)
+            {
+                return;
+            }
+            if (_finished)
+            {
+                Closed?.Invoke();
+                return;
+            }
+            if (InRun)
+            {
+                await Execute();
+                return;
+            }
             var bad = _steps[_at].Validate?.Invoke();
-            if (bad != null) { Refuse(bad); return; }
-            if (_at < _steps.Count - 1) { Show(_at + 1); return; }
+            if (bad != null)
+            {
+                Refuse(bad);
+                return;
+            }
+            if (_at < _steps.Count - 1)
+            {
+                Show(_at + 1);
+                return;
+            }
             // Dernière page : toutes les pages sont relues, une saisie a pu changer le sens d'une précédente.
             for (var i = 0; i < _steps.Count; i++)
             {
                 bad = _steps[i].Validate?.Invoke();
-                if (bad != null) { Show(i); Refuse(bad); return; }
+                if (bad != null)
+                {
+                    Show(i);
+                    Refuse(bad);
+                    return;
+                }
             }
-            if (Settings.Current.Ghost) { Toast.Show("Mode Fantôme actif : Vigie n'écrit rien, la mise en place est désactivée.", ToastKind.Warn); return; }
+            if (Settings.Current.Ghost)
+            {
+                Toast.Show("Mode Fantôme actif : Vigie n'écrit rien, la mise en place est désactivée.", ToastKind.Warn);
+                return;
+            }
             _tasks = _plan();
             await Execute();
         }
@@ -238,11 +283,17 @@ namespace Vigie.Views.Pages
         {
             if (_running)
             {
-                if (!await Dlg.Confirm("Interrompre la mise en place", "La tâche en cours est interrompue. Ce qui est déjà fait reste en place.", "Interrompre", Risk.Caution)) return;
+                if (!await Dlg.Confirm("Interrompre la mise en place", "La tâche en cours est interrompue. Ce qui est déjà fait reste en place.", "Interrompre", Risk.Caution))
+                {
+                    return;
+                }
                 _entry?.Cancel?.Cancel();
                 return;
             }
-            if (!_finished && (_reached > 0 || InRun) && !await Dlg.Confirm("Quitter l'assistant", InRun ? "Ce qui est déjà en place reste, la suite n'est pas faite." : "Les réglages saisis sont perdus.", "Quitter", Risk.Caution)) return;
+            if (!_finished && (_reached > 0 || InRun) && !await Dlg.Confirm("Quitter l'assistant", InRun ? "Ce qui est déjà en place reste, la suite n'est pas faite." : "Les réglages saisis sont perdus.", "Quitter", Risk.Caution))
+            {
+                return;
+            }
             Closed?.Invoke();
         }
 
@@ -256,7 +307,14 @@ namespace Vigie.Views.Pages
             {
                 var state = InRun || i < _at ? TaskState.Done : i == _at ? TaskState.Running : TaskState.Pending;
                 string sub = null;
-                if (state == TaskState.Done) { try { sub = _steps[i].Summary?.Invoke(); } catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is NullReferenceException) { } }
+                if (state == TaskState.Done)
+                {
+                    try
+                    {
+                        sub = _steps[i].Summary?.Invoke();
+                    }
+                    catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is NullReferenceException) { }
+                }
                 var item = RailItem((i + 1).ToString(), _steps[i].Title, sub, state, i < _steps.Count - 1 || InRun);
                 var target = i;
                 if (!InRun && !_running && i <= _reached && i != _at)
@@ -269,17 +327,27 @@ namespace Vigie.Views.Pages
                         for (var k = _at; k < target; k++)
                         {
                             var bad = _steps[k].Validate?.Invoke();
-                            if (bad != null) { Show(k); Refuse(bad); return; }
+                            if (bad != null)
+                            {
+                                Show(k);
+                                Refuse(bad);
+                                return;
+                            }
                         }
                         Show(target);
                     };
                 }
                 _rail.Children.Add(item);
             }
-            if (!InRun) return;
+            if (!InRun)
+            {
+                return;
+            }
             _rail.Children.Add(Section("MISE EN PLACE", 14));
             for (var i = 0; i < _tasks.Count; i++)
+            {
                 _rail.Children.Add(RailItem((i + 1).ToString(), _tasks[i].Title, null, _tasks[i].State, i < _tasks.Count - 1));
+            }
         }
 
         private TextBlock Section(string text, double top) => new TextBlock { Text = text, Style = S("T.Label"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, top, 0, 6) };
@@ -310,7 +378,10 @@ namespace Vigie.Views.Pages
                 Foreground = B(state == TaskState.Pending ? "B.Dim" : state == TaskState.Failed ? "B.Bad" : "B.Text"),
                 TextWrapping = TextWrapping.Wrap
             });
-            if (!string.IsNullOrEmpty(sub)) text.Children.Add(new TextBlock { Text = sub, Style = S("T.Label"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
+            if (!string.IsNullOrEmpty(sub))
+            {
+                text.Children.Add(new TextBlock { Text = sub, Style = S("T.Label"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
+            }
             Grid.SetColumn(text, 1);
             g.Children.Add(text);
             return new Border
@@ -379,23 +450,44 @@ namespace Vigie.Views.Pages
                         _entry.Append(line);
                         // Un message de plusieurs lignes (un script tracé, par exemple) n'en montre que la première, le reste est dans la Boîte noire.
                         var first = (line ?? "").Split('\r', '\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
-                        if (first != null) t.Last = first.Length > 200 ? first.Substring(0, 200) + "…" : first;
+                        if (first != null)
+                        {
+                            t.Last = first.Length > 200 ? first.Substring(0, 200) + "…" : first;
+                        }
                         Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            if (t.State != TaskState.Running) return; // ligne tardive : le verdict de la tâche reste affiché
+                            if (t.State != TaskState.Running)
+                            {
+                                return; // ligne tardive : le verdict de la tâche reste affiché
+                            }
                             t.Detail = t.Last;
                             ShowTasks();
                         }));
                     },
-                    Progress = new Progress<double>(v => { if (t.State == TaskState.Running) { t.Progress = v; ShowTasks(); } }),
+                    Progress = new Progress<double>(v =>
+                    {
+                        if (t.State == TaskState.Running)
+                        {
+                            t.Progress = v;
+                            ShowTasks();
+                        }
+                    }),
                     Ct = ct
                 };
                 _entry.Append("— " + t.Title);
-                try { error = ct.IsCancellationRequested ? "Interrompu." : await t.Run(run); }
-                catch (OperationCanceledException) { error = "Interrompu."; }
+                try
+                {
+                    error = ct.IsCancellationRequested ? "Interrompu." : await t.Run(run);
+                }
+                catch (OperationCanceledException)
+                {
+                    error = "Interrompu.";
+                }
                 catch (Exception ex) when (ex is ArgumentException || ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException
                     || ex is System.Net.Http.HttpRequestException || ex is IsoRefused || ex is System.IO.InvalidDataException)
-                { error = ex.Message; }
+                {
+                    error = ex.Message;
+                }
                 t.Took = clock.Elapsed;
                 t.Progress = -1;
                 if (error != null)
@@ -423,7 +515,10 @@ namespace Vigie.Views.Pages
                 Toast.Show(_name + " : terminé.", ToastKind.Success);
                 Finished?.Invoke();
             }
-            else Toast.Show(failed.Title + " : " + failed.Detail, ToastKind.Error);
+            else
+            {
+                Toast.Show(failed.Title + " : " + failed.Detail, ToastKind.Error);
+            }
         }
 
         private void ShowTasks()
@@ -464,7 +559,9 @@ namespace Vigie.Views.Pages
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
                 if (t.State == TaskState.Running)
+                {
                     text.Children.Add(new ProgressBar { Height = 4, Maximum = 1, IsIndeterminate = t.Progress < 0, Value = Math.Max(0, t.Progress), Margin = new Thickness(0, 6, 0, 0) });
+                }
                 Grid.SetColumn(text, 1);
                 g.Children.Add(text);
                 var side = t.State == TaskState.Done || t.State == TaskState.Failed ? Took(t.Took) : t.State == TaskState.Running && t.Progress >= 0 ? ((int)(t.Progress * 100)) + " %" : null;
@@ -502,25 +599,42 @@ namespace Vigie.Views.Pages
                 for (var i = 0; i < _steps.Count; i++)
                 {
                     ShotMode.Capture(name + "-" + (i + 1));
-                    if (i == _steps.Count - 1) break;
+                    if (i == _steps.Count - 1)
+                    {
+                        break;
+                    }
                     await OnNext();
                     await Task.Delay(400);
-                    if (_at != i + 1) { ShotMode.Capture(name + "-refus"); return; }
+                    if (_at != i + 1)
+                    {
+                        ShotMode.Capture(name + "-refus");
+                        return;
+                    }
                 }
-                if (!Environment.GetCommandLineArgs().Contains("--wizard-run") || Settings.Current.Ghost) return;
+                if (!Environment.GetCommandLineArgs().Contains("--wizard-run") || Settings.Current.Ghost)
+                {
+                    return;
+                }
                 var run = OnNext();
                 var seen = -1;
                 while (!run.IsCompleted)
                 {
                     await Task.Delay(1000);
                     var done = _tasks?.Count(t => t.State != TaskState.Pending && t.State != TaskState.Running) ?? 0;
-                    if (done != seen) { seen = done; ShotMode.Capture(name + "-run" + done); }
+                    if (done != seen)
+                    {
+                        seen = done;
+                        ShotMode.Capture(name + "-run" + done);
+                    }
                 }
                 await run;
                 await Task.Delay(400);
                 ShotMode.Capture(name + "-fin");
             }
-            finally { ShotMode.Holds--; }
+            finally
+            {
+                ShotMode.Holds--;
+            }
         }
 #endif
 

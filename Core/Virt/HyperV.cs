@@ -95,16 +95,28 @@ namespace Vigie.Core.Virt
         public static Task<HvState> Ready()
         {
             var t = _ready;
-            if (t != null && (!t.IsCompleted || (t.Status == TaskStatus.RanToCompletion && t.Result == HvState.Ready))) return t;
+            if (t != null && (!t.IsCompleted || (t.Status == TaskStatus.RanToCompletion && t.Result == HvState.Ready)))
+            {
+                return t;
+            }
             return _ready = Diagnose();
         }
 
         /// <summary>Séparé des sondes pour rester testable sans Hyper-V. InstallState : 1 activée, 2 désactivée, 3 ou 0 absente.</summary>
         internal static HvState Classify(int feature, bool firmware, bool service, bool canManage, bool activated)
         {
-            if (feature != 1 && feature != 2) return HvState.NotOffered;
-            if (feature == 2) return activated ? HvState.RebootRequired : firmware ? HvState.Disabled : HvState.NoFirmware;
-            if (!service) return HvState.RebootRequired;
+            if (feature != 1 && feature != 2)
+            {
+                return HvState.NotOffered;
+            }
+            if (feature == 2)
+            {
+                return activated ? HvState.RebootRequired : firmware ? HvState.Disabled : HvState.NoFirmware;
+            }
+            if (!service)
+            {
+                return HvState.RebootRequired;
+            }
             return canManage ? HvState.Ready : HvState.AccessDenied;
         }
 
@@ -116,11 +128,16 @@ namespace Vigie.Core.Virt
             {
                 using var q = new ManagementObjectSearcher("SELECT Name, InstallState FROM Win32_OptionalFeature WHERE " + string.Join(" OR ", features.Select(f => "Name='" + f + "'")));
                 foreach (var o in q.Get().Cast<ManagementObject>())
+                {
                     using (o)
                     {
                         var i = Array.FindIndex(features, f => string.Equals(f, o["Name"] as string, StringComparison.OrdinalIgnoreCase));
-                        if (i >= 0) states[i] = Convert.ToInt32(o["InstallState"]);
+                        if (i >= 0)
+                        {
+                            states[i] = Convert.ToInt32(o["InstallState"]);
+                        }
                     }
+                }
             }
             catch (ManagementException) { }
             return states;
@@ -133,7 +150,12 @@ namespace Vigie.Core.Virt
             {
                 using var q = new ManagementObjectSearcher("SELECT InstallState FROM Win32_OptionalFeature WHERE Name='" + feature + "'");
                 foreach (var o in q.Get().Cast<ManagementObject>())
-                    using (o) return Convert.ToInt32(o["InstallState"]);
+                {
+                    using (o)
+                    {
+                        return Convert.ToInt32(o["InstallState"]);
+                    }
+                }
             }
             catch (ManagementException) { }
             return 0;
@@ -145,11 +167,19 @@ namespace Vigie.Core.Virt
             {
                 // Un hyperviseur déjà actif (WSL 2, sécurité basée sur la virtualisation) masque ce drapeau au processeur.
                 using (var cs = new ManagementObjectSearcher("SELECT HypervisorPresent FROM Win32_ComputerSystem"))
-                    if (cs.Get().Cast<ManagementObject>().Any(o => true.Equals(o["HypervisorPresent"]))) return true;
+                {
+                    if (cs.Get().Cast<ManagementObject>().Any(o => true.Equals(o["HypervisorPresent"])))
+                    {
+                        return true;
+                    }
+                }
                 using var cpu = new ManagementObjectSearcher("SELECT VirtualizationFirmwareEnabled FROM Win32_Processor");
                 return cpu.Get().Cast<ManagementObject>().Any(o => true.Equals(o["VirtualizationFirmwareEnabled"]));
             }
-            catch (ManagementException) { return true; } // sonde muette : DISM dira non plutôt que Vigie à tort
+            catch (ManagementException)
+            {
+                return true;
+            } // sonde muette : DISM dira non plutôt que Vigie à tort
         }
 
         private static bool ServiceRunning()
@@ -159,13 +189,19 @@ namespace Vigie.Core.Virt
                 using var s = new ServiceController("vmms");
                 return s.Status == ServiceControllerStatus.Running;
             }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { return false; }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>Le groupe n'entre dans le jeton qu'à l'ouverture de session : un ajout récent ne compte qu'après déconnexion.</summary>
         private static bool CanManage()
         {
-            if (Elevation.IsAdmin) return true;
+            if (Elevation.IsAdmin)
+            {
+                return true;
+            }
             using var id = WindowsIdentity.GetCurrent();
             return new WindowsPrincipal(id).IsInRole(new SecurityIdentifier(AdminsSid));
         }
@@ -189,7 +225,10 @@ namespace Vigie.Core.Virt
         internal static async Task<List<Row>> Rows(string script)
         {
             var r = await Ps("@(" + script + ") | ConvertTo-Json -Compress -Depth 2").ConfigureAwait(false);
-            if (!r.Ok) Journal.Note("Lecture Hyper-V impossible", r.Err, JournalLevel.Error);
+            if (!r.Ok)
+            {
+                Journal.Note("Lecture Hyper-V impossible", r.Err, JournalLevel.Error);
+            }
             return Json.ToRows(r.Out);
         }
 
@@ -218,12 +257,29 @@ namespace Vigie.Core.Virt
         {
             var r = await Ps(script);
             Journal.Note(title, script + "\n" + r.Out + r.Err, r.Ok ? JournalLevel.Success : JournalLevel.Error);
-            if (!r.Ok) Toast.Show(title + " : échec, voir la Boîte noire.", ToastKind.Error);
+            if (!r.Ok)
+            {
+                Toast.Show(title + " : échec, voir la Boîte noire.", ToastKind.Error);
+            }
             return r.Ok;
         }
 
         public static Task<bool> Start(VmInfo vm) => Act("Démarrage de " + vm.Name, "Start-VM -VM " + string.Format(ByVm, vm.Id));
         public static Task<bool> Shutdown(VmInfo vm) => Act("Arrêt de " + vm.Name, "Stop-VM -VM " + string.Format(ByVm, vm.Id) + " -Force");
+
+        /// <summary>
+        /// Arrêt propre avec un délai : un invité qui attend une touche ou une confirmation bloquerait Stop-VM sans fin. La demande
+        /// d'arrêt reste envoyée, la VM peut donc encore s'éteindre après un échec.
+        /// </summary>
+        public static Task<bool> ShutdownWithin(VmInfo vm, int seconds)
+        {
+            string script = "$job = Stop-VM -VM " + string.Format(ByVm, vm.Id) + " -Force -AsJob;"
+                + "if (-not (Wait-Job $job -Timeout " + seconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")) { throw 'Le système invité ne s''est pas éteint à temps.' };"
+                + "Receive-Job $job -ErrorAction Stop";
+
+            return Act("Arrêt de " + vm.Name, script);
+        }
+
         public static Task<bool> TurnOff(VmInfo vm) => Act("Coupure de " + vm.Name, "Stop-VM -VM " + string.Format(ByVm, vm.Id) + " -TurnOff -Force");
         public static Task<bool> Save(VmInfo vm) => Act("Enregistrement de " + vm.Name, "Save-VM -VM " + string.Format(ByVm, vm.Id));
 
@@ -247,15 +303,30 @@ namespace Vigie.Core.Virt
         /// <summary>Message d'erreur, ou null si Hyper-V peut stocker une VM ici.</summary>
         public static string CheckFolder(string folder)
         {
-            if (!IsSafePath(folder)) return "Dossier refusé : indiquez un chemin local complet, sans guillemet ni caractère spécial.";
-            if (folder.StartsWith(Settings.DataDir, StringComparison.OrdinalIgnoreCase)) return "Le dossier de Vigie est effacé par le mode Fantôme : choisissez-en un autre.";
+            if (!IsSafePath(folder))
+            {
+                return "Dossier refusé : indiquez un chemin local complet, sans guillemet ni caractère spécial.";
+            }
+            if (folder.StartsWith(Settings.DataDir, StringComparison.OrdinalIgnoreCase))
+            {
+                return "Le dossier de Vigie est effacé par le mode Fantôme : choisissez-en un autre.";
+            }
             try
             {
                 var d = new DriveInfo(folder.Substring(0, 1));
-                if (!d.IsReady || d.DriveType != DriveType.Fixed) return "Choisissez un disque fixe de cette machine.";
-                if (d.DriveFormat != "NTFS" && d.DriveFormat != "ReFS") return "Hyper-V demande un volume NTFS ou ReFS.";
+                if (!d.IsReady || d.DriveType != DriveType.Fixed)
+                {
+                    return "Choisissez un disque fixe de cette machine.";
+                }
+                if (d.DriveFormat != "NTFS" && d.DriveFormat != "ReFS")
+                {
+                    return "Hyper-V demande un volume NTFS ou ReFS.";
+                }
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException) { return "Lecteur illisible."; }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return "Lecteur illisible.";
+            }
             return null;
         }
 
@@ -263,7 +334,10 @@ namespace Vigie.Core.Virt
         public static string DefaultFolder()
         {
             var chosen = Settings.Current.VmFolder;
-            if (!string.IsNullOrEmpty(chosen) && CheckFolder(chosen) == null) return chosen;
+            if (!string.IsNullOrEmpty(chosen) && CheckFolder(chosen) == null)
+            {
+                return chosen;
+            }
             var beside = Settings.Beside("VM");
             return beside != null && CheckFolder(beside) == null ? beside : FallbackFolder();
         }
@@ -278,7 +352,10 @@ namespace Vigie.Core.Virt
                     && d.Name != system && d.AvailableFreeSpace > 100L << 30);
                 return (data?.Name ?? system) + "VM";
             }
-            catch (IOException) { return system + "VM"; }
+            catch (IOException)
+            {
+                return system + "VM";
+            }
         }
 
         internal static string DiskOf(string folder, string name) => Path.Combine(folder, name, "disque.vhdx");
@@ -286,8 +363,14 @@ namespace Vigie.Core.Virt
         /// <summary>Supprimer une VM garde ses disques, et Hyper-V refuse de créer un disque par-dessus.</summary>
         public static bool DiskExists(string folder, string name)
         {
-            try { return File.Exists(DiskOf(folder, name)); }
-            catch (ArgumentException) { return false; }
+            try
+            {
+                return File.Exists(DiskOf(folder, name));
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
         }
 
         private static string Script(VmSpec s)
@@ -302,8 +385,14 @@ namespace Vigie.Core.Virt
             // Mémoire fixe : un installateur n'a pas encore les pilotes qui font fonctionner la mémoire dynamique.
             b.AppendLine("Set-VMMemory -VM $vm -DynamicMemoryEnabled $false");
             b.AppendLine("Set-VM -VM $vm -AutomaticCheckpointsEnabled $false");
-            if (s.Switch is Guid sw) b.AppendLine("Connect-VMNetworkAdapter -VMNetworkAdapter (Get-VMNetworkAdapter -VM $vm) -VMSwitch (Get-VMSwitch -Id '" + sw + "')");
-            if (s.FromImage) b.AppendLine("Set-VMFirmware -VM $vm -BootOrder (Get-VMHardDiskDrive -VM $vm), (Get-VMNetworkAdapter -VM $vm)");
+            if (s.Switch is Guid sw)
+            {
+                b.AppendLine("Connect-VMNetworkAdapter -VMNetworkAdapter (Get-VMNetworkAdapter -VM $vm) -VMSwitch (Get-VMSwitch -Id '" + sw + "')");
+            }
+            if (s.FromImage)
+            {
+                b.AppendLine("Set-VMFirmware -VM $vm -BootOrder (Get-VMHardDiskDrive -VM $vm), (Get-VMNetworkAdapter -VM $vm)");
+            }
             else
             {
                 b.AppendLine("$dvd = Add-VMDvdDrive -VM $vm -Path '" + s.Iso + "' -Passthru");
@@ -312,8 +401,12 @@ namespace Vigie.Core.Virt
             }
             switch (s.Boot)
             {
-                case VmBoot.Off: b.AppendLine("Set-VMFirmware -VM $vm -EnableSecureBoot Off"); break;
-                case VmBoot.Linux: b.AppendLine("Set-VMFirmware -VM $vm -EnableSecureBoot On -SecureBootTemplate MicrosoftUEFICertificateAuthority"); break;
+                case VmBoot.Off:
+                    b.AppendLine("Set-VMFirmware -VM $vm -EnableSecureBoot Off");
+                    break;
+                case VmBoot.Linux:
+                    b.AppendLine("Set-VMFirmware -VM $vm -EnableSecureBoot On -SecureBootTemplate MicrosoftUEFICertificateAuthority");
+                    break;
                 case VmBoot.Windows:
                     b.AppendLine("Set-VMFirmware -VM $vm -EnableSecureBoot On -SecureBootTemplate MicrosoftWindows");
                     b.AppendLine("Set-VMKeyProtector -VM $vm -NewLocalKeyProtector");
@@ -331,9 +424,18 @@ namespace Vigie.Core.Virt
 
         private static void Check(VmSpec s)
         {
-            if (!IsValidLabel(s.Name) || s.Name.EndsWith(".") || s.Name.EndsWith(" ")) throw new ArgumentException("Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.");
-            if (!IsSafePath(s.Folder)) throw new ArgumentException("Dossier refusé.");
-            if (!s.FromImage && !IsSafePath(s.Iso)) throw new ArgumentException("Chemin de l'ISO refusé : il contient un caractère spécial.");
+            if (!IsValidLabel(s.Name) || s.Name.EndsWith(".", StringComparison.Ordinal) || s.Name.EndsWith(" ", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.");
+            }
+            if (!IsSafePath(s.Folder))
+            {
+                throw new ArgumentException("Dossier refusé.");
+            }
+            if (!s.FromImage && !IsSafePath(s.Iso))
+            {
+                throw new ArgumentException("Chemin de l'ISO refusé : il contient un caractère spécial.");
+            }
         }
 
         /// <summary>
@@ -357,20 +459,29 @@ namespace Vigie.Core.Virt
                 if (!r.Ok)
                 {
                     log(r.Err);
-                    if (File.Exists(disk)) File.Delete(disk);
+                    if (File.Exists(disk))
+                    {
+                        File.Delete(disk);
+                    }
                     throw new IOException("La préparation du disque a échoué, voir la Boîte noire.");
                 }
             }
             finally
             {
-                if (File.Exists(vhd)) File.Delete(vhd);
+                if (File.Exists(vhd))
+                {
+                    File.Delete(vhd);
+                }
             }
         }
 
         /// <summary>Branche le disque de premier démarrage. Hyper-V ajoute lui-même le droit de lecture de la VM.</summary>
         public static Task<bool> AttachSeed(Guid vm, string iso)
         {
-            if (!IsSafePath(iso)) throw new ArgumentException("Chemin refusé.");
+            if (!IsSafePath(iso))
+            {
+                throw new ArgumentException("Chemin refusé.");
+            }
             return Act("Disque de premier démarrage", "Add-VMDvdDrive -VM " + string.Format(ByVm, vm) + " -Path '" + iso + "'");
         }
 
@@ -389,14 +500,21 @@ namespace Vigie.Core.Virt
             var script = Script(s);
             log(script);
             var r = await Ps(script);
-            if (!r.Ok) { log(r.Err); return null; }
-            var line = r.Out.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("ID="));
+            if (!r.Ok)
+            {
+                log(r.Err);
+                return null;
+            }
+            var line = r.Out.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("ID=", StringComparison.Ordinal));
             return line != null && Guid.TryParse(line.Substring(3), out var id) ? id : (Guid?)null;
         }
 
         public static Task<bool> CreateSnapshot(VmInfo vm, string label)
         {
-            if (!IsValidLabel(label)) throw new ArgumentException("Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.");
+            if (!IsValidLabel(label))
+            {
+                throw new ArgumentException("Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.");
+            }
             return Act("Instantané de " + vm.Name, "Checkpoint-VM -VM " + string.Format(ByVm, vm.Id) + " -SnapshotName '" + label + "'");
         }
 
@@ -407,7 +525,10 @@ namespace Vigie.Core.Virt
         public static void OpenExternal(VmInfo vm)
         {
             var exe = Path.Combine(Environment.SystemDirectory, "vmconnect.exe");
-            try { Process.Start(new ProcessStartInfo(exe, "localhost -G " + vm.Id) { UseShellExecute = true }); }
+            try
+            {
+                Process.Start(new ProcessStartInfo(exe, "localhost -G " + vm.Id) { UseShellExecute = true });
+            }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is FileNotFoundException)
             {
                 Journal.Note("vmconnect impossible", ex.ToString(), JournalLevel.Error);

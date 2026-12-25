@@ -28,6 +28,7 @@ namespace Vigie.Core
         public string DriversFolder { get; set; } // vide : dossier Pilotes à côté de Vigie, sinon Téléchargements\Vigie
         public bool SetupDone { get; set; }       // l'assistant de bienvenue a été mené jusqu'au bout
         public int SetupStep { get; set; }        // 0 : jamais ouvert ; N : étape N+1 en cours, seule reprise permise après une relance élevée
+        public bool CheckUpdates { get; set; } = true; // chercher une nouvelle version sur GitHub au démarrage, puis toutes les 4 heures
         public bool AlwaysAdmin { get; set; }     // demander l'élévation à chaque ouverture
         public string CodeFolder { get; set; }    // Atelier : dernier dossier de projet ouvert
         public List<string> CodeRecent { get; set; } = new List<string>(); // Atelier : projets récents, le plus récent d'abord
@@ -66,7 +67,10 @@ namespace Vigie.Core
         {
             get
             {
-                if (SystemParameters.IsRemoteSession) return 0;
+                if (SystemParameters.IsRemoteSession)
+                {
+                    return 0;
+                }
                 var tier = System.Windows.Media.RenderCapability.Tier >> 16;
                 return tier < 2 ? Math.Min(Current.Motion, 1) : Current.Motion;
             }
@@ -77,12 +81,19 @@ namespace Vigie.Core
             try
             {
                 if (File.Exists(FilePath))
+                {
                     Current = Json.Read<SettingsData>(File.ReadAllText(FilePath)) ?? new SettingsData();
+                }
             }
-            catch { Current = new SettingsData(); }
+            catch
+            {
+                Current = new SettingsData();
+            }
 
             if (args.Any(a => a.Equals("--ghost", StringComparison.OrdinalIgnoreCase)))
+            {
                 Current.Ghost = true;
+            }
 
             Writable = !Current.Ghost && CanWrite();
         }
@@ -90,7 +101,10 @@ namespace Vigie.Core
         public static void Save()
         {
             Writable = !Current.Ghost && CanWrite();
-            if (!Writable) return;
+            if (!Writable)
+            {
+                return;
+            }
             try
             {
                 Directory.CreateDirectory(DataDir);
@@ -105,12 +119,21 @@ namespace Vigie.Core
             Current.Ghost = on;
             if (on)
             {
-                try { if (Directory.Exists(DataDir)) Directory.Delete(DataDir, true); } catch { }
+                try
+                {
+                    if (Directory.Exists(DataDir))
+                    {
+                        Directory.Delete(DataDir, true);
+                    }
+                }
+                catch { }
                 Virt.LogonRestore.Disable();
-                Licensing.LicenseStore.ClearSeen();
                 Writable = false;
             }
-            else Save();
+            else
+            {
+                Save();
+            }
         }
 
         private static bool CanWrite()
@@ -122,7 +145,10 @@ namespace Vigie.Core
                 File.Delete(probe);
                 return true;
             }
-            catch { return false; }
+            catch
+            {
+                return false;
+            }
         }
     }
 
@@ -142,7 +168,10 @@ namespace Vigie.Core
         /// </summary>
         public static bool ElevateAtStartup(string[] args)
         {
-            if (IsAdmin || !Settings.Current.AlwaysAdmin) return false;
+            if (IsAdmin || !Settings.Current.AlwaysAdmin)
+            {
+                return false;
+            }
             try
             {
                 // Guillemets retirés d'un argument plutôt qu'échappés : aucun argument de Vigie n'en contient.
@@ -150,8 +179,14 @@ namespace Vigie.Core
                 Process.Start(new ProcessStartInfo(Assembly.GetEntryAssembly().Location, line) { UseShellExecute = true, Verb = "runas" });
                 return true;
             }
-            catch (System.ComponentModel.Win32Exception) { return false; }
-            catch (InvalidOperationException) { return false; }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
         }
 
         private static readonly SecurityIdentifier TrustedInstaller = new SecurityIdentifier("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
@@ -169,12 +204,18 @@ namespace Vigie.Core
             try
             {
                 var format = new DriveInfo(Path.GetPathRoot(exe)).DriveFormat;
-                if (format != "NTFS" && format != "ReFS") return new List<string> { "tout le monde (support " + format + " sans droits d'accès)" };
+                if (format != "NTFS" && format != "ReFS")
+                {
+                    return new List<string> { "tout le monde (support " + format + " sans droits d'accès)" };
+                }
                 const AccessControlSections parts = AccessControlSections.Access | AccessControlSections.Owner;
                 Collect(new FileSecurity(exe, parts), found);
                 Collect(new DirectorySecurity(Path.GetDirectoryName(exe), parts), found);
             }
-            catch (ArgumentException) { found.Add("inconnu (partage réseau)"); }
+            catch (ArgumentException)
+            {
+                found.Add("inconnu (partage réseau)");
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is PrivilegeNotHeldException)
             {
                 found.Add("inconnu (droits illisibles)");
@@ -188,12 +229,24 @@ namespace Vigie.Core
                 | FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
             const int genericWriteOrAll = 0x40000000 | 0x10000000;
             // Le propriétaire peut toujours se redonner l'écriture.
-            if (s.GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && !Trusted(owner)) found.Add(Name(owner) + " (propriétaire)");
+            if (s.GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && !Trusted(owner))
+            {
+                found.Add(Name(owner) + " (propriétaire)");
+            }
             foreach (FileSystemAccessRule r in s.GetAccessRules(true, true, typeof(SecurityIdentifier)))
             {
-                if (r.AccessControlType != AccessControlType.Allow || (r.PropagationFlags & PropagationFlags.InheritOnly) != 0) continue;
-                if ((r.FileSystemRights & write) == 0 && ((int)r.FileSystemRights & genericWriteOrAll) == 0) continue;
-                if (r.IdentityReference is SecurityIdentifier sid && !Trusted(sid)) found.Add(Name(sid));
+                if (r.AccessControlType != AccessControlType.Allow || (r.PropagationFlags & PropagationFlags.InheritOnly) != 0)
+                {
+                    continue;
+                }
+                if ((r.FileSystemRights & write) == 0 && ((int)r.FileSystemRights & genericWriteOrAll) == 0)
+                {
+                    continue;
+                }
+                if (r.IdentityReference is SecurityIdentifier sid && !Trusted(sid))
+                {
+                    found.Add(Name(sid));
+                }
             }
         }
 
@@ -202,9 +255,18 @@ namespace Vigie.Core
 
         private static string Name(SecurityIdentifier sid)
         {
-            try { return sid.Translate(typeof(NTAccount)).Value; }
-            catch (IdentityNotMappedException) { return sid.Value; }
-            catch (SystemException) { return sid.Value; }
+            try
+            {
+                return sid.Translate(typeof(NTAccount)).Value;
+            }
+            catch (IdentityNotMappedException)
+            {
+                return sid.Value;
+            }
+            catch (SystemException)
+            {
+                return sid.Value;
+            }
         }
 
         /// <summary>Relance Vigie élevé en conservant la page courante. False si l'utilisateur refuse l'UAC.</summary>
@@ -228,7 +290,10 @@ namespace Vigie.Core
                 Application.Current.Shutdown();
                 return true;
             }
-            catch { return false; }
+            catch
+            {
+                return false;
+            }
         }
     }
 }

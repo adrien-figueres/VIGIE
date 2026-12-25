@@ -2,7 +2,6 @@
   "id": "system",
   "title": "Système",
   "tagline": "Processus, services, démarrage, pilotes",
-  "plan": "Pro",
   "summary": "Le module Système réunit ce qui tourne sur la machine et ce qui se lance avec elle : processus, services Windows, programmes de démarrage, puis pilotes et matériel. Chaque ligne indique son éditeur et, à la demande, sa signature numérique, pour repérer ce qui consomme trop ou dont la provenance est douteuse. Il sert au technicien qui cherche la cause d'une lenteur, d'un démarrage chargé ou d'un périphérique en panne. Les lectures se font sans élévation ; agir sur un service ou sur certaines entrées de démarrage exige les droits administrateur.",
   "fundamentals": [
     {

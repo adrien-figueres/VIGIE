@@ -36,8 +36,12 @@ namespace Vigie.Core.Sched
             string s;
             switch (Kind)
             {
-                case TrigKind.Once: s = "Le " + Start.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) + " à " + at; break;
-                case TrigKind.Daily: s = (Every <= 1 ? "Chaque jour" : "Tous les " + Every + " jours") + " à " + at; break;
+                case TrigKind.Once:
+                    s = "Le " + Start.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) + " à " + at;
+                    break;
+                case TrigKind.Daily:
+                    s = (Every <= 1 ? "Chaque jour" : "Tous les " + Every + " jours") + " à " + at;
+                    break;
                 case TrigKind.Weekly:
                     var days = Enumerable.Range(1, 7).Select(i => i % 7).Where(i => (Days & (1 << i)) != 0).Select(i => DayNames[i]).ToList();
                     s = (days.Count == 7 ? "Chaque jour" : days.Count == 5 && (Days & 0x3E) == 0x3E ? "Du lundi au vendredi" : days.Count == 0 ? "Aucun jour" : "Le " + string.Join(", ", days))
@@ -45,20 +49,48 @@ namespace Vigie.Core.Sched
                     break;
                 case TrigKind.Monthly:
                     var md = Enumerable.Range(0, 31).Where(i => (MonthDays & (1 << i)) != 0).Select(i => (i + 1).ToString()).ToList();
-                    if (LastDay) md.Add("dernier jour");
+                    if (LastDay)
+                    {
+                        md.Add("dernier jour");
+                    }
                     s = "Chaque mois, le " + (md.Count == 0 ? "?" : string.Join(", ", md)) + " à " + at;
                     break;
-                case TrigKind.Logon: s = "À l'ouverture de ma session"; break;
-                case TrigKind.Boot: s = "Au démarrage du PC"; break;
-                case TrigKind.Idle: s = "Quand le PC est inactif"; break;
-                case TrigKind.Lock: s = "Au verrouillage de ma session"; break;
-                default: s = "Au déverrouillage de ma session"; break;
+                case TrigKind.Logon:
+                    s = "À l'ouverture de ma session";
+                    break;
+                case TrigKind.Boot:
+                    s = "Au démarrage du PC";
+                    break;
+                case TrigKind.Idle:
+                    s = "Quand le PC est inactif";
+                    break;
+                case TrigKind.Lock:
+                    s = "Au verrouillage de ma session";
+                    break;
+                default:
+                    s = "Au déverrouillage de ma session";
+                    break;
             }
-            if (Repeat.HasValue) s += ", puis toutes les " + SchedText.Span(Repeat.Value) + (RepeatFor.HasValue ? " pendant " + SchedText.Span(RepeatFor.Value) : "");
-            if (Delay.HasValue) s += ", après " + SchedText.Span(Delay.Value);
-            if (RandomDelay.HasValue) s += ", décalage aléatoire jusqu'à " + SchedText.Span(RandomDelay.Value);
-            if (End.HasValue) s += ", jusqu'au " + End.Value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-            if (!Enabled) s += " (désactivé)";
+            if (Repeat.HasValue)
+            {
+                s += ", puis toutes les " + SchedText.Span(Repeat.Value) + (RepeatFor.HasValue ? " pendant " + SchedText.Span(RepeatFor.Value) : "");
+            }
+            if (Delay.HasValue)
+            {
+                s += ", après " + SchedText.Span(Delay.Value);
+            }
+            if (RandomDelay.HasValue)
+            {
+                s += ", décalage aléatoire jusqu'à " + SchedText.Span(RandomDelay.Value);
+            }
+            if (End.HasValue)
+            {
+                s += ", jusqu'au " + End.Value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            }
+            if (!Enabled)
+            {
+                s += " (désactivé)";
+            }
             return s;
         }
     }
@@ -94,7 +126,7 @@ namespace Vigie.Core.Sched
         public bool Duplicate;
         public string SourceXml;
 
-        public string Path => (Folder.EndsWith("\\") ? Folder : Folder + "\\") + Name;
+        public string Path => (Folder.EndsWith("\\", StringComparison.Ordinal) ? Folder : Folder + "\\") + Name;
         public bool IsNew => SourceXml == null;
         public bool NeedsAdmin => RunAs != RunAs.User || Triggers.Any(t => t.Kind == TrigKind.Boot);
 
@@ -146,9 +178,18 @@ namespace Vigie.Core.Sched
 
         public static string Span(TimeSpan t)
         {
-            if (t.TotalDays >= 1 && t.TotalDays % 1 == 0) return (int)t.TotalDays + " j";
-            if (t.TotalHours >= 1 && t.TotalHours % 1 == 0) return (int)t.TotalHours + " h";
-            if (t.TotalMinutes >= 1 && t.TotalMinutes % 1 == 0) return (int)t.TotalMinutes + " min";
+            if (t.TotalDays >= 1 && t.TotalDays % 1 == 0)
+            {
+                return (int)t.TotalDays + " j";
+            }
+            if (t.TotalHours >= 1 && t.TotalHours % 1 == 0)
+            {
+                return (int)t.TotalHours + " h";
+            }
+            if (t.TotalMinutes >= 1 && t.TotalMinutes % 1 == 0)
+            {
+                return (int)t.TotalMinutes + " min";
+            }
             return (int)t.TotalSeconds + " s";
         }
 
@@ -179,62 +220,130 @@ namespace Vigie.Core.Sched
         /// <summary>Null si le nom convient. Un nom vient de l'utilisateur : rien qui puisse sortir du dossier ni troubler le Planificateur.</summary>
         public static string CheckName(string name)
         {
-            if (string.IsNullOrWhiteSpace(name)) return "Donnez un nom à la tâche.";
-            if (name.Length > 200) return "Nom trop long (200 caractères au plus).";
-            if (name.IndexOfAny(BadName) >= 0 || name.Any(char.IsControl)) return "Le nom ne peut contenir aucun de ces caractères : \\ / : * ? \" < > |";
-            if (name.Trim() != name || name.EndsWith(".")) return "Le nom ne doit ni commencer ni finir par une espace, ni finir par un point.";
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return "Donnez un nom à la tâche.";
+            }
+            if (name.Length > 200)
+            {
+                return "Nom trop long (200 caractères au plus).";
+            }
+            if (name.IndexOfAny(BadName) >= 0 || name.Any(char.IsControl))
+            {
+                return "Le nom ne peut contenir aucun de ces caractères : \\ / : * ? \" < > |";
+            }
+            if (name.Trim() != name || name.EndsWith(".", StringComparison.Ordinal))
+            {
+                return "Le nom ne doit ni commencer ni finir par une espace, ni finir par un point.";
+            }
             return null;
         }
 
         public static string Check(TaskSpec t)
         {
-            if (CheckName(t.Name) is string e) return e;
+            if (CheckName(t.Name) is string e)
+            {
+                return e;
+            }
             if (!t.ActionsLocked)
             {
-                if (t.Actions.Count == 0) return "Indiquez le programme à lancer.";
+                if (t.Actions.Count == 0)
+                {
+                    return "Indiquez le programme à lancer.";
+                }
                 foreach (var a in t.Actions)
                 {
-                    if (string.IsNullOrWhiteSpace(a.Program)) return "Indiquez le programme à lancer.";
-                    if ((a.Program + a.Args + a.WorkDir).Any(c => char.IsControl(c))) return "Programme, arguments et dossier tiennent sur une ligne.";
-                    if (a.Program.Trim('"').IndexOf('"') >= 0) return "Le chemin du programme ne peut pas contenir de guillemet.";
-                    if (a.Args.Length > 8000) return "Arguments trop longs.";
+                    if (string.IsNullOrWhiteSpace(a.Program))
+                    {
+                        return "Indiquez le programme à lancer.";
+                    }
+                    if ((a.Program + a.Args + a.WorkDir).Any(c => char.IsControl(c)))
+                    {
+                        return "Programme, arguments et dossier tiennent sur une ligne.";
+                    }
+                    if (a.Program.Trim('"').IndexOf('"') >= 0)
+                    {
+                        return "Le chemin du programme ne peut pas contenir de guillemet.";
+                    }
+                    if (a.Args.Length > 8000)
+                    {
+                        return "Arguments trop longs.";
+                    }
                 }
             }
             if (!t.TriggersLocked)
+            {
                 foreach (var tr in t.Triggers)
                 {
-                    if (tr.Kind == TrigKind.Weekly && (tr.Days & 0x7F) == 0) return "Cochez au moins un jour de la semaine.";
-                    if (tr.Kind == TrigKind.Monthly && tr.MonthDays == 0 && !tr.LastDay) return "Cochez au moins un jour du mois.";
-                    if ((tr.Kind == TrigKind.Daily || tr.Kind == TrigKind.Weekly) && (tr.Every < 1 || tr.Every > 365)) return "L'intervalle doit être compris entre 1 et 365.";
-                    if (tr.End.HasValue && tr.Timed && tr.End <= tr.Start) return "La fin d'un déclencheur doit suivre son début.";
-                    if (tr.Repeat.HasValue && (tr.Repeat < TimeSpan.FromMinutes(1) || tr.Repeat > TimeSpan.FromDays(31))) return "La répétition va d'une minute à 31 jours.";
-                    if (tr.Repeat.HasValue && tr.RepeatFor.HasValue && tr.RepeatFor < tr.Repeat) return "La durée de répétition doit dépasser l'intervalle.";
+                    if (tr.Kind == TrigKind.Weekly && (tr.Days & 0x7F) == 0)
+                    {
+                        return "Cochez au moins un jour de la semaine.";
+                    }
+                    if (tr.Kind == TrigKind.Monthly && tr.MonthDays == 0 && !tr.LastDay)
+                    {
+                        return "Cochez au moins un jour du mois.";
+                    }
+                    if ((tr.Kind == TrigKind.Daily || tr.Kind == TrigKind.Weekly) && (tr.Every < 1 || tr.Every > 365))
+                    {
+                        return "L'intervalle doit être compris entre 1 et 365.";
+                    }
+                    if (tr.End.HasValue && tr.Timed && tr.End <= tr.Start)
+                    {
+                        return "La fin d'un déclencheur doit suivre son début.";
+                    }
+                    if (tr.Repeat.HasValue && (tr.Repeat < TimeSpan.FromMinutes(1) || tr.Repeat > TimeSpan.FromDays(31)))
+                    {
+                        return "La répétition va d'une minute à 31 jours.";
+                    }
+                    if (tr.Repeat.HasValue && tr.RepeatFor.HasValue && tr.RepeatFor < tr.Repeat)
+                    {
+                        return "La durée de répétition doit dépasser l'intervalle.";
+                    }
                 }
+            }
             return null;
         }
 
         /// <summary>Chemin local ou réseau désignant un dossier, sans guillemet ni retour : il finira entre guillemets sur une ligne de commande.</summary>
         public static string CheckFolder(string p, string what)
         {
-            if (string.IsNullOrWhiteSpace(p)) return "Choisissez " + what + ".";
-            if (p.IndexOf('"') >= 0 || p.Any(char.IsControl)) return what + " : guillemets et retours à la ligne sont refusés.";
+            if (string.IsNullOrWhiteSpace(p))
+            {
+                return "Choisissez " + what + ".";
+            }
+            if (p.IndexOf('"') >= 0 || p.Any(char.IsControl))
+            {
+                return what + " : guillemets et retours à la ligne sont refusés.";
+            }
             try
             {
-                if (!System.IO.Path.IsPathRooted(p) || System.IO.Path.GetFullPath(p).TrimEnd('\\') != p.TrimEnd('\\')) return what + " : indiquez un chemin complet, sans « .. ».";
+                if (!System.IO.Path.IsPathRooted(p) || System.IO.Path.GetFullPath(p).TrimEnd('\\') != p.TrimEnd('\\'))
+                {
+                    return what + " : indiquez un chemin complet, sans « .. ».";
+                }
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException) { return what + " : chemin invalide."; }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                return what + " : chemin invalide.";
+            }
             return null;
         }
 
         /// <summary>Entre guillemets pour CreateProcess. Une barre oblique inverse finale doublée, sinon elle échapperait le guillemet fermant.</summary>
-        public static string Quote(string p) => "\"" + (p.EndsWith("\\") ? p + "\\" : p) + "\"";
+        public static string Quote(string p) => "\"" + (p.EndsWith("\\", StringComparison.Ordinal) ? p + "\\" : p) + "\"";
 
         public static TimeSpan? ParseSpan(string s)
         {
             s = (s ?? "").Trim().ToLowerInvariant().Replace(" ", "");
-            if (s.Length == 0) return null;
+            if (s.Length == 0)
+            {
+                return null;
+            }
             var unit = s.TrimStart("0123456789".ToCharArray());
-            if (!int.TryParse(s.Substring(0, s.Length - unit.Length), out var n) || n <= 0) return null;
+            if (!int.TryParse(s.Substring(0, s.Length - unit.Length), out var n) || n <= 0)
+            {
+                return null;
+            }
             switch (unit)
             {
                 case "s": return TimeSpan.FromSeconds(n);

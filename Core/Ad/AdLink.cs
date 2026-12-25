@@ -28,8 +28,14 @@ namespace Vigie.Core.Ad
         {
             get
             {
-                try { return !string.IsNullOrEmpty(IPGlobalProperties.GetIPGlobalProperties().DomainName); }
-                catch (NetworkInformationException) { return false; }
+                try
+                {
+                    return !string.IsNullOrEmpty(IPGlobalProperties.GetIPGlobalProperties().DomainName);
+                }
+                catch (NetworkInformationException)
+                {
+                    return false;
+                }
             }
         }
 
@@ -50,7 +56,10 @@ namespace Vigie.Core.Ad
         /// <summary>Ouvre une session, lit l'annuaire et publie. Une seule tentative à la fois.</summary>
         public static Task Connect(string server, string user, string password)
         {
-            if (_connecting != null && !_connecting.IsCompleted) return _connecting;
+            if (_connecting != null && !_connecting.IsCompleted)
+            {
+                return _connecting;
+            }
             return _connecting = ConnectCore(server, user, password);
         }
 
@@ -58,9 +67,19 @@ namespace Vigie.Core.Ad
         {
             var session = await AdSession.Open(server, user, password);
             List<AdObject> objects;
-            try { objects = await session.Objects(); }
-            catch { session.Dispose(); throw; }
-            if (Session != null && Session != session) Session.Dispose();
+            try
+            {
+                objects = await session.Objects();
+            }
+            catch
+            {
+                session.Dispose();
+                throw;
+            }
+            if (Session != null && Session != session)
+            {
+                Session.Dispose();
+            }
             Publish(session, objects);
             Journal.Note("Active Directory · connecté à " + session.Domain.DnsName, "Contrôleur " + session.Domain.Server + ", compte " + session.Account);
         }
@@ -69,9 +88,15 @@ namespace Vigie.Core.Ad
         public static async Task Reload()
         {
             var s = Session;
-            if (s == null) return;
+            if (s == null)
+            {
+                return;
+            }
             var objects = await s.Objects();
-            if (s == Session) Publish(s, objects);
+            if (s == Session)
+            {
+                Publish(s, objects);
+            }
         }
     }
 }

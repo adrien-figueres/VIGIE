@@ -2,31 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Text.RegularExpressions;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Vigie.Core;
-using Vigie.Core.Virt;
 
 namespace Vigie.Visual
 {
     /// <summary>
     /// Vrais logos des systèmes et des logiciels, posés sur les pastilles <c>OsBadge</c> par la propriété attachée <c>Logo.Key</c>.
-    /// Source unique : le dépôt dashboard-icons (Apache 2.0), épinglé sur une révision pour que l'image d'une clé ne change jamais sous nos pieds.
-    /// Téléchargés à la première demande, contrôlés (PNG, taille bornée), puis gardés dans Vigie.data\logos. Hors ligne, la pastille garde ses initiales.
+    /// Images du dépôt dashboard-icons (homarr-labs, Apache 2.0, révision 83f32e0), réduites à 96 px et embarquées dans l'exécutable
+    /// depuis Assets\Logos : aucun accès au réseau. Une clé sans image garde la pastille à initiales.
     /// </summary>
     public static class Logo
     {
-        private const string Host = "raw.githubusercontent.com";
-        private const string Base = "https://" + Host + "/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/png/";
-        private const int MaxBytes = 512 * 1024;
+        private const string BaseUri = "pack://application:,,,/Assets/Logos/";
 
-        /// <summary>Clé Vigie (famille de système, modèle Compose, application du catalogue) vers le fichier du dépôt. Rien d'autre ne peut être demandé.</summary>
+        /// <summary>Clé Vigie (famille de système, modèle Compose, application du catalogue) vers le fichier de Assets\Logos.</summary>
         private static readonly Dictionary<string, string> Files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             // Systèmes
@@ -41,6 +33,8 @@ namespace Vigie.Visual
             ["mysql"] = "mysql", ["nginx"] = "nginx", ["node"] = "nodejs", ["php"] = "php", ["postgres"] = "postgres", ["rabbitmq"] = "rabbitmq",
             ["redis"] = "redis"
         };
+
+        internal static IEnumerable<string> FileNames => Files.Values;
 
         /// <summary>Logos blancs, illisibles sur la tuile claire : ils gardent une tuile sombre.</summary>
         private static readonly HashSet<string> DarkFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "plesk" };
@@ -62,17 +56,34 @@ namespace Vigie.Visual
         /// <summary>Clé de logo d'une image Docker (« ghcr.io/pterodactyl/panel:latest » → pterodactyl), ou null.</summary>
         public static string ForImage(string image)
         {
-            if (string.IsNullOrEmpty(image)) return null;
+            if (string.IsNullOrEmpty(image))
+            {
+                return null;
+            }
             var repo = image.Split('@')[0];
             // Noms trop courants pour être reconnus seuls : on exige leur éditeur.
-            if (Regex.IsMatch(repo, @"(^|/)vaultwarden/server(:|$)", RegexOptions.IgnoreCase)) return "vaultwarden";
-            if (Regex.IsMatch(repo, @"(^|/)pterodactyl/(panel|wings)(:|$)", RegexOptions.IgnoreCase)) return "pterodactyl";
+            if (Regex.IsMatch(repo, @"(^|/)vaultwarden/server(:|$)", RegexOptions.IgnoreCase))
+            {
+                return "vaultwarden";
+            }
+            if (Regex.IsMatch(repo, @"(^|/)pterodactyl/(panel|wings)(:|$)", RegexOptions.IgnoreCase))
+            {
+                return "pterodactyl";
+            }
             var slash = repo.LastIndexOf('/');
             var last = repo.Substring(slash + 1);
             var colon = last.IndexOf(':');
-            if (colon >= 0) last = last.Substring(0, colon);
+            if (colon >= 0)
+            {
+                last = last.Substring(0, colon);
+            }
             foreach (var (rx, key) in Images)
-                if (rx.IsMatch(last)) return key ?? Vigie.Core.Virt.Hangar.Family(last);
+            {
+                if (rx.IsMatch(last))
+                {
+                    return key ?? Vigie.Core.Virt.Hangar.Family(last);
+                }
+            }
             return null;
         }
 
@@ -101,56 +112,57 @@ namespace Vigie.Visual
         public static bool GetDark(DependencyObject o) => (bool)o.GetValue(DarkProperty);
         public static void SetDark(DependencyObject o, bool v) => o.SetValue(DarkProperty, v);
 
-        private static async void OnKeyChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
+        private static void OnKeyChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
         {
             var key = e.NewValue as string;
+            var image = Get(key);
             SetDark(o, IsDark(key));
-            var ready = Peek(key);
-            // Déjà en mémoire : posé tout de suite, sans clignotement des initiales.
-            SetSource(o, ready);
-            SetHas(o, ready != null);
-            if (ready != null || !Known(key)) return;
-            var image = await Get(key);
-            if (image == null || !Equals(GetKey(o), key)) return;
             SetSource(o, image);
-            SetHas(o, true);
+            SetHas(o, image != null);
         }
 
         // ---------- Chargement ----------
 
-        private static readonly Dictionary<string, Task<ImageSource>> Cache = new Dictionary<string, Task<ImageSource>>(StringComparer.OrdinalIgnoreCase);
-        private static readonly SemaphoreSlim Gate = new SemaphoreSlim(4);
+        private static readonly Dictionary<string, ImageSource> Cache = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
 
-        private static readonly Lazy<HttpClient> Http = new Lazy<HttpClient>(() =>
+        /// <summary>Logo d'une clé connue, ou null. Appelé depuis le fil de l'interface.</summary>
+        public static ImageSource Get(string key)
         {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            // Aucune redirection : un logo ne vient que de l'hôte écrit ici.
-            return new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBytes };
-        });
+            ImageSource image;
+            string file;
 
-        private static string Folder => Path.Combine(Settings.DataDir, "logos");
-
-        private static ImageSource Peek(string key)
-        {
-            if (!Known(key)) return null;
-            lock (Cache)
-                return Cache.TryGetValue(Files[key], out var t) && t.Status == TaskStatus.RanToCompletion ? t.Result : null;
+            if (!Known(key))
+            {
+                return null;
+            }
+            file = Files[key];
+            if (!Cache.TryGetValue(file, out image))
+            {
+                image = Load(file);
+                Cache[file] = image;
+            }
+            return image;
         }
 
-        /// <summary>
-        /// Pour un dessin direct (DrawingContext) : le logo s'il est déjà là, sinon null après avoir lancé son chargement ;
-        /// <paramref name="arrived"/> est alors appelé sur le fil de l'interface pour redessiner.
-        /// </summary>
-        public static ImageSource Ready(string key, Action arrived)
+        private static ImageSource Load(string file)
         {
-            var image = Peek(key);
-            if (image != null || !Known(key)) return image;
-            var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-            _ = Get(key).ContinueWith(t =>
+            BitmapImage image;
+
+            try
             {
-                if (t.Status == TaskStatus.RanToCompletion && t.Result != null) ui.BeginInvoke(arrived);
-            }, TaskScheduler.Default);
-            return null;
+                image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.UriSource = new Uri(BaseUri + file + ".png");
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+            catch (IOException)
+            {
+                // Image absente de l'exécutable : la pastille garde ses initiales.
+                return null;
+            }
         }
 
         private static readonly Brush TileBrush = Frozen(Color.FromRgb(0xF2, 0xF5, 0xF9)), DarkTileBrush = Frozen(Color.FromRgb(0x1E, 0x2A, 0x3A));
@@ -168,83 +180,6 @@ namespace Vigie.Visual
             dc.DrawRoundedRectangle(dark ? DarkTileBrush : TileBrush, null, r, r.Width * 0.24, r.Height * 0.24);
             var inset = Math.Round(r.Width * 0.15);
             dc.DrawImage(image, new Rect(r.X + inset, r.Y + inset, r.Width - 2 * inset, r.Height - 2 * inset));
-        }
-
-        /// <summary>Logo d'une clé connue, ou null s'il est introuvable (hors ligne, refusé). Un échec n'est pas retenté avant le prochain lancement.</summary>
-        public static Task<ImageSource> Get(string key)
-        {
-            if (!Known(key)) return Task.FromResult<ImageSource>(null);
-            var file = Files[key];
-            lock (Cache)
-            {
-                if (Cache.TryGetValue(file, out var t)) return t;
-                // Téléchargement et lecture du disque en arrière-plan, décodage sur le fil de l'interface :
-                // une image WPF née sur un fil du pool peut s'afficher vide.
-                var ui = SynchronizationContext.Current != null ? TaskScheduler.FromCurrentSynchronizationContext() : TaskScheduler.Default;
-                Cache[file] = t = Task.Run(() => Load(file)).ContinueWith(b => b.Status == TaskStatus.RanToCompletion ? Decode(b.Result) : null,
-                    CancellationToken.None, TaskContinuationOptions.None, ui);
-                return t;
-            }
-        }
-
-        /// <summary>Octets du PNG, depuis Vigie.data\logos ou le dépôt ; null s'il est introuvable ou n'est pas un PNG de taille raisonnable.</summary>
-        private static async Task<byte[]> Load(string file)
-        {
-            var path = Path.Combine(Folder, file + ".png");
-            try
-            {
-                if (File.Exists(path) && new FileInfo(path).Length <= MaxBytes)
-                {
-                    var kept = File.ReadAllBytes(path);
-                    if (IsPng(kept)) return kept;
-                }
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
-
-            byte[] bytes;
-            await Gate.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                using var response = await Http.Value.GetAsync(Base + file + ".png").ConfigureAwait(false);
-                if (response.StatusCode != HttpStatusCode.OK || response.RequestMessage.RequestUri.Host != Host) return null;
-                bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException || ex is InvalidOperationException) { return null; }
-            finally { Gate.Release(); }
-
-            if (!IsPng(bytes)) return null;
-            // Mode Fantôme : rien sur le disque, le logo ne vit que le temps de la session.
-            if (Settings.Writable)
-                try
-                {
-                    Directory.CreateDirectory(Folder);
-                    File.WriteAllBytes(path, bytes);
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
-            return bytes;
-        }
-
-        private static bool IsPng(byte[] bytes) => bytes != null && bytes.Length >= 64 && bytes.Length <= MaxBytes && bytes.Take(8).SequenceEqual(PngMagic);
-
-        private static readonly byte[] PngMagic = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
-
-        /// <summary>Seul un PNG de taille raisonnable est décodé, réduit à 96 px : de quoi rester net sur les écrans à 200 %.</summary>
-        private static ImageSource Decode(byte[] bytes)
-        {
-            if (!IsPng(bytes)) return null;
-            try
-            {
-                var b = new BitmapImage();
-                b.BeginInit();
-                b.CacheOption = BitmapCacheOption.OnLoad;
-                b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-                b.DecodePixelWidth = 96;
-                b.StreamSource = new MemoryStream(bytes, false);
-                b.EndInit();
-                b.Freeze();
-                return b.PixelWidth > 0 ? b : null;
-            }
-            catch (Exception ex) when (ex is NotSupportedException || ex is FileFormatException || ex is ArgumentException || ex is InvalidOperationException) { return null; }
         }
     }
 }

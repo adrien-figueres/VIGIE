@@ -11,7 +11,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Vigie.Core;
 using Vigie.Core.Connect;
-using Vigie.Core.Licensing;
 using Vigie.Visual;
 using static Vigie.Views.Pages.PanelKit;
 
@@ -77,7 +76,10 @@ namespace Vigie.Views.Pages
         private void Build()
         {
             _body.Children.Add(Header());
-            if (_isNew) _body.Children.Add(KindStrip());
+            if (_isNew)
+            {
+                _body.Children.Add(KindStrip());
+            }
             _body.Children.Add(_fields);
             Fields();
 
@@ -126,7 +128,10 @@ namespace Vigie.Views.Pages
 
         private void UpdateBadge()
         {
-            if (_badgeGlyph == null) return;
+            if (_badgeGlyph == null)
+            {
+                return;
+            }
             _badgeGlyph.Text = _icon ?? Info.Glyph;
             _badgeGlyph.SetResourceReference(TextBlock.ForegroundProperty, _color ?? (Info.Encrypted ? "B.Accent" : "B.Warn"));
         }
@@ -141,19 +146,19 @@ namespace Vigie.Views.Pages
                 var content = new StackPanel { Orientation = Orientation.Horizontal };
                 content.Children.Add(new TextBlock { Text = k.Glyph, Style = Style("T.Icon"), FontSize = 12, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
                 content.Children.Add(new TextBlock { Text = k.Title, VerticalAlignment = VerticalAlignment.Center });
-                if (k.Kind != ConnKind.Ssh) content.Children.Add(new LockMark { Feature = Feature.Connections, Margin = new Thickness(6, 0, 0, 0) });
                 var rb = new RadioButton { Content = content, GroupName = group, IsChecked = k.Kind == _e.Kind, Margin = new Thickness(0, 0, 4, 4), ToolTip = k.Tagline };
-                rb.Checked += async (s, a) =>
+                rb.Checked += (s, a) =>
                 {
-                    if (k.Kind == _e.Kind) return;
-                    if (!await ConnectPage.Allowed(k.Kind))
+                    if (k.Kind == _e.Kind)
                     {
-                        foreach (var other in wrap.Children.OfType<RadioButton>()) if (ReferenceEquals(other.Tag, Info)) other.IsChecked = true;
                         return;
                     }
                     Collect();
                     _e.Kind = k.Kind;
-                    if (!_e.Opts.ContainsKey(ConnKeys.Port) || ConnCatalog.All.Any(x => x.DefaultPort.ToString(CultureInfo.InvariantCulture) == _e.Opt(ConnKeys.Port))) _e.Opts.Remove(ConnKeys.Port);
+                    if (!_e.Opts.ContainsKey(ConnKeys.Port) || ConnCatalog.All.Any(x => x.DefaultPort.ToString(CultureInfo.InvariantCulture) == _e.Opt(ConnKeys.Port)))
+                    {
+                        _e.Opts.Remove(ConnKeys.Port);
+                    }
                     _probedFor = null;
                     UpdateBadge();
                     Fields();
@@ -197,7 +202,10 @@ namespace Vigie.Views.Pages
             foreach (var g in groups)
             {
                 var body = new StackPanel();
-                foreach (var f in g) AddField(body, f);
+                foreach (var f in g)
+                {
+                    AddField(body, f);
+                }
                 var changed = g.Count(f => !f.IsSecret && _e.Opts.TryGetValue(f.Key, out var v) && v != (f.Default ?? ""));
                 (i++ % 2 == 0 ? left : right).Children.Add(Section(g.Key, GroupGlyph(g.Key), body, string.Join(" · ", g.Select(f => f.Label)), changed));
             }
@@ -234,16 +242,27 @@ namespace Vigie.Views.Pages
             stack.Children.Add(title);
 
             var hasHost = info.Fields.Any(f => f.Key == ConnKeys.Host);
-            if (hasHost) stack.Children.Add(Address(info));
+            if (hasHost)
+            {
+                stack.Children.Add(Address(info));
+            }
             foreach (var f in visible.Where(f => f.Group == Essential && f.Key != ConnKeys.Host && f.Key != ConnKeys.Port && f.Key != ConnKeys.User))
+            {
                 AddField(stack, f);
+            }
 
             var auth = visible.Where(f => f.Group == AuthGroup).ToList();
-            if (info.Fields.Any(f => f.Key == ConnKeys.Auth)) stack.Children.Add(SshAuth(auth));
+            if (info.Fields.Any(f => f.Key == ConnKeys.Auth))
+            {
+                stack.Children.Add(SshAuth(auth));
+            }
             else if (auth.Count > 0)
             {
                 stack.Children.Add(SubHead("Authentification", ""));
-                foreach (var f in auth) AddField(stack, f);
+                foreach (var f in auth)
+                {
+                    AddField(stack, f);
+                }
             }
             return hero;
         }
@@ -266,8 +285,18 @@ namespace Vigie.Views.Pages
             var g = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             void Col(double stars, double fixedWidth = 0) => g.ColumnDefinitions.Add(new ColumnDefinition { Width = fixedWidth > 0 ? new GridLength(fixedWidth) : stars > 0 ? new GridLength(stars, GridUnitType.Star) : GridLength.Auto });
             var col = 0;
-            void Put(UIElement el) { SetColumn(el, col++); g.Children.Add(el); }
-            UIElement Cell(string label, UIElement box) { var p = new StackPanel(); p.Children.Add(new TextBlock { Text = label, Style = Style("T.Label"), Margin = new Thickness(2, 0, 0, 4) }); p.Children.Add(box); return p; }
+            void Put(UIElement el)
+            {
+                SetColumn(el, col++);
+                g.Children.Add(el);
+            }
+            UIElement Cell(string label, UIElement box)
+            {
+                var p = new StackPanel();
+                p.Children.Add(new TextBlock { Text = label, Style = Style("T.Label"), Margin = new Thickness(2, 0, 0, 4) });
+                p.Children.Add(box);
+                return p;
+            }
             UIElement Sep(string s)
             {
                 var t = new TextBlock { Text = s, Style = Style("T.H2"), FontSize = 18, Margin = new Thickness(8, 0, 8, 5), VerticalAlignment = VerticalAlignment.Bottom };
@@ -277,13 +306,16 @@ namespace Vigie.Views.Pages
 
             if (hasUser)
             {
-                Col(1); Col(0);
+                Col(1);
+                Col(0);
                 _user = new TextBox { Text = _e.User };
                 _readers[ConnKeys.User] = () => _user.Text.Trim();
                 Put(Cell("Compte", Hinted(_user, () => IsSsh && _e.Vm == null ? Environment.UserName.ToLowerInvariant() : "", out _)));
                 Put(Sep("@"));
             }
-            Col(2.2); Col(0); Col(0, 96);
+            Col(2.2);
+            Col(0);
+            Col(0, 96);
             if (_e.Vm != null)
             {
                 var vm = new Border { Style = Style("Chip"), Padding = new Thickness(10, 7, 10, 7), Child = new TextBlock { Text = "VM de ce poste : adresse relue sur Hyper-V", Style = Style("T.Body"), TextTrimming = TextTrimming.CharacterEllipsis } };
@@ -292,17 +324,29 @@ namespace Vigie.Views.Pages
             else
             {
                 _host = new TextBox { Text = _e.Host };
-                _host.LostFocus += (s, a) => { Split(); Refresh(); _ = AutoProbe(); };
+                _host.LostFocus += (s, a) =>
+                {
+                    Split();
+                    Refresh();
+                    _ = AutoProbe();
+                };
                 _readers[ConnKeys.Host] = () => _host.Text.Trim();
                 Put(Cell("Hôte", Hinted(_host, () => "nom ou adresse IP", out _)));
             }
             Put(Sep(":"));
             _port = new TextBox { Text = _e.Opts.TryGetValue(ConnKeys.Port, out var p) ? p : "", HorizontalContentAlignment = HorizontalAlignment.Center };
-            _port.LostFocus += (s, a) => { Refresh(); _ = AutoProbe(); };
+            _port.LostFocus += (s, a) =>
+            {
+                Refresh();
+                _ = AutoProbe();
+            };
             _readers[ConnKeys.Port] = () => _port.Text.Trim();
             Put(Cell("Port", Hinted(_port, () => info.DefaultPort.ToString(CultureInfo.InvariantCulture), out _, center: true)));
 
-            foreach (var box in new[] { _user, _host, _port }.Where(b => b != null)) box.TextChanged += (s, a) => UpdatePreview();
+            foreach (var box in new[] { _user, _host, _port }.Where(b => b != null))
+            {
+                box.TextChanged += (s, a) => UpdatePreview();
+            }
 
             var wrap = new StackPanel();
             wrap.Children.Add(g);
@@ -315,30 +359,66 @@ namespace Vigie.Views.Pages
 
         private void Split()
         {
-            if (_host == null) return;
+            if (_host == null)
+            {
+                return;
+            }
             var t = _host.Text.Trim();
             if (t.StartsWith("ssh ", StringComparison.OrdinalIgnoreCase))
             {
                 var parts = t.Substring(4).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                 var at = parts.IndexOf("-p");
-                if (at >= 0 && at + 1 < parts.Count && int.TryParse(parts[at + 1], out var pp)) { _port.Text = pp.ToString(CultureInfo.InvariantCulture); parts.RemoveRange(at, 2); }
-                t = parts.LastOrDefault(x => !x.StartsWith("-")) ?? "";
+                if (at >= 0 && at + 1 < parts.Count && int.TryParse(parts[at + 1], out var pp))
+                {
+                    _port.Text = pp.ToString(CultureInfo.InvariantCulture);
+                    parts.RemoveRange(at, 2);
+                }
+                t = parts.LastOrDefault(x => !x.StartsWith("-", StringComparison.Ordinal)) ?? "";
             }
             var amp = t.LastIndexOf('@');
-            if (amp > 0 && _user != null) { _user.Text = t.Substring(0, amp); t = t.Substring(amp + 1); }
+            if (amp > 0 && _user != null)
+            {
+                _user.Text = t.Substring(0, amp);
+                t = t.Substring(amp + 1);
+            }
             // Un seul « : » : hôte:port. Plusieurs : adresse IPv6, laissée telle quelle sauf entre crochets.
-            if (t.StartsWith("[") && t.Contains("]:")) { var end = t.IndexOf("]:"); if (int.TryParse(t.Substring(end + 2), out var p6)) { _port.Text = p6.ToString(CultureInfo.InvariantCulture); t = t.Substring(1, end - 1); } }
-            else if (t.Count(c => c == ':') == 1 && int.TryParse(t.Substring(t.IndexOf(':') + 1), out var port)) { _port.Text = port.ToString(CultureInfo.InvariantCulture); t = t.Substring(0, t.IndexOf(':')); }
-            if (t != _host.Text) _host.Text = t;
+            if (t.StartsWith("[", StringComparison.Ordinal) && t.Contains("]:"))
+            {
+                var end = t.IndexOf("]:", StringComparison.Ordinal);
+                if (int.TryParse(t.Substring(end + 2), out var p6))
+                {
+                    _port.Text = p6.ToString(CultureInfo.InvariantCulture);
+                    t = t.Substring(1, end - 1);
+                }
+            }
+            else if (t.Count(c => c == ':') == 1 && int.TryParse(t.Substring(t.IndexOf(':') + 1), out var port))
+            {
+                _port.Text = port.ToString(CultureInfo.InvariantCulture);
+                t = t.Substring(0, t.IndexOf(':'));
+            }
+            if (t != _host.Text)
+            {
+                _host.Text = t;
+            }
         }
 
         private void UpdatePreview()
         {
             // Le nom proposé suit l'adresse.
-            if (_nameHint != null) _nameHint.Text = "Nom : " + DefaultName();
-            if (_preview == null) return;
+            if (_nameHint != null)
+            {
+                _nameHint.Text = "Nom : " + DefaultName();
+            }
+            if (_preview == null)
+            {
+                return;
+            }
             var host = _e.Vm != null ? "vm" : _host?.Text.Trim() ?? "";
-            if (host.Length == 0) { _preview.Text = ""; return; }
+            if (host.Length == 0)
+            {
+                _preview.Text = "";
+                return;
+            }
             var user = _user?.Text.Trim() ?? "";
             var portText = _port?.Text.Trim() ?? "";
             var port = portText.Length > 0 ? portText : Info.DefaultPort.ToString(CultureInfo.InvariantCulture);
@@ -379,7 +459,11 @@ namespace Vigie.Views.Pages
                 content.Children.Add(new TextBlock { Text = glyphs.TryGetValue(key, out var gl) ? gl : "", Style = Style("T.Icon"), FontSize = 12, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
                 content.Children.Add(new TextBlock { Text = authField.ChoiceLabels[i], VerticalAlignment = VerticalAlignment.Center });
                 var rb = new RadioButton { Content = content, GroupName = group, IsChecked = key == _method, Margin = new Thickness(0, 0, 4, 4) };
-                rb.Checked += (s, a) => { _methodTouched = true; ShowMethod(key); };
+                rb.Checked += (s, a) =>
+                {
+                    _methodTouched = true;
+                    ShowMethod(key);
+                };
                 _methods[key] = rb;
                 row.Children.Add(rb);
             }
@@ -395,7 +479,9 @@ namespace Vigie.Views.Pages
             // Clé privée : sur le disque, ou gardée dans le coffre.
             var keyPanel = new StackPanel();
             if (_e.Vm != null)
+            {
                 keyPanel.Children.Add(Note("Clé de la VM, créée et gardée par Vigie : rien à choisir.", "T.Label", 4));
+            }
             else
             {
                 _keySource = _keySource ?? (_e.Secret(ConnKeys.KeyData) != null ? "vault" : "file");
@@ -404,12 +490,20 @@ namespace Vigie.Views.Pages
                 foreach (var (k, label) in new[] { ("file", "Fichier sur ce poste"), ("vault", "Gardée dans le coffre") })
                 {
                     var rb = new RadioButton { Content = label, GroupName = sg, IsChecked = _keySource == k, Margin = new Thickness(0, 0, 4, 0), FontSize = 12 };
-                    rb.Checked += (s, a) => { _keySource = k; ShowSource(); Refresh(); };
+                    rb.Checked += (s, a) =>
+                    {
+                        _keySource = k;
+                        ShowSource();
+                        Refresh();
+                    };
                     sources.Children.Add(rb);
                 }
                 keyPanel.Children.Add(sources);
                 var file = new StackPanel();
-                if (byKey.TryGetValue(ConnKeys.KeyFile, out var kf)) AddField(file, kf);
+                if (byKey.TryGetValue(ConnKeys.KeyFile, out var kf))
+                {
+                    AddField(file, kf);
+                }
                 var found = LocalKeys();
                 if (found.Count > 0)
                 {
@@ -418,7 +512,13 @@ namespace Vigie.Views.Pages
                     foreach (var path in found)
                     {
                         var b = new Button { Content = "~/.ssh/" + Path.GetFileName(path), Style = Style("Btn.Ghost"), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 4, 4), FontSize = 12 };
-                        b.Click += (s, a) => { Collect(); _e.Opts[ConnKeys.KeyFile] = path; _keySource = "file"; RebuildKeepingMethod(); };
+                        b.Click += (s, a) =>
+                        {
+                            Collect();
+                            _e.Opts[ConnKeys.KeyFile] = path;
+                            _keySource = "file";
+                            RebuildKeepingMethod();
+                        };
                         chips.Children.Add(b);
                     }
                     file.Children.Add(chips);
@@ -430,7 +530,10 @@ namespace Vigie.Views.Pages
                 _filePanel = file;
                 keyPanel.Children.Add(file);
                 var vault = new StackPanel();
-                if (byKey.TryGetValue(ConnKeys.KeyData, out var kd)) AddField(vault, kd);
+                if (byKey.TryGetValue(ConnKeys.KeyData, out var kd))
+                {
+                    AddField(vault, kd);
+                }
                 KeyTools(vault);
                 _vaultPanel = vault;
                 keyPanel.Children.Add(vault);
@@ -444,12 +547,18 @@ namespace Vigie.Views.Pages
             _methodPanels["key"] = keyPanel;
 
             var pwPanel = new StackPanel();
-            if (byKey.TryGetValue(ConnKeys.Password, out var pw)) AddField(pwPanel, pw);
+            if (byKey.TryGetValue(ConnKeys.Password, out var pw))
+            {
+                AddField(pwPanel, pw);
+            }
             _methodPanels["password"] = pwPanel;
 
             _methodPanels["agent"] = Note("Les clés chargées dans l'agent OpenSSH de Windows (service ssh-agent) sont proposées au serveur. Rien n'est gardé par Vigie.", "T.Label", 4);
             _methodPanels["interactive"] = Note("Le serveur pose ses questions à la connexion (mot de passe, code à usage unique…) ; Vigie vous les relaie une à une.", "T.Label", 4);
-            foreach (var p in _methodPanels.Values) panels.Children.Add(p);
+            foreach (var p in _methodPanels.Values)
+            {
+                panels.Children.Add(p);
+            }
             ShowMethod(_method);
             return stack;
         }
@@ -457,14 +566,23 @@ namespace Vigie.Views.Pages
         private void ShowMethod(string method)
         {
             _method = method;
-            foreach (var kv in _methodPanels) kv.Value.Visibility = kv.Key == method ? Visibility.Visible : Visibility.Collapsed;
-            if (_methods.TryGetValue(method, out var rb) && rb.IsChecked != true) rb.IsChecked = true;
+            foreach (var kv in _methodPanels)
+            {
+                kv.Value.Visibility = kv.Key == method ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (_methods.TryGetValue(method, out var rb) && rb.IsChecked != true)
+            {
+                rb.IsChecked = true;
+            }
             Refresh();
         }
 
         private void ShowSource()
         {
-            if (_filePanel == null) return;
+            if (_filePanel == null)
+            {
+                return;
+            }
             _filePanel.Visibility = _keySource == "file" ? Visibility.Visible : Visibility.Collapsed;
             _vaultPanel.Visibility = _keySource == "vault" ? Visibility.Visible : Visibility.Collapsed;
             _vaultLoss.Visibility = _keySource == "file" && _e.Secret(ConnKeys.KeyData) != null && !_cleared.Contains(ConnKeys.KeyData) ? Visibility.Visible : Visibility.Collapsed;
@@ -486,24 +604,39 @@ namespace Vigie.Views.Pages
             try
             {
                 var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
-                if (!Directory.Exists(dir)) return new List<string>();
+                if (!Directory.Exists(dir))
+                {
+                    return new List<string>();
+                }
                 return Directory.GetFiles(dir).Where(f => Path.GetExtension(f).Length == 0 && File.Exists(f + ".pub")).OrderBy(f => f.Contains("ed25519") ? 0 : 1).Take(6).ToList();
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return new List<string>(); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return new List<string>();
+            }
         }
 
         private async Task AutoProbe()
         {
-            if (!_isNew || !IsSsh || _e.Vm != null || _host == null) return;
+            if (!_isNew || !IsSsh || _e.Vm != null || _host == null)
+            {
+                return;
+            }
             var target = _host.Text.Trim() + ":" + _port.Text.Trim() + ":" + (_user?.Text.Trim() ?? "");
-            if (target == _probedFor || !ConnCheck.IsHost(_host.Text.Trim())) return;
+            if (target == _probedFor || !ConnCheck.IsHost(_host.Text.Trim()))
+            {
+                return;
+            }
             await Probe(false);
         }
 
         /// <summary>Demande au serveur ses méthodes, grise celles qu'il refuse et choisit la plus sûre si l'utilisateur n'a rien choisi.</summary>
         private async Task Probe(bool asked)
         {
-            if (_probeLine == null || _host == null) return;
+            if (_probeLine == null || _host == null)
+            {
+                return;
+            }
             Collect();
             if (_e.Opt("jump").Length > 0)
             {
@@ -513,19 +646,44 @@ namespace Vigie.Views.Pages
             var host = _host.Text.Trim();
             var port = _port.Text.Trim().Length > 0 && int.TryParse(_port.Text.Trim(), out var p) ? p : Info.DefaultPort;
             var user = _user?.Text.Trim() ?? "";
-            if (!ConnCheck.IsHost(host)) { if (asked) Probed("Renseignez d'abord l'hôte.", "B.Warn"); return; }
+            if (!ConnCheck.IsHost(host))
+            {
+                if (asked)
+                {
+                    Probed("Renseignez d'abord l'hôte.", "B.Warn");
+                }
+                return;
+            }
             _probedFor = host + ":" + _port.Text.Trim() + ":" + user;
             Probed("Interrogation du serveur…", "B.Dim");
             var r = await SshProbe.Methods(host, port, user);
-            if (_probedFor != host + ":" + _port.Text.Trim() + ":" + (_user?.Text.Trim() ?? "")) return;
-            if (r.Error != null) { Probed(r.Error, "B.Warn"); return; }
+            if (_probedFor != host + ":" + _port.Text.Trim() + ":" + (_user?.Text.Trim() ?? ""))
+            {
+                return;
+            }
+            if (r.Error != null)
+            {
+                Probed(r.Error, "B.Warn");
+                return;
+            }
 
             var accepts = new HashSet<string>();
             foreach (var m in r.Methods)
             {
-                if (m == "publickey") { accepts.Add("key"); accepts.Add("agent"); }
-                else if (m == "password") { accepts.Add("password"); }
-                else if (m == "keyboard-interactive") { accepts.Add("interactive"); accepts.Add("password"); }
+                if (m == "publickey")
+                {
+                    accepts.Add("key");
+                    accepts.Add("agent");
+                }
+                else if (m == "password")
+                {
+                    accepts.Add("password");
+                }
+                else if (m == "keyboard-interactive")
+                {
+                    accepts.Add("interactive");
+                    accepts.Add("password");
+                }
             }
             if (r.Methods.Contains("none"))
             {
@@ -540,10 +698,17 @@ namespace Vigie.Views.Pages
             }
             var labels = r.Methods.Select(m => m == "publickey" ? "clé" : m == "password" ? "mot de passe" : m == "keyboard-interactive" ? "questions du serveur" : m).Distinct();
             Probed("Le serveur accepte : " + string.Join(", ", labels) + ".", "B.Good");
-            if (_methodTouched && accepts.Contains(_method)) return;
+            if (_methodTouched && accepts.Contains(_method))
+            {
+                return;
+            }
             var hasKey = _e.Secret(ConnKeys.KeyData) != null || _e.Opt(ConnKeys.KeyFile).Length > 0 || LocalKeys().Count > 0;
             var best = accepts.Contains("key") && hasKey ? "key" : accepts.Contains("password") ? "password" : accepts.Contains("key") ? "key" : accepts.Contains("interactive") ? "interactive" : _method;
-            if (best != _method) { ShowMethod(best); _methodTouched = false; }
+            if (best != _method)
+            {
+                ShowMethod(best);
+                _methodTouched = false;
+            }
         }
 
         private void Probed(string text, string brush)
@@ -603,14 +768,30 @@ namespace Vigie.Views.Pages
             if (_folder == null)
             {
                 _folder = new ComboBox { ItemsSource = folders, SelectedValuePath = "Key", SelectedValue = _e.Folder };
-                if (_folder.SelectedIndex < 0) _folder.SelectedIndex = 0;
+                if (_folder.SelectedIndex < 0)
+                {
+                    _folder.SelectedIndex = 0;
+                }
             }
-            else (_folder.Parent as Panel)?.Children.Remove(_folder);
+            else
+            {
+                (_folder.Parent as Panel)?.Children.Remove(_folder);
+            }
             Labeled(p, "Dossier", _folder, null, LabelWidth);
-            p.Children.Add(IconPicker(() => _icon, v => { _icon = v; UpdateBadge(); }, LabelWidth));
+            p.Children.Add(IconPicker(() => _icon, v =>
+            {
+                _icon = v;
+                UpdateBadge();
+            }, LabelWidth));
             p.Children.Add(ColorPicker());
-            if (_notes == null) _notes = new TextBox { Text = _e.Notes ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
-            else (_notes.Parent as Panel)?.Children.Remove(_notes);
+            if (_notes == null)
+            {
+                _notes = new TextBox { Text = _e.Notes ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54 };
+            }
+            else
+            {
+                (_notes.Parent as Panel)?.Children.Remove(_notes);
+            }
             Labeled(p, "Notes", _notes, null, LabelWidth);
             return p;
         }
@@ -619,7 +800,10 @@ namespace Vigie.Views.Pages
         {
             var parts = new List<string>();
             var seen = new HashSet<Guid>();
-            for (var x = f; x != null && seen.Add(x.Id); x = x.Parent is Guid p ? ConnVault.Data?.Folders.FirstOrDefault(y => y.Id == p) : null) parts.Insert(0, x.Name);
+            for (var x = f; x != null && seen.Add(x.Id); x = x.Parent is Guid p ? ConnVault.Data?.Folders.FirstOrDefault(y => y.Id == p) : null)
+            {
+                parts.Insert(0, x.Name);
+            }
             return string.Join(" / ", parts);
         }
 
@@ -647,7 +831,11 @@ namespace Vigie.Views.Pages
             g.Children.Add(box);
             var t = new TextBlock { Style = Style("T.Sub"), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(center ? 0 : 11, 0, 0, 0), HorizontalAlignment = center ? HorizontalAlignment.Center : HorizontalAlignment.Left, FontSize = box.FontSize, TextTrimming = TextTrimming.CharacterEllipsis };
             g.Children.Add(t);
-            void Update() { t.Text = hint(); t.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; }
+            void Update()
+            {
+                t.Text = hint();
+                t.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
             box.TextChanged += (s, a) => Update();
             _live.Add(Update);
             Update();
@@ -659,8 +847,14 @@ namespace Vigie.Views.Pages
         {
             foreach (var o in wrap.Children.OfType<Button>())
             {
-                if ((string)o.Tag == picked) o.SetResourceReference(Control.BackgroundProperty, "B.AccentSoft");
-                else o.ClearValue(Control.BackgroundProperty);
+                if ((string)o.Tag == picked)
+                {
+                    o.SetResourceReference(Control.BackgroundProperty, "B.AccentSoft");
+                }
+                else
+                {
+                    o.ClearValue(Control.BackgroundProperty);
+                }
             }
         }
 
@@ -689,9 +883,20 @@ namespace Vigie.Views.Pages
             foreach (var key in new string[] { null }.Concat(ConnCatalog.Colors))
             {
                 var dot = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, BorderThickness = new Thickness(2), Tag = key, ToolTip = key == null ? "Couleur du protocole" : null };
-                if (key == null) dot.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
-                else dot.SetResourceReference(Border.BackgroundProperty, key);
-                dot.MouseLeftButtonUp += (s, a) => { _color = key; Mark(wrap); UpdateBadge(); };
+                if (key == null)
+                {
+                    dot.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
+                }
+                else
+                {
+                    dot.SetResourceReference(Border.BackgroundProperty, key);
+                }
+                dot.MouseLeftButtonUp += (s, a) =>
+                {
+                    _color = key;
+                    Mark(wrap);
+                    UpdateBadge();
+                };
                 wrap.Children.Add(dot);
             }
             Mark(wrap);
@@ -704,8 +909,14 @@ namespace Vigie.Views.Pages
         {
             foreach (var d in wrap.Children.OfType<Border>())
             {
-                if ((string)d.Tag == _color) d.SetResourceReference(Border.BorderBrushProperty, "B.Text");
-                else d.BorderBrush = Brushes.Transparent;
+                if ((string)d.Tag == _color)
+                {
+                    d.SetResourceReference(Border.BorderBrushProperty, "B.Text");
+                }
+                else
+                {
+                    d.BorderBrush = Brushes.Transparent;
+                }
             }
         }
 
@@ -720,14 +931,20 @@ namespace Vigie.Views.Pages
                     var cb = new CheckBox { Style = Style("Toggle"), IsChecked = value == "1", Content = f.Label, Margin = new Thickness(0, 8, 0, 0) };
                     cb.Click += (s, a) => Refresh();
                     into.Children.Add(cb);
-                    if (f.Help != null) into.Children.Add(Note(f.Help, "T.Label", 2));
+                    if (f.Help != null)
+                    {
+                        into.Children.Add(Note(f.Help, "T.Label", 2));
+                    }
                     _readers[f.Key] = () => cb.IsChecked == true ? "1" : "0";
                     break;
 
                 case FieldType.Choice:
                     var items = f.Choices.Select((c, i) => new Choice(c, f.ChoiceLabels?[i] ?? c)).ToList();
                     var combo = new ComboBox { ItemsSource = items, SelectedValuePath = "Key", SelectedValue = value };
-                    if (combo.SelectedIndex < 0) combo.SelectedIndex = 0;
+                    if (combo.SelectedIndex < 0)
+                    {
+                        combo.SelectedIndex = 0;
+                    }
                     combo.SelectionChanged += (s, a) => Refresh();
                     Labeled(into, f.Label, combo, f.Help, LabelWidth);
                     _readers[f.Key] = () => combo.SelectedValue as string ?? f.Default;
@@ -744,7 +961,13 @@ namespace Vigie.Views.Pages
                     {
                         pb.ToolTip = "Enregistré dans le coffre. Laisser vide pour le garder.";
                         var forget = new Button { Content = "Effacer", Style = Style("Btn.Ghost"), Margin = new Thickness(6, 0, 0, 0) };
-                        forget.Click += (s, a) => { _cleared.Add(f.Key); forget.IsEnabled = false; forget.Content = "Effacé"; Refresh(); };
+                        forget.Click += (s, a) =>
+                        {
+                            _cleared.Add(f.Key);
+                            forget.IsEnabled = false;
+                            forget.Content = "Effacé";
+                            Refresh();
+                        };
                         SetColumn(forget, 1);
                         line.Children.Add(forget);
                     }
@@ -755,11 +978,28 @@ namespace Vigie.Views.Pages
 
                 case FieldType.Multiline when f.Key == ConnKeys.KeyData:
                     var state = new TextBlock { Style = Style("T.Body"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-                    void Show() { state.Text = _e.Secret(ConnKeys.KeyData) != null && !_cleared.Contains(ConnKeys.KeyData) ? "Clé dans le coffre" : "Aucune"; ShowSource(); }
+                    void Show()
+                    {
+                        state.Text = _e.Secret(ConnKeys.KeyData) != null && !_cleared.Contains(ConnKeys.KeyData) ? "Clé dans le coffre" : "Aucune";
+                        ShowSource();
+                    }
                     var import = new Button { Content = "Importer…", Style = Style("Btn") };
-                    import.Click += (s, a) => { if (ImportKey()) _cleared.Remove(ConnKeys.KeyData); Show(); Refresh(); };
+                    import.Click += (s, a) =>
+                    {
+                        if (ImportKey())
+                        {
+                            _cleared.Remove(ConnKeys.KeyData);
+                        }
+                        Show();
+                        Refresh();
+                    };
                     var drop = new Button { Content = "Retirer", Style = Style("Btn.Ghost"), Margin = new Thickness(6, 0, 0, 0) };
-                    drop.Click += (s, a) => { _cleared.Add(ConnKeys.KeyData); Show(); Refresh(); };
+                    drop.Click += (s, a) =>
+                    {
+                        _cleared.Add(ConnKeys.KeyData);
+                        Show();
+                        Refresh();
+                    };
                     var kp = new DockPanel();
                     DockPanel.SetDock(drop, Dock.Right);
                     DockPanel.SetDock(import, Dock.Right);
@@ -781,7 +1021,10 @@ namespace Vigie.Views.Pages
                     var options = new List<Choice> { new Choice("", "Aucun") };
                     options.AddRange(Entries.Where(x => x.Kind == ConnKind.Ssh && x.Id != _e.Id).OrderBy(x => x.Name).Select(x => new Choice(x.Id.ToString(), x.Name)));
                     var sess = new ComboBox { ItemsSource = options, SelectedValuePath = "Key", SelectedValue = value };
-                    if (sess.SelectedIndex < 0) sess.SelectedIndex = 0;
+                    if (sess.SelectedIndex < 0)
+                    {
+                        sess.SelectedIndex = 0;
+                    }
                     sess.SelectionChanged += (s, a) => Refresh();
                     Labeled(into, f.Label, sess, f.Help, LabelWidth);
                     _readers[f.Key] = () => sess.SelectedValue as string ?? "";
@@ -794,7 +1037,11 @@ namespace Vigie.Views.Pages
                     browse.Click += (s, a) =>
                     {
                         var picked = f.Type == FieldType.File ? PickFile(box.Text) : PickFolder(box.Text);
-                        if (picked != null) { box.Text = picked; Refresh(); }
+                        if (picked != null)
+                        {
+                            box.Text = picked;
+                            Refresh();
+                        }
                     };
                     var dp = new DockPanel();
                     DockPanel.SetDock(browse, Dock.Right);
@@ -817,7 +1064,14 @@ namespace Vigie.Views.Pages
         private string PickFile(string current)
         {
             var dlg = new Microsoft.Win32.OpenFileDialog { CheckFileExists = true };
-            try { if (File.Exists(current)) dlg.InitialDirectory = Path.GetDirectoryName(current); } catch (ArgumentException) { }
+            try
+            {
+                if (File.Exists(current))
+                {
+                    dlg.InitialDirectory = Path.GetDirectoryName(current);
+                }
+            }
+            catch (ArgumentException) { }
             return dlg.ShowDialog(Window.GetWindow(this)) == true ? dlg.FileName : null;
         }
 
@@ -830,18 +1084,33 @@ namespace Vigie.Views.Pages
         private bool ImportKey()
         {
             var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Clé privée à importer dans le coffre", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh") };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return false;
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true)
+            {
+                return false;
+            }
             try
             {
-                if (new FileInfo(dlg.FileName).Length > 32_000) { Toast.Show("Fichier trop gros pour une clé privée.", ToastKind.Error); return false; }
+                if (new FileInfo(dlg.FileName).Length > 32_000)
+                {
+                    Toast.Show("Fichier trop gros pour une clé privée.", ToastKind.Error);
+                    return false;
+                }
                 var text = File.ReadAllText(dlg.FileName);
-                if (!text.Contains("PRIVATE KEY")) { Toast.Show("Ce fichier n'est pas une clé privée OpenSSH ou PEM.", ToastKind.Error); return false; }
+                if (!text.Contains("PRIVATE KEY"))
+                {
+                    Toast.Show("Ce fichier n'est pas une clé privée OpenSSH ou PEM.", ToastKind.Error);
+                    return false;
+                }
                 _e.Secrets[ConnKeys.KeyData] = text;
                 _e.Opts.Remove(ConnKeys.KeyFile);
                 Toast.Show("Clé importée et chiffrée dans le coffre à l'enregistrement. Le fichier d'origine peut être effacé s'il ne sert plus ailleurs.", ToastKind.Success);
                 return true;
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Toast.Show("Lecture impossible : " + ex.Message, ToastKind.Error); return false; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Toast.Show("Lecture impossible : " + ex.Message, ToastKind.Error);
+                return false;
+            }
         }
 
         /// <summary>Créer une clé ed25519 directement dans le coffre ; sa partie publique est à copier sur le serveur.</summary>
@@ -865,13 +1134,26 @@ namespace Vigie.Views.Pages
                     RebuildKeepingMethod();
                     Toast.Show("Clé créée. Enregistrez la session pour la garder.", ToastKind.Success);
                 }
-                catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); }
+                catch (ArgumentException ex)
+                {
+                    Toast.Show(ex.Message, ToastKind.Error);
+                }
             };
             var copy = new Button { Content = "Copier la clé publique", Style = Style("Btn"), IsEnabled = _e.Opt("publickey").Length > 0 };
-            copy.Click += (s, a) => { try { Clipboard.SetText(_e.Opt("publickey")); Toast.Show("Clé publique copiée.", ToastKind.Success); } catch (System.Runtime.InteropServices.COMException) { } };
+            copy.Click += (s, a) =>
+            {
+                try
+                {
+                    Clipboard.SetText(_e.Opt("publickey"));
+                    Toast.Show("Clé publique copiée.", ToastKind.Success);
+                }
+                catch (System.Runtime.InteropServices.COMException) { }
+            };
             into.Children.Add(Buttons(make, copy));
             if (_e.Opt("publickey").Length > 0)
+            {
                 into.Children.Add(new TextBox { Text = _e.Opt("publickey"), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = (FontFamily)Application.Current.FindResource("FontMono"), FontSize = 11, Margin = new Thickness(0, 6, 0, 0) });
+            }
         }
 
         // ---------- Pied : actions toujours visibles ----------
@@ -909,7 +1191,10 @@ namespace Vigie.Views.Pages
         {
             var host = _host?.Text.Trim() ?? _e.Host;
             var user = _user?.Text.Trim() ?? _e.User;
-            if (string.IsNullOrEmpty(host)) return Info.Title;
+            if (string.IsNullOrEmpty(host))
+            {
+                return Info.Title;
+            }
             return string.IsNullOrEmpty(user) ? host : user + "@" + host;
         }
 
@@ -917,18 +1202,36 @@ namespace Vigie.Views.Pages
         {
             _e.Name = _name.Text.Trim();
             // Appelé aussi pendant la construction : un contrôle pas encore créé ne doit rien effacer.
-            if (_notes != null) _e.Notes = _notes.Text;
-            if (_folder != null) _e.Folder = _folder.SelectedValue as Guid?;
+            if (_notes != null)
+            {
+                _e.Notes = _notes.Text;
+            }
+            if (_folder != null)
+            {
+                _e.Folder = _folder.SelectedValue as Guid?;
+            }
             _e.Icon = _icon;
             _e.Color = _color;
             foreach (var kv in _readers)
             {
                 var v = kv.Value();
-                if (string.IsNullOrEmpty(v)) _e.Opts.Remove(kv.Key);
-                else _e.Opts[kv.Key] = v;
+                if (string.IsNullOrEmpty(v))
+                {
+                    _e.Opts.Remove(kv.Key);
+                }
+                else
+                {
+                    _e.Opts[kv.Key] = v;
+                }
             }
             foreach (var kv in _secrets)
-                if (kv.Value.Password.Length > 0) { _e.Secrets[kv.Key] = kv.Value.Password; _cleared.Remove(kv.Key); }
+            {
+                if (kv.Value.Password.Length > 0)
+                {
+                    _e.Secrets[kv.Key] = kv.Value.Password;
+                    _cleared.Remove(kv.Key);
+                }
+            }
         }
 
         /// <summary>Ce qui sera enregistré : la copie de travail, moins ce que l'utilisateur a retiré ou remplacé.</summary>
@@ -936,34 +1239,61 @@ namespace Vigie.Views.Pages
         {
             Collect();
             var r = _e.Clone();
-            foreach (var k in _cleared) r.Secrets.Remove(k);
+            foreach (var k in _cleared)
+            {
+                r.Secrets.Remove(k);
+            }
             if (_filePanel != null)
             {
                 // Une seule origine de clé : la clé du coffre l'emporterait sur le fichier choisi.
-                if (_keySource == "file" && r.Opt(ConnKeys.KeyFile).Length > 0) r.Secrets.Remove(ConnKeys.KeyData);
-                if (_keySource == "vault") r.Opts.Remove(ConnKeys.KeyFile);
+                if (_keySource == "file" && r.Opt(ConnKeys.KeyFile).Length > 0)
+                {
+                    r.Secrets.Remove(ConnKeys.KeyData);
+                }
+                if (_keySource == "vault")
+                {
+                    r.Opts.Remove(ConnKeys.KeyFile);
+                }
             }
-            if (string.IsNullOrWhiteSpace(r.Name)) r.Name = DefaultName();
+            if (string.IsNullOrWhiteSpace(r.Name))
+            {
+                r.Name = DefaultName();
+            }
             return r;
         }
 
         private void Refresh()
         {
-            if (_name == null) return;
+            if (_name == null)
+            {
+                return;
+            }
             var r = Result();
-            foreach (var a in _live) a();
+            foreach (var a in _live)
+            {
+                a();
+            }
             UpdatePreview();
             _risks.Children.Clear();
             foreach (var f in ConnSecurity.Analyze(r, Lookup))
+            {
                 _risks.Children.Add(Card((f.Level == RiskLevel.Danger ? "Risque élevé : " : f.Level == RiskLevel.Warn ? "Attention : " : "") + f.Title, f.Advice, f.Soft));
+            }
         }
 
         private async Task Commit(bool open)
         {
             var r = Result();
             var error = ConnCheck.Validate(r);
-            if (error != null) { Toast.Show(error, ToastKind.Error); return; }
-            foreach (var pb in _secrets.Values) pb.Clear();
+            if (error != null)
+            {
+                Toast.Show(error, ToastKind.Error);
+                return;
+            }
+            foreach (var pb in _secrets.Values)
+            {
+                pb.Clear();
+            }
             await _save(r, open);
         }
     }
@@ -973,7 +1303,11 @@ namespace Vigie.Views.Pages
     {
         public object Key { get; }
         public string Label { get; }
-        public Choice(object key, string label) { Key = key; Label = label; }
+        public Choice(object key, string label)
+        {
+            Key = key;
+            Label = label;
+        }
         public override string ToString() => Label;
     }
 
@@ -983,8 +1317,14 @@ namespace Vigie.Views.Pages
         public static async Task<(string Private, string Public)> Create(string label)
         {
             var keygen = Sh.System32(@"OpenSSH\ssh-keygen.exe");
-            if (!File.Exists(keygen)) throw new ArgumentException("Client OpenSSH absent de Windows.");
-            if (!Settings.Writable || Settings.Current.Ghost) throw new ArgumentException("Création de clé impossible en mode Fantôme ou en lecture seule.");
+            if (!File.Exists(keygen))
+            {
+                throw new ArgumentException("Client OpenSSH absent de Windows.");
+            }
+            if (!Settings.Writable || Settings.Current.Ghost)
+            {
+                throw new ArgumentException("Création de clé impossible en mode Fantôme ou en lecture seule.");
+            }
             var dir = Path.Combine(Settings.DataDir, "connexions", "ssh");
             Directory.CreateDirectory(dir);
             Directory.SetAccessControl(dir, Core.Virt.VmKeys.SealedFolder());
@@ -994,7 +1334,10 @@ namespace Vigie.Views.Pages
             try
             {
                 var r = await Sh.Run(keygen, "-q -t ed25519 -a 64 -N \"\" -C " + comment + " -f \"" + file + "\"");
-                if (!r.Ok || !File.Exists(file)) throw new ArgumentException("ssh-keygen a échoué : " + r.Err.Trim());
+                if (!r.Ok || !File.Exists(file))
+                {
+                    throw new ArgumentException("ssh-keygen a échoué : " + r.Err.Trim());
+                }
                 return (File.ReadAllText(file), File.ReadAllText(file + ".pub").Trim());
             }
             finally

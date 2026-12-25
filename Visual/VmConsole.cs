@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Forms.Integration;
 using System.Windows.Threading;
+using Vigie.Core.Virt;
 
 namespace Vigie.Visual
 {
@@ -68,7 +69,10 @@ namespace Vigie.Visual
             public void OnWarning(int code) { }
             public void OnRemoteDesktopSizeChange(int width, int height)
             {
-                if (width <= 0 || height <= 0) return;
+                if (width <= 0 || height <= 0)
+                {
+                    return;
+                }
                 Owner._guest = new System.Drawing.Size(width, height);
                 Owner.Fit();
             }
@@ -119,7 +123,11 @@ namespace Vigie.Visual
             _frame.Resize += (s, e) => Fit();
             _frame.Enter += (s, e) => Activated?.Invoke();
             Child = _frame;
-            _reveal.Tick += (s, e) => { _reveal.Stop(); Reveal(); };
+            _reveal.Tick += (s, e) =>
+            {
+                _reveal.Stop();
+                Reveal();
+            };
             Loaded += (s, e) => WatchOverlays(true);
             Unloaded += (s, e) => WatchOverlays(false);
         }
@@ -132,35 +140,56 @@ namespace Vigie.Visual
         /// </summary>
         private void WatchOverlays(bool on)
         {
-            foreach (var o in _overlays) o.IsVisibleChanged -= OnOverlay;
+            foreach (var o in _overlays)
+            {
+                o.IsVisibleChanged -= OnOverlay;
+            }
             _overlays.Clear();
-            if (!on) return;
+            if (!on)
+            {
+                return;
+            }
             var win = Window.GetWindow(this);
-            if (win == null) return;
+            if (win == null)
+            {
+                return;
+            }
             foreach (var name in Overlays)
+            {
                 if (win.FindName(name) is UIElement o)
                 {
                     o.IsVisibleChanged += OnOverlay;
                     _overlays.Add(o);
                 }
+            }
             OnOverlay(null, default);
         }
 
         private void OnOverlay(object s, DependencyPropertyChangedEventArgs e)
         {
             // Détaché, l'écran est dans une autre fenêtre : rien à masquer ici.
-            if (Place != ConsolePlace.Docked) { _reveal.Stop(); return; }
+            if (Place != ConsolePlace.Docked)
+            {
+                _reveal.Stop();
+                return;
+            }
             if (_overlays.Any(o => o.IsVisible))
             {
                 _reveal.Stop();
                 Visibility = Visibility.Hidden;
             }
-            else if (Visibility != Visibility.Visible) _reveal.Start();
+            else if (Visibility != Visibility.Visible)
+            {
+                _reveal.Start();
+            }
         }
 
         private void Reveal()
         {
-            if (Place != ConsolePlace.Docked) return;
+            if (Place != ConsolePlace.Docked)
+            {
+                return;
+            }
             Visibility = Visibility.Visible;
             TakeKeyboard();
         }
@@ -168,11 +197,24 @@ namespace Vigie.Visual
         /// <summary>Un installateur attend une touche dès le démarrage : l'utilisateur ne doit pas avoir à cliquer d'abord.</summary>
         public void TakeKeyboard()
         {
-            if (!_rdp.IsHandleCreated) return;
+            if (!_rdp.IsHandleCreated)
+            {
+                return;
+            }
             // Détaché : seulement si sa fenêtre est au premier plan, pour ne jamais la faire passer devant celle où l'on tape.
-            if (Place != ConsolePlace.Docked) { if (Form.ActiveForm == _window) _rdp.Focus(); return; }
+            if (Place != ConsolePlace.Docked)
+            {
+                if (Form.ActiveForm == _window)
+                {
+                    _rdp.Focus();
+                }
+                return;
+            }
             // IsVisible tient compte des parents : un écran d'onglet masqué ne doit pas voler le clavier à l'écran affiché.
-            if (Active && IsVisible) _rdp.Focus();
+            if (Active && IsVisible)
+            {
+                _rdp.Focus();
+            }
         }
 
         // ---------- Fenêtre détachée et plein écran ----------
@@ -205,7 +247,10 @@ namespace Vigie.Visual
         /// <summary>Plein écran sur le moniteur de la fenêtre qui l'affiche. On en sort par sa barre, en haut de l'écran, ou Ctrl+Alt+Pause.</summary>
         public void EnterFullScreen(string title)
         {
-            if (Place == ConsolePlace.FullScreen) return;
+            if (Place == ConsolePlace.FullScreen)
+            {
+                return;
+            }
             if (Place == ConsolePlace.Docked)
             {
                 _title = title;
@@ -226,22 +271,38 @@ namespace Vigie.Visual
 
         public void LeaveFullScreen()
         {
-            if (Place != ConsolePlace.FullScreen) return;
-            if (_fullFromDock) { Dock(); return; }
+            if (Place != ConsolePlace.FullScreen)
+            {
+                return;
+            }
+            if (_fullFromDock)
+            {
+                Dock();
+                return;
+            }
             _window.SetFull(false, null);
             SetPlace(ConsolePlace.Window);
         }
 
         public void ToggleFullScreen()
         {
-            if (Place == ConsolePlace.FullScreen) LeaveFullScreen();
-            else EnterFullScreen(_title);
+            if (Place == ConsolePlace.FullScreen)
+            {
+                LeaveFullScreen();
+            }
+            else
+            {
+                EnterFullScreen(_title);
+            }
         }
 
         /// <summary>Remet l'écran dans sa case du panneau et ferme la fenêtre, sans couper la session.</summary>
         public void Dock()
         {
-            if (Place == ConsolePlace.Docked) return;
+            if (Place == ConsolePlace.Docked)
+            {
+                return;
+            }
             var w = _window;
             _window = null;
             w.Release(_frame); // avant Close, qui détruirait le cadre et le contrôle RDP
@@ -320,7 +381,10 @@ namespace Vigie.Visual
                     return;
                 }
             }
-            if (s == ConsoleState.Connected) TakeKeyboard();
+            if (s == ConsoleState.Connected)
+            {
+                TakeKeyboard();
+            }
             StateChanged?.Invoke(s, reason);
         }
 
@@ -328,7 +392,10 @@ namespace Vigie.Visual
         private void Fit()
         {
             var room = _frame.ClientSize;
-            if (room.Width <= 0 || room.Height <= 0) return;
+            if (room.Width <= 0 || room.Height <= 0)
+            {
+                return;
+            }
             var scale = Math.Min((double)room.Width / _guest.Width, (double)room.Height / _guest.Height);
             var w = (int)(_guest.Width * scale);
             var h = (int)(_guest.Height * scale);
@@ -341,7 +408,10 @@ namespace Vigie.Visual
         /// </summary>
         public void Connect(Guid vm, bool enhanced = false)
         {
-            if (_current == vm && _enhanced == enhanced && State != ConsoleState.Closing) return;
+            if (_current == vm && _enhanced == enhanced && State != ConsoleState.Closing)
+            {
+                return;
+            }
             if (State != ConsoleState.Idle)
             {
                 _next = vm;
@@ -351,7 +421,10 @@ namespace Vigie.Visual
             }
 
             _next = null;
-            if (!_rdp.IsHandleCreated) _rdp.CreateControl();
+            if (!_rdp.IsHandleCreated)
+            {
+                _rdp.CreateControl();
+            }
             Fit();
             var ocx = _rdp.Ocx;
             _cookie ??= new AxHost.ConnectionPointCookie(ocx, new Sink { Owner = this }, typeof(IRdpEvents));
@@ -362,13 +435,15 @@ namespace Vigie.Visual
             Set(adv, "PCB", enhanced ? vm + ";EnhancedMode=1" : vm.ToString());
             if (enhanced)
             {
-                // L'invité ouvre une vraie session RDP : on lui donne la taille du panneau, la console de base reste en 1024x768.
-                var room = _frame.ClientSize;
-                _guest = new System.Drawing.Size(Even(Math.Max(1024, room.Width)), Even(Math.Max(768, room.Height)));
+                // L'invité ouvre une vraie session RDP : on lui donne la taille choisie ou celle du panneau.
+                _guest = SessionTarget();
                 Set(ocx, "DesktopWidth", _guest.Width);
                 Set(ocx, "DesktopHeight", _guest.Height);
             }
-            else _guest = new System.Drawing.Size(1024, 768);
+            else
+            {
+                _guest = new System.Drawing.Size(1024, 768);
+            }
             Fit();
             Set(adv, "AuthenticationServiceClass", ConsoleService);
             Set(adv, "AuthenticationLevel", 0u);
@@ -378,7 +453,10 @@ namespace Vigie.Visual
             Set(adv, "DisplayConnectionBar", false);
             Set(adv, "EnableAutoReconnect", false);
             // Ctrl+Alt+Pause demande le plein écran à Vigie, qui le gère elle-même : le contrôle ne doit ni se redimensionner ni changer d'écran.
-            try { Set(adv, "ContainerHandledFullScreen", 1); }
+            try
+            {
+                Set(adv, "ContainerHandledFullScreen", 1);
+            }
             catch (Exception ex) when (ex is TargetInvocationException || ex is MissingMethodException || ex is COMException) { }
             Set(adv, "RedirectDrives", false);
             Set(adv, "RedirectPrinters", false);
@@ -396,6 +474,63 @@ namespace Vigie.Visual
             ocx.GetType().InvokeMember("Connect", BindingFlags.InvokeMethod, null, ocx, null);
         }
 
+        /// <summary>Taille demandée à la session améliorée ; null : celle du panneau.</summary>
+        public ScreenSize SessionSize { get; set; }
+
+        private System.Drawing.Size SessionTarget()
+        {
+            System.Drawing.Size room = _frame.ClientSize;
+
+            if (SessionSize != null)
+            {
+                return new System.Drawing.Size(SessionSize.Width, SessionSize.Height);
+            }
+            return new System.Drawing.Size(Even(Math.Max(1024, room.Width)), Even(Math.Max(768, room.Height)));
+        }
+
+        /// <summary>
+        /// Donne <see cref="SessionSize"/> à la session améliorée en cours, sans la couper. Faux si ce n'est pas possible : session pas
+        /// encore ouverte, console de base, ou contrôle qui refuse.
+        /// </summary>
+        public bool ResizeSession()
+        {
+            System.Drawing.Size target = SessionTarget();
+            uint width = (uint)target.Width;
+            uint height = (uint)target.Height;
+            uint landscape = 0;
+            uint scalePercent = 100;
+            object ocx;
+
+            if (!_enhanced || State != ConsoleState.Connected)
+            {
+                return false;
+            }
+
+            ocx = _rdp.Ocx;
+            try
+            {
+                ocx.GetType().InvokeMember("UpdateSessionDisplaySettings", BindingFlags.InvokeMethod, null, ocx,
+                    new object[] { width, height, width, height, landscape, scalePercent, scalePercent });
+            }
+            catch (Exception exception) when (exception is TargetInvocationException || exception is MissingMethodException || exception is COMException)
+            {
+                return false;
+            }
+            // Le cadre suit OnRemoteDesktopSizeChange, donc la taille réellement prise par l'invité.
+            return true;
+        }
+
+        /// <summary>Rouvre la session de la même VM, pour lui donner des réglages lus seulement à la connexion.</summary>
+        public void Reconnect()
+        {
+            if (_current is Guid vm && State != ConsoleState.Closing)
+            {
+                _next = vm;
+                _nextEnhanced = _enhanced;
+                Close();
+            }
+        }
+
         /// <summary>Ferme la session. La fin réelle arrive par <see cref="StateChanged"/>.</summary>
         public void Disconnect()
         {
@@ -405,7 +540,10 @@ namespace Vigie.Visual
 
         private void Close()
         {
-            if (State != ConsoleState.Connecting && State != ConsoleState.Connected) return;
+            if (State != ConsoleState.Connecting && State != ConsoleState.Connected)
+            {
+                return;
+            }
             var ocx = _rdp.Ocx;
             State = ConsoleState.Closing;
             ocx.GetType().InvokeMember("Disconnect", BindingFlags.InvokeMethod, null, ocx, null);

@@ -13,7 +13,11 @@ namespace Vigie.Visual
         public Blueprint()
         {
             IsHitTestVisible = false;
-            Loaded += (s, e) => { ThemeManager.Changed -= InvalidateVisual; ThemeManager.Changed += InvalidateVisual; };
+            Loaded += (s, e) =>
+            {
+                ThemeManager.Changed -= InvalidateVisual;
+                ThemeManager.Changed += InvalidateVisual;
+            };
             Unloaded += (s, e) => ThemeManager.Changed -= InvalidateVisual;
         }
 

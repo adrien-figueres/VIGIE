@@ -16,7 +16,10 @@ namespace Vigie.Views.Pages
             NetSpark.Values = Telemetry.NetHistory;
             Host.Text = Health.Machine.Host;
             Health.Updated += Fill;
-            if (Health.Ready) Fill();
+            if (Health.Ready)
+            {
+                Fill();
+            }
         }
 
         public void OnEnter()
@@ -50,7 +53,10 @@ namespace Vigie.Views.Pages
                     Kv("GRAPHIQUE", m.Gpu), Kv("DOMAINE", m.Domain), Kv("SESSION", m.User),
                     Kv("ALLUMÉ DEPUIS", Fmt.Span(Telemetry.Uptime))
                 };
-                if (m.Installed.HasValue) facts.Add(Kv("INSTALLÉ LE", m.Installed.Value.ToString("d MMM yyyy")));
+                if (m.Installed.HasValue)
+                {
+                    facts.Add(Kv("INSTALLÉ LE", m.Installed.Value.ToString("d MMM yyyy")));
+                }
                 Facts.ItemsSource = facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
 
                 var s = Health.Signals;
@@ -69,7 +75,10 @@ namespace Vigie.Views.Pages
             if (SignalList.SelectedItem is Signal x)
             {
                 SignalList.SelectedItem = null;
-                if (x.Page != null) Nav.Go(x.Page);
+                if (x.Page != null)
+                {
+                    Nav.Go(x.Page);
+                }
             }
         }
 

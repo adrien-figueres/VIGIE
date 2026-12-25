@@ -12,7 +12,12 @@ namespace Vigie.Core
     {
         public int Start, Length;
         public Tok Kind;
-        public Span(int start, int length, Tok kind) { Start = start; Length = length; Kind = kind; }
+        public Span(int start, int length, Tok kind)
+        {
+            Start = start;
+            Length = length;
+            Kind = kind;
+        }
     }
 
     /// <summary>
@@ -38,26 +43,46 @@ namespace Vigie.Core
 
         public bool HasBlocks => _blocks.Count > 0;
 
-        public SyntaxLang Rule(string pattern, Tok kind) { _rules.Add((pattern, kind)); _all = null; return this; }
+        public SyntaxLang Rule(string pattern, Tok kind)
+        {
+            _rules.Add((pattern, kind));
+            _all = null;
+            return this;
+        }
 
         /// <summary>Bloc sur plusieurs lignes, prioritaire sur les règles : open et close sont des textes littéraux.</summary>
-        public SyntaxLang Block(string open, string close, Tok kind) { _blocks.Add((open, close, kind)); _all = null; return this; }
+        public SyntaxLang Block(string open, string close, Tok kind)
+        {
+            _blocks.Add((open, close, kind));
+            _all = null;
+            return this;
+        }
 
         public SyntaxLang Words(Tok kind, string words, bool ignoreCase = false) =>
             Rule((ignoreCase ? "(?i)" : "") + @"(?<![\w$\-])(?:" + string.Join("|", words.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape)) + @")(?![\w$])" + (ignoreCase ? "(?-i)" : ""), kind);
 
         private void Build()
         {
-            if (_all != null) return;
+            if (_all != null)
+            {
+                return;
+            }
             var parts = new List<string>();
             for (var i = 0; i < _blocks.Count; i++)
+            {
                 parts.Add("(?<b" + i + ">" + Regex.Escape(_blocks[i].Open) + ")");
+            }
             for (var i = 0; i < _rules.Count; i++)
+            {
                 parts.Add("(?<r" + i + ">" + _rules[i].Pattern + ")");
+            }
             _all = parts.Count == 0 ? null : new Regex(string.Join("|", parts), RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.Multiline, Budget);
             _closers = _blocks.Select(b => new Regex(Regex.Escape(b.Close), RegexOptions.Compiled | RegexOptions.CultureInvariant, Budget)).ToArray();
             _blockBase = 1;
-            if (_all == null) _all = new Regex("(?!)");
+            if (_all == null)
+            {
+                _all = new Regex("(?!)");
+            }
         }
 
         /// <summary>
@@ -65,9 +90,15 @@ namespace Vigie.Core
         /// </summary>
         public List<Span> Tokenize(string line, ref int state)
         {
-            try { return Run(line, ref state); }
+            try
+            {
+                return Run(line, ref state);
+            }
             // Un fichier fabriqué pour faire mouliner une expression ne fige pas l'éditeur : la ligne reste sans couleur.
-            catch (RegexMatchTimeoutException) { return new List<Span>(); }
+            catch (RegexMatchTimeoutException)
+            {
+                return new List<Span>();
+            }
         }
 
         private static readonly TimeSpan Budget = TimeSpan.FromMilliseconds(150);
@@ -76,17 +107,30 @@ namespace Vigie.Core
         private List<Span> Run(string line, ref int state)
         {
             Build();
-            if (line.Length > MaxLine) return new List<Span>();
+            if (line.Length > MaxLine)
+            {
+                return new List<Span>();
+            }
             var spans = new List<Span>();
             var pos = 0;
             if (state > 0)
             {
                 var b = state - _blockBase;
-                if (b < 0 || b >= _blocks.Count) { state = 0; }
+                if (b < 0 || b >= _blocks.Count)
+                {
+                    state = 0;
+                }
                 else
                 {
                     var end = _closers[b].Match(line);
-                    if (!end.Success) { if (line.Length > 0) spans.Add(new Span(0, line.Length, _blocks[b].Kind)); return spans; }
+                    if (!end.Success)
+                    {
+                        if (line.Length > 0)
+                        {
+                            spans.Add(new Span(0, line.Length, _blocks[b].Kind));
+                        }
+                        return spans;
+                    }
                     pos = end.Index + end.Length;
                     spans.Add(new Span(0, pos, _blocks[b].Kind));
                     state = 0;
@@ -96,12 +140,22 @@ namespace Vigie.Core
             while (pos < line.Length)
             {
                 var m = _all.Match(line, pos);
-                if (!m.Success) break;
-                if (m.Length == 0) { pos = m.Index + 1; continue; }
+                if (!m.Success)
+                {
+                    break;
+                }
+                if (m.Length == 0)
+                {
+                    pos = m.Index + 1;
+                    continue;
+                }
                 var hit = false;
                 for (var i = 0; i < _blocks.Count && !hit; i++)
                 {
-                    if (!m.Groups["b" + i].Success) continue;
+                    if (!m.Groups["b" + i].Success)
+                    {
+                        continue;
+                    }
                     hit = true;
                     var after = m.Index + m.Length;
                     var end = _closers[i].Match(line, after);
@@ -114,11 +168,20 @@ namespace Vigie.Core
                     spans.Add(new Span(m.Index, end.Index + end.Length - m.Index, _blocks[i].Kind));
                     pos = end.Index + end.Length;
                 }
-                if (hit) continue;
+                if (hit)
+                {
+                    continue;
+                }
                 for (var i = 0; i < _rules.Count; i++)
                 {
-                    if (!m.Groups["r" + i].Success) continue;
-                    if (_rules[i].Kind != Tok.Text) spans.Add(new Span(m.Index, m.Length, _rules[i].Kind));
+                    if (!m.Groups["r" + i].Success)
+                    {
+                        continue;
+                    }
+                    if (_rules[i].Kind != Tok.Text)
+                    {
+                        spans.Add(new Span(m.Index, m.Length, _rules[i].Kind));
+                    }
                     break;
                 }
                 pos = m.Index + m.Length;
@@ -331,27 +394,66 @@ namespace Vigie.Core
             var name = Path.GetFileName(fileName ?? "");
             var ext = Path.GetExtension(name).ToLowerInvariant();
             var byName = All.FirstOrDefault(l => l.FileNames.Any(f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase)));
-            if (byName != null) return byName;
-            if (name.StartsWith("Dockerfile", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Containerfile", StringComparison.OrdinalIgnoreCase)) return Docker;
-            if (name.StartsWith("docker-compose", StringComparison.OrdinalIgnoreCase) || name.StartsWith("compose.", StringComparison.OrdinalIgnoreCase)) return Yaml;
-            if (name.StartsWith(".env", StringComparison.OrdinalIgnoreCase)) return Ini;
+            if (byName != null)
+            {
+                return byName;
+            }
+            if (name.StartsWith("Dockerfile", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Containerfile", StringComparison.OrdinalIgnoreCase))
+            {
+                return Docker;
+            }
+            if (name.StartsWith("docker-compose", StringComparison.OrdinalIgnoreCase) || name.StartsWith("compose.", StringComparison.OrdinalIgnoreCase))
+            {
+                return Yaml;
+            }
+            if (name.StartsWith(".env", StringComparison.OrdinalIgnoreCase))
+            {
+                return Ini;
+            }
             if (ext.Length > 0)
             {
                 var byExt = All.FirstOrDefault(l => l.Extensions.Contains(ext));
-                if (byExt != null) return byExt;
+                if (byExt != null)
+                {
+                    return byExt;
+                }
             }
             var head = (firstLine ?? "").TrimStart('﻿').Trim();
-            if (head.StartsWith("#!"))
+            if (head.StartsWith("#!", StringComparison.Ordinal))
             {
-                if (Regex.IsMatch(head, @"python")) return Python;
-                if (Regex.IsMatch(head, @"\b(?:ba|z|k|da|a)?sh\b|busybox")) return Shell;
-                if (Regex.IsMatch(head, @"\bpwsh\b")) return PowerShell;
-                if (Regex.IsMatch(head, @"\bnode\b")) return CLike;
+                if (Regex.IsMatch(head, @"python"))
+                {
+                    return Python;
+                }
+                if (Regex.IsMatch(head, @"\b(?:ba|z|k|da|a)?sh\b|busybox"))
+                {
+                    return Shell;
+                }
+                if (Regex.IsMatch(head, @"\bpwsh\b"))
+                {
+                    return PowerShell;
+                }
+                if (Regex.IsMatch(head, @"\bnode\b"))
+                {
+                    return CLike;
+                }
             }
-            if (head.StartsWith("<?xml") || head.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) || head.StartsWith("<html", StringComparison.OrdinalIgnoreCase)) return Xml;
-            if (head.StartsWith("{") || head.StartsWith("[{")) return Json;
-            if (head == "---" || head.StartsWith("%YAML")) return Yaml;
-            if (ext == ".d" || name.EndsWith("rc", StringComparison.Ordinal)) return Conf;
+            if (head.StartsWith("<?xml", StringComparison.Ordinal) || head.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) || head.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
+            {
+                return Xml;
+            }
+            if (head.StartsWith("{", StringComparison.Ordinal) || head.StartsWith("[{", StringComparison.Ordinal))
+            {
+                return Json;
+            }
+            if (head == "---" || head.StartsWith("%YAML", StringComparison.Ordinal))
+            {
+                return Yaml;
+            }
+            if (ext == ".d" || name.EndsWith("rc", StringComparison.Ordinal))
+            {
+                return Conf;
+            }
             return Plain;
         }
 
@@ -360,8 +462,14 @@ namespace Vigie.Core
         {
             var name = Path.GetFileName(fileName ?? "");
             var ext = Path.GetExtension(name).ToLowerInvariant();
-            if (ext.Length == 0 || name.StartsWith(".")) return true;
-            if (Detect(name, null) != Plain) return true;
+            if (ext.Length == 0 || name.StartsWith(".", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (Detect(name, null) != Plain)
+            {
+                return true;
+            }
             return TextExt.Contains(ext);
         }
 

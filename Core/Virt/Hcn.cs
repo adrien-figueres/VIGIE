@@ -46,7 +46,10 @@ namespace Vigie.Core.Virt
 
         private static string Take(IntPtr p)
         {
-            if (p == IntPtr.Zero) return null;
+            if (p == IntPtr.Zero)
+            {
+                return null;
+            }
             var s = Marshal.PtrToStringUni(p);
             Marshal.FreeCoTaskMem(p);
             return s;
@@ -66,9 +69,17 @@ namespace Vigie.Core.Virt
             {
                 var hr = HcnEnumerateNetworks(null, out var ids, out var err);
                 Take(err);
-                if (hr != 0) return list;
+                if (hr != 0)
+                {
+                    return list;
+                }
                 foreach (var text in Json.Strings(Json.Read<object>(Take(ids) ?? "[]")))
-                    if (Guid.TryParse(text, out var id) && Query(id) is HcnNetwork n) list.Add(n);
+                {
+                    if (Guid.TryParse(text, out var id) && Query(id) is HcnNetwork n)
+                    {
+                        list.Add(n);
+                    }
+                }
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException) { }
             return list;
@@ -76,24 +87,40 @@ namespace Vigie.Core.Virt
 
         private static HcnNetwork Query(Guid id)
         {
-            if (HcnOpenNetwork(ref id, out var handle, out var err) != 0) { Take(err); return null; }
+            if (HcnOpenNetwork(ref id, out var handle, out var err) != 0)
+            {
+                Take(err);
+                return null;
+            }
             try
             {
-                if (HcnQueryNetworkProperties(handle, null, out var props, out err) != 0) { Take(err); return null; }
+                if (HcnQueryNetworkProperties(handle, null, out var props, out err) != 0)
+                {
+                    Take(err);
+                    return null;
+                }
                 var text = Take(props);
                 return text == null ? null : Parse(id, Json.Read<Dictionary<string, object>>(text));
             }
-            finally { HcnCloseNetwork(handle); }
+            finally
+            {
+                HcnCloseNetwork(handle);
+            }
         }
 
         internal static HcnNetwork Parse(Guid id, Dictionary<string, object> o)
         {
             var n = new HcnNetwork { Id = id, Name = Text(o, "Name"), Type = Text(o, "Type") };
-            if (Cidr.TryParse(Text(First(o, "Subnets"), "AddressPrefix"), out var c)) n.Subnet = c;
+            if (Cidr.TryParse(Text(First(o, "Subnets"), "AddressPrefix"), out var c))
+            {
+                n.Subnet = c;
+            }
             n.OwnSwitch = o.TryGetValue("SwitchGuid", out var sw) && Guid.TryParse(sw as string, out var g) && g == id;
             if (o.TryGetValue("Resources", out var res) && res is Dictionary<string, object> r
                 && r.TryGetValue("Allocators", out var all) && all is IEnumerable e)
+            {
                 n.Dhcp = e.OfType<Dictionary<string, object>>().Any(a => true.Equals(a.TryGetValue("Dhcp", out var v) ? v : null));
+            }
             return n;
         }
 
@@ -131,7 +158,10 @@ namespace Vigie.Core.Virt
             {
                 var hr = HcnCreateNetwork(ref id, settings, out var handle, out var err);
                 var record = Take(err);
-                if (hr != 0) return Why(hr, record);
+                if (hr != 0)
+                {
+                    return Why(hr, record);
+                }
                 HcnCloseNetwork(handle);
                 return null;
             }

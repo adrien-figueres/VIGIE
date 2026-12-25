@@ -17,7 +17,10 @@ namespace Vigie.Core.Connect
 
         public LocalFs(string root)
         {
-            if (string.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root)) throw new ArgumentException("Dossier refusé : chemin absolu attendu.");
+            if (string.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root))
+            {
+                throw new ArgumentException("Dossier refusé : chemin absolu attendu.");
+            }
             _root = Path.GetFullPath(root);
             Title = _root;
         }
@@ -31,7 +34,10 @@ namespace Vigie.Core.Connect
             foreach (var i in dir.EnumerateFileSystemInfos())
             {
                 ct.ThrowIfCancellationRequested();
-                if (items.Count >= MaxEntries) break;
+                if (items.Count >= MaxEntries)
+                {
+                    break;
+                }
                 var isDir = (i.Attributes & FileAttributes.Directory) != 0;
                 items.Add(new RemoteItem
                 {
@@ -63,23 +69,41 @@ namespace Vigie.Core.Connect
         {
             if (item.Dir)
             {
-                if (Directory.EnumerateFileSystemEntries(item.Path).Any()) throw new IOException("Le dossier « " + item.Name + " » n'a pas pu être supprimé : il doit être vide.");
+                if (Directory.EnumerateFileSystemEntries(item.Path).Any())
+                {
+                    throw new IOException("Le dossier « " + item.Name + " » n'a pas pu être supprimé : il doit être vide.");
+                }
                 Directory.Delete(item.Path, false);
             }
-            else File.Delete(item.Path);
+            else
+            {
+                File.Delete(item.Path);
+            }
         }, ct);
 
         public Task Rename(RemoteItem item, string newName, CancellationToken ct = default) => Task.Run(() =>
         {
             var target = Path.Combine(Path.GetDirectoryName(item.Path) ?? _root, CheckName(newName));
-            if (item.Dir) Directory.Move(item.Path, target);
-            else File.Move(item.Path, target);
+            if (item.Dir)
+            {
+                Directory.Move(item.Path, target);
+            }
+            else
+            {
+                File.Move(item.Path, target);
+            }
         }, ct);
 
         public string Parent(string path)
         {
-            try { return Directory.GetParent(path.TrimEnd('\\', '/') + (path.EndsWith(":\\", StringComparison.Ordinal) ? "\\" : ""))?.FullName; }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException) { return null; }
+            try
+            {
+                return Directory.GetParent(path.TrimEnd('\\', '/') + (path.EndsWith(":\\", StringComparison.Ordinal) ? "\\" : ""))?.FullName;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException)
+            {
+                return null;
+            }
         }
 
         public void Dispose() { }
@@ -87,7 +111,9 @@ namespace Vigie.Core.Connect
         private static string CheckName(string name)
         {
             if (string.IsNullOrEmpty(name) || name == "." || name == ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
                 throw new IOException("Nom refusé : ni séparateur, ni « . » ou « .. », ni caractère interdit.");
+            }
             return name;
         }
 
@@ -117,11 +143,17 @@ namespace Vigie.Core.Connect
             {
                 if (!ok)
                 {
-                    try { File.Delete(part); }
+                    try
+                    {
+                        File.Delete(part);
+                    }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
                 }
             }
-            if (File.Exists(to)) File.Delete(to);
+            if (File.Exists(to))
+            {
+                File.Delete(to);
+            }
             File.Move(part, to);
         }
     }

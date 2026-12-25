@@ -111,7 +111,10 @@ namespace Vigie.Core.Code
             var i = 0;
             foreach (var c in Settings.Current.CodeAgents ?? new List<CustomAgentData>())
             {
-                if (string.IsNullOrWhiteSpace(c?.Name) || string.IsNullOrWhiteSpace(c.Command)) continue;
+                if (string.IsNullOrWhiteSpace(c?.Name) || string.IsNullOrWhiteSpace(c.Command))
+                {
+                    continue;
+                }
                 list.Add(new AiAgent { Id = "custom" + i++, Name = c.Name.Trim(), Vendor = "Personnalisé", Account = "Commande ajoutée à la main", Glyph = "", CustomCommand = c.Command.Trim(), LoginHint = "Commande lancée telle quelle dans le dossier du projet." });
             }
             return list;
@@ -132,29 +135,52 @@ namespace Vigie.Core.Code
                 {
                     var d = Environment.ExpandEnvironmentVariables(p.Trim().Trim('"'));
                     // Un dossier relatif (« . ») ferait chercher dans le projet ouvert : jamais.
-                    if (d.Length == 0 || d.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathRooted(d)) continue;
-                    if (!parts.Any(x => x.Equals(d, StringComparison.OrdinalIgnoreCase))) parts.Add(d);
+                    if (d.Length == 0 || d.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathRooted(d))
+                    {
+                        continue;
+                    }
+                    if (!parts.Any(x => x.Equals(d, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        parts.Add(d);
+                    }
                 }
             }
             Add(Environment.GetEnvironmentVariable("PATH"));
-            try { Add(Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment", "Path", "") as string); } catch { }
-            try { Add(Registry.GetValue(@"HKEY_CURRENT_USER\Environment", "Path", "") as string); } catch { }
+            try
+            {
+                Add(Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment", "Path", "") as string);
+            }
+            catch { }
+            try
+            {
+                Add(Registry.GetValue(@"HKEY_CURRENT_USER\Environment", "Path", "") as string);
+            }
+            catch { }
             return string.Join(";", parts);
         }
 
         /// <summary>Chemin absolu de la commande (exe, cmd ou bat), ou null. Jamais le dossier courant ni le projet.</summary>
         public static string Which(string command, string path = null)
         {
-            if (string.IsNullOrWhiteSpace(command) || command.IndexOfAny(new[] { '\\', '/', ':', '"' }) >= 0) return null;
+            if (string.IsNullOrWhiteSpace(command) || command.IndexOfAny(new[] { '\\', '/', ':', '"' }) >= 0)
+            {
+                return null;
+            }
             foreach (var dir in (path ?? FreshPath()).Split(';'))
             {
-                if (dir.Length == 0) continue;
+                if (dir.Length == 0)
+                {
+                    continue;
+                }
                 foreach (var ext in new[] { ".exe", ".cmd", ".bat" })
                 {
                     try
                     {
                         var full = Path.Combine(dir, command + ext);
-                        if (File.Exists(full)) return full;
+                        if (File.Exists(full))
+                        {
+                            return full;
+                        }
                     }
                     catch (ArgumentException) { }
                 }
@@ -164,12 +190,18 @@ namespace Vigie.Core.Code
 
         public static string Locate(AiAgent a)
         {
-            if (a.IsCustom) return null;
+            if (a.IsCustom)
+            {
+                return null;
+            }
             var path = FreshPath();
             foreach (var c in a.Commands)
             {
                 var hit = Which(c, path);
-                if (hit != null) return hit;
+                if (hit != null)
+                {
+                    return hit;
+                }
             }
             return a.KnownPaths.Select(Environment.ExpandEnvironmentVariables).FirstOrDefault(File.Exists);
         }
@@ -182,9 +214,24 @@ namespace Vigie.Core.Code
         public static Dictionary<string, string> ChildEnv(AiAgent a, bool accountOnly, bool quiet)
         {
             var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["PATH"] = FreshPath() };
-            foreach (var n in Nested) env[n] = null;
-            if (accountOnly) foreach (var n in a.ApiVariables) env[n] = null;
-            if (quiet) foreach (var kv in a.Quiet) env[kv.Key] = kv.Value;
+            foreach (var n in Nested)
+            {
+                env[n] = null;
+            }
+            if (accountOnly)
+            {
+                foreach (var n in a.ApiVariables)
+                {
+                    env[n] = null;
+                }
+            }
+            if (quiet)
+            {
+                foreach (var kv in a.Quiet)
+                {
+                    env[kv.Key] = kv.Value;
+                }
+            }
             // Couleurs et largeur : les outils détectent un vrai terminal par ces variables.
             env["TERM"] = "xterm-256color";
             env["COLORTERM"] = "truecolor";
@@ -196,7 +243,9 @@ namespace Vigie.Core.Code
         {
             var ext = Path.GetExtension(target).ToLowerInvariant();
             if (ext == ".cmd" || ext == ".bat")
+            {
                 return (Sh.System32("cmd.exe"), "/d /s /c \"\"" + target + "\"" + (string.IsNullOrEmpty(args) ? "" : " " + args) + "\"");
+            }
             return (target, args ?? "");
         }
 
@@ -212,10 +261,20 @@ namespace Vigie.Core.Code
         {
             summary = null;
             appsSettings = false;
-            if (a.IsCustom || string.IsNullOrEmpty(located)) return null;
+            if (a.IsCustom || string.IsNullOrEmpty(located))
+            {
+                return null;
+            }
             string full;
-            try { full = Path.GetFullPath(located); }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException) { summary = "Emplacement illisible : " + located; return null; }
+            try
+            {
+                full = Path.GetFullPath(located);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                summary = "Emplacement illisible : " + located;
+                return null;
+            }
             string Q(string s) => "'" + s.Replace("'", "''") + "'";
             bool Under(string dir) => full.StartsWith(Environment.ExpandEnvironmentVariables(dir).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
             var sb = new StringBuilder();
@@ -225,7 +284,11 @@ namespace Vigie.Core.Code
             if (package != null && Under(@"%APPDATA%\npm"))
             {
                 var npm = Npm();
-                if (npm == null) { summary = a.Name + " vient de npm, mais npm est introuvable : impossible de le désinstaller d'ici."; return null; }
+                if (npm == null)
+                {
+                    summary = a.Name + " vient de npm, mais npm est introuvable : impossible de le désinstaller d'ici.";
+                    return null;
+                }
                 sb.AppendLine("& " + Q(npm) + " uninstall -g " + package);
                 summary = "npm uninstall -g " + package + "\n(paquet npm global ; vos réglages et votre connexion restent dans votre profil)";
                 return sb.ToString();
@@ -282,7 +345,9 @@ namespace Vigie.Core.Code
         {
             var rel = file;
             if (!string.IsNullOrEmpty(root) && file.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+            {
                 rel = file.Substring(root.TrimEnd('\\').Length + 1);
+            }
             rel = rel.Replace('\\', '/');
             return rel.IndexOf(' ') >= 0 ? "@\"" + rel + "\"" : "@" + rel;
         }

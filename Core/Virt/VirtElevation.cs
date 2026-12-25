@@ -60,8 +60,14 @@ namespace Vigie.Core.Virt
                 p.WaitForExit();
                 return p.ExitCode == 0 ? ElevatedResult.Done : p.ExitCode == 3010 ? ElevatedResult.RebootRequired : ElevatedResult.Failed;
             }
-            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return ElevatedResult.Refused; }
-            catch (Win32Exception) { return ElevatedResult.Failed; }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                return ElevatedResult.Refused;
+            }
+            catch (Win32Exception)
+            {
+                return ElevatedResult.Failed;
+            }
         });
     }
 }

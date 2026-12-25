@@ -15,7 +15,12 @@ namespace Vigie.Core
     public sealed class ActParam
     {
         public string Key, Label, Default;
-        public ActParam(string key, string label, string def = "") { Key = key; Label = label; Default = def; }
+        public ActParam(string key, string label, string def = "")
+        {
+            Key = key;
+            Label = label;
+            Default = def;
+        }
     }
 
     public sealed class ToolAction
@@ -70,7 +75,10 @@ namespace Vigie.Core
             {
                 var up = await Dlg.Confirm("Droits administrateur requis",
                     "« " + a.Title + " » doit tourner en administrateur. Relancer Vigie avec élévation ?", "Relancer", Risk.Caution);
-                if (up && !Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+                if (up && !Elevation.Relaunch(Nav.CurrentId))
+                {
+                    Toast.Show("Élévation refusée.", ToastKind.Warn);
+                }
                 return null;
             }
 
@@ -78,7 +86,10 @@ namespace Vigie.Core
             foreach (var p in a.Params)
             {
                 var v = await Dlg.Prompt(a.Title, p.Label, p.Default);
-                if (v == null) return null;
+                if (v == null)
+                {
+                    return null;
+                }
                 v = v.Trim();
                 if (!SafeParam.IsMatch(v))
                 {
@@ -90,7 +101,9 @@ namespace Vigie.Core
 
             if (a.Risk == Risk.Danger &&
                 !await Dlg.Confirm(a.Title, a.Desc + "\n\nCette action est sensible. Continuer ?", "Exécuter", Risk.Danger))
+            {
                 return null;
+            }
 
             if (a.Kind == ActKind.Launch)
             {
@@ -129,7 +142,10 @@ namespace Vigie.Core
                 psi.UseShellExecute = true;
                 Process.Start(psi);
             }
-            catch (Exception ex) { Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error); }
+            catch (Exception ex)
+            {
+                Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error);
+            }
         }
 
         public static ToolAction Find(string id) => ActionCatalog.All.FirstOrDefault(x => x.Id == id);

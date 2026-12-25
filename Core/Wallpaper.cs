@@ -19,18 +19,28 @@ namespace Vigie.Core
 
         public Brush Brush()
         {
-            if (Stops.Length == 1) return Frozen(new SolidColorBrush(Stops[0]));
+            if (Stops.Length == 1)
+            {
+                return Frozen(new SolidColorBrush(Stops[0]));
+            }
             var a = Angle * Math.PI / 180;
             var g = new LinearGradientBrush
             {
                 StartPoint = new Point(.5 - Math.Cos(a) / 2, .5 - Math.Sin(a) / 2),
                 EndPoint = new Point(.5 + Math.Cos(a) / 2, .5 + Math.Sin(a) / 2)
             };
-            for (var i = 0; i < Stops.Length; i++) g.GradientStops.Add(new GradientStop(Stops[i], i / (double)(Stops.Length - 1)));
+            for (var i = 0; i < Stops.Length; i++)
+            {
+                g.GradientStops.Add(new GradientStop(Stops[i], i / (double)(Stops.Length - 1)));
+            }
             return Frozen(g);
         }
 
-        private static Brush Frozen(Brush b) { b.Freeze(); return b; }
+        private static Brush Frozen(Brush b)
+        {
+            b.Freeze();
+            return b;
+        }
     }
 
     /// <summary>
@@ -77,9 +87,18 @@ namespace Vigie.Core
         {
             get
             {
-                if (_ghostImage != null) return _ghostImage;
-                try { return Directory.Exists(Settings.DataDir) ? Directory.GetFiles(Settings.DataDir, "wallpaper.*").FirstOrDefault(f => Extensions.Contains(Path.GetExtension(f).ToLowerInvariant())) : null; }
-                catch { return null; }
+                if (_ghostImage != null)
+                {
+                    return _ghostImage;
+                }
+                try
+                {
+                    return Directory.Exists(Settings.DataDir) ? Directory.GetFiles(Settings.DataDir, "wallpaper.*").FirstOrDefault(f => Extensions.Contains(Path.GetExtension(f).ToLowerInvariant())) : null;
+                }
+                catch
+                {
+                    return null;
+                }
             }
         }
 
@@ -112,10 +131,22 @@ namespace Vigie.Core
             try
             {
                 var info = new FileInfo(path);
-                if (!info.Exists) return "Fichier introuvable.";
-                if (!Extensions.Contains(info.Extension.ToLowerInvariant())) return "Format non pris en charge : choisissez une image JPEG, PNG, BMP, GIF, TIFF ou WebP.";
-                if (info.Length > MaxBytes) return "Image trop lourde (plus de 60 Mo).";
-                if (Load(path, 64) == null) return "Cette image ne peut pas être lue (fichier abîmé ou format sans décodeur sur ce Windows).";
+                if (!info.Exists)
+                {
+                    return "Fichier introuvable.";
+                }
+                if (!Extensions.Contains(info.Extension.ToLowerInvariant()))
+                {
+                    return "Format non pris en charge : choisissez une image JPEG, PNG, BMP, GIF, TIFF ou WebP.";
+                }
+                if (info.Length > MaxBytes)
+                {
+                    return "Image trop lourde (plus de 60 Mo).";
+                }
+                if (Load(path, 64) == null)
+                {
+                    return "Cette image ne peut pas être lue (fichier abîmé ou format sans décodeur sur ce Windows).";
+                }
 
                 if (!Settings.Writable)
                 {
@@ -130,7 +161,12 @@ namespace Vigie.Core
                     var temp = target + ".tmp";
                     File.Copy(info.FullName, temp, true);
                     foreach (var old in Directory.GetFiles(Settings.DataDir, "wallpaper.*"))
-                        if (!old.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) File.Delete(old);
+                    {
+                        if (!old.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                        {
+                            File.Delete(old);
+                        }
+                    }
                     File.Move(temp, target);
                 }
                 Set("image");
@@ -146,9 +182,15 @@ namespace Vigie.Core
         public static string WindowsImage()
         {
             var sb = new StringBuilder(520);
-            if (!SystemParametersInfo(0x73 /* SPI_GETDESKWALLPAPER */, sb.Capacity, sb, 0)) return null;
+            if (!SystemParametersInfo(0x73 /* SPI_GETDESKWALLPAPER */, sb.Capacity, sb, 0))
+            {
+                return null;
+            }
             var p = sb.ToString();
-            if (p.Length > 0 && File.Exists(p)) return p;
+            if (p.Length > 0 && File.Exists(p))
+            {
+                return p;
+            }
             // Fond posé par l'application Paramètres : Windows en garde une copie sous ce nom, sans extension.
             var cached = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Themes", "TranscodedWallpaper");
             return File.Exists(cached) ? cached : null;
@@ -159,11 +201,19 @@ namespace Vigie.Core
         {
             var v = Current;
             if (v.StartsWith("preset:", StringComparison.Ordinal))
+            {
                 return Presets.FirstOrDefault(p => p.Id == v.Substring(7))?.Brush();
+            }
             string file = v == "image" ? StoredImage : v == "windows" ? WindowsImage() : null;
-            if (file == null) return null;
+            if (file == null)
+            {
+                return null;
+            }
             var img = Load(file, (int)Math.Max(800, Math.Min(7680, screenWidth)));
-            if (img == null) return null;
+            if (img == null)
+            {
+                return null;
+            }
             var b = new ImageBrush(img) { Stretch = Fill ? Stretch.UniformToFill : Stretch.Uniform };
             RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality);
             b.Freeze();
@@ -182,7 +232,10 @@ namespace Vigie.Core
                 {
                     var frame = BitmapDecoder.Create(s, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
                     width = frame.PixelWidth;
-                    if (width <= 0 || frame.PixelHeight <= 0) return null;
+                    if (width <= 0 || frame.PixelHeight <= 0)
+                    {
+                        return null;
+                    }
                 }
                 var img = new BitmapImage();
                 using (var s = File.OpenRead(file))
@@ -191,7 +244,10 @@ namespace Vigie.Core
                     img.CacheOption = BitmapCacheOption.OnLoad;
                     img.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
                     img.StreamSource = s;
-                    if (width > maxWidth) img.DecodePixelWidth = maxWidth;
+                    if (width > maxWidth)
+                    {
+                        img.DecodePixelWidth = maxWidth;
+                    }
                     img.EndInit();
                 }
                 img.Freeze();

@@ -20,7 +20,10 @@ namespace Vigie.Views.Pages
         public event PropertyChangedEventHandler PropertyChanged;
         protected void Raise(params string[] names)
         {
-            foreach (var n in names) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+            foreach (var n in names)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+            }
         }
     }
 
@@ -45,13 +48,21 @@ namespace Vigie.Views.Pages
         public bool Selected
         {
             get => _selected;
-            set { _selected = value && CanSelect; Raise(nameof(Selected)); }
+            set
+            {
+                _selected = value && CanSelect;
+                Raise(nameof(Selected));
+            }
         }
 
         public string SizeText
         {
             get => _size;
-            set { _size = value; Raise(nameof(SizeText)); }
+            set
+            {
+                _size = value;
+                Raise(nameof(SizeText));
+            }
         }
     }
 
@@ -79,7 +90,11 @@ namespace Vigie.Views.Pages
         public TweakState State
         {
             get => _state;
-            set { _state = value; Raise(nameof(State), nameof(StateLabel), nameof(Applied), nameof(CanAct), nameof(CanUndo)); }
+            set
+            {
+                _state = value;
+                Raise(nameof(State), nameof(StateLabel), nameof(Applied), nameof(CanAct), nameof(CanUndo));
+            }
         }
 
         public string StateLabel => _state == TweakState.Applied ? "Appliqué" : _state == TweakState.Partial ? "Partiel"
@@ -88,13 +103,21 @@ namespace Vigie.Views.Pages
         public bool Busy
         {
             get => _busy;
-            set { _busy = value; Raise(nameof(CanAct), nameof(CanUndo)); }
+            set
+            {
+                _busy = value;
+                Raise(nameof(CanAct), nameof(CanUndo));
+            }
         }
 
         public bool Selected
         {
             get => _selected;
-            set { _selected = value; Raise(nameof(Selected)); }
+            set
+            {
+                _selected = value;
+                Raise(nameof(Selected));
+            }
         }
 
         /// <summary>Force le retour de l'interrupteur sur l'état réel après un échec.</summary>
@@ -132,18 +155,29 @@ namespace Vigie.Views.Pages
         public bool Selected
         {
             get => _selected;
-            set { _selected = value; Raise(nameof(Selected)); }
+            set
+            {
+                _selected = value;
+                Raise(nameof(Selected));
+            }
         }
 
         public bool Busy
         {
             get => _busy;
-            set { _busy = value; Raise(nameof(CanAct), nameof(CanRestore)); }
+            set
+            {
+                _busy = value;
+                Raise(nameof(CanAct), nameof(CanRestore));
+            }
         }
 
         public void Update(bool exists, bool running, int start, bool delayed)
         {
-            _exists = exists; _running = running; _start = start; _delayed = delayed;
+            _exists = exists;
+            _running = running;
+            _start = start;
+            _delayed = delayed;
             Raise(nameof(Running), nameof(Disabled), nameof(CanAct), nameof(StatusLabel), nameof(StartLabel), nameof(CanRestore));
         }
 
@@ -202,14 +236,20 @@ namespace Vigie.Views.Pages
                 _started = true;
                 _ = LoadApps();
             }
-            else if (!_sizesDone && !_appsLoading) StartSizes();
+            else if (!_sizesDone && !_appsLoading)
+            {
+                StartSizes();
+            }
         }
 
         // Un préréglage choisi avant la fin de la lecture ne doit rien oublier : il est réappliqué une fois, états connus.
         private async Task RefreshStates()
         {
             await Task.WhenAll(RefreshTweaks(), RefreshServices());
-            if (_statesRead) return;
+            if (_statesRead)
+            {
+                return;
+            }
             _statesRead = true;
             ApplyPreset();
         }
@@ -230,13 +270,22 @@ namespace Vigie.Views.Pages
 
         private void ApplyPreset()
         {
-            if (_preset == 0) return;
+            if (_preset == 0)
+            {
+                return;
+            }
             foreach (var a in _apps)
+            {
                 a.Selected = a.Known && (a.Class == AppClass.Remove ? (_preset >= 2 || a.Light) : a.Class == AppClass.Optional && _preset >= 3);
+            }
             foreach (var t in _tweaks)
+            {
                 t.Selected = t.T.Level > 0 && t.T.Level <= _preset && t.State != TweakState.Applied && t.CanAct;
+            }
             foreach (var v in _svcs)
+            {
                 v.Selected = v.S.Level <= _preset && !v.Disabled && v.CanAct;
+            }
             UpdateCounts();
         }
 
@@ -275,7 +324,10 @@ namespace Vigie.Views.Pages
             foreach (var g in rows.GroupBy(r => r.S("Name"), StringComparer.OrdinalIgnoreCase))
             {
                 var name = g.Key;
-                if (name.Length == 0) continue;
+                if (name.Length == 0)
+                {
+                    continue;
+                }
                 // Un seul exemplaire protégé suffit : plusieurs architectures partagent le même nom.
                 var prot = g.Any(r => DebloatCatalog.IsProtected(name, r.B("NonRemovable"), r.B("IsFramework"), r.B("IsResourcePackage"), r.S("Sig")));
                 var info = DebloatCatalog.Find(name);
@@ -289,7 +341,10 @@ namespace Vigie.Views.Pages
                     Light = info?.Light ?? false,
                     Known = info != null
                 };
-                if (prot) row.Desc = "Composant système ou framework, jamais retirable. " + (info?.Desc ?? "");
+                if (prot)
+                {
+                    row.Desc = "Composant système ou framework, jamais retirable. " + (info?.Desc ?? "");
+                }
                 row.FullNames.AddRange(g.Select(r => r.S("PackageFullName")).Where(n => n.Length > 0).Distinct());
                 row.Selected = previous.Contains(name);
                 _apps.Add(row);
@@ -319,10 +374,19 @@ namespace Vigie.Views.Pages
                 foreach (var a in todo)
                 {
                     long n;
-                    try { n = CleanEngine.DirSize(a.Location, cts.Token); }
-                    catch (OperationCanceledException) { return; }
+                    try
+                    {
+                        n = CleanEngine.DirSize(a.Location, cts.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
                     var text = n > 0 ? Fmt.Size(n) : "";
-                    if (text.Length > 0) Dispatcher.BeginInvoke(new Action(() => a.SizeText = text), DispatcherPriority.Background);
+                    if (text.Length > 0)
+                    {
+                        Dispatcher.BeginInvoke(new Action(() => a.SizeText = text), DispatcherPriority.Background);
+                    }
                 }
                 Dispatcher.BeginInvoke(new Action(() => _sizesDone = true));
             });
@@ -343,7 +407,10 @@ namespace Vigie.Views.Pages
 
         private void OnAppFilter(object s, RoutedEventArgs e)
         {
-            if (AppList == null || ShowProtected == null || AppSearchHint == null) return;
+            if (AppList == null || ShowProtected == null || AppSearchHint == null)
+            {
+                return;
+            }
             FilterApps();
         }
 
@@ -353,15 +420,26 @@ namespace Vigie.Views.Pages
             AppSearchHint.Visibility = AppSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             var cls = AppClassFilter.SelectedIndex;
             IEnumerable<DebloatApp> r = _apps;
-            if (ShowProtected.IsChecked != true) r = r.Where(a => a.Class != AppClass.Protected);
-            if (cls > 0) r = r.Where(a => (int)a.Class == cls - 1);
+            if (ShowProtected.IsChecked != true)
+            {
+                r = r.Where(a => a.Class != AppClass.Protected);
+            }
+            if (cls > 0)
+            {
+                r = r.Where(a => (int)a.Class == cls - 1);
+            }
             if (q.Length > 0)
+            {
                 r = r.Where(a => a.Title.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0 || a.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
             var list = r.ToList();
             var view = new ListCollectionView(list);
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DebloatApp.ClassLabel)));
             AppList.ItemsSource = view;
-            if (_appsLoading) return;
+            if (_appsLoading)
+            {
+                return;
+            }
             AppState.Text = _apps.Count == 0 ? AppState.Text : "Aucune application ne correspond au filtre.";
             AppState.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -384,8 +462,14 @@ namespace Vigie.Views.Pages
             msg.Append("Retirer " + picks.Count + " application" + (picks.Count > 1 ? "s" : "") + " du compte " + Environment.UserName + " ?\n\n");
             msg.Append(string.Join(", ", picks.Take(12).Select(a => a.Title)) + (picks.Count > 12 ? ", et " + (picks.Count - 12) + " autres" : "") + ".\n\n");
             msg.Append("Pour les récupérer, il faudra les réinstaller depuis le Microsoft Store.");
-            if (prov) msg.Append("\n\nElles seront aussi retirées de l'image : les nouveaux comptes ne les recevront plus.");
-            if (!await Dlg.Confirm("Retirer des applications", msg.ToString(), "Retirer", Risk.Danger)) return;
+            if (prov)
+            {
+                msg.Append("\n\nElles seront aussi retirées de l'image : les nouveaux comptes ne les recevront plus.");
+            }
+            if (!await Dlg.Confirm("Retirer des applications", msg.ToString(), "Retirer", Risk.Danger))
+            {
+                return;
+            }
 
             var script = DebloatCatalog.BuildRemoveScript(picks.SelectMany(a => a.FullNames), prov ? picks.Select(a => a.Name) : Enumerable.Empty<string>());
             await ActionRunner.Stream("Retrait de " + picks.Count + " application" + (picks.Count > 1 ? "s" : ""), ActKind.Ps, script);
@@ -398,7 +482,10 @@ namespace Vigie.Views.Pages
         {
             var tasks = await TweakEngine.ReadTasks();
             var states = await Task.Run(() => _tweaks.Select(t => TweakEngine.Detect(t.T, tasks)).ToList());
-            for (var i = 0; i < _tweaks.Count; i++) _tweaks[i].State = states[i];
+            for (var i = 0; i < _tweaks.Count; i++)
+            {
+                _tweaks[i].State = states[i];
+            }
             UpdateTweakCount();
         }
 
@@ -408,14 +495,20 @@ namespace Vigie.Views.Pages
             var all = g == null || g == AllGroups;
             _shownTweaks = all ? _tweaks : _tweaks.Where(t => t.Group == g).ToList();
             var view = new ListCollectionView(_shownTweaks);
-            if (all) view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DebloatTweak.Group)));
+            if (all)
+            {
+                view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DebloatTweak.Group)));
+            }
             TweakList.ItemsSource = view;
             UpdateTweakCount();
         }
 
         private void UpdateTweakCount()
         {
-            if (TweakCount == null) return;
+            if (TweakCount == null)
+            {
+                return;
+            }
             var visible = _shownTweaks ?? new List<DebloatTweak>();
             TweakCount.Text = visible.Count(t => t.Applied) + " sur " + visible.Count + " appliqués, " + visible.Count(t => t.Selected) + " cochés"
                 + (Elevation.IsAdmin ? "" : ". Les réglages à cadenas gris exigent l'élévation.");
@@ -427,7 +520,10 @@ namespace Vigie.Views.Pages
         {
             var visible = _shownTweaks.Where(t => t.CanAct).ToList();
             var on = visible.Any(t => !t.Selected);
-            foreach (var t in visible) t.Selected = on;
+            foreach (var t in visible)
+            {
+                t.Selected = on;
+            }
             UpdateCounts();
         }
 
@@ -437,11 +533,17 @@ namespace Vigie.Views.Pages
             foreach (var r in rows)
             {
                 r.Busy = true;
-                if (!await TweakEngine.Set(r.T, apply)) failed++;
+                if (!await TweakEngine.Set(r.T, apply))
+                {
+                    failed++;
+                }
                 r.Busy = false;
             }
             await RefreshTweaks();
-            foreach (var r in rows) r.Resync();
+            foreach (var r in rows)
+            {
+                r.Resync();
+            }
             NoteRestart(rows);
             Toast.Show(failed == 0
                     ? rows.Count + " réglage" + (rows.Count > 1 ? "s" : "") + (apply ? " appliqué" : " rétabli") + (rows.Count > 1 ? "s" : "") + "."
@@ -454,7 +556,10 @@ namespace Vigie.Views.Pages
             var restart = rows.Select(r => r.T.Restart).ToList();
             var boot = restart.Contains(TweakRestart.Reboot);
             var ex = restart.Contains(TweakRestart.Explorer);
-            if (!boot && !ex) return;
+            if (!boot && !ex)
+            {
+                return;
+            }
             RestartBtn.Visibility = ex ? Visibility.Visible : Visibility.Collapsed;
             RestartText.Text = boot ? "Certains changements prennent effet au prochain redémarrage de Windows."
                 : "Certains changements demandent de redémarrer l'Explorateur.";
@@ -488,17 +593,28 @@ namespace Vigie.Views.Pages
             var msg = (apply ? "Appliquer " : "Rétablir la valeur d'origine de ") + picks.Count + " réglage" + (picks.Count > 1 ? "s" : "") + " ?" +
                       " Chaque changement est tracé dans la Boîte noire et reste annulable.";
             if (picks.Any(t => !t.Admin) && SessionInfo.OtherAccount(out var user))
+            {
                 msg += "\n\nLes réglages HKCU s'appliquent au compte " + Environment.UserName + ", pas à " + user + ".";
-            if (!await Dlg.Confirm(apply ? "Appliquer la sélection" : "Annuler la sélection", msg, apply ? "Appliquer" : "Rétablir", Risk.Caution)) return;
+            }
+            if (!await Dlg.Confirm(apply ? "Appliquer la sélection" : "Annuler la sélection", msg, apply ? "Appliquer" : "Rétablir", Risk.Caution))
+            {
+                return;
+            }
 
             await Change(picks, apply);
-            foreach (var t in picks) t.Selected = false;
+            foreach (var t in picks)
+            {
+                t.Selected = false;
+            }
             UpdateCounts();
         }
 
         private async void OnRestartExplorer(object s, RoutedEventArgs e)
         {
-            if (!await Dlg.Confirm("Redémarrer l'Explorateur", "La barre des tâches disparaît quelques secondes et les fenêtres de l'Explorateur se ferment.", "Redémarrer", Risk.Caution)) return;
+            if (!await Dlg.Confirm("Redémarrer l'Explorateur", "La barre des tâches disparaît quelques secondes et les fenêtres de l'Explorateur se ferment.", "Redémarrer", Risk.Caution))
+            {
+                return;
+            }
             await ActionRunner.Stream("Redémarrage de l'Explorateur", ActKind.Ps, "Stop-Process -Name explorer -Force");
             RestartBar.Visibility = Visibility.Collapsed;
         }
@@ -513,13 +629,23 @@ namespace Vigie.Views.Pages
             {
                 var map = new Dictionary<string, (bool ok, bool run, int start, bool delayed)>();
                 ServiceController[] all;
-                try { all = ServiceController.GetServices(); }
-                catch { all = new ServiceController[0]; }
+                try
+                {
+                    all = ServiceController.GetServices();
+                }
+                catch
+                {
+                    all = new ServiceController[0];
+                }
                 foreach (var v in _svcs)
                 {
                     var sc = all.FirstOrDefault(x => string.Equals(x.ServiceName, v.Name, StringComparison.OrdinalIgnoreCase));
                     var running = false;
-                    try { running = sc != null && sc.Status != ServiceControllerStatus.Stopped; } catch { }
+                    try
+                    {
+                        running = sc != null && sc.Status != ServiceControllerStatus.Stopped;
+                    }
+                    catch { }
                     var start = 0;
                     var delayed = false;
                     try
@@ -535,7 +661,10 @@ namespace Vigie.Views.Pages
                     catch { }
                     map[v.Name] = (sc != null, running, start, delayed);
                 }
-                foreach (var c in all) c.Dispose();
+                foreach (var c in all)
+                {
+                    c.Dispose();
+                }
                 return map;
             });
             foreach (var v in _svcs)
@@ -550,19 +679,34 @@ namespace Vigie.Views.Pages
         private static string SvcScript(DebloatSvc v, bool disable)
         {
             var q = DebloatCatalog.PsQuote(v.Name);
-            if (disable) return "Set-Service -Name " + q + " -StartupType Disabled -ErrorAction Stop; Stop-Service -Name " + q + " -Force -ErrorAction SilentlyContinue; 'Désactivé : ' + " + q;
-            if (v.S.Origin == "Delayed") return "Set-Service -Name " + q + " -StartupType Automatic -ErrorAction Stop; & sc.exe config " + q + " start= delayed-auto | Out-Null; 'Rétabli : ' + " + q;
+            if (disable)
+            {
+                return "Set-Service -Name " + q + " -StartupType Disabled -ErrorAction Stop; Stop-Service -Name " + q + " -Force -ErrorAction SilentlyContinue; 'Désactivé : ' + " + q;
+            }
+            if (v.S.Origin == "Delayed")
+            {
+                return "Set-Service -Name " + q + " -StartupType Automatic -ErrorAction Stop; & sc.exe config " + q + " start= delayed-auto | Out-Null; 'Rétabli : ' + " + q;
+            }
             return "Set-Service -Name " + q + " -StartupType " + v.S.Origin + " -ErrorAction Stop; 'Rétabli : ' + " + q;
         }
 
         private async Task ChangeSvcs(IReadOnlyList<DebloatSvc> rows, bool disable, string title)
         {
-            foreach (var r in rows) r.Busy = true;
+            foreach (var r in rows)
+            {
+                r.Busy = true;
+            }
             var script = string.Join("\n", rows.Select(r => "try { " + SvcScript(r, disable) + " } catch { $global:f=1; 'Échec : " + r.Name + " : ' + $_.Exception.Message }")) + "\nif($global:f){ exit 1 }";
             await ActionRunner.Stream(title, ActKind.Ps, script);
-            foreach (var r in rows) r.Busy = false;
+            foreach (var r in rows)
+            {
+                r.Busy = false;
+            }
             await RefreshServices();
-            foreach (var r in rows) r.Resync();
+            foreach (var r in rows)
+            {
+                r.Resync();
+            }
         }
 
         private async void OnSvcToggle(object s, RoutedEventArgs e)
@@ -593,9 +737,15 @@ namespace Vigie.Views.Pages
                 return;
             }
             if (!await Dlg.Confirm("Désactiver des services", "Désactiver et arrêter " + picks.Count + " service" + (picks.Count > 1 ? "s" : "") + " ?\n\n" +
-                    string.Join(", ", picks.Select(p => p.Title)) + ".\n\nLe bouton Rétablir leur rend leur type de démarrage d'origine.", "Désactiver", Risk.Caution)) return;
+                    string.Join(", ", picks.Select(p => p.Title)) + ".\n\nLe bouton Rétablir leur rend leur type de démarrage d'origine.", "Désactiver", Risk.Caution))
+            {
+                return;
+            }
             await ChangeSvcs(picks, true, "Désactivation de " + picks.Count + " service" + (picks.Count > 1 ? "s" : ""));
-            foreach (var p in picks) p.Selected = false;
+            foreach (var p in picks)
+            {
+                p.Selected = false;
+            }
             UpdateCounts();
         }
     }

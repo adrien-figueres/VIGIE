@@ -32,7 +32,9 @@ namespace Vigie.Core.Term
         public void Clear(int from, int to, int bg)
         {
             for (var i = from; i < to && i < Cells.Length; i++)
+            {
                 Cells[i] = new Cell { Fg = VtColor.Default, Bg = bg };
+            }
         }
     }
 
@@ -112,7 +114,10 @@ namespace Vigie.Core.Term
         private VtLine[] NewScreen()
         {
             var s = new VtLine[Rows];
-            for (var i = 0; i < Rows; i++) s[i] = new VtLine(Cols);
+            for (var i = 0; i < Rows; i++)
+            {
+                s[i] = new VtLine(Cols);
+            }
             return s;
         }
 
@@ -121,7 +126,10 @@ namespace Vigie.Core.Term
         /// <summary>Ligne affichée. scroll : nombre de lignes remontées dans l'historique.</summary>
         public VtLine ViewLine(int row, int scroll)
         {
-            if (_onAlt) return _alt[row];
+            if (_onAlt)
+            {
+                return _alt[row];
+            }
             var i = _history.Count - scroll + row;
             return i < _history.Count ? (i >= 0 ? _history[i] : null) : _main[i - _history.Count];
         }
@@ -131,10 +139,19 @@ namespace Vigie.Core.Term
 
         private VtLine AtAbsolute(long abs)
         {
-            if (_onAlt) return abs >= 0 && abs < Rows ? _alt[abs] : null;
+            if (_onAlt)
+            {
+                return abs >= 0 && abs < Rows ? _alt[abs] : null;
+            }
             var i = abs - _dropped;
-            if (i < 0) return null;
-            if (i < _history.Count) return _history[(int)i];
+            if (i < 0)
+            {
+                return null;
+            }
+            if (i < _history.Count)
+            {
+                return _history[(int)i];
+            }
             i -= _history.Count;
             return i < Rows ? _main[i] : null;
         }
@@ -146,26 +163,38 @@ namespace Vigie.Core.Term
             for (var l = fromLine; l <= toLine; l++)
             {
                 var line = AtAbsolute(l);
-                if (line == null) continue;
+                if (line == null)
+                {
+                    continue;
+                }
                 var start = l == fromLine ? fromCol : 0;
                 var end = l == toLine ? Math.Min(toCol, line.Cells.Length - 1) : line.Cells.Length - 1;
                 var text = new StringBuilder();
                 for (var c = start; c <= end; c++)
                 {
                     var code = line.Cells[c].Code;
-                    if (code == -1) continue;
+                    if (code == -1)
+                    {
+                        continue;
+                    }
                     text.Append(code == 0 ? " " : char.ConvertFromUtf32(code));
                 }
                 var keepTail = l < toLine && line.Wrapped;
                 sb.Append(keepTail ? text.ToString() : text.ToString().TrimEnd(' '));
-                if (l < toLine && !line.Wrapped) sb.Append("\r\n");
+                if (l < toLine && !line.Wrapped)
+                {
+                    sb.Append("\r\n");
+                }
             }
             return sb.ToString();
         }
 
         public string AllText()
         {
-            if (_onAlt) return TextBetween(0, 0, Rows - 1, Cols - 1);
+            if (_onAlt)
+            {
+                return TextBetween(0, 0, Rows - 1, Cols - 1);
+            }
             return TextBetween(_dropped, 0, _dropped + _history.Count + Rows - 1, Cols - 1).TrimEnd();
         }
 
@@ -175,12 +204,18 @@ namespace Vigie.Core.Term
         {
             cols = Math.Max(2, cols);
             rows = Math.Max(2, rows);
-            if (cols == Cols && rows == Rows) return;
+            if (cols == Cols && rows == Rows)
+            {
+                return;
+            }
 
             // L'écran principal garde le bas : le texte qui ne tient plus part dans l'historique, comme s'il avait défilé.
             // L'historique garde sa largeur d'origine : le rendu et la copie tolèrent des lignes de longueurs différentes.
             var shift = _onAlt ? 0 : Math.Max(0, _row - rows + 1);
-            for (var i = 0; i < shift; i++) PushHistory(_main[i]);
+            for (var i = 0; i < shift; i++)
+            {
+                PushHistory(_main[i]);
+            }
             _main = Reframe(_main, cols, rows, shift);
             _alt = Reframe(_alt, cols, rows, 0);
 
@@ -201,9 +236,16 @@ namespace Vigie.Core.Term
             for (var i = 0; i < rows; i++)
             {
                 var src = i + shift < old.Length ? old[i + shift] : null;
-                if (src == null) { s[i] = new VtLine(cols); continue; }
+                if (src == null)
+                {
+                    s[i] = new VtLine(cols);
+                    continue;
+                }
                 Widen(src, cols);
-                if (src.Cells.Length > cols) Array.Resize(ref src.Cells, cols);
+                if (src.Cells.Length > cols)
+                {
+                    Array.Resize(ref src.Cells, cols);
+                }
                 s[i] = src;
             }
             return s;
@@ -212,7 +254,10 @@ namespace Vigie.Core.Term
         private static void Widen(VtLine line, int cols)
         {
             var was = line.Cells.Length;
-            if (was >= cols) return;
+            if (was >= cols)
+            {
+                return;
+            }
             Array.Resize(ref line.Cells, cols);
             line.Clear(was, cols, VtColor.Default);
         }
@@ -222,7 +267,10 @@ namespace Vigie.Core.Term
         public void Print(int code)
         {
             _lastPrinted = code;
-            if (_g0Graphics && code >= 0x5F && code <= 0x7E) code = LineDrawing[code - 0x5F];
+            if (_g0Graphics && code >= 0x5F && code <= 0x7E)
+            {
+                code = LineDrawing[code - 0x5F];
+            }
 
             var category = code <= 0xFFFF ? CharUnicodeInfo.GetUnicodeCategory((char)code) : CharUnicodeInfo.GetUnicodeCategory(char.ConvertFromUtf32(code), 0);
             if (category == UnicodeCategory.NonSpacingMark || category == UnicodeCategory.EnclosingMark || category == UnicodeCategory.Format)
@@ -250,16 +298,32 @@ namespace Vigie.Core.Term
                     _col = 0;
                     LineFeed();
                 }
-                else _col = Math.Max(0, Cols - width);
+                else
+                {
+                    _col = Math.Max(0, Cols - width);
+                }
             }
 
             var line = Screen[_row];
-            if (_insert) ShiftRight(line, _col, width);
+            if (_insert)
+            {
+                ShiftRight(line, _col, width);
+            }
             Put(line, _col, new Cell { Code = code, Fg = _fg, Bg = _bg, Attr = _attr });
-            if (width == 2) Put(line, _col + 1, new Cell { Code = -1, Fg = _fg, Bg = _bg, Attr = _attr });
+            if (width == 2)
+            {
+                Put(line, _col + 1, new Cell { Code = -1, Fg = _fg, Bg = _bg, Attr = _attr });
+            }
 
-            if (_col + width >= Cols) { _col = Cols - 1; _wrapPending = true; }
-            else _col += width;
+            if (_col + width >= Cols)
+            {
+                _col = Cols - 1;
+                _wrapPending = true;
+            }
+            else
+            {
+                _col += width;
+            }
             Revision++;
         }
 
@@ -267,21 +331,40 @@ namespace Vigie.Core.Term
         private static void Put(VtLine line, int col, Cell cell)
         {
             var cells = line.Cells;
-            if (cells[col].Code == -1 && col > 0) cells[col - 1].Code = 0;
-            if (col + 1 < cells.Length && cells[col + 1].Code == -1 && cell.Code != -1) cells[col + 1].Code = 0;
+            if (cells[col].Code == -1 && col > 0)
+            {
+                cells[col - 1].Code = 0;
+            }
+            if (col + 1 < cells.Length && cells[col + 1].Code == -1 && cell.Code != -1)
+            {
+                cells[col + 1].Code = 0;
+            }
             cells[col] = cell;
         }
 
         /// <summary>Marque combinante : recomposée avec la lettre précédente si Unicode le permet, sinon ignorée.</summary>
         private void Combine(int mark)
         {
-            if (mark > 0xFFFF) return;
+            if (mark > 0xFFFF)
+            {
+                return;
+            }
             var col = _wrapPending ? _col : _col - 1;
-            if (col < 0) return;
+            if (col < 0)
+            {
+                return;
+            }
             var cells = Screen[_row].Cells;
-            if (cells[col].Code <= 0 || cells[col].Code > 0xFFFF) return;
+            if (cells[col].Code <= 0 || cells[col].Code > 0xFFFF)
+            {
+                return;
+            }
             var joined = new string(new[] { (char)cells[col].Code, (char)mark }).Normalize(NormalizationForm.FormC);
-            if (joined.Length == 1) { cells[col].Code = joined[0]; Revision++; }
+            if (joined.Length == 1)
+            {
+                cells[col].Code = joined[0];
+                Revision++;
+            }
         }
 
         public static bool IsWide(int c) =>
@@ -305,7 +388,10 @@ namespace Vigie.Core.Term
             switch (c)
             {
                 case '\b':
-                    if (_col > 0) _col--;
+                    if (_col > 0)
+                    {
+                        _col--;
+                    }
                     _wrapPending = false;
                     break;
                 case '\t':
@@ -314,7 +400,10 @@ namespace Vigie.Core.Term
                     break;
                 case '\n': case '\v': case '\f':
                     LineFeed();
-                    if (_newLineMode) _col = 0;
+                    if (_newLineMode)
+                    {
+                        _col = 0;
+                    }
                     _wrapPending = false;
                     break;
                 case '\r':
@@ -330,14 +419,23 @@ namespace Vigie.Core.Term
 
         private void LineFeed()
         {
-            if (_row == _bottom) ScrollUp(1);
-            else if (_row < Rows - 1) _row++;
+            if (_row == _bottom)
+            {
+                ScrollUp(1);
+            }
+            else if (_row < Rows - 1)
+            {
+                _row++;
+            }
         }
 
         private void PushHistory(VtLine line)
         {
             _history.Add(line);
-            if (_history.Count <= Scrollback) return;
+            if (_history.Count <= Scrollback)
+            {
+                return;
+            }
             // Retirer par paquet : RemoveAt(0) à chaque ligne coûterait cher sur un flux soutenu.
             const int batch = 256;
             _history.RemoveRange(0, batch);
@@ -351,7 +449,10 @@ namespace Vigie.Core.Term
             for (var i = 0; i < n; i++)
             {
                 var first = s[_top];
-                if (!_onAlt && _top == 0) PushHistory(first);
+                if (!_onAlt && _top == 0)
+                {
+                    PushHistory(first);
+                }
                 Array.Copy(s, _top + 1, s, _top, _bottom - _top);
                 s[_bottom] = new VtLine(Cols, _bg);
             }
@@ -379,20 +480,44 @@ namespace Vigie.Core.Term
                 _g0Graphics = final == '0';
                 return;
             }
-            if (intermediate != '\0') return;
+            if (intermediate != '\0')
+            {
+                return;
+            }
             switch (final)
             {
-                case '7': Save(); break;
-                case '8': Restore(); break;
-                case 'D': LineFeed(); break;
-                case 'E': _col = 0; LineFeed(); break;
-                case 'M':
-                    if (_row == _top) ScrollDown(1);
-                    else if (_row > 0) _row--;
+                case '7':
+                    Save();
                     break;
-                case 'c': Reset(); break;
-                case '=': AppKeypad = true; break;
-                case '>': AppKeypad = false; break;
+                case '8':
+                    Restore();
+                    break;
+                case 'D':
+                    LineFeed();
+                    break;
+                case 'E':
+                    _col = 0;
+                    LineFeed();
+                    break;
+                case 'M':
+                    if (_row == _top)
+                    {
+                        ScrollDown(1);
+                    }
+                    else if (_row > 0)
+                    {
+                        _row--;
+                    }
+                    break;
+                case 'c':
+                    Reset();
+                    break;
+                case '=':
+                    AppKeypad = true;
+                    break;
+                case '>':
+                    AppKeypad = false;
+                    break;
             }
             _wrapPending = false;
             Revision++;
@@ -401,13 +526,24 @@ namespace Vigie.Core.Term
         private void Save()
         {
             var s = new Saved { Col = _col, Row = _row, Fg = _fg, Bg = _bg, Attr = _attr, Graphics = _g0Graphics };
-            if (_onAlt) _savedAlt = s; else _savedMain = s;
+            if (_onAlt)
+            {
+                _savedAlt = s;
+            }
+            else
+            {
+                _savedMain = s;
+            }
         }
 
         private void Restore()
         {
             var s = _onAlt ? _savedAlt : _savedMain;
-            if (s == null) { _col = _row = 0; return; }
+            if (s == null)
+            {
+                _col = _row = 0;
+                return;
+            }
             _col = Math.Min(s.Col, Cols - 1);
             _row = Math.Min(s.Row, Rows - 1);
             _fg = s.Fg;
@@ -440,62 +576,140 @@ namespace Vigie.Core.Term
 
         public void Csi(char final, char prefix, char intermediate, int[] a, int n)
         {
-            if (prefix == '?') { Private(final, a, n); return; }
+            if (prefix == '?')
+            {
+                Private(final, a, n);
+                return;
+            }
             if (prefix == '>' || prefix == '<' || prefix == '=')
             {
-                if (prefix == '>' && final == 'c') Reply?.Invoke("\x1b[>0;10;1c");
+                if (prefix == '>' && final == 'c')
+                {
+                    Reply?.Invoke("\x1b[>0;10;1c");
+                }
                 return;
             }
             if (intermediate != '\0')
             {
-                if (intermediate == '!' && final == 'p') SoftReset();
+                if (intermediate == '!' && final == 'p')
+                {
+                    SoftReset();
+                }
                 return;
             }
 
             var p = Arg(a, n, 0, 1);
             switch (final)
             {
-                case 'A': _row = Math.Max(_row < _top ? 0 : _top, _row - p); break;
-                case 'B': _row = Math.Min(_row > _bottom ? Rows - 1 : _bottom, _row + p); break;
-                case 'C': case 'a': _col = Math.Min(Cols - 1, _col + p); break;
-                case 'D': _col = Math.Max(0, Math.Min(_col, Cols - 1) - p); break;
-                case 'E': _col = 0; _row = Math.Min(_bottom, _row + p); break;
-                case 'F': _col = 0; _row = Math.Max(_top, _row - p); break;
-                case 'G': case '`': _col = Math.Min(Cols - 1, p - 1); break;
-                case 'd': _row = RowFrom(p); break;
+                case 'A':
+                    _row = Math.Max(_row < _top ? 0 : _top, _row - p);
+                    break;
+                case 'B':
+                    _row = Math.Min(_row > _bottom ? Rows - 1 : _bottom, _row + p);
+                    break;
+                case 'C': case 'a':
+                    _col = Math.Min(Cols - 1, _col + p);
+                    break;
+                case 'D':
+                    _col = Math.Max(0, Math.Min(_col, Cols - 1) - p);
+                    break;
+                case 'E':
+                    _col = 0;
+                    _row = Math.Min(_bottom, _row + p);
+                    break;
+                case 'F':
+                    _col = 0;
+                    _row = Math.Max(_top, _row - p);
+                    break;
+                case 'G': case '`':
+                    _col = Math.Min(Cols - 1, p - 1);
+                    break;
+                case 'd':
+                    _row = RowFrom(p);
+                    break;
                 case 'H': case 'f':
                     _row = RowFrom(p);
                     _col = Math.Min(Cols - 1, Arg(a, n, 1, 1) - 1);
                     break;
-                case 'J': EraseDisplay(n > 0 ? a[0] : 0); break;
-                case 'K': EraseLine(n > 0 ? a[0] : 0); break;
-                case 'L': if (_row >= _top && _row <= _bottom) InsertLines(p); break;
-                case 'M': if (_row >= _top && _row <= _bottom) DeleteLines(p); break;
-                case '@': ShiftRight(Screen[_row], Math.Min(_col, Cols - 1), p); break;
-                case 'P': DeleteChars(p); break;
-                case 'X': Screen[_row].Clear(Math.Min(_col, Cols - 1), Math.Min(_col, Cols - 1) + p, _bg); break;
-                case 'S': ScrollUp(p); break;
-                case 'T': ScrollDown(p); break;
-                case 'b':
-                    for (var i = Math.Min(p, MaxRepeat); i > 0; i--) Print(_lastPrinted);
+                case 'J':
+                    EraseDisplay(n > 0 ? a[0] : 0);
                     break;
-                case 'r': SetMargins(a, n); break;
-                case 's': Save(); break;
-                case 'u': Restore(); break;
-                case 'm': Sgr(a, n); break;
+                case 'K':
+                    EraseLine(n > 0 ? a[0] : 0);
+                    break;
+                case 'L':
+                    if (_row >= _top && _row <= _bottom)
+                    {
+                        InsertLines(p);
+                    }
+                    break;
+                case 'M':
+                    if (_row >= _top && _row <= _bottom)
+                    {
+                        DeleteLines(p);
+                    }
+                    break;
+                case '@':
+                    ShiftRight(Screen[_row], Math.Min(_col, Cols - 1), p);
+                    break;
+                case 'P':
+                    DeleteChars(p);
+                    break;
+                case 'X':
+                    Screen[_row].Clear(Math.Min(_col, Cols - 1), Math.Min(_col, Cols - 1) + p, _bg);
+                    break;
+                case 'S':
+                    ScrollUp(p);
+                    break;
+                case 'T':
+                    ScrollDown(p);
+                    break;
+                case 'b':
+                    for (var i = Math.Min(p, MaxRepeat); i > 0; i--)
+                    {
+                        Print(_lastPrinted);
+                    }
+                    break;
+                case 'r':
+                    SetMargins(a, n);
+                    break;
+                case 's':
+                    Save();
+                    break;
+                case 'u':
+                    Restore();
+                    break;
+                case 'm':
+                    Sgr(a, n);
+                    break;
                 case 'h': case 'l':
                     for (var i = 0; i < n; i++)
                     {
-                        if (a[i] == 4) _insert = final == 'h';
-                        else if (a[i] == 20) _newLineMode = final == 'h';
+                        if (a[i] == 4)
+                        {
+                            _insert = final == 'h';
+                        }
+                        else if (a[i] == 20)
+                        {
+                            _newLineMode = final == 'h';
+                        }
                     }
                     break;
                 case 'n':
-                    if (n > 0 && a[0] == 5) Reply?.Invoke("\x1b[0n");
-                    else if (n > 0 && a[0] == 6) Reply?.Invoke("\x1b[" + (_row + 1 - (_originMode ? _top : 0)) + ";" + (CursorCol + 1) + "R");
+                    if (n > 0 && a[0] == 5)
+                    {
+                        Reply?.Invoke("\x1b[0n");
+                    }
+                    else if (n > 0 && a[0] == 6)
+                    {
+                        Reply?.Invoke("\x1b[" + (_row + 1 - (_originMode ? _top : 0)) + ";" + (CursorCol + 1) + "R");
+                    }
                     break;
                 case 'c':
-                    if (n == 0 || a[0] == 0) Reply?.Invoke("\x1b[?1;2c");
+                    if (n == 0 || a[0] == 0)
+                    {
+                        Reply?.Invoke("\x1b[?1;2c");
+                    }
                     break;
             }
             _wrapPending = false;
@@ -512,7 +726,10 @@ namespace Vigie.Core.Term
         {
             var top = Arg(a, n, 0, 1) - 1;
             var bottom = Arg(a, n, 1, Rows) - 1;
-            if (top < 0 || bottom >= Rows || top >= bottom) return;
+            if (top < 0 || bottom >= Rows || top >= bottom)
+            {
+                return;
+            }
             _top = top;
             _bottom = bottom;
             _col = 0;
@@ -539,14 +756,26 @@ namespace Vigie.Core.Term
                 case 0:
                     s[_row].Clear(col, Cols, _bg);
                     s[_row].Wrapped = false;
-                    for (var i = _row + 1; i < Rows; i++) { s[i].Clear(0, Cols, _bg); s[i].Wrapped = false; }
+                    for (var i = _row + 1; i < Rows; i++)
+                    {
+                        s[i].Clear(0, Cols, _bg);
+                        s[i].Wrapped = false;
+                    }
                     break;
                 case 1:
                     s[_row].Clear(0, col + 1, _bg);
-                    for (var i = 0; i < _row; i++) { s[i].Clear(0, Cols, _bg); s[i].Wrapped = false; }
+                    for (var i = 0; i < _row; i++)
+                    {
+                        s[i].Clear(0, Cols, _bg);
+                        s[i].Wrapped = false;
+                    }
                     break;
                 case 2:
-                    foreach (var line in s) { line.Clear(0, Cols, _bg); line.Wrapped = false; }
+                    foreach (var line in s)
+                    {
+                        line.Clear(0, Cols, _bg);
+                        line.Wrapped = false;
+                    }
                     break;
                 case 3:
                     if (!_onAlt)
@@ -562,9 +791,20 @@ namespace Vigie.Core.Term
         {
             var line = Screen[_row];
             var col = Math.Min(_col, Cols - 1);
-            if (mode == 0) { line.Clear(col, Cols, _bg); line.Wrapped = false; }
-            else if (mode == 1) line.Clear(0, col + 1, _bg);
-            else if (mode == 2) { line.Clear(0, Cols, _bg); line.Wrapped = false; }
+            if (mode == 0)
+            {
+                line.Clear(col, Cols, _bg);
+                line.Wrapped = false;
+            }
+            else if (mode == 1)
+            {
+                line.Clear(0, col + 1, _bg);
+            }
+            else if (mode == 2)
+            {
+                line.Clear(0, Cols, _bg);
+                line.Wrapped = false;
+            }
         }
 
         private void InsertLines(int n)
@@ -609,69 +849,154 @@ namespace Vigie.Core.Term
 
         private void Private(char final, int[] a, int n)
         {
-            if (final != 'h' && final != 'l') return;
+            if (final != 'h' && final != 'l')
+            {
+                return;
+            }
             var on = final == 'h';
             for (var i = 0; i < n; i++)
+            {
                 switch (a[i])
                 {
-                    case 1: AppCursorKeys = on; break;
+                    case 1:
+                        AppCursorKeys = on;
+                        break;
                     case 6:
                         _originMode = on;
                         _col = 0;
                         _row = on ? _top : 0;
                         break;
-                    case 7: _autoWrap = on; break;
-                    case 25: CursorVisible = on; break;
-                    case 47: case 1047: Alternate(on, false); break;
-                    case 1049: Alternate(on, true); break;
-                    case 2004: BracketedPaste = on; break;
+                    case 7:
+                        _autoWrap = on;
+                        break;
+                    case 25:
+                        CursorVisible = on;
+                        break;
+                    case 47: case 1047:
+                        Alternate(on, false);
+                        break;
+                    case 1049:
+                        Alternate(on, true);
+                        break;
+                    case 2004:
+                        BracketedPaste = on;
+                        break;
                 }
+            }
             _wrapPending = false;
             Revision++;
         }
 
         private void Alternate(bool on, bool withCursor)
         {
-            if (on == _onAlt) return;
-            if (on && withCursor) Save();
+            if (on == _onAlt)
+            {
+                return;
+            }
+            if (on && withCursor)
+            {
+                Save();
+            }
             _onAlt = on;
-            if (on) foreach (var line in _alt) { line.Clear(0, Cols, VtColor.Default); line.Wrapped = false; }
+            if (on)
+            {
+                foreach (var line in _alt)
+                {
+                    line.Clear(0, Cols, VtColor.Default);
+                    line.Wrapped = false;
+                }
+            }
             _top = 0;
             _bottom = Rows - 1;
-            if (!on && withCursor) Restore();
+            if (!on && withCursor)
+            {
+                Restore();
+            }
         }
 
         private void Sgr(int[] a, int n)
         {
-            if (n == 0) { ResetAttr(); return; }
+            if (n == 0)
+            {
+                ResetAttr();
+                return;
+            }
             for (var i = 0; i < n; i++)
             {
                 var p = a[i];
                 switch (p)
                 {
-                    case 0: ResetAttr(); break;
-                    case 1: _attr |= CellAttr.Bold; break;
-                    case 2: _attr |= CellAttr.Dim; break;
-                    case 3: _attr |= CellAttr.Italic; break;
-                    case 4: case 21: _attr |= CellAttr.Underline; break;
-                    case 7: _attr |= CellAttr.Inverse; break;
-                    case 8: _attr |= CellAttr.Hidden; break;
-                    case 9: _attr |= CellAttr.Strike; break;
-                    case 22: _attr &= ~(CellAttr.Bold | CellAttr.Dim); break;
-                    case 23: _attr &= ~CellAttr.Italic; break;
-                    case 24: _attr &= ~CellAttr.Underline; break;
-                    case 27: _attr &= ~CellAttr.Inverse; break;
-                    case 28: _attr &= ~CellAttr.Hidden; break;
-                    case 29: _attr &= ~CellAttr.Strike; break;
-                    case 39: _fg = VtColor.Default; break;
-                    case 49: _bg = VtColor.Default; break;
-                    case 38: _fg = Extended(a, n, ref i, _fg); break;
-                    case 48: _bg = Extended(a, n, ref i, _bg); break;
+                    case 0:
+                        ResetAttr();
+                        break;
+                    case 1:
+                        _attr |= CellAttr.Bold;
+                        break;
+                    case 2:
+                        _attr |= CellAttr.Dim;
+                        break;
+                    case 3:
+                        _attr |= CellAttr.Italic;
+                        break;
+                    case 4: case 21:
+                        _attr |= CellAttr.Underline;
+                        break;
+                    case 7:
+                        _attr |= CellAttr.Inverse;
+                        break;
+                    case 8:
+                        _attr |= CellAttr.Hidden;
+                        break;
+                    case 9:
+                        _attr |= CellAttr.Strike;
+                        break;
+                    case 22:
+                        _attr &= ~(CellAttr.Bold | CellAttr.Dim);
+                        break;
+                    case 23:
+                        _attr &= ~CellAttr.Italic;
+                        break;
+                    case 24:
+                        _attr &= ~CellAttr.Underline;
+                        break;
+                    case 27:
+                        _attr &= ~CellAttr.Inverse;
+                        break;
+                    case 28:
+                        _attr &= ~CellAttr.Hidden;
+                        break;
+                    case 29:
+                        _attr &= ~CellAttr.Strike;
+                        break;
+                    case 39:
+                        _fg = VtColor.Default;
+                        break;
+                    case 49:
+                        _bg = VtColor.Default;
+                        break;
+                    case 38:
+                        _fg = Extended(a, n, ref i, _fg);
+                        break;
+                    case 48:
+                        _bg = Extended(a, n, ref i, _bg);
+                        break;
                     default:
-                        if (p >= 30 && p <= 37) _fg = p - 30;
-                        else if (p >= 40 && p <= 47) _bg = p - 40;
-                        else if (p >= 90 && p <= 97) _fg = p - 90 + 8;
-                        else if (p >= 100 && p <= 107) _bg = p - 100 + 8;
+                        if (p >= 30 && p <= 37)
+                        {
+                            _fg = p - 30;
+                        }
+                        else if (p >= 40 && p <= 47)
+                        {
+                            _bg = p - 40;
+                        }
+                        else if (p >= 90 && p <= 97)
+                        {
+                            _fg = p - 90 + 8;
+                        }
+                        else if (p >= 100 && p <= 107)
+                        {
+                            _bg = p - 100 + 8;
+                        }
                         break;
                 }
             }
@@ -685,7 +1010,10 @@ namespace Vigie.Core.Term
 
         private static int Extended(int[] a, int n, ref int i, int keep)
         {
-            if (i + 1 >= n) return keep;
+            if (i + 1 >= n)
+            {
+                return keep;
+            }
             if (a[i + 1] == 5 && i + 2 < n)
             {
                 i += 2;
@@ -704,9 +1032,15 @@ namespace Vigie.Core.Term
         /// <summary>Seul le titre est retenu, et il n'est jamais renvoyé. OSC 52 (presse-papiers) n'a volontairement aucune réalisation.</summary>
         public void Osc(int code, string text)
         {
-            if (code != 0 && code != 2) return;
+            if (code != 0 && code != 2)
+            {
+                return;
+            }
             var clean = new string(text.Where(c => !char.IsControl(c)).Take(MaxTitle).ToArray());
-            if (clean == Title) return;
+            if (clean == Title)
+            {
+                return;
+            }
             Title = clean;
             Revision++;
         }

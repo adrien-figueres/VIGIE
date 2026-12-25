@@ -60,7 +60,13 @@ namespace Vigie.Views
             var right = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(right, Dock.Right);
             right.Children.Add(IconButton("", "Copier la sélection (Ctrl Maj C)", (s, e) => _current?.View.Copy()));
-            right.Children.Add(IconButton("", "Coller (Ctrl Maj V)", async (s, e) => { if (_current != null) await _current.View.Paste(); }));
+            right.Children.Add(IconButton("", "Coller (Ctrl Maj V)", async (s, e) =>
+            {
+                if (_current != null)
+                {
+                    await _current.View.Paste();
+                }
+            }));
             right.Children.Add(IconButton("", "Masquer (les shells restent ouverts)", (s, e) => Hidden?.Invoke()));
             bar.Children.Add(right);
 
@@ -114,8 +120,14 @@ namespace Vigie.Views
         /// <summary>À l'ouverture : un premier onglet s'il n'y en a pas, puis le focus dans le shell.</summary>
         public void Shown()
         {
-            if (_tabs.Count == 0) NewTab();
-            else FocusCurrent();
+            if (_tabs.Count == 0)
+            {
+                NewTab();
+            }
+            else
+            {
+                FocusCurrent();
+            }
         }
 
         public void NewTab()
@@ -191,8 +203,21 @@ namespace Vigie.Views
                 Cursor = Cursors.Hand,
                 Background = Brushes.Transparent
             };
-            head.MouseLeftButtonUp += (s, e) => { if (!e.Handled) Select(tab); };
-            head.MouseDown += (s, e) => { if (e.ChangedButton == MouseButton.Middle) { CloseTab(tab); e.Handled = true; } };
+            head.MouseLeftButtonUp += (s, e) =>
+            {
+                if (!e.Handled)
+                {
+                    Select(tab);
+                }
+            };
+            head.MouseDown += (s, e) =>
+            {
+                if (e.ChangedButton == MouseButton.Middle)
+                {
+                    CloseTab(tab);
+                    e.Handled = true;
+                }
+            };
             return head;
         }
 
@@ -203,8 +228,14 @@ namespace Vigie.Views
             {
                 var on = t == tab;
                 t.View.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-                if (on) t.Head.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
-                else t.Head.Background = Brushes.Transparent;
+                if (on)
+                {
+                    t.Head.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+                }
+                else
+                {
+                    t.Head.Background = Brushes.Transparent;
+                }
             }
             FocusCurrent();
         }
@@ -212,13 +243,19 @@ namespace Vigie.Views
         private void FocusCurrent()
         {
             var view = _current?.View;
-            if (view != null) Dispatcher.BeginInvoke(new Action(() => view.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+            if (view != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => view.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+            }
         }
 
         private void CloseTab(ShellTab tab)
         {
             var i = _tabs.IndexOf(tab);
-            if (i < 0) return;
+            if (i < 0)
+            {
+                return;
+            }
             _tabs.RemoveAt(i);
             tab.View.Detach();
             tab.Session.Dispose();
@@ -231,7 +268,10 @@ namespace Vigie.Views
                 Emptied?.Invoke();
                 return;
             }
-            if (_current == tab) Select(_tabs[Math.Min(i, _tabs.Count - 1)]);
+            if (_current == tab)
+            {
+                Select(_tabs[Math.Min(i, _tabs.Count - 1)]);
+            }
         }
 
         /// <summary>À la fermeture de Vigie : chaque shell part avec elle.</summary>

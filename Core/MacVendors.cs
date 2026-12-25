@@ -24,7 +24,12 @@ namespace Vigie.Core
         {
             var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows)
-                foreach (var p in r.Prefixes.Split(' ')) d[p] = r.Name;
+            {
+                foreach (var p in r.Prefixes.Split(' '))
+                {
+                    d[p] = r.Name;
+                }
+            }
             return d;
         }
 
@@ -40,8 +45,14 @@ namespace Vigie.Core
         public static string Lookup(string mac)
         {
             var h = Hex(mac);
-            if (h.Length != 12) return "";
-            if (Oui.TryGetValue(h.Substring(0, 6), out var name)) return name;
+            if (h.Length != 12)
+            {
+                return "";
+            }
+            if (Oui.TryGetValue(h.Substring(0, 6), out var name))
+            {
+                return name;
+            }
             return IsPrivate(mac) ? "MAC privée" : "";
         }
     }

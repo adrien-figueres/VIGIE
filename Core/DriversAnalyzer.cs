@@ -23,7 +23,11 @@ namespace Vigie.Core
         private readonly ICatalogClient _catalog;
         private readonly WindowsTarget _target;
 
-        public DriverAnalyzer(ICatalogClient catalog, WindowsTarget target) { _catalog = catalog; _target = target; }
+        public DriverAnalyzer(ICatalogClient catalog, WindowsTarget target)
+        {
+            _catalog = catalog;
+            _target = target;
+        }
 
         public async Task<DeviceReport> AnalyzeAsync(DeviceInfo device, IReadOnlyList<WindowsUpdateDriver> windowsUpdates, CancellationToken ct)
         {
@@ -44,7 +48,10 @@ namespace Vigie.Core
                 return report;
             }
 
-            try { await CheckCatalogAsync(report, ct).ConfigureAwait(false); }
+            try
+            {
+                await CheckCatalogAsync(report, ct).ConfigureAwait(false);
+            }
             catch (CatalogThrottledException)
             {
                 report = new DeviceReport(device) { State = UpdateState.Deferred, Source = CatalogSource };
@@ -80,21 +87,31 @@ namespace Vigie.Core
             report.AvailableSize = update.SizeBytes > 0 ? (update.SizeBytes / 1_048_576.0).ToString("0.#") + " Mo" : "";
             report.OpensWindowsUpdate = true;
             report.Evidence.Add("Windows Update propose « " + update.Title + " » pour l'identifiant " + update.HardwareId + ".");
-            if (update.IsHidden) report.Evidence.Add("Cette mise à jour a été masquée sur ce PC.");
+            if (update.IsHidden)
+            {
+                report.Evidence.Add("Cette mise à jour a été masquée sur ce PC.");
+            }
         }
 
         private static string SkipReason(DeviceInfo device)
         {
-            if (!device.IsPresent) return "Appareil déconnecté : son pilote reste installé mais n'est pas vérifié.";
+            if (!device.IsPresent)
+            {
+                return "Appareil déconnecté : son pilote reste installé mais n'est pas vérifié.";
+            }
 
             if (HardwareIds.CatalogQueries(device).Count == 0)
+            {
                 return device.IsInboxDriver ? "Pilote intégré à Windows, mis à jour par Windows." : "Aucun identifiant matériel exploitable : composant logiciel ou virtuel.";
+            }
 
             // Un pilote Microsoft est le fonctionnement normal (ponts PCI, HID, hubs) sauf là où il peut
             // cacher un pilote générique : carte graphique, réseau, audio. Le reste ne vaut pas une recherche.
             if (device.IsInboxDriver && device.Health == DeviceHealth.Ok
                 && !((device.Bus == "PCI" || device.Bus == "HDAUDIO") && GenericDriverClasses.Contains(device.ClassName)))
+            {
                 return "Pilote intégré à Windows, mis à jour par Windows.";
+            }
 
             return null;
         }
@@ -166,7 +183,10 @@ namespace Vigie.Core
             foreach (var query in HardwareIds.CatalogQueries(device))
             {
                 var rows = await _catalog.SearchAsync(query, installed, ct).ConfigureAwait(false);
-                if (rows.Count > 0) return rows.ToList();
+                if (rows.Count > 0)
+                {
+                    return rows.ToList();
+                }
             }
             return new List<CatalogEntry>();
         }
@@ -180,7 +200,9 @@ namespace Vigie.Core
                 var detail = await _catalog.GetDetailAsync(package.UpdateId, ct).ConfigureAwait(false);
                 var reason = RejectionReason(device, detail, false);
                 if (reason == null && device.HasDriver && IsMicrosoft(detail.Provider))
+                {
                     reason = "paquet Microsoft, pas un pilote constructeur";
+                }
 
                 if (reason != null)
                 {
@@ -208,13 +230,18 @@ namespace Vigie.Core
             foreach (var package in PackagesByVersion(usable.Where(r => r.Version <= device.DriverVersion)))
             {
                 var detail = await _catalog.GetDetailAsync(package.UpdateId, ct).ConfigureAwait(false);
-                if (RejectionReason(device, detail, true, false) != null) continue;
+                if (RejectionReason(device, detail, true, false) != null)
+                {
+                    continue;
+                }
 
                 report.State = UpdateState.UpToDate;
                 report.LatestKnownVersion = package.Version;
                 report.Evidence.Add("Version installée " + device.DriverVersion + ", dernière version connue pour ce matériel : " + package.Version + ".");
                 if (device.ClassName.Equals("Display", StringComparison.OrdinalIgnoreCase))
+                {
                     report.Evidence.Add("Pour une carte graphique, le site du fabricant publie souvent plus récent que Microsoft.");
+                }
                 return;
             }
 
@@ -227,21 +254,33 @@ namespace Vigie.Core
 
         private string RejectionReason(DeviceInfo device, CatalogDetail detail, bool requireSameProvider, bool mustBeNewer = true)
         {
-            if (!_target.SupportsArchitecture(detail.Architecture)) return "architecture " + NotEmpty(detail.Architecture);
+            if (!_target.SupportsArchitecture(detail.Architecture))
+            {
+                return "architecture " + NotEmpty(detail.Architecture);
+            }
 
-            if (MatchRank(device, detail) == int.MaxValue) return "ne déclare pas l'identifiant exact de ce matériel";
+            if (MatchRank(device, detail) == int.MaxValue)
+            {
+                return "ne déclare pas l'identifiant exact de ce matériel";
+            }
 
             if (RejectedDriverClasses.Any(c => detail.DriverClass.IndexOf(c, StringComparison.OrdinalIgnoreCase) >= 0))
+            {
                 return "paquet de type " + detail.DriverClass;
+            }
 
             if (requireSameProvider && !SameProvider(device.DriverProvider, detail.Provider))
+            {
                 return "fournisseur différent (" + NotEmpty(detail.Provider) + ")";
+            }
 
             // Windows classe d'abord par date : une version plus haute mais plus ancienne ne le remplacerait pas.
             if (mustBeNewer && device.HasDriver && !device.IsInboxDriver
                 && DriverDates.IsMeaningful(device.DriverDate) && DriverDates.IsMeaningful(detail.VersionDate)
                 && detail.VersionDate.Value.Date < device.DriverDate.Value.Date)
+            {
                 return "date " + DriverDates.Format(detail.VersionDate) + " antérieure au pilote installé";
+            }
 
             return null;
         }
@@ -264,7 +303,12 @@ namespace Vigie.Core
         {
             var ids = HardwareIds.DeviceSpecificIds(device);
             for (var i = 0; i < ids.Count; i++)
-                if (detail.HardwareIds.Contains(ids[i])) return i;
+            {
+                if (detail.HardwareIds.Contains(ids[i]))
+                {
+                    return i;
+                }
+            }
             return int.MaxValue;
         }
 
@@ -272,7 +316,12 @@ namespace Vigie.Core
         {
             var ids = HardwareIds.DeviceSpecificIds(device);
             for (var i = 0; i < ids.Count; i++)
-                if (ids[i].Equals(device.MatchingDeviceId, StringComparison.OrdinalIgnoreCase)) return i;
+            {
+                if (ids[i].Equals(device.MatchingDeviceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
             return int.MaxValue;
         }
 

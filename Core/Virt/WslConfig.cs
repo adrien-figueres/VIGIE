@@ -60,18 +60,30 @@ namespace Vigie.Core.Virt
             long total = 0;
             var found = false;
             foreach (var p in Process.GetProcessesByName("vmmemWSL"))
+            {
                 using (p)
                 {
-                    try { total += p.WorkingSet64; found = true; }
+                    try
+                    {
+                        total += p.WorkingSet64;
+                        found = true;
+                    }
                     catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { }
                 }
+            }
             return found ? total : (long?)null;
         }
 
         private static List<string> Lines()
         {
-            try { return File.Exists(FilePath) ? File.ReadAllLines(FilePath).ToList() : new List<string>(); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return new List<string>(); }
+            try
+            {
+                return File.Exists(FilePath) ? File.ReadAllLines(FilePath).ToList() : new List<string>();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return new List<string>();
+            }
         }
 
         private static string Get(List<string> lines, string section, string key)
@@ -80,9 +92,16 @@ namespace Vigie.Core.Virt
             foreach (var l in lines)
             {
                 var s = SectionRx.Match(l);
-                if (s.Success) { current = s.Groups[1].Value; continue; }
+                if (s.Success)
+                {
+                    current = s.Groups[1].Value;
+                    continue;
+                }
                 var k = KeyRx.Match(Uncomment(l));
-                if (k.Success && Same(current, section) && Same(k.Groups[1].Value, key)) value = k.Groups[2].Value.Trim('"');
+                if (k.Success && Same(current, section) && Same(k.Groups[1].Value, key))
+                {
+                    value = k.Groups[2].Value.Trim('"');
+                }
             }
             return value;
         }
@@ -91,7 +110,10 @@ namespace Vigie.Core.Virt
         private static string Uncomment(string line)
         {
             var t = line.TrimStart();
-            if (t.StartsWith("#") || t.StartsWith(";")) return "";
+            if (t.StartsWith("#", StringComparison.Ordinal) || t.StartsWith(";", StringComparison.Ordinal))
+            {
+                return "";
+            }
             var cut = line.IndexOfAny(new[] { '#', ';' });
             return cut < 0 ? line : line.Substring(0, cut);
         }
@@ -104,13 +126,27 @@ namespace Vigie.Core.Virt
         private static int? Gb(string v)
         {
             var m = SizeRx.Match(v ?? "");
-            if (!m.Success || !double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) return null;
+            if (!m.Success || !double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
+            {
+                return null;
+            }
             switch (m.Groups[2].Value.ToUpperInvariant())
             {
-                case "K": n /= 1024 * 1024; break;
-                case "M": n /= 1024; break;
-                case "T": n *= 1024; break;
-                case "": if (n > 0) n /= 1024 * 1024 * 1024; break; // octets
+                case "K":
+                    n /= 1024 * 1024;
+                    break;
+                case "M":
+                    n /= 1024;
+                    break;
+                case "T":
+                    n *= 1024;
+                    break;
+                case "":
+                    if (n > 0)
+                    {
+                        n /= 1024 * 1024 * 1024;
+                    }
+                    break; // octets
             }
             return (int)Math.Round(n);
         }
@@ -120,11 +156,26 @@ namespace Vigie.Core.Virt
         /// <summary>Message d'erreur lisible, null si les valeurs sont acceptables.</summary>
         public static string Check(WslLimits l)
         {
-            if (l.MemoryGb is int mem && (mem < 1 || mem > HostGb)) return "Mémoire : entre 1 et " + HostGb + " Go.";
-            if (l.Processors is int cpu && (cpu < 1 || cpu > HostCpus)) return "Processeurs : entre 1 et " + HostCpus + ".";
-            if (l.SwapGb is int swap && (swap < 0 || swap > 128)) return "Swap : entre 0 et 128 Go.";
-            if (l.IdleSeconds is int idle && (idle < 0 || idle > 86400)) return "Arrêt après inactivité : entre 0 et 86 400 secondes.";
-            if (l.Reclaim != null && !ReclaimModes.Contains(l.Reclaim)) return "Mode de récupération inconnu.";
+            if (l.MemoryGb is int mem && (mem < 1 || mem > HostGb))
+            {
+                return "Mémoire : entre 1 et " + HostGb + " Go.";
+            }
+            if (l.Processors is int cpu && (cpu < 1 || cpu > HostCpus))
+            {
+                return "Processeurs : entre 1 et " + HostCpus + ".";
+            }
+            if (l.SwapGb is int swap && (swap < 0 || swap > 128))
+            {
+                return "Swap : entre 0 et 128 Go.";
+            }
+            if (l.IdleSeconds is int idle && (idle < 0 || idle > 86400))
+            {
+                return "Arrêt après inactivité : entre 0 et 86 400 secondes.";
+            }
+            if (l.Reclaim != null && !ReclaimModes.Contains(l.Reclaim))
+            {
+                return "Mode de récupération inconnu.";
+            }
             return null;
         }
 
@@ -132,8 +183,14 @@ namespace Vigie.Core.Virt
         public static void Write(WslLimits l)
         {
             var problem = Check(l);
-            if (problem != null) throw new ArgumentException(problem);
-            if (!Wsl.WritesAllowed) throw new InvalidOperationException("Mode Fantôme actif : Vigie n'écrit rien sur le disque.");
+            if (problem != null)
+            {
+                throw new ArgumentException(problem);
+            }
+            if (!Wsl.WritesAllowed)
+            {
+                throw new InvalidOperationException("Mode Fantôme actif : Vigie n'écrit rien sur le disque.");
+            }
 
             var lines = Lines();
             Set(lines, "wsl2", "memory", l.MemoryGb is int mem ? mem + "GB" : null);
@@ -144,12 +201,21 @@ namespace Vigie.Core.Virt
 
             var path = FilePath;
             var backup = path + ".bak";
-            if (File.Exists(path) && !File.Exists(backup)) File.Copy(path, backup);
+            if (File.Exists(path) && !File.Exists(backup))
+            {
+                File.Copy(path, backup);
+            }
             // Écriture complète puis remplacement : une coupure en plein milieu ne laisse pas un fichier tronqué.
             var temp = path + ".vigie-tmp";
             File.WriteAllText(temp, string.Join("\r\n", lines) + "\r\n", new UTF8Encoding(false));
-            if (File.Exists(path)) File.Replace(temp, path, null);
-            else File.Move(temp, path);
+            if (File.Exists(path))
+            {
+                File.Replace(temp, path, null);
+            }
+            else
+            {
+                File.Move(temp, path);
+            }
             Journal.Note("Réglages WSL enregistrés", path + "\n" + string.Join("\n", lines), JournalLevel.Success);
         }
 
@@ -164,25 +230,51 @@ namespace Vigie.Core.Virt
                 if (s.Success)
                 {
                     current = s.Groups[1].Value;
-                    if (Same(current, section) && sectionAt < 0) sectionAt = lastOfSection = i;
+                    if (Same(current, section) && sectionAt < 0)
+                    {
+                        sectionAt = lastOfSection = i;
+                    }
                     continue;
                 }
-                if (!Same(current, section)) continue;
-                if (lines[i].Trim().Length > 0) lastOfSection = i;
+                if (!Same(current, section))
+                {
+                    continue;
+                }
+                if (lines[i].Trim().Length > 0)
+                {
+                    lastOfSection = i;
+                }
                 var k = KeyRx.Match(Uncomment(lines[i]));
-                if (!k.Success || !Same(k.Groups[1].Value, key)) continue;
-                if (value == null) { lines.RemoveAt(i); i--; continue; }
+                if (!k.Success || !Same(k.Groups[1].Value, key))
+                {
+                    continue;
+                }
+                if (value == null)
+                {
+                    lines.RemoveAt(i);
+                    i--;
+                    continue;
+                }
                 lines[i] = key + "=" + value;
                 value = null; // les doublons qui suivent sont retirés : WSL garderait le dernier
             }
-            if (value == null) return;
+            if (value == null)
+            {
+                return;
+            }
             if (sectionAt < 0)
             {
-                if (lines.Count > 0 && lines[lines.Count - 1].Trim().Length > 0) lines.Add("");
+                if (lines.Count > 0 && lines[lines.Count - 1].Trim().Length > 0)
+                {
+                    lines.Add("");
+                }
                 lines.Add("[" + section + "]");
                 lines.Add(key + "=" + value);
             }
-            else lines.Insert(lastOfSection + 1, key + "=" + value);
+            else
+            {
+                lines.Insert(lastOfSection + 1, key + "=" + value);
+            }
         }
 
         // ---------- Hôte ----------

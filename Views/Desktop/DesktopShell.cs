@@ -9,7 +9,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Views.Desktop
 {
@@ -44,11 +43,8 @@ namespace Vigie.Views.Desktop
         public void CloseWallpaper() => _picker.Close();
         private readonly TextBox _search = new TextBox { FontSize = 14, Padding = new Thickness(12, 8, 12, 8) };
         private readonly StackPanel _startList = new StackPanel();
-        private readonly TextBlock _accountText = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 230 };
         private readonly Button _startBtn, _elevate, _maxBtn;
-        private readonly Border _ghost, _server;
-        private readonly TextBlock _serverText = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        private readonly System.Windows.Shapes.Ellipse _serverDot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly Border _ghost;
         private readonly TextBlock _modeText = new TextBlock { FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
 
         /// <summary>Boutons des invites de commande : chaque panneau s'ouvre au-dessus du sien.</summary>
@@ -70,11 +66,24 @@ namespace Vigie.Views.Desktop
             var desk = new Grid { Background = Brushes.Transparent };
             desk.ContextMenu = DeskMenu();
             // Le menu du bureau ne s'ouvre que sur le bureau : un clic droit dans une fenêtre remonterait jusqu'ici.
-            desk.ContextMenuOpening += (s, e) => { if (!IsDesk(e.OriginalSource as DependencyObject)) e.Handled = true; };
+            desk.ContextMenuOpening += (s, e) =>
+            {
+                if (!IsDesk(e.OriginalSource as DependencyObject))
+                {
+                    e.Handled = true;
+                }
+            };
             _icons.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
             desk.Children.Add(_icons);
             desk.Children.Add(_layer);
-            _layer.SizeChanged += (s, e) => { foreach (var w in _windows) w.Fit(e.NewSize); UpdateCover(); };
+            _layer.SizeChanged += (s, e) =>
+            {
+                foreach (var w in _windows)
+                {
+                    w.Fit(e.NewSize);
+                }
+                UpdateCover();
+            };
             // Le calque ne prend les clics que sur ses fenêtres : ailleurs, ils traversent jusqu'aux icônes.
             _layer.Background = null;
             Children.Add(desk);
@@ -100,7 +109,11 @@ namespace Vigie.Views.Desktop
             searchGrid.Children.Add(Themed(new TextBlock { Text = "\uE721", Style = Res<Style>("T.Icon"), FontSize = 12 }, "B.Dim"));
             searchGrid.Children.Add(Themed(new TextBlock { Text = "Rechercher", FontSize = 12.5, Margin = new Thickness(9, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, "B.Dim"));
             search.Content = searchGrid;
-            search.Click += (s, e) => { CloseStart(); Host?.OpenPalette(); };
+            search.Click += (s, e) =>
+            {
+                CloseStart();
+                Host?.OpenPalette();
+            };
 
             PsButton = Launcher("PS", "Invite PowerShell intégrée", b => Host?.TogglePs(b));
             CmdButton = Launcher("CMD", "Invite de commande (CMD) intégrée", b => Host?.ToggleCmd(b));
@@ -109,10 +122,6 @@ namespace Vigie.Views.Desktop
 
             // Zone de notification
             var tray = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            _server = new Border { Style = Res<Style>("Chip"), Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed, Cursor = Cursors.Hand,
-                Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _serverDot, Themed(_serverText, "B.Text") } } };
-            _server.MouseLeftButtonUp += (s, e) => Nav.Go("account");
-            tray.Children.Add(_server);
             _ghost = new Border { Style = Res<Style>("Chip"), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Mode Fantôme : Vigie n'écrit rien sur le disque",
                 Child = Themed(new TextBlock { Text = "FANTÔME", Style = Res<Style>("T.Label") }, "B.Accent") };
             _ghost.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
@@ -130,7 +139,14 @@ namespace Vigie.Views.Desktop
             tray.Children.Add(clock);
             tray.Children.Add(Separator());
             // Commandes de la fenêtre de Vigie elle-même : la barre du haut n'existe plus en Bureau.
-            tray.Children.Add(TrayIcon("\uE921", "Réduire Vigie", () => { var w = Window.GetWindow(this); if (w != null) w.WindowState = WindowState.Minimized; }, 9));
+            tray.Children.Add(TrayIcon("\uE921", "Réduire Vigie", () =>
+            {
+                var w = Window.GetWindow(this);
+                if (w != null)
+                {
+                    w.WindowState = WindowState.Minimized;
+                }
+            }, 9));
             _maxBtn = TrayIcon("\uE922", "Agrandir ou restaurer Vigie", ToggleHostMaximize, 9);
             tray.Children.Add(_maxBtn);
             tray.Children.Add(TrayIcon("\uE8BB", "Quitter Vigie", () => Window.GetWindow(this)?.Close(), 9));
@@ -153,9 +169,16 @@ namespace Vigie.Views.Desktop
             // La barre des tâches tient lieu de barre de titre : on y attrape la fenêtre de Vigie, double-clic pour agrandir.
             bar.MouseLeftButtonDown += (s, e) =>
             {
-                if (e.ClickCount == 2) { ToggleHostMaximize(); return; }
+                if (e.ClickCount == 2)
+                {
+                    ToggleHostMaximize();
+                    return;
+                }
                 var w = Window.GetWindow(this);
-                if (w != null && w.WindowState == WindowState.Normal && e.ButtonState == MouseButtonState.Pressed) w.DragMove();
+                if (w != null && w.WindowState == WindowState.Normal && e.ButtonState == MouseButtonState.Pressed)
+                {
+                    w.DragMove();
+                }
             };
             SetRow(taskbar, 1);
             Children.Add(taskbar);
@@ -163,7 +186,13 @@ namespace Vigie.Views.Desktop
             // Menu Démarrer : un calque transparent ferme le menu au clic en dehors.
             _start = BuildStart();
             _startHost.Children.Add(_start);
-            _startHost.MouseDown += (s, e) => { if (e.OriginalSource == _startHost) CloseStart(); };
+            _startHost.MouseDown += (s, e) =>
+            {
+                if (e.OriginalSource == _startHost)
+                {
+                    CloseStart();
+                }
+            };
             SetRowSpan(_startHost, 2);
             Children.Add(_startHost);
 
@@ -183,16 +212,21 @@ namespace Vigie.Views.Desktop
                 Tick();
                 timer.Start();
                 var w = Window.GetWindow(this);
-                if (w != null && !_hooked) { _hooked = true; w.StateChanged += (x, y) => UpdateMaxGlyph(); }
+                if (w != null && !_hooked)
+                {
+                    _hooked = true;
+                    w.StateChanged += (x, y) => UpdateMaxGlyph();
+                }
                 UpdateMaxGlyph();
                 UpdateTray();
             };
             Unloaded += (s, e) => timer.Stop();
-            Telemetry.Tick += () => { _cpu.Text = Fmt.Pct(Telemetry.Cpu); _ram.Text = Fmt.Pct(Telemetry.Ram); };
-            LicenseManager.Changed += () => Dispatcher.BeginInvoke(new Action(() => { UpdateAccount(); UpdateTray(); }));
-            AccountClient.ReachableChanged += () => Dispatcher.BeginInvoke(new Action(UpdateTray));
+            Telemetry.Tick += () =>
+            {
+                _cpu.Text = Fmt.Pct(Telemetry.Cpu);
+                _ram.Text = Fmt.Pct(Telemetry.Ram);
+            };
             PreviewKeyDown += OnKey;
-            UpdateAccount();
         }
 
         private static T Res<T>(string key) => (T)Application.Current.FindResource(key);
@@ -214,7 +248,11 @@ namespace Vigie.Views.Desktop
             var icon = new TextBlock { Text = "\uE756", Style = Res<Style>("T.Icon"), FontSize = 12 };
             icon.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
             b.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = text, Margin = new Thickness(6, 0, 0, 0), FontSize = 11.5, FontWeight = FontWeights.SemiBold } } };
-            b.Click += (s, e) => { CloseStart(); run(b); };
+            b.Click += (s, e) =>
+            {
+                CloseStart();
+                run(b);
+            };
             return b;
         }
 
@@ -234,6 +272,7 @@ namespace Vigie.Views.Desktop
             public Action Action;
         }
 
+        public const string UpdateNotice = "update";
         private readonly List<Notice> _notices = new List<Notice>();
         private Button _bell;
         private Border _bellDot;
@@ -261,7 +300,20 @@ namespace Vigie.Views.Desktop
             };
             var host = new Grid { Children = { _bell, _bellDot } };
             UpdateBell();
+            Vigie.Visual.Pulse.Set(_bell, _bellPulsing);
             return host;
+        }
+
+        private bool _bellPulsing;
+
+        /// <summary>La cloche clignote légèrement tant qu'une mise à jour attend.</summary>
+        public void PulseBell(bool on)
+        {
+            _bellPulsing = on;
+            if (_bell != null)
+            {
+                Vigie.Visual.Pulse.Set(_bell, on);
+            }
         }
 
         /// <summary>Ajoute ou remplace l'alerte de même clé ; la cloche passe en orange tant qu'il en reste une.</summary>
@@ -295,18 +347,34 @@ namespace Vigie.Views.Desktop
                     Themed(new TextBlock { Text = n.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }, "B.Text"),
                     Themed(new TextBlock { Text = n.Detail, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) }, "B.Dim")
                 } };
-                if (n.Tip != null) text.Children.Add(Themed(new TextBlock { Text = n.Tip, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "B.Dim"));
+                if (n.Tip != null)
+                {
+                    text.Children.Add(Themed(new TextBlock { Text = n.Tip, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "B.Dim"));
+                }
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
                 if (n.Action != null)
                 {
                     var go = new Button { Style = Res<Style>("Btn.Primary"), Content = n.ActionText, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Focusable = false };
                     var act = n.Action;
-                    go.Click += (s, e) => { _bellPopup.IsOpen = false; act(); };
+                    go.Click += (s, e) =>
+                    {
+                        _bellPopup.IsOpen = false;
+                        act();
+                    };
                     buttons.Children.Add(go);
                 }
                 var drop = new Button { Style = Res<Style>("Btn"), Content = "Masquer", Padding = new Thickness(10, 4, 10, 4), Focusable = false };
                 var notice = n;
-                drop.Click += (s, e) => { _notices.Remove(notice); UpdateBell(); RenderNotices(); };
+                drop.Click += (s, e) =>
+                {
+                    _notices.Remove(notice);
+                    if (notice.Key == UpdateNotice)
+                    {
+                        PulseBell(false);
+                    }
+                    UpdateBell();
+                    RenderNotices();
+                };
                 buttons.Children.Add(drop);
                 text.Children.Add(buttons);
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
@@ -319,18 +387,30 @@ namespace Vigie.Views.Desktop
 
         private void UpdateBell()
         {
-            if (_bell == null) return;
+            if (_bell == null)
+            {
+                return;
+            }
             var any = _notices.Count > 0;
             _bellDot.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             _bell.ToolTip = any ? _notices.Count + " notification" + (_notices.Count > 1 ? "s" : "") + " : " + _notices[0].Title : "Aucune notification";
-            if (any) _bell.SetResourceReference(Control.ForegroundProperty, "B.Warn");
-            else _bell.ClearValue(Control.ForegroundProperty);
+            if (any)
+            {
+                _bell.SetResourceReference(Control.ForegroundProperty, "B.Warn");
+            }
+            else
+            {
+                _bell.ClearValue(Control.ForegroundProperty);
+            }
         }
 
         private void ToggleHostMaximize()
         {
             var w = Window.GetWindow(this);
-            if (w != null) w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            if (w != null)
+            {
+                w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            }
         }
 
         private void UpdateMaxGlyph()
@@ -339,20 +419,13 @@ namespace Vigie.Views.Desktop
             _maxBtn.Content = w?.WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
         }
 
-        /// <summary>Droits, mode Fantôme et serveur de test : ce que montrait la barre du haut, en icônes de notification.</summary>
+        /// <summary>Droits et mode Fantôme : ce que montrait la barre du haut, en icônes de notification.</summary>
         public void UpdateTray()
         {
             _elevate.ToolTip = Elevation.IsAdmin ? "Vigie tourne en administrateur" : "Vigie tourne sans droits administrateur : cliquer pour relancer en administrateur et débloquer toutes les actions";
             _elevate.SetResourceReference(Control.ForegroundProperty, Elevation.IsAdmin ? "B.Good" : "B.Warn");
             _elevate.IsHitTestVisible = true;
             _ghost.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
-            if (!LicenseConfig.Switchable) return;
-            var server = LicenseConfig.Current;
-            var offline = AccountClient.Reachable == false;
-            _server.Visibility = Visibility.Visible;
-            _server.ToolTip = "Serveur de test : " + server.ApiUrl + (offline ? " (injoignable)" : "") + ". Se change dans la page Compte.";
-            _serverText.Text = server.Name;
-            _serverDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, offline ? "B.Bad" : server.Id.Length == 0 ? "B.Warn" : "B.Good");
         }
 
         private static T Themed<T>(T t, string brush) where T : TextBlock
@@ -388,8 +461,14 @@ namespace Vigie.Views.Desktop
         {
             for (; o != null; o = VisualTreeHelper.GetParent(o) ?? LogicalTreeHelper.GetParent(o))
             {
-                if (o is DesktopWindow) return false;
-                if (o == _icons || o == _layer) return true;
+                if (o is DesktopWindow)
+                {
+                    return false;
+                }
+                if (o == _icons || o == _layer)
+                {
+                    return true;
+                }
             }
             return true;
         }
@@ -409,7 +488,13 @@ namespace Vigie.Views.Desktop
             m.Items.Add(new Separator());
             Item("Afficher le bureau", PeekDesktop);
             Item("Réorganiser les fenêtres en cascade", Cascade);
-            Item("Fermer toutes les fenêtres", () => { foreach (var w in _windows.ToList()) Close(w); });
+            Item("Fermer toutes les fenêtres", () =>
+            {
+                foreach (var w in _windows.ToList())
+                {
+                    Close(w);
+                }
+            });
             Item("Thèmes et disposition…", () => Nav.Go("settings"));
             Item("Revenir au dock", () => (Window.GetWindow(this) as MainWindow)?.SetLayout("dock"));
             return m;
@@ -425,12 +510,18 @@ namespace Vigie.Views.Desktop
             foreach (var g in Nav.Groups)
             {
                 var items = Modules.Where(m => m.Group == g.Id).ToList();
-                if (items.Count == 0) continue;
+                if (items.Count == 0)
+                {
+                    continue;
+                }
                 var gl = Themed(new TextBlock { Text = g.Glyph, Style = Res<Style>("T.Icon"), FontSize = 11, Margin = new Thickness(0, 0, 7, 0) }, "B.Accent");
                 var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 4), ToolTip = g.Tagline,
                     Children = { gl, new TextBlock { Text = g.Title.ToUpperInvariant(), Style = Res<Style>("T.Label"), FontSize = 10 } } };
                 var wrap = new WrapPanel { Width = 2 * CellWidth };
-                foreach (var m in items) wrap.Children.Add(Icon(m));
+                foreach (var m in items)
+                {
+                    wrap.Children.Add(Icon(m));
+                }
                 var fence = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(6, 8, 6, 2), Margin = new Thickness(0, 0, 10, 10),
                     Child = new StackPanel { Children = { head, wrap } } };
                 // Sur une image ou un dégradé, le cadre devient un panneau dépoli : noms d'icônes lisibles quel que soit le fond.
@@ -446,8 +537,7 @@ namespace Vigie.Views.Desktop
         private Border Icon(Module m)
         {
             var tile = IconArt.Tile(m, 48);
-            var mark = new Vigie.Visual.LockMark { Module = m.Id, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -6, 0) };
-            var visual = new Grid { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Center, Children = { tile, mark } };
+            var visual = new Grid { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Center, Children = { tile } };
 
             var label = new TextBlock
             {
@@ -464,8 +554,19 @@ namespace Vigie.Views.Desktop
             };
             cell.MouseEnter += (s, e) => cell.SetResourceReference(Border.BackgroundProperty, "B.Hover");
             cell.MouseLeave += (s, e) => cell.Background = Brushes.Transparent;
-            cell.MouseLeftButtonUp += (s, e) => { Nav.Go(m.Id, cell.PointToScreen(new Point(cell.ActualWidth / 2, 30))); e.Handled = true; };
-            cell.KeyDown += (s, e) => { if (e.Key == Key.Enter) { Nav.Go(m.Id); e.Handled = true; } };
+            cell.MouseLeftButtonUp += (s, e) =>
+            {
+                Nav.Go(m.Id, cell.PointToScreen(new Point(cell.ActualWidth / 2, 30)));
+                e.Handled = true;
+            };
+            cell.KeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Enter)
+                {
+                    Nav.Go(m.Id);
+                    e.Handled = true;
+                }
+            };
             return cell;
         }
 
@@ -479,7 +580,10 @@ namespace Vigie.Views.Desktop
             if (w == null)
             {
                 var page = _resolve(m);
-                if (page == null) return;
+                if (page == null)
+                {
+                    return;
+                }
                 w = NewWindow(m.Id, m, m.Title, m.Glyph, page);
                 w.Pop(Local(origin));
             }
@@ -490,12 +594,18 @@ namespace Vigie.Views.Desktop
         internal void Arrange(int how)
         {
             var w = _windows.FirstOrDefault(x => x.IsActive);
-            if (how == 1 && w != null && !w.Maximized) w.ToggleMaximize();
+            if (how == 1 && w != null && !w.Maximized)
+            {
+                w.ToggleMaximize();
+            }
         }
 
         private Point? Local(Point? screen)
         {
-            if (!screen.HasValue || PresentationSource.FromVisual(_layer) == null) return null;
+            if (!screen.HasValue || PresentationSource.FromVisual(_layer) == null)
+            {
+                return null;
+            }
             return _layer.PointFromScreen(screen.Value);
         }
 
@@ -522,7 +632,10 @@ namespace Vigie.Views.Desktop
             _windows.Add(w);
             AddTask(w);
             // Fenêtre qui ne tient pas : on l'ouvre agrandie, une page à l'étroit se lit mal.
-            if (area.Width - left < 900) w.ToggleMaximize();
+            if (area.Width - left < 900)
+            {
+                w.ToggleMaximize();
+            }
             return w;
         }
 
@@ -531,26 +644,44 @@ namespace Vigie.Views.Desktop
             var wasHidden = w.Minimized || !w.IsVisible;
             w.SetMinimized(false);
             Activate(w);
-            if (wasHidden) (w.Body as IPage)?.OnEnter();
+            if (wasHidden)
+            {
+                (w.Body as IPage)?.OnEnter();
+            }
             _shownBeforePeek = null;
             UpdateBusy();
         }
 
         private void Activate(DesktopWindow w)
         {
-            if (w.IsActive && Panel.GetZIndex(w) == _z) return;
-            foreach (var x in _windows) if (x != w && x.IsActive) x.SetActive(false);
+            if (w.IsActive && Panel.GetZIndex(w) == _z)
+            {
+                return;
+            }
+            foreach (var x in _windows)
+            {
+                if (x != w && x.IsActive)
+                {
+                    x.SetActive(false);
+                }
+            }
             Panel.SetZIndex(w, ++_z);
             w.SetActive(true);
             w.ScanNative();
-            if (w.Module != null) Nav.SetCurrent(w.Module.Id);
+            if (w.Module != null)
+            {
+                Nav.SetCurrent(w.Module.Id);
+            }
             UpdateTasks();
             UpdateCover();
         }
 
         private void Minimize(DesktopWindow w)
         {
-            if (w.Minimized) return;
+            if (w.Minimized)
+            {
+                return;
+            }
             w.SetMinimized(true);
             (w.Body as IPage)?.OnLeave();
             w.SetActive(false);
@@ -560,23 +691,42 @@ namespace Vigie.Views.Desktop
         /// <summary>Fermer range la page sans la détruire : terminaux et sessions survivent, comme en dock.</summary>
         public void Close(DesktopWindow w)
         {
-            if (!w.Minimized) (w.Body as IPage)?.OnLeave();
+            if (!w.Minimized)
+            {
+                (w.Body as IPage)?.OnLeave();
+            }
             var body = w.TakeBody();
-            if (body != null && w.Module != null) body.Visibility = Visibility.Collapsed;
+            if (body != null && w.Module != null)
+            {
+                body.Visibility = Visibility.Collapsed;
+            }
             _layer.Children.Remove(w);
             _windows.Remove(w);
-            if (_taskButtons.TryGetValue(w, out var b)) { _tasks.Children.Remove(b); _taskButtons.Remove(w); }
-            if (_windows.Count == 0) _cascade = 0;
+            if (_taskButtons.TryGetValue(w, out var b))
+            {
+                _tasks.Children.Remove(b);
+                _taskButtons.Remove(w);
+            }
+            if (_windows.Count == 0)
+            {
+                _cascade = 0;
+            }
             ActivateTop();
         }
 
         private void ActivateTop()
         {
             var top = _windows.Where(x => !x.Minimized).OrderByDescending(Panel.GetZIndex).FirstOrDefault();
-            if (top != null) Activate(top);
+            if (top != null)
+            {
+                Activate(top);
+            }
             else
             {
-                foreach (var x in _windows) x.SetActive(false);
+                foreach (var x in _windows)
+                {
+                    x.SetActive(false);
+                }
                 Nav.SetCurrent(Nav.HomeId);
                 UpdateTasks();
                 UpdateCover();
@@ -589,26 +739,11 @@ namespace Vigie.Views.Desktop
         {
             CloseStart();
             _picker.Close();
-            foreach (var w in _windows.ToList()) Close(w);
-            _z = 0;
-        }
-
-        /// <summary>L'offre a changé : chaque fenêtre de module reprend la page permise (module ou page verrouillée).</summary>
-        public void Refresh()
-        {
-            foreach (var w in _windows.Where(x => x.Module != null).ToList())
+            foreach (var w in _windows.ToList())
             {
-                var page = _resolve(w.Module);
-                if (page == null || page == w.Body) continue;
-                var old = w.Body;
-                (old as IPage)?.OnLeave();
-                w.TakeBody();
-                if (old != null) old.Visibility = Visibility.Collapsed;
-                w.SetBody(page);
-                if (!w.Minimized) (page as IPage)?.OnEnter();
+                Close(w);
             }
-            BuildIcons();
-            RefreshStart();
+            _z = 0;
         }
 
         /// <summary>Afficher le bureau : réduit tout, un second clic rend les fenêtres telles qu'elles étaient.</summary>
@@ -618,11 +753,20 @@ namespace Vigie.Views.Desktop
             {
                 var back = _shownBeforePeek;
                 _shownBeforePeek = null;
-                foreach (var w in back.OrderBy(Panel.GetZIndex)) if (_windows.Contains(w)) Show(w);
+                foreach (var w in back.OrderBy(Panel.GetZIndex))
+                {
+                    if (_windows.Contains(w))
+                    {
+                        Show(w);
+                    }
+                }
                 return;
             }
             var shown = _windows.Where(x => !x.Minimized).ToList();
-            foreach (var w in shown) Minimize(w);
+            foreach (var w in shown)
+            {
+                Minimize(w);
+            }
             _shownBeforePeek = shown.Count > 0 ? shown : null;
         }
 
@@ -631,7 +775,10 @@ namespace Vigie.Views.Desktop
             _cascade = 0;
             foreach (var w in _windows.OrderBy(Panel.GetZIndex))
             {
-                if (w.Maximized) w.ToggleMaximize();
+                if (w.Maximized)
+                {
+                    w.ToggleMaximize();
+                }
                 var step = 30 * (_cascade++ % 6);
                 var b = w.Bounds;
                 w.Place(new Rect(Left(new Size(_layer.ActualWidth, _layer.ActualHeight)) + step, 10 + step, b.Width, b.Height));
@@ -651,7 +798,11 @@ namespace Vigie.Views.Desktop
             var shown = _windows.Where(x => !x.Minimized).ToList();
             foreach (var w in shown)
             {
-                if (!w.HasNative) { w.SetCovered(false); continue; }
+                if (!w.HasNative)
+                {
+                    w.SetCovered(false);
+                    continue;
+                }
                 var z = Panel.GetZIndex(w);
                 var r = w.Bounds;
                 var covered = startOpen || shown.Any(o => o != w && Panel.GetZIndex(o) > z && o.Bounds.IntersectsWith(r));
@@ -677,8 +828,14 @@ namespace Vigie.Views.Desktop
             b.Click += (s, e) =>
             {
                 // Comme sous Windows : la fenêtre active se réduit, une autre revient au premier plan.
-                if (w.IsActive && !w.Minimized) Minimize(w);
-                else Show(w);
+                if (w.IsActive && !w.Minimized)
+                {
+                    Minimize(w);
+                }
+                else
+                {
+                    Show(w);
+                }
             };
             b.ContextMenu = new ContextMenu();
             var close = new MenuItem { Header = "Fermer la fenêtre" };
@@ -695,8 +852,14 @@ namespace Vigie.Views.Desktop
                 var line = (Border)kv.Value.Tag;
                 line.Width = kv.Key.IsActive ? 18 : 8;
                 line.Opacity = kv.Key.Minimized ? .35 : 1;
-                if (kv.Key.IsActive) kv.Value.SetResourceReference(BackgroundProperty, "B.Hover");
-                else kv.Value.ClearValue(BackgroundProperty);
+                if (kv.Key.IsActive)
+                {
+                    kv.Value.SetResourceReference(BackgroundProperty, "B.Hover");
+                }
+                else
+                {
+                    kv.Value.ClearValue(BackgroundProperty);
+                }
             }
         }
 
@@ -710,7 +873,10 @@ namespace Vigie.Views.Desktop
                 if (e.Key == Key.Enter)
                 {
                     var first = Matches().FirstOrDefault();
-                    if (first != null) Nav.Go(first.Id);
+                    if (first != null)
+                    {
+                        Nav.Go(first.Id);
+                    }
                     e.Handled = true;
                 }
             };
@@ -718,12 +884,6 @@ namespace Vigie.Views.Desktop
             hint.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
             _search.TextChanged += (s, e) => hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             var searchBox = new Grid { Children = { _search, hint } };
-
-            var account = new Button { Style = Res<Style>("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Focusable = false, ToolTip = "Compte, offres et appareils" };
-            var accountIcon = new TextBlock { Text = "", Style = Res<Style>("T.Icon"), FontSize = 14, Margin = new Thickness(0, 0, 9, 0) };
-            accountIcon.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent");
-            account.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { accountIcon, Themed(_accountText, "B.Text") } };
-            account.Click += (s, e) => Nav.Go("account");
 
             Button Foot(string glyph, string tip, Action run)
             {
@@ -735,17 +895,24 @@ namespace Vigie.Views.Desktop
             var right = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
                 Children =
                 {
                     Foot("", "Réglages", () => Nav.Go("settings")),
-                    Foot("", "Changer de fond d'écran", () => { CloseStart(); OpenWallpaper(); }),
-                    Foot("", "Revenir à la disposition dock", () => { CloseStart(); (Window.GetWindow(this) as MainWindow)?.SetLayout("dock"); }),
+                    Foot("", "Changer de fond d'écran", () =>
+                    {
+                        CloseStart();
+                        OpenWallpaper();
+                    }),
+                    Foot("", "Revenir à la disposition dock", () =>
+                    {
+                        CloseStart();
+                        (Window.GetWindow(this) as MainWindow)?.SetLayout("dock");
+                    }),
                     Foot("", "Quitter Vigie", () => Window.GetWindow(this)?.Close())
                 }
             };
-            DockPanel.SetDock(right, Dock.Right);
             foot.Children.Add(right);
-            foot.Children.Add(account);
             var footLine = new Border { Height = 1, Margin = new Thickness(0, 10, 0, 0) };
             footLine.SetResourceReference(Border.BackgroundProperty, "B.Stroke");
             var credit = new TextBlock { Text = "Application créée par Adrien FIGUERES", Style = Res<Style>("T.Label"), FontWeight = FontWeights.Normal, FontSize = 10, Margin = new Thickness(10, 6, 0, 0), Opacity = .7 };
@@ -753,7 +920,11 @@ namespace Vigie.Views.Desktop
             // En-tête : la machine et le mode, que montrait la barre du haut.
             var modeBtn = new Button { Style = Res<Style>("Btn"), Padding = new Thickness(10, 4, 10, 4), Focusable = false, ToolTip = "Passer en mode Poste ou Serveur AD", VerticalAlignment = VerticalAlignment.Center,
                 Content = new TextBlock { Text = "Changer de mode", FontSize = 11.5 } };
-            modeBtn.Click += (s, e) => { CloseStart(); Host?.ChooseMode(); };
+            modeBtn.Click += (s, e) =>
+            {
+                CloseStart();
+                Host?.ChooseMode();
+            };
             var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Themed(new TextBlock { Text = Environment.MachineName, FontSize = 15, FontWeight = FontWeights.SemiBold }, "B.Text"), Themed(_modeText, "B.Dim") } };
             _modeText.Text = "Poste de travail · Windows " + (Environment.Is64BitOperatingSystem ? "64 bits" : "32 bits");
             var header = new DockPanel { Margin = new Thickness(2, 0, 0, 12) };
@@ -787,7 +958,7 @@ namespace Vigie.Views.Desktop
         {
             var words = Fold(_search.Text).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             return Modules.Where(m => words.All(w => Fold(m.Title + " " + m.Tagline + " " + Nav.Groups.FirstOrDefault(g => g.Id == m.Group)?.Title).Contains(w)))
-                .OrderByDescending(m => words.Length > 0 && Fold(m.Title).StartsWith(words[0]));
+                .OrderByDescending(m => words.Length > 0 && Fold(m.Title).StartsWith(words[0], StringComparison.Ordinal));
         }
 
         private static string Fold(string s)
@@ -802,19 +973,31 @@ namespace Vigie.Views.Desktop
             if (_search.Text.Trim().Length > 0)
             {
                 var found = Matches().ToList();
-                if (found.Count == 0) _startList.Children.Add(new TextBlock { Text = "Aucun module ne correspond. Ctrl K cherche aussi dans les commandes et les réglages.", Style = Res<Style>("T.Sub"), Margin = new Thickness(6) });
+                if (found.Count == 0)
+                {
+                    _startList.Children.Add(new TextBlock { Text = "Aucun module ne correspond. Ctrl K cherche aussi dans les commandes et les réglages.", Style = Res<Style>("T.Sub"), Margin = new Thickness(6) });
+                }
                 var wrap = new WrapPanel();
-                foreach (var m in found) wrap.Children.Add(StartItem(m));
+                foreach (var m in found)
+                {
+                    wrap.Children.Add(StartItem(m));
+                }
                 _startList.Children.Add(wrap);
                 return;
             }
             foreach (var g in Nav.Groups)
             {
                 var items = Modules.Where(m => m.Group == g.Id).ToList();
-                if (items.Count == 0) continue;
+                if (items.Count == 0)
+                {
+                    continue;
+                }
                 _startList.Children.Add(new TextBlock { Text = g.Title.ToUpperInvariant(), Style = Res<Style>("T.Label"), FontSize = 10, Margin = new Thickness(8, _startList.Children.Count == 0 ? 0 : 12, 0, 4) });
                 var wrap = new WrapPanel();
-                foreach (var m in items) wrap.Children.Add(StartItem(m));
+                foreach (var m in items)
+                {
+                    wrap.Children.Add(StartItem(m));
+                }
                 _startList.Children.Add(wrap);
             }
         }
@@ -825,26 +1008,24 @@ namespace Vigie.Views.Desktop
             g.Margin = new Thickness(0, 0, 9, 0);
             g.VerticalAlignment = VerticalAlignment.Center;
             var t =Themed(new TextBlock { Text = m.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 130 }, "B.Text");
-            var mark = new Vigie.Visual.LockMark { Module = m.Id, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
             var b = new Button
             {
                 Style = Res<Style>("Btn.Ghost"), Width = 186, Padding = new Thickness(8, 7, 8, 7), Margin = new Thickness(0, 0, 0, 2), HorizontalContentAlignment = HorizontalAlignment.Left,
-                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { g, t, mark } }, ToolTip = m.Tagline, Focusable = false
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { g, t } }, ToolTip = m.Tagline, Focusable = false
             };
             b.Click += (s, e) => Nav.Go(m.Id, b.PointToScreen(new Point(b.ActualWidth / 2, b.ActualHeight / 2)));
             return b;
-        }
-
-        private void UpdateAccount()
-        {
-            _accountText.Text = !LicenseManager.SignedIn ? "Se connecter" : string.IsNullOrEmpty(LicenseManager.Email) ? "Compte" : LicenseManager.Email;
         }
 
         public bool StartOpen => _startHost.Visibility == Visibility.Visible;
 
         public void ToggleStart()
         {
-            if (StartOpen) { CloseStart(); return; }
+            if (StartOpen)
+            {
+                CloseStart();
+                return;
+            }
             _search.Text = "";
             RefreshStart();
             _startHost.Visibility = Visibility.Visible;
@@ -855,19 +1036,30 @@ namespace Vigie.Views.Desktop
                 ((TranslateTransform)_start.RenderTransform).BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
                 _start.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
             }
-            Dispatcher.BeginInvoke(new Action(() => { _search.Focus(); Keyboard.Focus(_search); }), DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _search.Focus();
+                Keyboard.Focus(_search);
+            }), DispatcherPriority.Input);
         }
 
         public void CloseStart()
         {
-            if (!StartOpen) return;
+            if (!StartOpen)
+            {
+                return;
+            }
             _startHost.Visibility = Visibility.Collapsed;
             UpdateCover();
         }
 
         private void OnKey(object s, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && StartOpen) { CloseStart(); e.Handled = true; }
+            if (e.Key == Key.Escape && StartOpen)
+            {
+                CloseStart();
+                e.Handled = true;
+            }
         }
     }
 }

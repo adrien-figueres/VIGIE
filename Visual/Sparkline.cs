@@ -26,20 +26,36 @@ namespace Vigie.Visual
         protected override void OnRender(DrawingContext dc)
         {
             var v = Values;
-            if (v == null || v.Length < 2 || ActualWidth < 2) return;
+            if (v == null || v.Length < 2 || ActualWidth < 2)
+            {
+                return;
+            }
             var max = Max;
-            if (AutoScale) { max = 1; foreach (var x in v) if (x > max) max = x; }
+            if (AutoScale)
+            {
+                max = 1;
+                foreach (var x in v)
+                {
+                    if (x > max)
+                    {
+                        max = x;
+                    }
+                }
+            }
 
             var brush = Stroke ?? Brushes.White;
             var color = (brush as SolidColorBrush)?.Color ?? Colors.White;
-            var w = ActualWidth; var h = ActualHeight;
+            var w = ActualWidth;
+            var h = ActualHeight;
 
             var g = new StreamGeometry();
             using (var c = g.Open())
             {
                 c.BeginFigure(new Point(0, h), true, true);
                 for (var i = 0; i < v.Length; i++)
+                {
                     c.LineTo(new Point(i * w / (v.Length - 1), h - Math.Min(1, v[i] / max) * (h - 2) - 1), true, false);
+                }
                 c.LineTo(new Point(w, h), false, false);
             }
             g.Freeze();
@@ -69,10 +85,19 @@ namespace Vigie.Visual
 
         public static void Draw(DrawingContext dc, Point c, double r, double value, Brush stroke, Brush track, double thick)
         {
-            if (r <= 0) return;
-            if (track != null) dc.DrawEllipse(null, new Pen(track, thick), c, r, r);
+            if (r <= 0)
+            {
+                return;
+            }
+            if (track != null)
+            {
+                dc.DrawEllipse(null, new Pen(track, thick), c, r, r);
+            }
             value = Math.Max(0, Math.Min(.9999, value));
-            if (value <= 0 || stroke == null) return;
+            if (value <= 0 || stroke == null)
+            {
+                return;
+            }
             var a = value * Math.PI * 2;
             var g = new StreamGeometry();
             using (var ctx = g.Open())

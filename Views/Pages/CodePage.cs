@@ -260,7 +260,11 @@ namespace Vigie.Views.Pages
             body.Children.Add(center);
 
             var tabsScroll = new ScrollViewer { Content = _docTabs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            tabsScroll.PreviewMouseWheel += (s, e) => { tabsScroll.ScrollToHorizontalOffset(tabsScroll.HorizontalOffset - e.Delta / 3.0); e.Handled = true; };
+            tabsScroll.PreviewMouseWheel += (s, e) =>
+            {
+                tabsScroll.ScrollToHorizontalOffset(tabsScroll.HorizontalOffset - e.Delta / 3.0);
+                e.Handled = true;
+            };
             _tabsBar = new Border { Child = tabsScroll, Padding = new Thickness(10, 8, 10, 2) };
             center.Children.Add(_tabsBar);
 
@@ -337,7 +341,13 @@ namespace Vigie.Views.Pages
                 Tool("", "Nouveau fichier", () => _ = NewItem(SelectedFolder(), false), 11),
                 Tool("", "Nouveau dossier", () => _ = NewItem(SelectedFolder(), true), 11),
                 Tool("", "Relire le dossier", RebuildTree, 11),
-                Tool("", "Tout replier", () => { foreach (var n in _tree.Items.OfType<TreeViewItem>()) Collapse(n); }, 11)
+                Tool("", "Tout replier", () =>
+                {
+                    foreach (var n in _tree.Items.OfType<TreeViewItem>())
+                    {
+                        Collapse(n);
+                    }
+                }, 11)
             };
             AddPane("explorer", "", "Fichiers", BuildExplorer(), treeActions);
             AddPane("search", "", "Rechercher", BuildSearch());
@@ -346,18 +356,37 @@ namespace Vigie.Views.Pages
 
             // ---- Comportements ----
             _settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-            _settle.Tick += (s, e) => { _settle.Stop(); Settle(); };
+            _settle.Tick += (s, e) =>
+            {
+                _settle.Stop();
+                Settle();
+            };
             _searchDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-            _searchDelay.Tick += (s, e) => { _searchDelay.Stop(); _ = RunSearch(); };
+            _searchDelay.Tick += (s, e) =>
+            {
+                _searchDelay.Stop();
+                _ = RunSearch();
+            };
             _sayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
-            _sayTimer.Tick += (s, e) => { _sayTimer.Stop(); _capSay.Text = ""; UpdateCapsule(); };
+            _sayTimer.Tick += (s, e) =>
+            {
+                _sayTimer.Stop();
+                _capSay.Text = "";
+                UpdateCapsule();
+            };
             _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _tick.Tick += (s, e) =>
             {
-                if (!IsVisible || !_netDirty) return;
+                if (!IsVisible || !_netDirty)
+                {
+                    return;
+                }
                 _netDirty = false;
                 UpdateStatus();
-                if (_stack.Any(p => p.Key == "net" && !p.Collapsed)) RenderNet();
+                if (_stack.Any(p => p.Key == "net" && !p.Collapsed))
+                {
+                    RenderNet();
+                }
             };
             _net.Updated += () => _netDirty = true;
             PreviewKeyDown += OnKeys;
@@ -365,12 +394,21 @@ namespace Vigie.Views.Pages
             {
                 // Fenêtre étroite : les outils ne gardent que leur icône.
                 var compact = e.NewSize.Width < 1320;
-                foreach (var t in _toolLabels) t.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+                foreach (var t in _toolLabels)
+                {
+                    t.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+                }
             };
 
             var keys = (Settings.Current.CodePanes ?? new List<string>()).Where(_panes.ContainsKey).Distinct().ToList();
-            if (keys.Count == 0) keys.Add("explorer");
-            foreach (var k in keys) _stack.Add(_panes[k]);
+            if (keys.Count == 0)
+            {
+                keys.Add("explorer");
+            }
+            foreach (var k in keys)
+            {
+                _stack.Add(_panes[k]);
+            }
             Layout(false);
             ShowAi(true);
             ShowCatalog(false);
@@ -384,9 +422,14 @@ namespace Vigie.Views.Pages
         {
             _tick.Start();
             if (_root == null && !string.IsNullOrEmpty(Settings.Current.CodeFolder) && Directory.Exists(Settings.Current.CodeFolder))
+            {
                 OpenFolder(Settings.Current.CodeFolder);
+            }
             FillWelcome();
-            if (!_detected) _ = Detect();
+            if (!_detected)
+            {
+                _ = Detect();
+            }
         }
 
         public void OnLeave() => _tick.Stop();
@@ -398,7 +441,10 @@ namespace Vigie.Views.Pages
             var p = new Pane { Key = key, Title = title, Glyph = glyph, Content = content };
             var head = new DockPanel { Height = 32, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Cliquer pour replier ou déplier" };
             var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
-            foreach (var a in actions) tools.Children.Add(a);
+            foreach (var a in actions)
+            {
+                tools.Children.Add(a);
+            }
             var move = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
             move.Children.Add(Tool("", "Monter cet outil", () => Move(p, -1), 10));
             move.Children.Add(Tool("", "Descendre cet outil", () => Move(p, 1), 10));
@@ -418,7 +464,10 @@ namespace Vigie.Views.Pages
             head.MouseLeave += (s, e) => move.Visibility = Visibility.Collapsed;
             head.MouseLeftButtonUp += (s, e) =>
             {
-                if (e.OriginalSource is DependencyObject d && FindButton(d) != null) return;
+                if (e.OriginalSource is DependencyObject d && FindButton(d) != null)
+                {
+                    return;
+                }
                 p.Collapsed = !p.Collapsed;
                 Layout(true);
             };
@@ -437,7 +486,12 @@ namespace Vigie.Views.Pages
         private static Button FindButton(DependencyObject d)
         {
             for (; d != null; d = d is System.Windows.Media.Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-                if (d is Button b) return b;
+            {
+                if (d is Button b)
+                {
+                    return b;
+                }
+            }
             return null;
         }
 
@@ -445,7 +499,17 @@ namespace Vigie.Views.Pages
         private void Layout(bool save, bool equal = false)
         {
             // Ajouter ou retirer un outil partage la colonne à parts égales ; sinon chacun garde la hauteur réglée à la main.
-            foreach (var p in _stack) if (equal) p.Weight = 1; else if (p.Row != null && !p.Collapsed && p.Row.ActualHeight > 0) p.Weight = p.Row.ActualHeight;
+            foreach (var p in _stack)
+            {
+                if (equal)
+                {
+                    p.Weight = 1;
+                }
+                else if (p.Row != null && !p.Collapsed && p.Row.ActualHeight > 0)
+                {
+                    p.Weight = p.Row.ActualHeight;
+                }
+            }
             _stackGrid.Children.Clear();
             _stackGrid.RowDefinitions.Clear();
             for (var i = 0; i < _stack.Count; i++)
@@ -473,7 +537,10 @@ namespace Vigie.Views.Pages
                 _stackGrid.Children.Add(p.Chrome);
             }
             // Tout replié : une ligne vide absorbe la hauteur restante.
-            if (_stack.Count > 0 && _stack.All(p => p.Collapsed)) _stackGrid.RowDefinitions.Add(new RowDefinition());
+            if (_stack.Count > 0 && _stack.All(p => p.Collapsed))
+            {
+                _stackGrid.RowDefinitions.Add(new RowDefinition());
+            }
             ShowLeft(_stack.Count > 0 && !_leftHidden);
             if (save)
             {
@@ -485,7 +552,10 @@ namespace Vigie.Views.Pages
 
         private void ShowLeft(bool show)
         {
-            if (!show && _left.Visibility == Visibility.Visible && _leftCol.ActualWidth > 0) _leftWidth = _leftCol.ActualWidth;
+            if (!show && _left.Visibility == Visibility.Visible && _leftCol.ActualWidth > 0)
+            {
+                _leftWidth = _leftCol.ActualWidth;
+            }
             _left.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             _leftCol.MinWidth = show ? 200 : 0;
             _leftCol.Width = new GridLength(show ? _leftWidth : 0);
@@ -495,7 +565,11 @@ namespace Vigie.Views.Pages
         private void TogglePane(string key)
         {
             var p = _panes[key];
-            if (_stack.Contains(p) && !_leftHidden) { ClosePane(p); return; }
+            if (_stack.Contains(p) && !_leftHidden)
+            {
+                ClosePane(p);
+                return;
+            }
             OpenPane(key);
         }
 
@@ -503,11 +577,24 @@ namespace Vigie.Views.Pages
         {
             var p = _panes[key];
             _leftHidden = false;
-            if (!_stack.Contains(p)) _stack.Add(p);
+            if (!_stack.Contains(p))
+            {
+                _stack.Add(p);
+            }
             p.Collapsed = false;
             Layout(true, true);
-            if (key == "search") Dispatcher.BeginInvoke(new Action(() => { _search.Focus(); _search.SelectAll(); }), DispatcherPriority.Input);
-            if (key == "net") RenderNet();
+            if (key == "search")
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _search.Focus();
+                    _search.SelectAll();
+                }), DispatcherPriority.Input);
+            }
+            if (key == "net")
+            {
+                RenderNet();
+            }
         }
 
         private void ClosePane(Pane p)
@@ -521,7 +608,10 @@ namespace Vigie.Views.Pages
         {
             var i = _stack.IndexOf(p);
             var j = i + delta;
-            if (i < 0 || j < 0 || j >= _stack.Count) return;
+            if (i < 0 || j < 0 || j >= _stack.Count)
+            {
+                return;
+            }
             _stack[i] = _stack[j];
             _stack[j] = p;
             Layout(true);
@@ -531,12 +621,24 @@ namespace Vigie.Views.Pages
         {
             foreach (var kv in _toggles)
             {
-                if (kv.Key == "launch") continue;
+                if (kv.Key == "launch")
+                {
+                    continue;
+                }
                 var on = kv.Key == "ai" ? _aiPanel.Visibility == Visibility.Visible : !_leftHidden && _stack.Any(p => p.Key == kv.Key);
                 var row = (StackPanel)kv.Value.Child;
-                foreach (var t in row.Children.OfType<TextBlock>()) t.SetResourceReference(TextBlock.ForegroundProperty, on ? "B.Text" : "B.Dim");
-                if (on) kv.Value.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
-                else kv.Value.Background = Brushes.Transparent;
+                foreach (var t in row.Children.OfType<TextBlock>())
+                {
+                    t.SetResourceReference(TextBlock.ForegroundProperty, on ? "B.Text" : "B.Dim");
+                }
+                if (on)
+                {
+                    kv.Value.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
+                }
+                else
+                {
+                    kv.Value.Background = Brushes.Transparent;
+                }
             }
         }
 
@@ -549,7 +651,10 @@ namespace Vigie.Views.Pages
             open.Click += (s, e) => PickFolder();
             menu.Items.Add(open);
             var list = (Settings.Current.CodeRecent ?? new List<string>()).Where(Directory.Exists).ToList();
-            if (list.Count > 0) menu.Items.Add(new Separator());
+            if (list.Count > 0)
+            {
+                menu.Items.Add(new Separator());
+            }
             foreach (var p in list)
             {
                 var item = new MenuItem { Header = Path.GetFileName(p.TrimEnd('\\')) + "   " + p };
@@ -572,22 +677,42 @@ namespace Vigie.Views.Pages
         private void PickFolder()
         {
             using var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Dossier du projet : l'explorateur l'affiche et les assistants y travaillent.", SelectedPath = _root ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
-            if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            {
+                return;
+            }
             OpenFolder(d.SelectedPath);
         }
 
         private void OpenFolder(string folder)
         {
-            try { folder = Path.GetFullPath(folder).TrimEnd('\\'); }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException) { Toast.Show("Dossier refusé : " + ex.Message, ToastKind.Error); return; }
-            if (folder.Length == 2 && folder[1] == ':') folder += "\\";
-            if (!Directory.Exists(folder)) { Toast.Show("Dossier introuvable : " + folder, ToastKind.Error); return; }
+            try
+            {
+                folder = Path.GetFullPath(folder).TrimEnd('\\');
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                Toast.Show("Dossier refusé : " + ex.Message, ToastKind.Error);
+                return;
+            }
+            if (folder.Length == 2 && folder[1] == ':')
+            {
+                folder += "\\";
+            }
+            if (!Directory.Exists(folder))
+            {
+                Toast.Show("Dossier introuvable : " + folder, ToastKind.Error);
+                return;
+            }
             _root = folder;
             Settings.Current.CodeFolder = folder;
             var recent = Settings.Current.CodeRecent ?? new List<string>();
             recent.RemoveAll(p => string.Equals(p, folder, StringComparison.OrdinalIgnoreCase));
             recent.Insert(0, folder);
-            if (recent.Count > 12) recent.RemoveRange(12, recent.Count - 12);
+            if (recent.Count > 12)
+            {
+                recent.RemoveRange(12, recent.Count - 12);
+            }
             Settings.Current.CodeRecent = recent;
             Settings.Save();
             _projectName.Text = Path.GetFileName(folder.TrimEnd('\\')) is string n && n.Length > 0 ? n : folder;
@@ -605,7 +730,10 @@ namespace Vigie.Views.Pages
         {
             var root = _root;
             var run = ++_indexRun;
-            if (root == null) return;
+            if (root == null)
+            {
+                return;
+            }
             Task.Run(() =>
             {
                 var list = new List<string>();
@@ -617,19 +745,33 @@ namespace Vigie.Views.Pages
                     try
                     {
                         foreach (var d in Directory.EnumerateDirectories(dir))
-                            if (!Heavy.Contains(Path.GetFileName(d)) && (File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) stack.Push(d);
+                        {
+                            if (!Heavy.Contains(Path.GetFileName(d)) && (File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0)
+                            {
+                                stack.Push(d);
+                            }
+                        }
                         list.AddRange(Directory.EnumerateFiles(dir));
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException) { }
                 }
                 list.Sort(StringComparer.OrdinalIgnoreCase);
                 return list;
-            }).ContinueWith(t => { if (run == _indexRun && t.Status == TaskStatus.RanToCompletion) _files = t.Result; }, TaskScheduler.FromCurrentSynchronizationContext());
+            }).ContinueWith(t =>
+            {
+                if (run == _indexRun && t.Status == TaskStatus.RanToCompletion)
+                {
+                    _files = t.Result;
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         private string Rel(string path)
         {
-            if (_root == null) return path;
+            if (_root == null)
+            {
+                return path;
+            }
             var r = _root.TrimEnd('\\') + "\\";
             return path.StartsWith(r, StringComparison.OrdinalIgnoreCase) ? path.Substring(r.Length) : path;
         }
@@ -641,9 +783,15 @@ namespace Vigie.Views.Pages
                 for (var d = new DirectoryInfo(dir); d != null; d = d.Parent)
                 {
                     var head = Path.Combine(d.FullName, ".git", "HEAD");
-                    if (!File.Exists(head)) continue;
+                    if (!File.Exists(head))
+                    {
+                        continue;
+                    }
                     var text = File.ReadAllText(head).Trim();
-                    if (text.StartsWith("ref: refs/heads/")) return text.Substring(16);
+                    if (text.StartsWith("ref: refs/heads/", StringComparison.Ordinal))
+                    {
+                        return text.Substring(16);
+                    }
                     return text.Length >= 7 ? text.Substring(0, 7) : text;
                 }
             }
@@ -675,40 +823,74 @@ namespace Vigie.Views.Pages
 
         private static void Collapse(TreeViewItem n)
         {
-            foreach (var c in n.Items.OfType<TreeViewItem>()) Collapse(c);
+            foreach (var c in n.Items.OfType<TreeViewItem>())
+            {
+                Collapse(c);
+            }
             n.IsExpanded = false;
         }
 
         private string SelectedFolder()
         {
-            if (_tree.SelectedItem is TreeViewItem n && n.Tag is string p) return Directory.Exists(p) ? p : Path.GetDirectoryName(p);
+            if (_tree.SelectedItem is TreeViewItem n && n.Tag is string p)
+            {
+                return Directory.Exists(p) ? p : Path.GetDirectoryName(p);
+            }
             return _root;
         }
 
         private void RebuildTree()
         {
-            if (_root == null) { _treeEmptyBox.Visibility = Visibility.Visible; return; }
+            if (_root == null)
+            {
+                _treeEmptyBox.Visibility = Visibility.Visible;
+                return;
+            }
             var open = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (TreeViewItem n in _tree.Items) CollectExpanded(n, open);
+            foreach (TreeViewItem n in _tree.Items)
+            {
+                CollectExpanded(n, open);
+            }
             _tree.Items.Clear();
-            foreach (var n in Children(_root)) _tree.Items.Add(n);
-            foreach (TreeViewItem n in _tree.Items) Restore(n, open);
+            foreach (var n in Children(_root))
+            {
+                _tree.Items.Add(n);
+            }
+            foreach (TreeViewItem n in _tree.Items)
+            {
+                Restore(n, open);
+            }
             _treeEmptyBox.Visibility = _tree.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (_tree.Items.Count == 0) _treeEmpty.Text = "Dossier vide. « Nouveau fichier » en crée un.";
+            if (_tree.Items.Count == 0)
+            {
+                _treeEmpty.Text = "Dossier vide. « Nouveau fichier » en crée un.";
+            }
         }
 
         private static void CollectExpanded(TreeViewItem n, HashSet<string> into)
         {
-            if (!n.IsExpanded || !(n.Tag is string p)) return;
+            if (!n.IsExpanded || !(n.Tag is string p))
+            {
+                return;
+            }
             into.Add(p);
-            foreach (var c in n.Items.OfType<TreeViewItem>()) CollectExpanded(c, into);
+            foreach (var c in n.Items.OfType<TreeViewItem>())
+            {
+                CollectExpanded(c, into);
+            }
         }
 
         private void Restore(TreeViewItem n, HashSet<string> open)
         {
-            if (!(n.Tag is string p) || !open.Contains(p)) return;
+            if (!(n.Tag is string p) || !open.Contains(p))
+            {
+                return;
+            }
             n.IsExpanded = true;
-            foreach (var c in n.Items.OfType<TreeViewItem>().ToList()) Restore(c, open);
+            foreach (var c in n.Items.OfType<TreeViewItem>().ToList())
+            {
+                Restore(c, open);
+            }
         }
 
         private List<TreeViewItem> Children(string dir)
@@ -718,9 +900,13 @@ namespace Vigie.Views.Pages
             {
                 var info = new DirectoryInfo(dir);
                 foreach (var d in info.EnumerateDirectories().Where(d => !Hidden.Contains(d.Name)).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+                {
                     nodes.Add(Node(d.FullName, true));
+                }
                 foreach (var f in info.EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+                {
                     nodes.Add(Node(f.FullName, false));
+                }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException) { }
             return nodes;
@@ -739,19 +925,39 @@ namespace Vigie.Views.Pages
                 node.Items.Add("…");
                 node.Expanded += (s, e) =>
                 {
-                    if (e.OriginalSource != node) return;
+                    if (e.OriginalSource != node)
+                    {
+                        return;
+                    }
                     if (node.Items.Count == 1 && node.Items[0] is string)
                     {
                         node.Items.Clear();
-                        foreach (var c in Children(path)) node.Items.Add(c);
+                        foreach (var c in Children(path))
+                        {
+                            node.Items.Add(c);
+                        }
                     }
                 };
             }
             else
             {
                 // Un clic ouvre le fichier.
-                node.MouseLeftButtonUp += (s, e) => { if (node.IsSelected && !e.Handled) { e.Handled = true; OpenFile(path); } };
-                node.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; OpenFile(path); } };
+                node.MouseLeftButtonUp += (s, e) =>
+                {
+                    if (node.IsSelected && !e.Handled)
+                    {
+                        e.Handled = true;
+                        OpenFile(path);
+                    }
+                };
+                node.KeyDown += (s, e) =>
+                {
+                    if (e.Key == Key.Enter)
+                    {
+                        e.Handled = true;
+                        OpenFile(path);
+                    }
+                };
             }
             node.ContextMenu = NodeMenu(path, dir);
             return node;
@@ -781,7 +987,10 @@ namespace Vigie.Views.Pages
 
         private static Brush Hex(string hex)
         {
-            if (BrushCache.TryGetValue(hex, out var b)) return b;
+            if (BrushCache.TryGetValue(hex, out var b))
+            {
+                return b;
+            }
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
             brush.Freeze();
             return BrushCache[hex] = brush;
@@ -790,11 +999,20 @@ namespace Vigie.Views.Pages
         /// <summary>Pastille du type de fichier, couleur propre au langage.</summary>
         private static FrameworkElement FileIcon(string path, bool dir)
         {
-            if (dir) return new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = Hex("#DCB67A"), Width = 22, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            if (dir)
+            {
+                return new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = Hex("#DCB67A"), Width = 22, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            }
             var name = Path.GetFileName(path);
             var ext = Path.GetExtension(name);
-            if (name.Equals("Dockerfile", StringComparison.OrdinalIgnoreCase)) ext = ".dockerfile";
-            if (name.StartsWith(".env", StringComparison.OrdinalIgnoreCase)) ext = ".env";
+            if (name.Equals("Dockerfile", StringComparison.OrdinalIgnoreCase))
+            {
+                ext = ".dockerfile";
+            }
+            if (name.StartsWith(".env", StringComparison.OrdinalIgnoreCase))
+            {
+                ext = ".env";
+            }
             if (string.IsNullOrEmpty(ext) || !Badges.TryGetValue(ext, out var badge))
             {
                 var t = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Width = 22, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -823,9 +1041,15 @@ namespace Vigie.Views.Pages
                 i.Click += (s, e) => act();
                 m.Items.Add(i);
             }
-            if (!dir) Item("Ouvrir", () => OpenFile(path));
+            if (!dir)
+            {
+                Item("Ouvrir", () => OpenFile(path));
+            }
             Item("Joindre à la session de l'assistant", () => Attach(path));
-            if (dir) Item("Ouvrir un terminal ici", () => NewShell(false, path));
+            if (dir)
+            {
+                Item("Ouvrir un terminal ici", () => NewShell(false, path));
+            }
             m.Items.Add(new Separator());
             var folder = dir ? path : Path.GetDirectoryName(path);
             Item("Nouveau fichier ici…", () => _ = NewItem(folder, false));
@@ -833,55 +1057,115 @@ namespace Vigie.Views.Pages
             Item("Renommer…", () => _ = Rename(path, dir));
             Item("Supprimer (corbeille)…", () => _ = Delete(path, dir));
             m.Items.Add(new Separator());
-            Item("Copier le chemin", () => { try { Clipboard.SetText(path); } catch { } });
-            Item("Copier le chemin relatif", () => { try { Clipboard.SetText(Rel(path)); } catch { } });
+            Item("Copier le chemin", () =>
+            {
+                try
+                {
+                    Clipboard.SetText(path);
+                }
+                catch { }
+            });
+            Item("Copier le chemin relatif", () =>
+            {
+                try
+                {
+                    Clipboard.SetText(Rel(path));
+                }
+                catch { }
+            });
             Item("Afficher dans l'Explorateur", () => Reveal(path));
             return m;
         }
 
         private static void Reveal(string path)
         {
-            try { Process.Start(new ProcessStartInfo(Sh.Explorer, "/select,\"" + path + "\"") { UseShellExecute = false }); }
-            catch (Exception ex) { Toast.Show(ex.Message, ToastKind.Error); }
+            try
+            {
+                Process.Start(new ProcessStartInfo(Sh.Explorer, "/select,\"" + path + "\"") { UseShellExecute = false });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
         }
 
         /// <summary>Nom simple, sans dossier ni caractère interdit : rien ne sort du dossier visé.</summary>
         private static string CleanName(string name)
         {
             name = (name ?? "").Trim();
-            if (name.Length == 0 || name == "." || name == ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+            if (name.Length == 0 || name == "." || name == ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                return null;
+            }
             return name;
         }
 
         private async Task NewItem(string folder, bool dir)
         {
-            if (folder == null) { Toast.Show("Ouvrez d'abord un dossier de projet.", ToastKind.Warn); return; }
+            if (folder == null)
+            {
+                Toast.Show("Ouvrez d'abord un dossier de projet.", ToastKind.Warn);
+                return;
+            }
             var name = CleanName(await Dlg.Prompt(dir ? "Nouveau dossier" : "Nouveau fichier", "Nom dans " + folder, dir ? "nouveau-dossier" : "nouveau.txt"));
-            if (name == null) return;
+            if (name == null)
+            {
+                return;
+            }
             var full = Path.Combine(folder, name);
             try
             {
-                if (File.Exists(full) || Directory.Exists(full)) { Toast.Show("« " + name + " » existe déjà.", ToastKind.Warn); return; }
-                if (dir) Directory.CreateDirectory(full);
-                else File.WriteAllBytes(full, new byte[0]);
+                if (File.Exists(full) || Directory.Exists(full))
+                {
+                    Toast.Show("« " + name + " » existe déjà.", ToastKind.Warn);
+                    return;
+                }
+                if (dir)
+                {
+                    Directory.CreateDirectory(full);
+                }
+                else
+                {
+                    File.WriteAllBytes(full, new byte[0]);
+                }
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Toast.Show(ex.Message, ToastKind.Error); return; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+                return;
+            }
             RebuildTree();
             Index();
-            if (!dir) OpenFile(full);
+            if (!dir)
+            {
+                OpenFile(full);
+            }
         }
 
         private async Task Rename(string path, bool dir)
         {
             var name = CleanName(await Dlg.Prompt("Renommer", "Nouveau nom", Path.GetFileName(path)));
-            if (name == null || name == Path.GetFileName(path)) return;
+            if (name == null || name == Path.GetFileName(path))
+            {
+                return;
+            }
             var target = Path.Combine(Path.GetDirectoryName(path), name);
             try
             {
-                if (dir) Directory.Move(path, target);
-                else File.Move(path, target);
+                if (dir)
+                {
+                    Directory.Move(path, target);
+                }
+                else
+                {
+                    File.Move(path, target);
+                }
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Toast.Show(ex.Message, ToastKind.Error); return; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+                return;
+            }
             foreach (var d in _docs.Where(d => d.Path.Equals(path, StringComparison.OrdinalIgnoreCase) || d.Path.StartsWith(path + "\\", StringComparison.OrdinalIgnoreCase)))
             {
                 d.Path = target + d.Path.Substring(path.Length);
@@ -890,18 +1174,34 @@ namespace Vigie.Views.Pages
             }
             RebuildTree();
             Index();
-            if (_doc != null) ShowDoc(_doc);
+            if (_doc != null)
+            {
+                ShowDoc(_doc);
+            }
         }
 
         private async Task Delete(string path, bool dir)
         {
-            if (!await Dlg.Confirm("Supprimer", (dir ? "Le dossier « " : "Le fichier « ") + Path.GetFileName(path) + " » part dans la corbeille de Windows.", "Mettre à la corbeille", Risk.Caution)) return;
+            if (!await Dlg.Confirm("Supprimer", (dir ? "Le dossier « " : "Le fichier « ") + Path.GetFileName(path) + " » part dans la corbeille de Windows.", "Mettre à la corbeille", Risk.Caution))
+            {
+                return;
+            }
             try
             {
-                if (dir) Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                else Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                if (dir)
+                {
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                }
+                else
+                {
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                }
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is OperationCanceledException) { Toast.Show(ex.Message, ToastKind.Error); return; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is OperationCanceledException)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+                return;
+            }
             RebuildTree();
             Index();
         }
@@ -923,11 +1223,24 @@ namespace Vigie.Views.Pages
                 _watch.Changed += on;
                 _watch.Created += on;
                 _watch.Deleted += on;
-                _watch.Renamed += (s, e) => { Queue(e.OldFullPath, true); Queue(e.FullPath, true); };
-                _watch.Error += (s, e) => Dispatcher.BeginInvoke(new Action(() => { if (_root != null) Watch(_root); }));
+                _watch.Renamed += (s, e) =>
+                {
+                    Queue(e.OldFullPath, true);
+                    Queue(e.FullPath, true);
+                };
+                _watch.Error += (s, e) => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_root != null)
+                    {
+                        Watch(_root);
+                    }
+                }));
                 _watch.EnableRaisingEvents = true;
             }
-            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException) { _watch = null; }
+            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
+            {
+                _watch = null;
+            }
         }
 
         private void Queue(string path, bool structure)
@@ -935,7 +1248,10 @@ namespace Vigie.Views.Pages
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _changed.Add(path);
-                if (structure && !Noisy.Any(n => path.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0)) _treeDirty = true;
+                if (structure && !Noisy.Any(n => path.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    _treeDirty = true;
+                }
                 _settle.Stop();
                 _settle.Start();
             }));
@@ -946,26 +1262,57 @@ namespace Vigie.Views.Pages
         {
             var paths = _changed.ToList();
             _changed.Clear();
-            if (_treeDirty) { _treeDirty = false; RebuildTree(); Index(); }
+            if (_treeDirty)
+            {
+                _treeDirty = false;
+                RebuildTree();
+                Index();
+            }
             foreach (var d in _docs.Where(d => paths.Any(p => p.Equals(d.Path, StringComparison.OrdinalIgnoreCase))).ToList())
             {
-                if (DateTime.Now < d.QuietUntil) continue;
+                if (DateTime.Now < d.QuietUntil)
+                {
+                    continue;
+                }
                 if (!File.Exists(d.Path))
                 {
                     d.Stale = true;
                     Mark(d);
-                    if (d == _doc) ShowBanner("Ce fichier a été supprimé ou renommé sur le disque. Enregistrer le recrée.");
+                    if (d == _doc)
+                    {
+                        ShowBanner("Ce fichier a été supprimé ou renommé sur le disque. Enregistrer le recrée.");
+                    }
                     continue;
                 }
                 DateTime stamp;
-                try { stamp = File.GetLastWriteTimeUtc(d.Path); } catch { continue; }
-                if (stamp == d.Stamp) continue;
-                if (!d.Dirty) { Reload(d, false); if (d == _doc) Say("Rechargé : modifié sur le disque"); }
+                try
+                {
+                    stamp = File.GetLastWriteTimeUtc(d.Path);
+                }
+                catch
+                {
+                    continue;
+                }
+                if (stamp == d.Stamp)
+                {
+                    continue;
+                }
+                if (!d.Dirty)
+                {
+                    Reload(d, false);
+                    if (d == _doc)
+                    {
+                        Say("Rechargé : modifié sur le disque");
+                    }
+                }
                 else
                 {
                     d.Stale = true;
                     Mark(d);
-                    if (d == _doc) ShowBanner("Ce fichier a aussi été modifié sur le disque (par un assistant ?) alors que vous avez des changements non enregistrés.");
+                    if (d == _doc)
+                    {
+                        ShowBanner("Ce fichier a aussi été modifié sur le disque (par un assistant ?) alors que vous avez des changements non enregistrés.");
+                    }
                 }
             }
             UpdateStatus();
@@ -976,21 +1323,52 @@ namespace Vigie.Views.Pages
         private Doc OpenFile(string path)
         {
             var open = _docs.FirstOrDefault(d => d.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
-            if (open != null) { ShowDoc(open); return open; }
+            if (open != null)
+            {
+                ShowDoc(open);
+                return open;
+            }
             byte[] bytes;
             try
             {
                 var fi = new FileInfo(path);
-                if (fi.Length > MaxSize) { Toast.Show("Fichier trop lourd pour l'éditeur (" + Fmt.Size(fi.Length) + ", " + Fmt.Size(MaxSize) + " au plus).", ToastKind.Warn); return null; }
+                if (fi.Length > MaxSize)
+                {
+                    Toast.Show("Fichier trop lourd pour l'éditeur (" + Fmt.Size(fi.Length) + ", " + Fmt.Size(MaxSize) + " au plus).", ToastKind.Warn);
+                    return null;
+                }
                 bytes = File.ReadAllBytes(path);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Toast.Show(ex.Message, ToastKind.Error); return null; }
-            if (RemoteEditor.IsBinary(bytes)) { Toast.Show("Fichier binaire : il ne s'ouvre pas dans l'éditeur de texte.", ToastKind.Warn); return null; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+                return null;
+            }
+            if (RemoteEditor.IsBinary(bytes))
+            {
+                Toast.Show("Fichier binaire : il ne s'ouvre pas dans l'éditeur de texte.", ToastKind.Warn);
+                return null;
+            }
 
             var doc = new Doc { Path = path, Ed = new CodeEditor { Visibility = Visibility.Collapsed } };
             Load(doc, bytes);
-            doc.Ed.Box.TextChanged += (s, e) => { var dirty = doc.Ed.Text != doc.Saved; if (dirty != doc.Dirty) { doc.Dirty = dirty; Mark(doc); UpdateStatus(); } };
-            doc.Ed.CaretMoved += () => { if (doc == _doc) UpdateCapsule(); };
+            doc.Ed.Box.TextChanged += (s, e) =>
+            {
+                var dirty = doc.Ed.Text != doc.Saved;
+                if (dirty != doc.Dirty)
+                {
+                    doc.Dirty = dirty;
+                    Mark(doc);
+                    UpdateStatus();
+                }
+            };
+            doc.Ed.CaretMoved += () =>
+            {
+                if (doc == _doc)
+                {
+                    UpdateCapsule();
+                }
+            };
             _docStage.Children.Add(doc.Ed);
             doc.Tab = DocTab(doc);
             _docTabs.Children.Add(doc.Tab);
@@ -1013,32 +1391,64 @@ namespace Vigie.Views.Pages
             doc.Ed.Text = text;
             doc.Dirty = false;
             doc.Stale = false;
-            try { doc.Stamp = File.GetLastWriteTimeUtc(doc.Path); } catch { }
+            try
+            {
+                doc.Stamp = File.GetLastWriteTimeUtc(doc.Path);
+            }
+            catch { }
         }
 
         private void Reload(Doc doc, bool asked)
         {
-            if (doc == null) return;
+            if (doc == null)
+            {
+                return;
+            }
             try
             {
                 var bytes = File.ReadAllBytes(doc.Path);
-                if (RemoteEditor.IsBinary(bytes)) { Say("Le fichier est devenu binaire : non rechargé.", true); return; }
+                if (RemoteEditor.IsBinary(bytes))
+                {
+                    Say("Le fichier est devenu binaire : non rechargé.", true);
+                    return;
+                }
                 var caret = doc.Ed.Box.CaretIndex;
                 var line = doc.Ed.CaretLine;
                 Load(doc, bytes);
                 doc.Ed.Box.CaretIndex = Math.Min(caret, doc.Ed.Text.Length);
-                if (line > 0) doc.Ed.GoToLine(line + 1);
+                if (line > 0)
+                {
+                    doc.Ed.GoToLine(line + 1);
+                }
                 Mark(doc);
-                if (doc == _doc) { HideBanner(); UpdateCapsule(); if (asked) Say("Version du disque rechargée"); }
+                if (doc == _doc)
+                {
+                    HideBanner();
+                    UpdateCapsule();
+                    if (asked)
+                    {
+                        Say("Version du disque rechargée");
+                    }
+                }
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Say(ex.Message, true); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Say(ex.Message, true);
+            }
         }
 
         private void KeepMine()
         {
-            if (_doc == null) return;
+            if (_doc == null)
+            {
+                return;
+            }
             _doc.Stale = false;
-            try { _doc.Stamp = File.GetLastWriteTimeUtc(_doc.Path); } catch { }
+            try
+            {
+                _doc.Stamp = File.GetLastWriteTimeUtc(_doc.Path);
+            }
+            catch { }
             Mark(_doc);
             HideBanner();
             Say("Votre version est gardée : Ctrl+S remplace celle du disque");
@@ -1046,23 +1456,37 @@ namespace Vigie.Views.Pages
 
         private bool Save(Doc doc)
         {
-            if (doc == null) return false;
+            if (doc == null)
+            {
+                return false;
+            }
             var text = doc.Ed.Text;
             var body = doc.Crlf ? text.Replace("\n", "\r\n") : text;
             var bytes = doc.Enc.GetBytes(body);
-            if (doc.Bom) bytes = doc.Enc.GetPreamble().Concat(bytes).ToArray();
+            if (doc.Bom)
+            {
+                bytes = doc.Enc.GetPreamble().Concat(bytes).ToArray();
+            }
             try
             {
                 doc.QuietUntil = DateTime.Now.AddSeconds(1.5);
                 File.WriteAllBytes(doc.Path, bytes);
                 doc.Stamp = File.GetLastWriteTimeUtc(doc.Path);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Say("Enregistrement impossible : " + ex.Message, true); return false; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Say("Enregistrement impossible : " + ex.Message, true);
+                return false;
+            }
             doc.Saved = text;
             doc.Dirty = false;
             doc.Stale = false;
             Mark(doc);
-            if (doc == _doc) { HideBanner(); Say("Enregistré (" + Fmt.Size(bytes.Length) + ")"); }
+            if (doc == _doc)
+            {
+                HideBanner();
+                Say("Enregistré (" + Fmt.Size(bytes.Length) + ")");
+            }
             UpdateStatus();
             return true;
         }
@@ -1070,23 +1494,35 @@ namespace Vigie.Views.Pages
         private void SaveAll()
         {
             var n = _docs.Where(d => d.Dirty).Count(Save);
-            if (n > 0) Say(n + " fichier(s) enregistré(s)");
+            if (n > 0)
+            {
+                Say(n + " fichier(s) enregistré(s)");
+            }
         }
 
         private async Task Close(Doc doc)
         {
-            if (doc.Dirty && !await Dlg.Confirm("Changements non enregistrés", "« " + Path.GetFileName(doc.Path) + " » a des changements non enregistrés. Fermer sans enregistrer ?", "Fermer sans enregistrer", Risk.Caution)) return;
+            if (doc.Dirty && !await Dlg.Confirm("Changements non enregistrés", "« " + Path.GetFileName(doc.Path) + " » a des changements non enregistrés. Fermer sans enregistrer ?", "Fermer sans enregistrer", Risk.Caution))
+            {
+                return;
+            }
             var i = _docs.IndexOf(doc);
             _docs.Remove(doc);
             _docStage.Children.Remove(doc.Ed);
             _docTabs.Children.Remove(doc.Tab);
-            if (_doc == doc) ShowDoc(_docs.Count == 0 ? null : _docs[Math.Min(i, _docs.Count - 1)]);
+            if (_doc == doc)
+            {
+                ShowDoc(_docs.Count == 0 ? null : _docs[Math.Min(i, _docs.Count - 1)]);
+            }
             UpdateStatus();
         }
 
         private async Task CloseMany(IEnumerable<Doc> docs)
         {
-            foreach (var d in docs.ToList()) await Close(d);
+            foreach (var d in docs.ToList())
+            {
+                await Close(d);
+            }
         }
 
         /// <summary>Onglet en pastille : icône du langage, nom, point si modifié, croix au survol.</summary>
@@ -1105,18 +1541,51 @@ namespace Vigie.Views.Pages
             end.Children.Add(doc.Close);
             row.Children.Add(end);
             var tab = new Border { Child = row, Padding = new Thickness(8, 4, 4, 4), Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = doc.Path };
-            tab.MouseLeftButtonUp += (s, e) => { if (!e.Handled) ShowDoc(doc); };
-            tab.MouseDown += (s, e) => { if (e.ChangedButton == MouseButton.Middle) { e.Handled = true; _ = Close(doc); } };
-            tab.MouseEnter += (s, e) => { doc.Hover = true; Mark(doc); };
-            tab.MouseLeave += (s, e) => { doc.Hover = false; Mark(doc); };
+            tab.MouseLeftButtonUp += (s, e) =>
+            {
+                if (!e.Handled)
+                {
+                    ShowDoc(doc);
+                }
+            };
+            tab.MouseDown += (s, e) =>
+            {
+                if (e.ChangedButton == MouseButton.Middle)
+                {
+                    e.Handled = true;
+                    _ = Close(doc);
+                }
+            };
+            tab.MouseEnter += (s, e) =>
+            {
+                doc.Hover = true;
+                Mark(doc);
+            };
+            tab.MouseLeave += (s, e) =>
+            {
+                doc.Hover = false;
+                Mark(doc);
+            };
             var m = new ContextMenu();
-            void Item(string h, Action a) { var i = new MenuItem { Header = h }; i.Click += (s, e) => a(); m.Items.Add(i); }
+            void Item(string h, Action a)
+            {
+                var i = new MenuItem { Header = h };
+                i.Click += (s, e) => a();
+                m.Items.Add(i);
+            }
             Item("Fermer", () => _ = Close(doc));
             Item("Fermer les autres", () => _ = CloseMany(_docs.Where(d => d != doc)));
             Item("Fermer à droite", () => _ = CloseMany(_docs.Skip(_docs.IndexOf(doc) + 1)));
             Item("Tout fermer", () => _ = CloseMany(_docs));
             m.Items.Add(new Separator());
-            Item("Copier le chemin", () => { try { Clipboard.SetText(doc.Path); } catch { } });
+            Item("Copier le chemin", () =>
+            {
+                try
+                {
+                    Clipboard.SetText(doc.Path);
+                }
+                catch { }
+            });
             Item("Joindre à la session de l'assistant", () => Attach(doc.Path));
             Item("Afficher dans l'Explorateur", () => Reveal(doc.Path));
             tab.ContextMenu = m;
@@ -1127,7 +1596,10 @@ namespace Vigie.Views.Pages
 
         private void Mark(Doc d)
         {
-            if (d.Caption == null) return;
+            if (d.Caption == null)
+            {
+                return;
+            }
             d.Caption.Text = Path.GetFileName(d.Path) + (d.Stale ? "  ⚠" : "");
             var active = d == _doc;
             d.Caption.SetResourceReference(TextBlock.ForegroundProperty, active ? "B.Text" : "B.Dim");
@@ -1135,7 +1607,10 @@ namespace Vigie.Views.Pages
             var showClose = d.Hover || (active && !d.Dirty);
             d.Close.Visibility = showClose ? Visibility.Visible : Visibility.Hidden;
             d.Dot.Visibility = !showClose && d.Dirty ? Visibility.Visible : Visibility.Collapsed;
-            if (d.Tab == null) return;
+            if (d.Tab == null)
+            {
+                return;
+            }
             if (active)
             {
                 d.Tab.SetResourceReference(Border.BackgroundProperty, "B.Panel");
@@ -1170,8 +1645,14 @@ namespace Vigie.Views.Pages
             }
             doc.Tab.BringIntoView();
             BuildCrumbs(doc);
-            if (doc.Stale) ShowBanner(File.Exists(doc.Path) ? "Ce fichier a aussi été modifié sur le disque alors que vous avez des changements non enregistrés." : "Ce fichier a été supprimé ou renommé sur le disque. Enregistrer le recrée.");
-            else HideBanner();
+            if (doc.Stale)
+            {
+                ShowBanner(File.Exists(doc.Path) ? "Ce fichier a aussi été modifié sur le disque alors que vous avez des changements non enregistrés." : "Ce fichier a été supprimé ou renommé sur le disque. Enregistrer le recrée.");
+            }
+            else
+            {
+                HideBanner();
+            }
             UpdateStatus();
             RevealInTree(doc.Path);
             Dispatcher.BeginInvoke(new Action(() => doc.Ed.Box.Focus()), DispatcherPriority.Input);
@@ -1184,7 +1665,10 @@ namespace Vigie.Views.Pages
             var parts = Rel(doc.Path).Split('\\');
             for (var i = 0; i < parts.Length; i++)
             {
-                if (i > 0) _crumbs.Children.Add(new TextBlock { Text = "  /  ", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Opacity = .5, Foreground = (Brush)FindResource("B.Dim") });
+                if (i > 0)
+                {
+                    _crumbs.Children.Add(new TextBlock { Text = "  /  ", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Opacity = .5, Foreground = (Brush)FindResource("B.Dim") });
+                }
                 var last = i == parts.Length - 1;
                 var t = new TextBlock { Text = parts[i], FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
                 t.SetResourceReference(TextBlock.ForegroundProperty, last ? "B.Text" : "B.Dim");
@@ -1195,15 +1679,26 @@ namespace Vigie.Views.Pages
         /// <summary>Déplie l'arbre jusqu'au fichier ouvert et le sélectionne, sans l'ouvrir de nouveau.</summary>
         private void RevealInTree(string path)
         {
-            if (_root == null || !path.StartsWith(_root, StringComparison.OrdinalIgnoreCase)) return;
+            if (_root == null || !path.StartsWith(_root, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
             ItemsControl level = _tree;
             var acc = _root.TrimEnd('\\');
             foreach (var part in Rel(path).Split('\\'))
             {
                 acc = acc + "\\" + part;
                 var node = level.Items.OfType<TreeViewItem>().FirstOrDefault(n => string.Equals(n.Tag as string, acc, StringComparison.OrdinalIgnoreCase));
-                if (node == null) return;
-                if (!string.Equals(acc, path, StringComparison.OrdinalIgnoreCase)) { node.IsExpanded = true; level = node; continue; }
+                if (node == null)
+                {
+                    return;
+                }
+                if (!string.Equals(acc, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    node.IsExpanded = true;
+                    level = node;
+                    continue;
+                }
                 node.IsSelected = true;
                 node.BringIntoView();
             }
@@ -1213,38 +1708,85 @@ namespace Vigie.Views.Pages
         private void FormatDoc()
         {
             var doc = _doc;
-            if (doc == null) return;
-            if (!Formatters.CanFormat(doc.Path)) { Toast.Show("Pas de formatage pour ce type de fichier.", ToastKind.Info); return; }
+            if (doc == null)
+            {
+                return;
+            }
+            if (!Formatters.CanFormat(doc.Path))
+            {
+                Toast.Show("Pas de formatage pour ce type de fichier.", ToastKind.Info);
+                return;
+            }
             var text = doc.Ed.Text;
-            if (!Formatters.TryFormat(doc.Path, text, out var result, out var error)) { Toast.Show("Formatage refusé : " + error, ToastKind.Warn); return; }
-            if (result == text) { Say("Déjà formaté"); return; }
+            if (!Formatters.TryFormat(doc.Path, text, out var result, out var error))
+            {
+                Toast.Show("Formatage refusé : " + error, ToastKind.Warn);
+                return;
+            }
+            if (result == text)
+            {
+                Say("Déjà formaté");
+                return;
+            }
             var line = doc.Ed.CaretLine;
             var box = doc.Ed.Box;
             box.BeginChange();
-            try { box.SelectAll(); box.SelectedText = result; } // par la sélection : annulable en un Ctrl+Z, contrairement à Ed.Text
-            finally { box.EndChange(); }
+            try
+            {
+                box.SelectAll();
+                box.SelectedText = result;
+            } // par la sélection : annulable en un Ctrl+Z, contrairement à Ed.Text
+            finally
+            {
+                box.EndChange();
+            }
             doc.Ed.GoToLine(line + 1);
             Say(Formatters.LabelOf(doc.Path) + " formaté (Ctrl+Z pour annuler)");
         }
 
         private void UpdateDocTools()
         {
-            if (_fmtBtn == null || _md == null) return;
+            if (_fmtBtn == null || _md == null)
+            {
+                return;
+            }
             var label = _doc == null ? null : Formatters.LabelOf(_doc.Path);
             _fmtBtn.Visibility = label == null ? Visibility.Collapsed : Visibility.Visible;
-            if (label != null) _fmtBtn.ToolTip = "Formater (" + label + ") — Maj+Alt+F";
+            if (label != null)
+            {
+                _fmtBtn.ToolTip = "Formater (" + label + ") — Maj+Alt+F";
+            }
             _eyeBtn.Visibility = _md.Available ? Visibility.Visible : Visibility.Collapsed;
             switch (_md.Mode)
             {
-                case PreviewMode.Off: _eyeBtn.Content = ""; _eyeBtn.ToolTip = "Afficher l'aperçu Markdown à côté (Ctrl+Maj+V)"; break;
-                case PreviewMode.Split: _eyeBtn.Content = ""; _eyeBtn.ToolTip = "Aperçu seul (Ctrl+Maj+V)"; break;
-                default: _eyeBtn.Content = ""; _eyeBtn.ToolTip = "Revenir à l'éditeur seul (Ctrl+Maj+V)"; break;
+                case PreviewMode.Off:
+                    _eyeBtn.Content = "";
+                    _eyeBtn.ToolTip = "Afficher l'aperçu Markdown à côté (Ctrl+Maj+V)";
+                    break;
+                case PreviewMode.Split:
+                    _eyeBtn.Content = "";
+                    _eyeBtn.ToolTip = "Aperçu seul (Ctrl+Maj+V)";
+                    break;
+                default:
+                    _eyeBtn.Content = "";
+                    _eyeBtn.ToolTip = "Revenir à l'éditeur seul (Ctrl+Maj+V)";
+                    break;
             }
-            if (_md.Showing) _eyeBtn.SetResourceReference(Control.ForegroundProperty, "B.Accent");
-            else _eyeBtn.ClearValue(Control.ForegroundProperty);
+            if (_md.Showing)
+            {
+                _eyeBtn.SetResourceReference(Control.ForegroundProperty, "B.Accent");
+            }
+            else
+            {
+                _eyeBtn.ClearValue(Control.ForegroundProperty);
+            }
         }
 
-        private void ShowBanner(string text) { _bannerText.Text = text; _banner.Visibility = Visibility.Visible; }
+        private void ShowBanner(string text)
+        {
+            _bannerText.Text = text;
+            _banner.Visibility = Visibility.Visible;
+        }
         private void HideBanner() => _banner.Visibility = Visibility.Collapsed;
 
         /// <summary>Pastille d'état : position, indentation, encodage, fins de ligne, langage, et le dernier message.</summary>
@@ -1254,7 +1796,10 @@ namespace Vigie.Views.Pages
             _capInfo.Visibility = d == null ? Visibility.Collapsed : Visibility.Visible;
             _capsule.Visibility = d == null && _capSay.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             _capSay.Visibility = _capSay.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            if (d == null) return;
+            if (d == null)
+            {
+                return;
+            }
             _capPos.Text = "Ln " + (d.Ed.CaretLine + 1) + ", Col " + (d.Ed.CaretColumn + 1);
             _capIndent.Text = d.Ed.IndentUnit == "\t" ? "Tabulations" : d.Ed.IndentUnit.Length + " espaces";
             _capEnc.Text = (d.Enc is UTF8Encoding ? "UTF-8" : d.Enc is UnicodeEncoding ? "UTF-16" : "Latin-1") + (d.Bom ? " BOM" : "");
@@ -1264,13 +1809,21 @@ namespace Vigie.Views.Pages
 
         private void LangMenu()
         {
-            if (_doc == null) return;
+            if (_doc == null)
+            {
+                return;
+            }
             var m = new ContextMenu { Placement = PlacementMode.MousePoint };
             foreach (var l in Syntax.All)
             {
                 var lang = l;
                 var i = new MenuItem { Header = l.Name, IsChecked = l == _doc.Ed.Lang };
-                i.Click += (s, e) => { _doc.Ed.Lang = lang; _doc.Ed.IndentUnit = RemoteEditor.IndentOf(_doc.Ed.Text, lang); UpdateCapsule(); };
+                i.Click += (s, e) =>
+                {
+                    _doc.Ed.Lang = lang;
+                    _doc.Ed.IndentUnit = RemoteEditor.IndentOf(_doc.Ed.Text, lang);
+                    UpdateCapsule();
+                };
                 m.Items.Add(i);
             }
             m.IsOpen = true;
@@ -1278,10 +1831,16 @@ namespace Vigie.Views.Pages
 
         private async Task GoToLinePrompt()
         {
-            if (_doc == null) return;
+            if (_doc == null)
+            {
+                return;
+            }
             var doc = _doc;
             var answer = await Dlg.Prompt("Aller à la ligne", "Numéro de ligne", (doc.Ed.CaretLine + 1).ToString());
-            if (int.TryParse(answer, out var n)) doc.Ed.GoToLine(n);
+            if (int.TryParse(answer, out var n))
+            {
+                doc.Ed.GoToLine(n);
+            }
         }
 
         private bool Say(string text, bool bad = false)
@@ -1311,32 +1870,63 @@ namespace Vigie.Views.Pages
             row.Children.Add(Tool("", "Fermer (Échap)", HideFind, 10));
             _find.KeyDown += (s, e) =>
             {
-                if (e.Key == Key.Enter) { FindNext(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); e.Handled = true; }
-                else if (e.Key == Key.Escape) { HideFind(); e.Handled = true; }
+                if (e.Key == Key.Enter)
+                {
+                    FindNext(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Escape)
+                {
+                    HideFind();
+                    e.Handled = true;
+                }
             };
             _find.TextChanged += (s, e) =>
             {
-                if (_doc == null) return;
-                if (_find.Text.Length == 0) { _findCount.Text = ""; return; }
+                if (_doc == null)
+                {
+                    return;
+                }
+                if (_find.Text.Length == 0)
+                {
+                    _findCount.Text = "";
+                    return;
+                }
                 var n = _doc.Ed.Count(_find.Text);
                 _findCount.Text = n == 0 ? "Aucun résultat" : n + " résultat(s)";
-                if (n > 0) { _doc.Ed.Find(_find.Text); _find.Focus(); }
+                if (n > 0)
+                {
+                    _doc.Ed.Find(_find.Text);
+                    _find.Focus();
+                }
             };
             return new Border { Child = row, Visibility = Visibility.Collapsed };
         }
 
         private void FindNext(bool back)
         {
-            if (_doc == null || _find.Text.Length == 0) return;
-            if (!_doc.Ed.Find(_find.Text, back)) _findCount.Text = "Aucun résultat";
+            if (_doc == null || _find.Text.Length == 0)
+            {
+                return;
+            }
+            if (!_doc.Ed.Find(_find.Text, back))
+            {
+                _findCount.Text = "Aucun résultat";
+            }
             _find.Focus();
         }
 
         private void ShowFind()
         {
-            if (_doc == null) return;
+            if (_doc == null)
+            {
+                return;
+            }
             _findBar.Visibility = Visibility.Visible;
-            if (_doc.Ed.Box.SelectionLength > 0 && _doc.Ed.Box.SelectedText.IndexOf('\n') < 0) _find.Text = _doc.Ed.Box.SelectedText;
+            if (_doc.Ed.Box.SelectionLength > 0 && _doc.Ed.Box.SelectedText.IndexOf('\n') < 0)
+            {
+                _find.Text = _doc.Ed.Box.SelectedText;
+            }
             _find.Focus();
             _find.SelectAll();
         }
@@ -1364,22 +1954,46 @@ namespace Vigie.Views.Pages
             var scroll = new ScrollViewer { Content = _searchResults, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             Grid.SetRow(scroll, 1);
             g.Children.Add(scroll);
-            _search.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; _searchDelay.Stop(); _ = RunSearch(); } };
-            _search.TextChanged += (s, e) => { _searchDelay.Stop(); _searchDelay.Start(); };
+            _search.KeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Enter)
+                {
+                    e.Handled = true;
+                    _searchDelay.Stop();
+                    _ = RunSearch();
+                }
+            };
+            _search.TextChanged += (s, e) =>
+            {
+                _searchDelay.Stop();
+                _searchDelay.Start();
+            };
             _searchCase.Checked += (s, e) => _ = RunSearch();
             _searchCase.Unchecked += (s, e) => _ = RunSearch();
             return g;
         }
 
-        private sealed class Hit { public int Line, Col; public string Text; }
+        private sealed class Hit
+        {
+            public int Line, Col;
+            public string Text;
+        }
 
         private async Task RunSearch()
         {
             _searchCts?.Cancel();
             var what = _search.Text;
             _searchResults.Children.Clear();
-            if (_root == null) { _searchInfo.Text = "Ouvrez d'abord un dossier de projet."; return; }
-            if (what.Length < 2) { _searchInfo.Text = what.Length == 0 ? "" : "Deux caractères au moins."; return; }
+            if (_root == null)
+            {
+                _searchInfo.Text = "Ouvrez d'abord un dossier de projet.";
+                return;
+            }
+            if (what.Length < 2)
+            {
+                _searchInfo.Text = what.Length == 0 ? "" : "Deux caractères au moins.";
+                return;
+            }
             var cts = _searchCts = new CancellationTokenSource();
             var cmp = _searchCase.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             var files = _files.ToList();
@@ -1390,34 +2004,58 @@ namespace Vigie.Views.Pages
                 var total = 0;
                 foreach (var f in files)
                 {
-                    if (cts.IsCancellationRequested || total >= 2000) break;
+                    if (cts.IsCancellationRequested || total >= 2000)
+                    {
+                        break;
+                    }
                     try
                     {
                         var fi = new FileInfo(f);
-                        if (fi.Length == 0 || fi.Length > SearchMax) continue;
+                        if (fi.Length == 0 || fi.Length > SearchMax)
+                        {
+                            continue;
+                        }
                         var bytes = File.ReadAllBytes(f);
-                        if (RemoteEditor.IsBinary(bytes)) continue;
+                        if (RemoteEditor.IsBinary(bytes))
+                        {
+                            continue;
+                        }
                         var text = RemoteEditor.Decode(bytes).Item1;
                         List<Hit> hits = null;
                         var lines = text.Split('\n');
                         for (var i = 0; i < lines.Length && total < 2000; i++)
                         {
                             var at = lines[i].IndexOf(what, cmp);
-                            if (at < 0) continue;
+                            if (at < 0)
+                            {
+                                continue;
+                            }
                             (hits = hits ?? new List<Hit>()).Add(new Hit { Line = i + 1, Col = at, Text = lines[i].TrimEnd('\r') });
                             total++;
-                            if (hits.Count >= 100) break;
+                            if (hits.Count >= 100)
+                            {
+                                break;
+                            }
                         }
-                        if (hits != null) res.Add((f, hits));
+                        if (hits != null)
+                        {
+                            res.Add((f, hits));
+                        }
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
                 }
                 return res;
             });
-            if (cts.IsCancellationRequested) return;
+            if (cts.IsCancellationRequested)
+            {
+                return;
+            }
             var count = found.Sum(x => x.hits.Count);
             _searchInfo.Text = count == 0 ? "Aucun résultat." : count + " résultat(s) dans " + found.Count + " fichier(s)" + (count >= 2000 ? " (limite atteinte)" : "");
-            foreach (var (file, hits) in found) _searchResults.Children.Add(SearchGroup(file, hits, what));
+            foreach (var (file, hits) in found)
+            {
+                _searchResults.Children.Add(SearchGroup(file, hits, what));
+            }
         }
 
         private FrameworkElement SearchGroup(string file, List<Hit> hits, string what)
@@ -1431,7 +2069,10 @@ namespace Vigie.Views.Pages
             var name = new TextBlock { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 6, 0) };
             name.Inlines.Add(new Run(Path.GetFileName(file)) { FontWeight = FontWeights.SemiBold });
             var dir = Path.GetDirectoryName(Rel(file));
-            if (!string.IsNullOrEmpty(dir)) name.Inlines.Add(new Run("  " + dir) { FontSize = 11, Foreground = (Brush)FindResource("B.Dim") });
+            if (!string.IsNullOrEmpty(dir))
+            {
+                name.Inlines.Add(new Run("  " + dir) { FontSize = 11, Foreground = (Brush)FindResource("B.Dim") });
+            }
             name.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             head.Children.Add(name);
             box.Children.Add(head);
@@ -1447,7 +2088,10 @@ namespace Vigie.Views.Pages
                 match.SetResourceReference(TextElement.ForegroundProperty, "B.Accent");
                 line.Inlines.Add(match);
                 var tailAt = hit.Col + what.Length;
-                if (tailAt < hit.Text.Length) line.Inlines.Add(new Run(hit.Text.Substring(tailAt, Math.Min(120, hit.Text.Length - tailAt))) { Foreground = (Brush)FindResource("B.Text") });
+                if (tailAt < hit.Text.Length)
+                {
+                    line.Inlines.Add(new Run(hit.Text.Substring(tailAt, Math.Min(120, hit.Text.Length - tailAt))) { Foreground = (Brush)FindResource("B.Text") });
+                }
                 line.ToolTip = "Ligne " + hit.Line;
                 line.MouseEnter += (s, e) => line.SetResourceReference(TextBlock.BackgroundProperty, "B.PanelHi");
                 line.MouseLeave += (s, e) => line.Background = Brushes.Transparent;
@@ -1460,13 +2104,19 @@ namespace Vigie.Views.Pages
         private void GoTo(string file, int line, int col, int length)
         {
             var doc = OpenFile(file);
-            if (doc == null) return;
+            if (doc == null)
+            {
+                return;
+            }
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 doc.Ed.GoToLine(line);
                 var box = doc.Ed.Box;
                 var start = box.GetCharacterIndexFromLineIndex(Math.Max(0, line - 1));
-                if (start >= 0 && start + col + length <= box.Text.Length) box.Select(start + col, length);
+                if (start >= 0 && start + col + length <= box.Text.Length)
+                {
+                    box.Select(start + col, length);
+                }
                 box.Focus();
             }), DispatcherPriority.Input);
         }
@@ -1501,19 +2151,47 @@ namespace Vigie.Views.Pages
             _quickBox.TextChanged += (o, e) => FillQuick();
             _quickBox.PreviewKeyDown += (o, e) =>
             {
-                if (e.Key == Key.Escape) { HideQuick(); e.Handled = true; }
-                else if (e.Key == Key.Down) { _quickList.SelectedIndex = Math.Min(_quickList.Items.Count - 1, _quickList.SelectedIndex + 1); _quickList.ScrollIntoView(_quickList.SelectedItem); e.Handled = true; }
-                else if (e.Key == Key.Up) { _quickList.SelectedIndex = Math.Max(0, _quickList.SelectedIndex - 1); _quickList.ScrollIntoView(_quickList.SelectedItem); e.Handled = true; }
-                else if (e.Key == Key.Enter) { OpenQuick(); e.Handled = true; }
+                if (e.Key == Key.Escape)
+                {
+                    HideQuick();
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Down)
+                {
+                    _quickList.SelectedIndex = Math.Min(_quickList.Items.Count - 1, _quickList.SelectedIndex + 1);
+                    _quickList.ScrollIntoView(_quickList.SelectedItem);
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Up)
+                {
+                    _quickList.SelectedIndex = Math.Max(0, _quickList.SelectedIndex - 1);
+                    _quickList.ScrollIntoView(_quickList.SelectedItem);
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Enter)
+                {
+                    OpenQuick();
+                    e.Handled = true;
+                }
             };
             _quickList.MouseLeftButtonUp += (o, e) => OpenQuick();
-            b.IsKeyboardFocusWithinChanged += (o, e) => { if (!b.IsKeyboardFocusWithin) HideQuick(); };
+            b.IsKeyboardFocusWithinChanged += (o, e) =>
+            {
+                if (!b.IsKeyboardFocusWithin)
+                {
+                    HideQuick();
+                }
+            };
             return b;
         }
 
         private void ShowQuick()
         {
-            if (_root == null) { PickFolder(); return; }
+            if (_root == null)
+            {
+                PickFolder();
+                return;
+            }
             _quick.Visibility = Visibility.Visible;
             _quickBox.Text = "";
             FillQuick();
@@ -1525,7 +2203,13 @@ namespace Vigie.Views.Pages
         private static bool Subsequence(string text, string q)
         {
             var j = 0;
-            for (var i = 0; i < text.Length && j < q.Length; i++) if (char.ToLowerInvariant(text[i]) == q[j]) j++;
+            for (var i = 0; i < text.Length && j < q.Length; i++)
+            {
+                if (char.ToLowerInvariant(text[i]) == q[j])
+                {
+                    j++;
+                }
+            }
             return j == q.Length;
         }
 
@@ -1534,15 +2218,19 @@ namespace Vigie.Views.Pages
             var q = _quickBox.Text.Trim().ToLowerInvariant().Replace('/', '\\');
             IEnumerable<string> pick;
             if (q.Length == 0)
+            {
                 pick = _docs.Select(d => d.Path).Concat(_files).Distinct(StringComparer.OrdinalIgnoreCase).Take(40);
+            }
             else
+            {
                 pick = _files.Select(f =>
                 {
                     var name = Path.GetFileName(f).ToLowerInvariant();
                     var rel = Rel(f).ToLowerInvariant();
-                    var score = name.StartsWith(q) ? 0 : name.Contains(q) ? 1 : rel.Contains(q) ? 2 : Subsequence(name, q) ? 3 : Subsequence(rel, q) ? 4 : -1;
+                    var score = name.StartsWith(q, StringComparison.Ordinal) ? 0 : name.Contains(q) ? 1 : rel.Contains(q) ? 2 : Subsequence(name, q) ? 3 : Subsequence(rel, q) ? 4 : -1;
                     return (f, score, rel.Length);
                 }).Where(x => x.score >= 0).OrderBy(x => x.score).ThenBy(x => x.Length).Take(60).Select(x => x.f);
+            }
             _quickList.Items.Clear();
             foreach (var f in pick)
             {
@@ -1554,12 +2242,18 @@ namespace Vigie.Views.Pages
                 row.Children.Add(new TextBlock { Text = Path.GetDirectoryName(Rel(f)), Style = Style("T.Label"), VerticalAlignment = VerticalAlignment.Center });
                 _quickList.Items.Add(new ListBoxItem { Content = row, Tag = f });
             }
-            if (_quickList.Items.Count > 0) _quickList.SelectedIndex = 0;
+            if (_quickList.Items.Count > 0)
+            {
+                _quickList.SelectedIndex = 0;
+            }
         }
 
         private void OpenQuick()
         {
-            if (!(_quickList.SelectedItem is ListBoxItem item) || !(item.Tag is string f)) return;
+            if (!(_quickList.SelectedItem is ListBoxItem item) || !(item.Tag is string f))
+            {
+                return;
+            }
             HideQuick();
             OpenFile(f);
         }
@@ -1593,26 +2287,96 @@ namespace Vigie.Views.Pages
             // Maj+Alt+F : formater le document (hors terminaux et conversations).
             if (mods == (ModifierKeys.Shift | ModifierKeys.Alt) && (e.Key == Key.System ? e.SystemKey : e.Key) == Key.F
                 && !_ai.Stage.IsKeyboardFocusWithin && !_term.Stage.IsKeyboardFocusWithin)
-            { FormatDoc(); e.Handled = true; return; }
-            if (!ctrl) return;
+            {
+                FormatDoc();
+                e.Handled = true;
+                return;
+            }
+            if (!ctrl)
+            {
+                return;
+            }
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             // Ctrl+ù (Ctrl+` en QWERTY) bascule la console, même depuis un terminal.
-            if (key == Key.Oem3 || key == Key.Oem7) { ToggleTerminal(); e.Handled = true; return; }
-            if (_ai.Stage.IsKeyboardFocusWithin || _term.Stage.IsKeyboardFocusWithin) return;
+            if (key == Key.Oem3 || key == Key.Oem7)
+            {
+                ToggleTerminal();
+                e.Handled = true;
+                return;
+            }
+            if (_ai.Stage.IsKeyboardFocusWithin || _term.Stage.IsKeyboardFocusWithin)
+            {
+                return;
+            }
             switch (key)
             {
-                case Key.S: if (shift) SaveAll(); else Save(_doc); break;
-                case Key.W: if (_doc != null) _ = Close(_doc); break;
-                case Key.F: if (shift) OpenPane("search"); else ShowFind(); break;
-                case Key.E: if (shift) TogglePane("explorer"); else return; break;
-                case Key.P: ShowQuick(); break;
-                case Key.O: PickFolder(); break;
-                case Key.N: _ = NewItem(SelectedFolder(), false); break;
-                case Key.G: _ = GoToLinePrompt(); break;
-                case Key.V: if (shift && _md.Available) _md.Cycle(); else return; break;
-                case Key.B: _leftHidden = !_leftHidden; Layout(false); break;
+                case Key.S:
+                    if (shift)
+                    {
+                        SaveAll();
+                    }
+                    else
+                    {
+                        Save(_doc);
+                    }
+                    break;
+                case Key.W:
+                    if (_doc != null)
+                    {
+                        _ = Close(_doc);
+                    }
+                    break;
+                case Key.F:
+                    if (shift)
+                    {
+                        OpenPane("search");
+                    }
+                    else
+                    {
+                        ShowFind();
+                    }
+                    break;
+                case Key.E:
+                    if (shift)
+                    {
+                        TogglePane("explorer");
+                    }
+                    else
+                    {
+                        return;
+                    }
+                    break;
+                case Key.P:
+                    ShowQuick();
+                    break;
+                case Key.O:
+                    PickFolder();
+                    break;
+                case Key.N:
+                    _ = NewItem(SelectedFolder(), false);
+                    break;
+                case Key.G:
+                    _ = GoToLinePrompt();
+                    break;
+                case Key.V:
+                    if (shift && _md.Available)
+                    {
+                        _md.Cycle();
+                    }
+                    else
+                    {
+                        return;
+                    }
+                    break;
+                case Key.B:
+                    _leftHidden = !_leftHidden;
+                    Layout(false);
+                    break;
                 case Key.Tab:
-                    if (_docs.Count > 1 && _doc != null) ShowDoc(_docs[(_docs.IndexOf(_doc) + (shift ? _docs.Count - 1 : 1)) % _docs.Count]);
+                    if (_docs.Count > 1 && _doc != null)
+                    {
+                        ShowDoc(_docs[(_docs.IndexOf(_doc) + (shift ? _docs.Count - 1 : 1)) % _docs.Count]);
+                    }
                     break;
                 default: return;
             }
@@ -1665,7 +2429,10 @@ namespace Vigie.Views.Pages
         {
             _welcomeRecent.Children.Clear();
             var list = (Settings.Current.CodeRecent ?? new List<string>()).Where(Directory.Exists).Take(6).ToList();
-            if (list.Count == 0) _welcomeRecent.Children.Add(new TextBlock { Text = "Aucun projet récent.", Style = Style("T.Label") });
+            if (list.Count == 0)
+            {
+                _welcomeRecent.Children.Add(new TextBlock { Text = "Aucun projet récent.", Style = Style("T.Label") });
+            }
             foreach (var p in list)
             {
                 var path = p;
@@ -1746,7 +2513,14 @@ namespace Vigie.Views.Pages
             _ask.BorderThickness = new Thickness(0);
             _ask.Background = Brushes.Transparent;
             _ask.ToolTip = "Entrée : envoyer à l'agent · Maj+Entrée : nouvelle ligne";
-            _ask.KeyDown += (s, e) => { if (e.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) { e.Handled = true; SendAsk(); } };
+            _ask.KeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+                {
+                    e.Handled = true;
+                    SendAsk();
+                }
+            };
             var hint = new TextBlock { Text = "Écrire à l'agent…", Margin = new Thickness(12, 9, 0, 0), IsHitTestVisible = false };
             hint.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
             _ask.TextChanged += (s, e) => hint.Visibility = _ask.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1760,7 +2534,17 @@ namespace Vigie.Views.Pages
             DockPanel.SetDock(send, Dock.Right);
             actions.Children.Add(send);
             var attach = new StackPanel { Orientation = Orientation.Horizontal };
-            attach.Children.Add(Tool("", "Joindre le fichier ouvert : l'agent le lira", () => { if (_doc != null) Attach(_doc.Path); else Toast.Show("Aucun fichier ouvert.", ToastKind.Info); }, 12));
+            attach.Children.Add(Tool("", "Joindre le fichier ouvert : l'agent le lira", () =>
+            {
+                if (_doc != null)
+                {
+                    Attach(_doc.Path);
+                }
+                else
+                {
+                    Toast.Show("Aucun fichier ouvert.", ToastKind.Info);
+                }
+            }, 12));
             attach.Children.Add(Tool("", "Joindre la sélection de l'éditeur, avec son fichier et ses lignes", AttachSelection, 12));
             _askTarget.Style = Style("T.Label");
             _askTarget.VerticalAlignment = VerticalAlignment.Center;
@@ -1792,16 +2576,28 @@ namespace Vigie.Views.Pages
                 _convList.Children.Add(n);
                 return;
             }
-            foreach (var s in _ai.Items.Where(x => x.Group == null)) _convList.Children.Add(ConvRow(s, 0));
+            foreach (var s in _ai.Items.Where(x => x.Group == null))
+            {
+                _convList.Children.Add(ConvRow(s, 0));
+            }
             foreach (var name in _groups)
             {
-                if (_convList.Children.Count > 0) _convList.Children.Add(new Border { Height = 6 });
+                if (_convList.Children.Count > 0)
+                {
+                    _convList.Children.Add(new Border { Height = 6 });
+                }
                 var group = name;
                 var open = !_closedGroups.Contains(group);
                 _convList.Children.Add(GroupRow(group, open));
-                if (!open) continue;
+                if (!open)
+                {
+                    continue;
+                }
                 var members = _ai.Items.Where(x => x.Group == group).ToList();
-                foreach (var s in members) _convList.Children.Add(ConvRow(s, 1));
+                foreach (var s in members)
+                {
+                    _convList.Children.Add(ConvRow(s, 1));
+                }
                 if (members.Count == 0)
                 {
                     var empty = new TextBlock { Text = "Vide : « + » sur le groupe y démarre une conversation.", FontSize = 11.5, Margin = new Thickness(26, 2, 8, 4), TextWrapping = TextWrapping.Wrap };
@@ -1822,7 +2618,12 @@ namespace Vigie.Views.Pages
             more.Click += (s, e) =>
             {
                 var m = new ContextMenu { PlacementTarget = more, Placement = PlacementMode.Bottom };
-                void Item(string h, Action a) { var i = new MenuItem { Header = h }; i.Click += (o, x) => a(); m.Items.Add(i); }
+                void Item(string h, Action a)
+                {
+                    var i = new MenuItem { Header = h };
+                    i.Click += (o, x) => a();
+                    m.Items.Add(i);
+                }
                 Item("Renommer le groupe…", () => _ = RenameGroup(group));
                 Item("Supprimer le groupe (les conversations restent)", () => DeleteGroup(group));
                 m.IsOpen = true;
@@ -1837,14 +2638,23 @@ namespace Vigie.Views.Pages
             var chevron = new TextBlock { Text = open ? "" : "", Style = Style("T.Icon"), FontSize = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 1, 0, 0) };
             label.Children.Add(chevron);
             var count = _ai.Items.Count(x => x.Group == group);
-            if (!open && count > 0) label.Children.Add(new TextBlock { Text = "  " + count, Style = Style("T.Label"), VerticalAlignment = VerticalAlignment.Center });
+            if (!open && count > 0)
+            {
+                label.Children.Add(new TextBlock { Text = "  " + count, Style = Style("T.Label"), VerticalAlignment = VerticalAlignment.Center });
+            }
             row.Children.Add(label);
             row.MouseEnter += (s, e) => tools.Visibility = Visibility.Visible;
             row.MouseLeave += (s, e) => tools.Visibility = Visibility.Hidden;
             row.MouseLeftButtonUp += (s, e) =>
             {
-                if (e.OriginalSource is DependencyObject d && FindButton(d) != null) return;
-                if (!_closedGroups.Remove(group)) _closedGroups.Add(group);
+                if (e.OriginalSource is DependencyObject d && FindButton(d) != null)
+                {
+                    return;
+                }
+                if (!_closedGroups.Remove(group))
+                {
+                    _closedGroups.Add(group);
+                }
                 RenderConversations();
             };
             return row;
@@ -1859,8 +2669,18 @@ namespace Vigie.Views.Pages
             more.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
             more.Click += (o, e) => ConvMenu(s, more);
             var dot = new TextBlock { Text = "●", FontSize = 9, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0), Visibility = Visibility.Collapsed };
-            if (s.Unread && !selected) { dot.Visibility = Visibility.Visible; dot.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent"); dot.ToolTip = "Nouvelle réponse"; }
-            else if (s.Ended) { dot.Visibility = Visibility.Visible; dot.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim"); dot.ToolTip = "Terminée"; }
+            if (s.Unread && !selected)
+            {
+                dot.Visibility = Visibility.Visible;
+                dot.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent");
+                dot.ToolTip = "Nouvelle réponse";
+            }
+            else if (s.Ended)
+            {
+                dot.Visibility = Visibility.Visible;
+                dot.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
+                dot.ToolTip = "Terminée";
+            }
             right.Children.Add(dot);
             right.Children.Add(more);
             DockPanel.SetDock(right, Dock.Right);
@@ -1873,16 +2693,43 @@ namespace Vigie.Views.Pages
             name.SetResourceReference(TextBlock.ForegroundProperty, s.Ended ? "B.Dim" : "B.Text");
             row.Children.Add(name);
             var b = new Border { Child = row, CornerRadius = new CornerRadius(7), Padding = new Thickness(8 + indent * 16, 0, 2, 0), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand, ToolTip = s.Agent.Name + (s.Ended ? " · terminée" : "") };
-            if (selected) b.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
-            else b.Background = Brushes.Transparent;
-            b.MouseEnter += (o, e) => { more.Visibility = Visibility.Visible; if (!selected) b.SetResourceReference(Border.BackgroundProperty, "B.Bg"); };
-            b.MouseLeave += (o, e) => { if (!selected) { more.Visibility = Visibility.Hidden; b.Background = Brushes.Transparent; } };
+            if (selected)
+            {
+                b.SetResourceReference(Border.BackgroundProperty, "B.PanelHi");
+            }
+            else
+            {
+                b.Background = Brushes.Transparent;
+            }
+            b.MouseEnter += (o, e) =>
+            {
+                more.Visibility = Visibility.Visible;
+                if (!selected)
+                {
+                    b.SetResourceReference(Border.BackgroundProperty, "B.Bg");
+                }
+            };
+            b.MouseLeave += (o, e) =>
+            {
+                if (!selected)
+                {
+                    more.Visibility = Visibility.Hidden;
+                    b.Background = Brushes.Transparent;
+                }
+            };
             b.MouseLeftButtonUp += (o, e) =>
             {
-                if (e.OriginalSource is DependencyObject d && FindButton(d) != null) return;
+                if (e.OriginalSource is DependencyObject d && FindButton(d) != null)
+                {
+                    return;
+                }
                 Open(s);
             };
-            b.MouseRightButtonUp += (o, e) => { ConvMenu(s, b); e.Handled = true; };
+            b.MouseRightButtonUp += (o, e) =>
+            {
+                ConvMenu(s, b);
+                e.Handled = true;
+            };
             return b;
         }
 
@@ -1897,15 +2744,46 @@ namespace Vigie.Views.Pages
         private void ConvMenu(Session s, FrameworkElement anchor)
         {
             var m = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
-            void Item(ItemsControl into, string h, Action a) { var i = new MenuItem { Header = h }; i.Click += (o, x) => a(); into.Items.Add(i); }
+            void Item(ItemsControl into, string h, Action a)
+            {
+                var i = new MenuItem { Header = h };
+                i.Click += (o, x) => a();
+                into.Items.Add(i);
+            }
             Item(m, "Renommer…", () => _ = RenameConv(s));
             var move = new MenuItem { Header = "Déplacer vers" };
-            if (s.Group != null) Item(move, "Hors groupe", () => { s.Group = null; RenderConversations(); });
-            foreach (var g in _groups.Where(x => x != s.Group)) { var target = g; Item(move, target, () => { s.Group = target; _closedGroups.Remove(target); RenderConversations(); }); }
-            if (move.Items.Count > 0) move.Items.Add(new Separator());
+            if (s.Group != null)
+            {
+                Item(move, "Hors groupe", () =>
+                {
+                    s.Group = null;
+                    RenderConversations();
+                });
+            }
+            foreach (var g in _groups.Where(x => x != s.Group))
+            {
+                var target = g;
+                Item(move, target, () =>
+                {
+                    s.Group = target;
+                    _closedGroups.Remove(target);
+                    RenderConversations();
+                });
+            }
+            if (move.Items.Count > 0)
+            {
+                move.Items.Add(new Separator());
+            }
             Item(move, "Nouveau groupe…", () => _ = NewGroup(s));
             m.Items.Add(move);
-            if (_doc != null) Item(m, "Joindre le fichier ouvert", () => { Open(s); Attach(_doc.Path); });
+            if (_doc != null)
+            {
+                Item(m, "Joindre le fichier ouvert", () =>
+                {
+                    Open(s);
+                    Attach(_doc.Path);
+                });
+            }
             m.Items.Add(new Separator());
             Item(m, s.Ended ? "Retirer de la liste" : "Fermer la conversation (arrête l'agent)", () => _ = CloseSession(s, false));
             m.IsOpen = true;
@@ -1914,9 +2792,15 @@ namespace Vigie.Views.Pages
         private async Task RenameConv(Session s)
         {
             var name = (await Dlg.Prompt("Renommer la conversation", "Nom", s.Label))?.Trim();
-            if (string.IsNullOrEmpty(name)) return;
+            if (string.IsNullOrEmpty(name))
+            {
+                return;
+            }
             s.Label = name.Length > 80 ? name.Substring(0, 80) : name;
-            if (s.Caption != null) s.Caption.Text = s.Label;
+            if (s.Caption != null)
+            {
+                s.Caption.Text = s.Label;
+            }
             RenderConversations();
             Select(_ai, _ai.Current);
         }
@@ -1930,9 +2814,18 @@ namespace Vigie.Views.Pages
         private async Task NewGroup(Session move)
         {
             var name = CleanGroup(await Dlg.Prompt("Nouveau groupe", "Nom du groupe (un sujet, un projet…)", "Nouveau groupe"));
-            if (name == null) return;
-            if (!_groups.Contains(name)) _groups.Add(name);
-            if (move != null) move.Group = name;
+            if (name == null)
+            {
+                return;
+            }
+            if (!_groups.Contains(name))
+            {
+                _groups.Add(name);
+            }
+            if (move != null)
+            {
+                move.Group = name;
+            }
             SaveGroups();
             RenderConversations();
         }
@@ -1940,10 +2833,19 @@ namespace Vigie.Views.Pages
         private async Task RenameGroup(string group)
         {
             var name = CleanGroup(await Dlg.Prompt("Renommer le groupe", "Nom", group));
-            if (name == null || name == group || _groups.Contains(name)) return;
+            if (name == null || name == group || _groups.Contains(name))
+            {
+                return;
+            }
             _groups[_groups.IndexOf(group)] = name;
-            foreach (var s in _ai.Items.Where(x => x.Group == group)) s.Group = name;
-            if (_closedGroups.Remove(group)) _closedGroups.Add(name);
+            foreach (var s in _ai.Items.Where(x => x.Group == group))
+            {
+                s.Group = name;
+            }
+            if (_closedGroups.Remove(group))
+            {
+                _closedGroups.Add(name);
+            }
             SaveGroups();
             RenderConversations();
         }
@@ -1952,7 +2854,10 @@ namespace Vigie.Views.Pages
         {
             _groups.Remove(group);
             _closedGroups.Remove(group);
-            foreach (var s in _ai.Items.Where(x => x.Group == group)) s.Group = null;
+            foreach (var s in _ai.Items.Where(x => x.Group == group))
+            {
+                s.Group = null;
+            }
             SaveGroups();
             RenderConversations();
         }
@@ -1995,7 +2900,10 @@ namespace Vigie.Views.Pages
 
         private void ShowAi(bool show)
         {
-            if (!show && _aiPanel.Visibility == Visibility.Visible && _aiCol.ActualWidth > 0) _aiWidth = _aiCol.ActualWidth;
+            if (!show && _aiPanel.Visibility == Visibility.Visible && _aiCol.ActualWidth > 0)
+            {
+                _aiWidth = _aiCol.ActualWidth;
+            }
             _aiPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             _aiCol.MinWidth = show ? 300 : 0;
             _aiCol.Width = new GridLength(show ? _aiWidth : 0);
@@ -2006,7 +2914,10 @@ namespace Vigie.Views.Pages
         private void ShowCatalog(bool show)
         {
             _catalogShown = show;
-            if (show) _ = Detect();
+            if (show)
+            {
+                _ = Detect();
+            }
             var catalog = show || _ai.Items.Count == 0;
             _catalog.Visibility = catalog ? Visibility.Visible : Visibility.Collapsed;
             RenderConversations();
@@ -2016,10 +2927,20 @@ namespace Vigie.Views.Pages
         private void ToggleTerminal()
         {
             var p = _panes["terminal"];
-            if (_stack.Contains(p) && !_leftHidden) { ClosePane(p); return; }
+            if (_stack.Contains(p) && !_leftHidden)
+            {
+                ClosePane(p);
+                return;
+            }
             OpenPane("terminal");
-            if (_term.Items.Count == 0) NewShell(false, null);
-            else if (_term.Current != null) Dispatcher.BeginInvoke(new Action(() => _term.Current.View.Focus()), DispatcherPriority.Input);
+            if (_term.Items.Count == 0)
+            {
+                NewShell(false, null);
+            }
+            else if (_term.Current != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => _term.Current.View.Focus()), DispatcherPriority.Input);
+            }
         }
 
         /// <summary>Menu « Lancer » : assistants installés d'abord, puis ceux à installer.</summary>
@@ -2050,7 +2971,11 @@ namespace Vigie.Views.Pages
             }
             m.Items.Add(new Separator());
             var manage = new MenuItem { Header = "Catalogue et réglages…" };
-            manage.Click += (o, a) => { ShowAi(true); ShowCatalog(true); };
+            manage.Click += (o, a) =>
+            {
+                ShowAi(true);
+                ShowCatalog(true);
+            };
             m.Items.Add(manage);
             m.IsOpen = true;
         }
@@ -2061,7 +2986,10 @@ namespace Vigie.Views.Pages
             var env = AiAgents.ChildEnv(shell, false, false);
             var n = _term.Items.Count(s => s.Agent.Name == shell.Name) + 1;
             var exe = cmd ? Sh.System32("cmd.exe") : Sh.System32(@"WindowsPowerShell\v1.0\powershell.exe");
-            if (!_stack.Contains(_panes["terminal"]) || _leftHidden) OpenPane("terminal");
+            if (!_stack.Contains(_panes["terminal"]) || _leftHidden)
+            {
+                OpenPane("terminal");
+            }
             Start(_term, shell, (cmd ? "cmd" : "PowerShell") + (n > 1 ? " " + n : ""), exe, cmd ? "/d" : "-NoLogo", dir ?? _root ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), env, false, true);
         }
 
@@ -2069,9 +2997,16 @@ namespace Vigie.Views.Pages
 
         private void Start(Deck deck, AiAgent a, string label, string exe, string args, string cwd, Dictionary<string, string> env, bool install, bool shell)
         {
-            if (!ConPty.Supported) { Toast.Show("Terminal intégré indisponible : Windows 10 1809 ou plus récent requis.", ToastKind.Error); return; }
+            if (!ConPty.Supported)
+            {
+                Toast.Show("Terminal intégré indisponible : Windows 10 1809 ou plus récent requis.", ToastKind.Error);
+                return;
+            }
             var s = new Session { Agent = a, Label = label, Install = install, Shell = shell, Deck = deck, Term = new TermSession(label, 100, 30) };
-            try { s.Term.Start(exe, args, cwd, env); }
+            try
+            {
+                s.Term.Start(exe, args, cwd, env);
+            }
             catch (Exception ex)
             {
                 s.Term.Dispose();
@@ -2087,9 +3022,20 @@ namespace Vigie.Views.Pages
             {
                 s.Group = _pendingGroup;
                 // Réponse dans une conversation qui n'est pas affichée : point bleu dans la liste.
-                s.Term.Text += _ => Dispatcher.BeginInvoke(new Action(() => { if (s.Unread || (s == _ai.Current && !_catalogShown) || s.Ended) return; s.Unread = true; RenderConversations(); }));
+                s.Term.Text += _ => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (s.Unread || (s == _ai.Current && !_catalogShown) || s.Ended)
+                    {
+                        return;
+                    }
+                    s.Unread = true;
+                    RenderConversations();
+                }));
             }
-            else deck.Tabs.Children.Add(s.Tab);
+            else
+            {
+                deck.Tabs.Children.Add(s.Tab);
+            }
             _pendingGroup = null;
             deck.Items.Add(s);
             s.Term.Ended += () => Dispatcher.BeginInvoke(new Action(() => Ended(s)));
@@ -2106,15 +3052,28 @@ namespace Vigie.Views.Pages
 
         private void Ended(Session s)
         {
-            if (s.Ended) return;
+            if (s.Ended)
+            {
+                return;
+            }
             s.Ended = true;
             _net.Untrack(s.Pid);
             // Un terminal fermé par « exit » disparaît ; une session d'assistant reste lisible.
-            if (s.Shell) { _ = CloseSession(s, true); return; }
+            if (s.Shell)
+            {
+                _ = CloseSession(s, true);
+                return;
+            }
             s.Caption.Text = s.Label + " · terminée";
             RenderConversations();
-            if (s.Install) _ = Detect();
-            if (s == s.Deck.Current) Select(s.Deck, s);
+            if (s.Install)
+            {
+                _ = Detect();
+            }
+            if (s == s.Deck.Current)
+            {
+                Select(s.Deck, s);
+            }
             UpdateStatus();
         }
 
@@ -2131,24 +3090,48 @@ namespace Vigie.Views.Pages
             row.Children.Add(s.Caption);
             row.Children.Add(close);
             var tab = new Border { Child = row, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(8, 2, 2, 2), Margin = new Thickness(0, 0, 4, 0), Cursor = Cursors.Hand, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent };
-            tab.MouseLeftButtonUp += (o, e) => { if (e.Handled) return; Select(s.Deck, s); if (!s.Shell) ShowCatalog(false); };
+            tab.MouseLeftButtonUp += (o, e) =>
+            {
+                if (e.Handled)
+                {
+                    return;
+                }
+                Select(s.Deck, s);
+                if (!s.Shell)
+                {
+                    ShowCatalog(false);
+                }
+            };
             return tab;
         }
 
         private async Task CloseSession(Session s, bool quiet)
         {
-            if (!quiet && !s.Ended && !s.Shell && !await Dlg.Confirm("Fermer la session", "« " + s.Label + " » est encore en cours. La fermer arrête l'assistant et ses commandes.", "Fermer", Risk.Caution)) return;
+            if (!quiet && !s.Ended && !s.Shell && !await Dlg.Confirm("Fermer la session", "« " + s.Label + " » est encore en cours. La fermer arrête l'assistant et ses commandes.", "Fermer", Risk.Caution))
+            {
+                return;
+            }
             var deck = s.Deck;
             var i = deck.Items.IndexOf(s);
-            if (i < 0) return;
+            if (i < 0)
+            {
+                return;
+            }
             deck.Items.Remove(s);
             _net.Untrack(s.Pid);
             s.View.Detach();
             s.Term.Dispose();
             deck.Stage.Children.Remove(s.View);
             deck.Tabs.Children.Remove(s.Tab);
-            if (deck.Current == s) Select(deck, deck.Items.Count == 0 ? null : deck.Items[Math.Min(i, deck.Items.Count - 1)]);
-            if (deck == _ai) { ShowCatalog(_catalogShown); RenderConversations(); }
+            if (deck.Current == s)
+            {
+                Select(deck, deck.Items.Count == 0 ? null : deck.Items[Math.Min(i, deck.Items.Count - 1)]);
+            }
+            if (deck == _ai)
+            {
+                ShowCatalog(_catalogShown);
+                RenderConversations();
+            }
             RefreshFilter();
             UpdateStatus();
         }
@@ -2160,24 +3143,49 @@ namespace Vigie.Views.Pages
             {
                 var on = x == s;
                 x.View.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-                if (on) { x.Tab.SetResourceReference(Border.BackgroundProperty, "B.Bg"); x.Tab.SetResourceReference(Border.BorderBrushProperty, "B.Stroke"); }
-                else { x.Tab.Background = Brushes.Transparent; x.Tab.BorderBrush = Brushes.Transparent; }
+                if (on)
+                {
+                    x.Tab.SetResourceReference(Border.BackgroundProperty, "B.Bg");
+                    x.Tab.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
+                }
+                else
+                {
+                    x.Tab.Background = Brushes.Transparent;
+                    x.Tab.BorderBrush = Brushes.Transparent;
+                }
             }
-            if (deck.Empty != null) deck.Empty.Visibility = s == null ? Visibility.Visible : Visibility.Collapsed;
+            if (deck.Empty != null)
+            {
+                deck.Empty.Visibility = s == null ? Visibility.Visible : Visibility.Collapsed;
+            }
             if (deck == _ai)
             {
                 var live = s != null && !s.Install && !s.Ended;
-                if (s != null) s.Unread = false;
+                if (s != null)
+                {
+                    s.Unread = false;
+                }
                 _askTarget.Text = live ? "→ " + s.Label : s == null ? "aucune conversation ouverte" : s.Label + " : terminée";
             }
-            if (s != null) Dispatcher.BeginInvoke(new Action(() => s.View.Focus()), DispatcherPriority.Input);
+            if (s != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => s.View.Focus()), DispatcherPriority.Input);
+            }
         }
 
         private Session Live()
         {
             var cur = _ai.Current;
             var s = cur != null && !cur.Ended && !cur.Install ? cur : _ai.Items.LastOrDefault(x => !x.Ended && !x.Install);
-            if (s != null) { if (s != cur) Select(_ai, s); ShowCatalog(false); return s; }
+            if (s != null)
+            {
+                if (s != cur)
+                {
+                    Select(_ai, s);
+                }
+                ShowCatalog(false);
+                return s;
+            }
             Toast.Show("Aucun assistant en cours : lancez-en un avec « Lancer un assistant ».", ToastKind.Info);
             return null;
         }
@@ -2185,7 +3193,10 @@ namespace Vigie.Views.Pages
         private void Attach(string path)
         {
             var s = Live();
-            if (s == null) return;
+            if (s == null)
+            {
+                return;
+            }
             s.Term.Paste(AiAgents.Mention(_root, path) + " ");
             ShowAi(true);
             s.View.Focus();
@@ -2194,8 +3205,15 @@ namespace Vigie.Views.Pages
         private void AttachSelection()
         {
             var s = Live();
-            if (s == null) return;
-            if (_doc == null || _doc.Ed.Box.SelectionLength == 0) { Toast.Show("Sélectionnez d'abord un passage dans l'éditeur.", ToastKind.Info); return; }
+            if (s == null)
+            {
+                return;
+            }
+            if (_doc == null || _doc.Ed.Box.SelectionLength == 0)
+            {
+                Toast.Show("Sélectionnez d'abord un passage dans l'éditeur.", ToastKind.Info);
+                return;
+            }
             var box = _doc.Ed.Box;
             var from = box.GetLineIndexFromCharacterIndex(box.SelectionStart) + 1;
             var to = box.GetLineIndexFromCharacterIndex(box.SelectionStart + box.SelectionLength - 1) + 1;
@@ -2207,9 +3225,15 @@ namespace Vigie.Views.Pages
         private void SendAsk()
         {
             var text = _ask.Text.Trim();
-            if (text.Length == 0) return;
+            if (text.Length == 0)
+            {
+                return;
+            }
             var s = Live();
-            if (s == null) return;
+            if (s == null)
+            {
+                return;
+            }
             s.Term.Paste(text);
             s.Term.Send("\r");
             _ask.Clear();
@@ -2222,12 +3246,28 @@ namespace Vigie.Views.Pages
             var stack = new StackPanel { Margin = new Thickness(12, 0, 10, 12) };
             stack.Children.Add(Note("Chaque assistant tourne avec votre compte (abonnement Claude, ChatGPT, Google, GitHub…), sans clé d'API.", "T.Label", 0));
             var account = new CheckBox { Content = new TextBlock { Text = "Abonnement uniquement : retirer les clés d'API de l'environnement", TextWrapping = TextWrapping.Wrap }, IsChecked = Settings.Current.CodeAccountOnly, Margin = new Thickness(0, 8, 0, 0), ToolTip = "Sans cette précaution, une variable ANTHROPIC_API_KEY ou OPENAI_API_KEY ferait facturer l'usage à la clé au lieu de votre forfait." };
-            account.Checked += (s, e) => { Settings.Current.CodeAccountOnly = true; Settings.Save(); };
-            account.Unchecked += (s, e) => { Settings.Current.CodeAccountOnly = false; Settings.Save(); };
+            account.Checked += (s, e) =>
+            {
+                Settings.Current.CodeAccountOnly = true;
+                Settings.Save();
+            };
+            account.Unchecked += (s, e) =>
+            {
+                Settings.Current.CodeAccountOnly = false;
+                Settings.Save();
+            };
             stack.Children.Add(account);
             var quiet = new CheckBox { Content = new TextBlock { Text = "Couper la télémétrie non essentielle quand l'outil le permet", TextWrapping = TextWrapping.Wrap }, IsChecked = Settings.Current.CodeQuiet, Margin = new Thickness(0, 6, 0, 10), ToolTip = "Claude Code : télémétrie, rapports d'erreurs et vérifications non essentielles désactivés (CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC). L'outil Réseau montre la différence." };
-            quiet.Checked += (s, e) => { Settings.Current.CodeQuiet = true; Settings.Save(); };
-            quiet.Unchecked += (s, e) => { Settings.Current.CodeQuiet = false; Settings.Save(); };
+            quiet.Checked += (s, e) =>
+            {
+                Settings.Current.CodeQuiet = true;
+                Settings.Save();
+            };
+            quiet.Unchecked += (s, e) =>
+            {
+                Settings.Current.CodeQuiet = false;
+                Settings.Save();
+            };
             stack.Children.Add(quiet);
             var again = Btn("Chercher de nouveau les agents installés", (s, e) => _ = Detect(), "Après une installation faite hors de Vigie");
             again.HorizontalAlignment = HorizontalAlignment.Left;
@@ -2259,13 +3299,25 @@ namespace Vigie.Views.Pages
                     foreach (var a in agents)
                     {
                         // Une erreur sur un agent ne doit pas faire croire que tous manquent.
-                        try { d[a.Id] = AiAgents.Locate(a); }
-                        catch (Exception ex) { Journal.Note("Atelier : recherche de " + a.Name + " impossible", ex.Message); }
+                        try
+                        {
+                            d[a.Id] = AiAgents.Locate(a);
+                        }
+                        catch (Exception ex)
+                        {
+                            Journal.Note("Atelier : recherche de " + a.Name + " impossible", ex.Message);
+                        }
                     }
                     return d;
                 });
                 _found.Clear();
-                foreach (var kv in found) if (kv.Value != null) _found[kv.Key] = kv.Value;
+                foreach (var kv in found)
+                {
+                    if (kv.Value != null)
+                    {
+                        _found[kv.Key] = kv.Value;
+                    }
+                }
             }
             finally
             {
@@ -2278,7 +3330,10 @@ namespace Vigie.Views.Pages
         private void RenderAgents()
         {
             _agentList.Children.Clear();
-            foreach (var a in AiAgents.All()) _agentList.Children.Add(AgentCard(a));
+            foreach (var a in AiAgents.All())
+            {
+                _agentList.Children.Add(AgentCard(a));
+            }
         }
 
         /// <summary>Une ligne par assistant : icône, nom, état ; un bouton principal et un menu pour le reste.</summary>
@@ -2316,14 +3371,36 @@ namespace Vigie.Views.Pages
             more.Click += (s, e) =>
             {
                 var m = new ContextMenu { PlacementTarget = more, Placement = PlacementMode.Bottom };
-                void Item(string h, Action act) { var i = new MenuItem { Header = h }; i.Click += (o, x) => act(); m.Items.Add(i); }
-                if (installed && a.LoginArgs != null) Item("Se connecter au compte", () => Launch(a, a.LoginArgs));
-                if (installed && !a.IsCustom) Item("Mettre à jour", () => _ = Install(a));
-                if (installed && !a.IsCustom) Item("Désinstaller…", () => _ = Uninstall(a));
-                if (a.IsCustom) Item("Retirer de la liste", () => RemoveCustom(a));
+                void Item(string h, Action act)
+                {
+                    var i = new MenuItem { Header = h };
+                    i.Click += (o, x) => act();
+                    m.Items.Add(i);
+                }
+                if (installed && a.LoginArgs != null)
+                {
+                    Item("Se connecter au compte", () => Launch(a, a.LoginArgs));
+                }
+                if (installed && !a.IsCustom)
+                {
+                    Item("Mettre à jour", () => _ = Install(a));
+                }
+                if (installed && !a.IsCustom)
+                {
+                    Item("Désinstaller…", () => _ = Uninstall(a));
+                }
+                if (a.IsCustom)
+                {
+                    Item("Retirer de la liste", () => RemoveCustom(a));
+                }
                 if (!string.IsNullOrEmpty(a.PrivacyHint) || !string.IsNullOrEmpty(a.LoginHint))
+                {
                     Item("Connexion et confidentialité…", () => _ = Dlg.Confirm(a.Name, tip, "OK", Risk.Safe));
-                if (m.Items.Count > 0) m.IsOpen = true;
+                }
+                if (m.Items.Count > 0)
+                {
+                    m.IsOpen = true;
+                }
             };
             buttons.Children.Add(more);
             Grid.SetColumn(buttons, 2);
@@ -2337,10 +3414,20 @@ namespace Vigie.Views.Pages
         private async Task AddCustom()
         {
             var name = (await Dlg.Prompt("Ajouter un assistant", "Nom affiché", "Aider"))?.Trim();
-            if (string.IsNullOrEmpty(name)) return;
+            if (string.IsNullOrEmpty(name))
+            {
+                return;
+            }
             var cmd = (await Dlg.Prompt("Ajouter un assistant", "Commande lancée dans le dossier du projet (comme dans une invite de commande)", "aider"))?.Trim();
-            if (string.IsNullOrEmpty(cmd)) return;
-            if (cmd.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0) { Toast.Show("Une seule ligne de commande.", ToastKind.Warn); return; }
+            if (string.IsNullOrEmpty(cmd))
+            {
+                return;
+            }
+            if (cmd.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+            {
+                Toast.Show("Une seule ligne de commande.", ToastKind.Warn);
+                return;
+            }
             Settings.Current.CodeAgents = Settings.Current.CodeAgents ?? new List<CustomAgentData>();
             Settings.Current.CodeAgents.Add(new CustomAgentData { Name = name, Command = cmd });
             Settings.Save();
@@ -2357,7 +3444,10 @@ namespace Vigie.Views.Pages
         private async Task Install(AiAgent a)
         {
             var script = AiAgents.InstallScript(a, out var summary);
-            if (!await Dlg.Confirm("Installer " + a.Name, "Vigie va lancer, dans un terminal visible :\n\n" + summary + "\n\nL'outil est téléchargé depuis la source officielle de " + a.Vendor + ". La connexion à votre compte se fait ensuite au premier lancement.", "Installer", Risk.Caution)) return;
+            if (!await Dlg.Confirm("Installer " + a.Name, "Vigie va lancer, dans un terminal visible :\n\n" + summary + "\n\nL'outil est téléchargé depuis la source officielle de " + a.Vendor + ". La connexion à votre compte se fait ensuite au premier lancement.", "Installer", Risk.Caution))
+            {
+                return;
+            }
             var b64 = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
             var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["PATH"] = AiAgents.FreshPath() };
             Start(_ai, a, "Installation · " + a.Name, Sh.System32(@"WindowsPowerShell\v1.0\powershell.exe"), "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand " + b64,
@@ -2373,19 +3463,36 @@ namespace Vigie.Views.Pages
                 return;
             }
             var located = AiAgents.Locate(a);
-            if (located == null) { Toast.Show(a.Name + " n'est plus installé.", ToastKind.Info); _ = Detect(); return; }
+            if (located == null)
+            {
+                Toast.Show(a.Name + " n'est plus installé.", ToastKind.Info);
+                _ = Detect();
+                return;
+            }
             var script = AiAgents.UninstallScript(a, located, out var summary, out var appsSettings);
             if (script == null)
             {
                 if (appsSettings && await Dlg.Confirm("Désinstaller " + a.Name, summary, "Ouvrir Paramètres › Applications", Risk.Safe))
                 {
-                    try { Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true }); }
-                    catch (Exception ex) { Toast.Show(ex.Message, ToastKind.Error); }
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true });
+                    }
+                    catch (Exception ex)
+                    {
+                        Toast.Show(ex.Message, ToastKind.Error);
+                    }
                 }
-                else if (!appsSettings) Toast.Show(summary, ToastKind.Info);
+                else if (!appsSettings)
+                {
+                    Toast.Show(summary, ToastKind.Info);
+                }
                 return;
             }
-            if (!await Dlg.Confirm("Désinstaller " + a.Name, "Vigie va lancer, dans un terminal visible :\n\n" + summary + "\n\nVous pourrez le réinstaller depuis le catalogue.", "Désinstaller", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Désinstaller " + a.Name, "Vigie va lancer, dans un terminal visible :\n\n" + summary + "\n\nVous pourrez le réinstaller depuis le catalogue.", "Désinstaller", Risk.Danger))
+            {
+                return;
+            }
             var b64 = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
             var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["PATH"] = AiAgents.FreshPath() };
             Start(_ai, a, "Désinstallation · " + a.Name, Sh.System32(@"WindowsPowerShell\v1.0\powershell.exe"), "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand " + b64,
@@ -2398,14 +3505,25 @@ namespace Vigie.Views.Pages
             if (_root == null)
             {
                 PickFolder();
-                if (_root == null) return;
+                if (_root == null)
+                {
+                    return;
+                }
             }
             string exe, line;
-            if (a.IsCustom) (exe, line) = AiAgents.LaunchCustom(a.CustomCommand);
+            if (a.IsCustom)
+            {
+                (exe, line) = AiAgents.LaunchCustom(a.CustomCommand);
+            }
             else
             {
                 var target = AiAgents.Locate(a);
-                if (target == null) { Toast.Show(a.Name + " est introuvable : installez-le d'abord.", ToastKind.Warn); _ = Detect(); return; }
+                if (target == null)
+                {
+                    Toast.Show(a.Name + " est introuvable : installez-le d'abord.", ToastKind.Warn);
+                    _ = Detect();
+                    return;
+                }
                 (exe, line) = AiAgents.Launch(target, args);
             }
             var env = AiAgents.ChildEnv(a, Settings.Current.CodeAccountOnly, Settings.Current.CodeQuiet);
@@ -2434,7 +3552,11 @@ namespace Vigie.Views.Pages
             var row = new DockPanel { Margin = new Thickness(0, 8, 0, 6) };
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
             tools.Children.Add(Tool("", "Exporter le relevé en CSV", ExportNet, 12));
-            tools.Children.Add(Tool("", "Effacer le relevé", () => { _net.Clear(); RenderNet(); }, 12));
+            tools.Children.Add(Tool("", "Effacer le relevé", () =>
+            {
+                _net.Clear();
+                RenderNet();
+            }, 12));
             DockPanel.SetDock(tools, Dock.Right);
             row.Children.Add(tools);
             _netFilter.SelectionChanged += (s, e) => RenderNet();
@@ -2495,7 +3617,10 @@ namespace Vigie.Views.Pages
             _netSum.Text = flows.Count + " destination(s) · " + flows.Sum(f => f.Connections) + " connexion(s)"
                 + (measured ? " · envoyé " + Fmt.Size(flows.Sum(f => f.BytesOut)) + ", reçu " + Fmt.Size(flows.Sum(f => f.BytesIn)) : "")
                 + "\n" + string.Join(" · ", groups);
-            foreach (var f in flows) _netList.Children.Add(FlowRow(f));
+            foreach (var f in flows)
+            {
+                _netList.Children.Add(FlowRow(f));
+            }
         }
 
         private Border FlowRow(NetFlow f)
@@ -2546,26 +3671,45 @@ namespace Vigie.Views.Pages
         private void ExportNet()
         {
             var flows = _net.Snapshot(NetSession);
-            if (flows.Count == 0) { Toast.Show("Rien à exporter.", ToastKind.Info); return; }
+            if (flows.Count == 0)
+            {
+                Toast.Show("Rien à exporter.", ToastKind.Info);
+                return;
+            }
             var d = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "atelier-reseau-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv" };
-            if (d.ShowDialog() != true) return;
+            if (d.ShowDialog() != true)
+            {
+                return;
+            }
             var sb = new StringBuilder();
             sb.AppendLine("Destination;Propriétaire;Rôle;Catégorie;Adresses;Ports;Sessions;Processus;Connexions;Octets envoyés;Octets reçus;Première;Dernière");
             foreach (var f in flows)
+            {
                 sb.AppendLine(string.Join(";", new[]
                 {
                     f.Host, f.Owner, f.Role, RoleName(f.Kind), string.Join(" ", f.Ips), string.Join(" ", f.Ports), string.Join(" | ", f.Sessions), string.Join(" ", f.Processes),
                     f.Connections.ToString(), f.Measured ? f.BytesOut.ToString() : "", f.Measured ? f.BytesIn.ToString() : "", f.First.ToString("s"), f.Last.ToString("s")
                 }.Select(Csv)));
-            try { File.WriteAllText(d.FileName, sb.ToString(), new UTF8Encoding(true)); Toast.Show("Relevé exporté.", ToastKind.Success); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Toast.Show(ex.Message, ToastKind.Error); }
+            }
+            try
+            {
+                File.WriteAllText(d.FileName, sb.ToString(), new UTF8Encoding(true));
+                Toast.Show("Relevé exporté.", ToastKind.Success);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
         }
 
         /// <summary>Champ CSV : un nom d'hôte vient du réseau, il ne doit pas devenir une formule dans un tableur.</summary>
         private static string Csv(string v)
         {
             v = (v ?? "").Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ");
-            if (v.Length > 0 && "=+-@\t".IndexOf(v[0]) >= 0) v = "'" + v;
+            if (v.Length > 0 && "=+-@\t".IndexOf(v[0]) >= 0)
+            {
+                v = "'" + v;
+            }
             return "\"" + v + "\"";
         }
 
@@ -2605,7 +3749,10 @@ namespace Vigie.Views.Pages
             row.Children.Add(text);
             _toolLabels.Add(text);
             var b = new Border { Child = row, Padding = new Thickness(10, 6, 11, 6), Margin = new Thickness(1, 0, 1, 0), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand, ToolTip = tip, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
-            if (act != null) b.MouseLeftButtonUp += (s, e) => act();
+            if (act != null)
+            {
+                b.MouseLeftButtonUp += (s, e) => act();
+            }
             b.MouseEnter += (s, e) => b.Opacity = .82;
             b.MouseLeave += (s, e) => b.Opacity = 1;
             _toggles[key] = b;
@@ -2618,7 +3765,10 @@ namespace Vigie.Views.Pages
             t.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
             var b = new Border { Child = t, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(4, 0, 0, 0), CornerRadius = new CornerRadius(10), ToolTip = tip, Cursor = click != null ? Cursors.Hand : Cursors.Arrow, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
             b.SetResourceReference(Border.BackgroundProperty, "B.Input");
-            if (click != null) b.MouseLeftButtonUp += (s, e) => click();
+            if (click != null)
+            {
+                b.MouseLeftButtonUp += (s, e) => click();
+            }
             host.Children.Add(b);
             return t;
         }
@@ -2632,7 +3782,10 @@ namespace Vigie.Views.Pages
                 t.Cursor = Cursors.Hand;
                 t.MouseLeftButtonUp += (s, e) => click();
             }
-            if (_capInfo.Children.Count > 0) _capInfo.Children.Add(new TextBlock { Text = "·", Opacity = .5, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.Dim") });
+            if (_capInfo.Children.Count > 0)
+            {
+                _capInfo.Children.Add(new TextBlock { Text = "·", Opacity = .5, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.Dim") });
+            }
             _capInfo.Children.Add(t);
             return t;
         }
@@ -2640,7 +3793,10 @@ namespace Vigie.Views.Pages
         private static Button Btn(string text, RoutedEventHandler click, string tip, string style = "Btn")
         {
             var b = new Button { Content = text, Style = Style(style), ToolTip = tip, Margin = new Thickness(6, 0, 0, 0) };
-            if (click != null) b.Click += click;
+            if (click != null)
+            {
+                b.Click += click;
+            }
             return b;
         }
 
@@ -2654,7 +3810,10 @@ namespace Vigie.Views.Pages
         private static Button Tool(string glyph, string tip, Action click, double size = 14)
         {
             var b = new Button { Content = glyph, Style = Style("Btn.Icon"), ToolTip = tip, FontSize = size, Padding = new Thickness(6), Margin = new Thickness(1, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
-            if (click != null) b.Click += (s, e) => click();
+            if (click != null)
+            {
+                b.Click += (s, e) => click();
+            }
             return b;
         }
 
@@ -2662,17 +3821,73 @@ namespace Vigie.Views.Pages
 
         internal void BenchOpen(string folder) => OpenFolder(folder);
         internal void BenchFile(string path) => OpenFile(path);
-        internal void BenchView(int n) { if (n == 2) { if (_stack.Contains(_panes["terminal"])) ClosePane(_panes["terminal"]); OpenPane("net"); } else ShowAi(true); }
-        internal void BenchGroup(string name) { if (!_groups.Contains(name)) _groups.Add(name); RenderConversations(); }
+        internal void BenchView(int n)
+        {
+            if (n == 2)
+            {
+                if (_stack.Contains(_panes["terminal"]))
+                {
+                    ClosePane(_panes["terminal"]);
+                }
+                OpenPane("net");
+            }
+            else
+            {
+                ShowAi(true);
+            }
+        }
+        internal void BenchGroup(string name)
+        {
+            if (!_groups.Contains(name))
+            {
+                _groups.Add(name);
+            }
+            RenderConversations();
+        }
         internal void BenchRun(string name, string command, string group = null) => Launch(new AiAgent { Id = "banc", Name = name, Vendor = "Banc", Glyph = "", CustomCommand = command }, null, group);
-        internal void BenchAgents() { ShowAi(true); ShowCatalog(true); }
-        internal void BenchSearch(string text) { OpenPane("search"); _search.Text = text; _ = RunSearch(); }
-        internal void BenchExplorer() { if (_stack.Contains(_panes["search"])) ClosePane(_panes["search"]); }
-        internal void BenchQuick(string text) { ShowQuick(); _quickBox.Text = text; }
+        internal void BenchAgents()
+        {
+            ShowAi(true);
+            ShowCatalog(true);
+        }
+        internal void BenchSearch(string text)
+        {
+            OpenPane("search");
+            _search.Text = text;
+            _ = RunSearch();
+        }
+        internal void BenchExplorer()
+        {
+            if (_stack.Contains(_panes["search"]))
+            {
+                ClosePane(_panes["search"]);
+            }
+        }
+        internal void BenchQuick(string text)
+        {
+            ShowQuick();
+            _quickBox.Text = text;
+        }
         internal void BenchQuickHide() => HideQuick();
         internal void BenchTerminal() => ToggleTerminal();
-        internal void BenchReset() { _stack.Clear(); _stack.Add(_panes["explorer"]); Layout(true); }
-        internal void BenchPreview(string path) { OpenFile(path); if (_md.Mode == PreviewMode.Off) _md.Cycle(); }
-        internal void BenchFormat(string path) { OpenFile(path); FormatDoc(); }
+        internal void BenchReset()
+        {
+            _stack.Clear();
+            _stack.Add(_panes["explorer"]);
+            Layout(true);
+        }
+        internal void BenchPreview(string path)
+        {
+            OpenFile(path);
+            if (_md.Mode == PreviewMode.Off)
+            {
+                _md.Cycle();
+            }
+        }
+        internal void BenchFormat(string path)
+        {
+            OpenFile(path);
+            FormatDoc();
+        }
     }
 }

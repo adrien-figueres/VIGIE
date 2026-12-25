@@ -31,7 +31,10 @@ namespace Vigie.Core.Term
         /// <summary>Rôle de chaque case de la ligne. Les cases déjà colorées, inversées ou cachées n'en reçoivent pas.</summary>
         public static Role[] Mark(VtLine line, int n)
         {
-            if (line == null || n <= 0) return null;
+            if (line == null || n <= 0)
+            {
+                return null;
+            }
             var cells = line.Cells;
             n = Math.Min(n, cells.Length);
 
@@ -42,10 +45,16 @@ namespace Vigie.Core.Term
             {
                 var c = cells[i].Code;
                 var ch = c <= 0 ? ' ' : c > 0xFFFF ? '□' : (char)c;
-                if (char.IsLetterOrDigit(ch)) any = true;
+                if (char.IsLetterOrDigit(ch))
+                {
+                    any = true;
+                }
                 sb.Append(ch);
             }
-            if (!any) return null;
+            if (!any)
+            {
+                return null;
+            }
             var text = sb.ToString();
 
             Role[] roles = null;
@@ -57,10 +66,21 @@ namespace Vigie.Core.Term
                     var to = m.Index + m.Length;
                     var free = true;
                     for (var i = from; i < to && free; i++)
-                        if (!Plain(cells[i]) || (roles != null && roles[i] != Role.None)) free = false;
-                    if (!free) continue;
+                    {
+                        if (!Plain(cells[i]) || (roles != null && roles[i] != Role.None))
+                        {
+                            free = false;
+                        }
+                    }
+                    if (!free)
+                    {
+                        continue;
+                    }
                     roles ??= new Role[n];
-                    for (var i = from; i < to; i++) roles[i] = role;
+                    for (var i = from; i < to; i++)
+                    {
+                        roles[i] = role;
+                    }
                 }
             }
             return roles;

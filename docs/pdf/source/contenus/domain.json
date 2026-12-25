@@ -2,7 +2,6 @@
  "id": "domain",
  "title": "Domaine",
  "tagline": "Active Directory de bout en bout, en mode Serveur AD",
- "plan": "AD Windows Hosting",
  "summary": "Le module Domaine est la page d'accueil du mode Serveur AD. Il se connecte à un domaine Active Directory, soit avec la session Windows d'un poste ou d'un serveur du domaine, soit avec un contrôleur et un compte saisis. Il montre le domaine sous forme de carte, comme l'accueil du mode Poste, puis tout ce qu'un administrateur consulte au quotidien : niveaux fonctionnels, rôles FSMO, stratégie de mots de passe, contrôleurs et leurs adresses, sites et sous-réseaux, approbations. L'onglet Annuaire parcourt et gère les utilisateurs, groupes, ordinateurs et unités d'organisation ; l'onglet Stratégies de groupe montre chaque GPO, ses liens et ses réglages lus dans SYSVOL ; l'onglet Déploiement génère un script relu avant d'être lancé sur les postes, par WinRM ou par WMI. Il s'adresse à l'administrateur d'une petite ou moyenne structure qui veut tout voir et agir sans ouvrir cinq consoles.",
  "fundamentals": [
   {
@@ -33,7 +32,7 @@
  "how_it_works": [
   {
    "title": "Le choix du mode",
-   "text": "Au premier lancement, Vigie demande s'il sert un poste de travail ou un serveur Active Directory. Le choix est gardé dans les réglages (Settings.Mode) et se change à tout moment par le bouton de mode de la barre du haut. En mode Serveur AD, le dock ne garde que les modules utiles à un serveur (Domaine, Arsenal, Disques, Réseau, Système, Planificateur, Connexions, Sécurité, Pare-feu, Journal d'événement, Rapport, Compte, Réglages) et la page d'accueil devient Domaine. Le code, la licence et l'exécutable restent communs."
+   "text": "Au premier lancement, Vigie demande s'il sert un poste de travail ou un serveur Active Directory. Le choix est gardé dans les réglages (Settings.Mode) et se change à tout moment par le bouton de mode de la barre du haut. En mode Serveur AD, le dock ne garde que les modules utiles à un serveur (Domaine, Arsenal, Disques, Réseau, Système, Planificateur, Connexions, Sécurité, Pare-feu, Journal d'événement, Réglages) et la page d'accueil devient Domaine. Le code et l'exécutable restent communs."
   },
   {
    "title": "Connexion",
@@ -49,7 +48,7 @@
   },
   {
    "title": "Écritures",
-   "text": "Chaque écriture passe par le contrôle d'offre, part sur un fil de travail, est tracée dans la Boîte noire avec le contrôleur et le compte utilisés, puis l'annuaire est relu en entier. Une création de compte se fait en deux temps : l'objet est créé désactivé, puis reçoit son mot de passe et s'active ; si la stratégie du domaine refuse le mot de passe, le compte à moitié créé est retiré. Les erreurs ADSI sont traduites en phrases (accès refusé, mot de passe hors stratégie, nom déjà pris, UO non vide…)."
+   "text": "Chaque écriture part sur un fil de travail, est tracée dans la Boîte noire avec le contrôleur et le compte utilisés, puis l'annuaire est relu en entier. Une création de compte se fait en deux temps : l'objet est créé désactivé, puis reçoit son mot de passe et s'active ; si la stratégie du domaine refuse le mot de passe, le compte à moitié créé est retiré. Les erreurs ADSI sont traduites en phrases (accès refusé, mot de passe hors stratégie, nom déjà pris, UO non vide…)."
   },
   {
    "title": "Stratégies de groupe",
@@ -137,7 +136,7 @@
   "Le mot de passe d'un compte saisi ne vit qu'en mémoire, dans la session, jamais sur le disque ni dans la Boîte noire ; les champs de saisie sont vidés aussitôt.",
   "Toute valeur insérée dans un filtre LDAP est échappée (RFC 4515), tout nom saisi est contrôlé puis échappé (RFC 4514) : ni injection LDAP ni objet créé ailleurs que prévu.",
   "Un DN modifié vient toujours d'une lecture de l'annuaire, jamais d'une saisie ; seuls des attributs de texte libre se modifient à la main.",
-  "Chaque écriture est confirmée quand elle est sensible, contrôlée par l'offre, tracée dans la Boîte noire et suivie d'une relecture.",
+  "Chaque écriture est confirmée quand elle est sensible, tracée dans la Boîte noire et suivie d'une relecture.",
   "La suppression ne vide jamais une UO en cascade, et une UO créée par Vigie est protégée contre la suppression accidentelle.",
   "Le chemin SYSVOL est construit à partir d'un nom de serveur et d'un GUID contrôlés, jamais repris de l'annuaire ; fichiers bornés à 8 Mo et seulement lus.",
   "Le script de déploiement est toujours montré avant d'être lancé ; la charge est placée dans un bloc où PowerShell ne développe rien, les paramètres entre apostrophes doublées, les postes contrôlés comme noms DNS, et la charge part encodée en base64 en WMI.",

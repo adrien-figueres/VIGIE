@@ -98,7 +98,11 @@ namespace Vigie.Core
                 r = Call(path, f.SafeFileHandle, RevokeNone, 0);
             }
 
-            if (r == NoSignature) { c.Reason = "Fichier non signé."; return c; }
+            if (r == NoSignature)
+            {
+                c.Reason = "Fichier non signé.";
+                return c;
+            }
             c.Signed = r == 0 || r == Expired || r == Untrusted;
             if (r != 0)
             {
@@ -137,6 +141,47 @@ namespace Vigie.Core
             return c;
         }
 
+        /// <summary>
+        /// Vérifie que ce fichier porte la même signature que l'exécutable de référence. Rend null si c'est le cas, sinon le motif du refus.
+        /// Avec un certificat reconnu par Windows, l'éditeur doit être le même : son certificat se renouvelle.
+        /// Avec un certificat auto-signé, ce doit être exactement le même, car n'importe qui peut en créer un au même nom.
+        /// </summary>
+        public static string CompareSigner(FileStream candidate, string referencePath)
+        {
+            int result;
+            TrustCheck trust;
+
+            try
+            {
+                using (X509Certificate2 referenceCertificate = new X509Certificate2(X509Certificate.CreateFromSignedFile(referencePath)))
+                {
+                    trust = Check(candidate, referenceCertificate.GetNameInfo(X509NameType.SimpleName, false));
+                    if (trust.Ok)
+                    {
+                        return null;
+                    }
+                    // Windows contrôle le contenu avant le certificat : Untrusted garantit que le fichier n'a pas changé depuis sa signature.
+                    result = Call(candidate.Name, candidate.SafeFileHandle, RevokeNone, 0);
+                    if (result != Untrusted)
+                    {
+                        return trust.Reason;
+                    }
+                    using (X509Certificate2 candidateCertificate = new X509Certificate2(X509Certificate.CreateFromSignedFile(candidate.Name)))
+                    {
+                        if (candidateCertificate.RawData.SequenceEqual(referenceCertificate.RawData))
+                        {
+                            return null;
+                        }
+                    }
+                    return "Le fichier reçu n'est pas signé par l'éditeur de ce Vigie.";
+                }
+            }
+            catch (CryptographicException)
+            {
+                return "Ce Vigie ou le fichier reçu n'est pas signé.";
+            }
+        }
+
         private static bool RootIsMicrosoft(X509Certificate2 cert)
         {
             using var chain = new X509Chain();
@@ -154,7 +199,10 @@ namespace Vigie.Core
                 using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 return Check(f, expected);
             }
-            catch (Exception ex) { return new TrustCheck { Reason = "Fichier inaccessible : " + ex.Message }; }
+            catch (Exception ex)
+            {
+                return new TrustCheck { Reason = "Fichier inaccessible : " + ex.Message };
+            }
         }
     }
 
@@ -202,7 +250,14 @@ namespace Vigie.Core
         public string Note = "";
         public void Dispose()
         {
-            foreach (var f in Locks) try { f.Dispose(); } catch { }
+            foreach (var f in Locks)
+            {
+                try
+                {
+                    f.Dispose();
+                }
+                catch { }
+            }
             Locks.Clear();
         }
     }
@@ -268,11 +323,17 @@ namespace Vigie.Core
             {
                 lock (Gate)
                 {
-                    if (_base != null) return _base;
+                    if (_base != null)
+                    {
+                        return _base;
+                    }
                     // À côté de Vigie d'abord, sur NTFS ou ReFS et dans un dossier que nul autre compte ne peut modifier :
                     // sinon un tiers pourrait renommer le dossier et en glisser un autre, lancé ensuite par un Vigie élevé.
                     var beside = Settings.Beside("Vigie-outils");
-                    if (beside != null && Ntfs(beside) && ParentIsMine() && (!Directory.Exists(beside) || IsMine(beside))) return _base = beside;
+                    if (beside != null && Ntfs(beside) && ParentIsMine() && (!Directory.Exists(beside) || IsMine(beside)))
+                    {
+                        return _base = beside;
+                    }
                     var tmp = Path.GetTempPath();
                     try
                     {
@@ -282,7 +343,10 @@ namespace Vigie.Core
                     if (_base == null)
                     {
                         var id = new byte[4];
-                        using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(id);
+                        using (var rng = RandomNumberGenerator.Create())
+                        {
+                            rng.GetBytes(id);
+                        }
                         _base = Path.Combine(tmp, "Vigie-outils-" + BitConverter.ToString(id).Replace("-", "").ToLowerInvariant());
                     }
                     return _base;
@@ -295,14 +359,27 @@ namespace Vigie.Core
 
         private static bool ParentIsMine()
         {
-            try { return OtherWriters(Settings.ExeDir).Count == 0; }
-            catch (SystemException) { return false; }
+            try
+            {
+                return OtherWriters(Settings.ExeDir).Count == 0;
+            }
+            catch (SystemException)
+            {
+                return false;
+            }
         }
 
         private static bool Ntfs(string path)
         {
-            try { var f = new DriveInfo(Path.GetPathRoot(path)).DriveFormat; return f == "NTFS" || f == "ReFS"; }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException) { return false; }
+            try
+            {
+                var f = new DriveInfo(Path.GetPathRoot(path)).DriveFormat;
+                return f == "NTFS" || f == "ReFS";
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
 
         private static SecurityIdentifier Me()
@@ -320,19 +397,27 @@ namespace Vigie.Core
                 var owner = (SecurityIdentifier)new DirectorySecurity(dir, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
                 return owner == Me() || owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid);
             }
-            catch { return false; }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>Crée le dossier sans hériter de l'ACL de %TEMP% : seuls l'utilisateur, SYSTEM et les administrateurs y ont accès.</summary>
         public static void EnsureBase()
         {
-            if (Directory.Exists(BaseDir)) return;
+            if (Directory.Exists(BaseDir))
+            {
+                return;
+            }
             var s = new DirectorySecurity();
             s.SetAccessRuleProtection(true, false);
             const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
             s.AddAccessRule(new FileSystemAccessRule(Me(), FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
             foreach (var t in Trusted)
+            {
                 s.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(t, null), FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            }
             Directory.CreateDirectory(BaseDir, s);
         }
 
@@ -346,11 +431,24 @@ namespace Vigie.Core
             var ti = new SecurityIdentifier("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
             foreach (FileSystemAccessRule r in new DirectorySecurity(dir, AccessControlSections.Access).GetAccessRules(true, true, typeof(SecurityIdentifier)))
             {
-                if (r.AccessControlType != AccessControlType.Allow || (r.FileSystemRights & write) == 0) continue;
+                if (r.AccessControlType != AccessControlType.Allow || (r.FileSystemRights & write) == 0)
+                {
+                    continue;
+                }
                 var sid = (SecurityIdentifier)r.IdentityReference;
-                if (sid == me || sid == ti || Trusted.Any(t => sid.IsWellKnown(t)) || sid.IsWellKnown(WellKnownSidType.CreatorOwnerSid)) continue;
+                if (sid == me || sid == ti || Trusted.Any(t => sid.IsWellKnown(t)) || sid.IsWellKnown(WellKnownSidType.CreatorOwnerSid))
+                {
+                    continue;
+                }
                 string name;
-                try { name = sid.Translate(typeof(NTAccount)).Value; } catch { name = sid.Value; }
+                try
+                {
+                    name = sid.Translate(typeof(NTAccount)).Value;
+                }
+                catch
+                {
+                    name = sid.Value;
+                }
                 bad.Add(name);
             }
             return bad.Distinct().ToList();
@@ -361,11 +459,23 @@ namespace Vigie.Core
         /// <summary>Le zip de ClamAV range tout dans un sous-dossier dont le nom change à chaque version.</summary>
         public static string Locate(ToolSource s, string main)
         {
-            if (!Directory.Exists(s.Dir)) return null;
+            if (!Directory.Exists(s.Dir))
+            {
+                return null;
+            }
             var direct = Path.Combine(s.Dir, main);
-            if (File.Exists(direct)) return direct;
-            try { return Directory.GetFiles(s.Dir, main, SearchOption.AllDirectories).FirstOrDefault(); }
-            catch { return null; }
+            if (File.Exists(direct))
+            {
+                return direct;
+            }
+            try
+            {
+                return Directory.GetFiles(s.Dir, main, SearchOption.AllDirectories).FirstOrDefault();
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         // ---------- Réseau ----------
@@ -377,7 +487,10 @@ namespace Vigie.Core
 
         private static HttpWebRequest Req(Uri u, string method)
         {
-            if (!IsAllowed(u)) throw new ToolRefused("Adresse hors de la liste blanche : " + u.Host + ". Téléchargement refusé.");
+            if (!IsAllowed(u))
+            {
+                throw new ToolRefused("Adresse hors de la liste blanche : " + u.Host + ". Téléchargement refusé.");
+            }
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var q = (HttpWebRequest)WebRequest.Create(u);
             q.Method = method;
@@ -389,7 +502,7 @@ namespace Vigie.Core
         }
 
         /// <summary>Suit les redirections une à une pour contrôler chaque étape, jamais plus de six.</summary>
-        private static async Task<HttpWebResponse> Follow(string url, string method, List<string> hops, CancellationToken ct)
+        internal static async Task<HttpWebResponse> Follow(string url, string method, List<string> hops, CancellationToken ct)
         {
             var u = new Uri(url);
             for (var i = 0; i < 7; i++)
@@ -400,16 +513,28 @@ namespace Vigie.Core
                 HttpWebResponse a;
                 using (ct.Register(q.Abort))
                 {
-                    try { a = (HttpWebResponse)await q.GetResponseAsync().ConfigureAwait(false); }
-                    catch (WebException ex) when (ex.Response is HttpWebResponse e && (int)e.StatusCode >= 300 && (int)e.StatusCode < 400) { a = e; }
-                    catch (WebException) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
+                    try
+                    {
+                        a = (HttpWebResponse)await q.GetResponseAsync().ConfigureAwait(false);
+                    }
+                    catch (WebException ex) when (ex.Response is HttpWebResponse e && (int)e.StatusCode >= 300 && (int)e.StatusCode < 400)
+                    {
+                        a = e;
+                    }
+                    catch (WebException) when (ct.IsCancellationRequested)
+                    {
+                        throw new OperationCanceledException(ct);
+                    }
                 }
                 var code = (int)a.StatusCode;
                 if (code >= 300 && code < 400)
                 {
                     var loc = a.Headers["Location"];
                     a.Dispose();
-                    if (string.IsNullOrEmpty(loc)) throw new ToolRefused("Redirection sans destination.");
+                    if (string.IsNullOrEmpty(loc))
+                    {
+                        throw new ToolRefused("Redirection sans destination.");
+                    }
                     u = new Uri(u, loc);
                     continue;
                 }
@@ -424,14 +549,30 @@ namespace Vigie.Core
             var p = new ToolProbe { Url = s.Url, Size = s.ApproxBytes };
             try
             {
-                if (s.LatestApi != null) await Latest(s, p, ct).ConfigureAwait(false);
+                if (s.LatestApi != null)
+                {
+                    await Latest(s, p, ct).ConfigureAwait(false);
+                }
                 using var a = await Follow(p.Url, "HEAD", p.Hops, ct).ConfigureAwait(false);
-                if ((int)a.StatusCode >= 400) { p.Error = "Le serveur répond " + (int)a.StatusCode + "."; return p; }
-                if (a.ContentLength > 0) p.Size = a.ContentLength;
+                if ((int)a.StatusCode >= 400)
+                {
+                    p.Error = "Le serveur répond " + (int)a.StatusCode + ".";
+                    return p;
+                }
+                if (a.ContentLength > 0)
+                {
+                    p.Size = a.ContentLength;
+                }
                 p.Host = a.ResponseUri.Host;
             }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { p.Error = ex.Message; }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                p.Error = ex.Message;
+            }
             return p;
         }
 
@@ -449,16 +590,31 @@ namespace Vigie.Core
                 var tag = row?.S("tag_name") ?? "";
                 var asset = row?.Rows("assets").FirstOrDefault(x => Regex.IsMatch(x.S("name"), s.AssetPattern));
                 var m = Regex.Match(asset?.S("digest") ?? "", @"^sha256:([0-9a-fA-F]{64})$");
-                if (asset == null || !m.Success || !Regex.IsMatch(tag, @"^clamav-\d+\.\d+\.\d+$")) return;
-                if (!IsAllowed(new Uri(asset.S("browser_download_url")))) return;
+                if (asset == null || !m.Success || !Regex.IsMatch(tag, @"^clamav-\d+\.\d+\.\d+$"))
+                {
+                    return;
+                }
+                if (!IsAllowed(new Uri(asset.S("browser_download_url"))))
+                {
+                    return;
+                }
                 var hash = m.Groups[1].Value.ToLowerInvariant();
-                if (tag == s.PinnedTag && hash != s.PinnedSha256) throw new ToolRefused("L'empreinte publiée pour " + tag + " ne correspond pas à celle connue de Vigie.");
+                if (tag == s.PinnedTag && hash != s.PinnedSha256)
+                {
+                    throw new ToolRefused("L'empreinte publiée pour " + tag + " ne correspond pas à celle connue de Vigie.");
+                }
                 p.Version = tag;
                 p.Sha256 = hash;
                 p.Url = asset.S("browser_download_url");
             }
-            catch (ToolRefused) { throw; }
-            catch (OperationCanceledException) { throw; }
+            catch (ToolRefused)
+            {
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch { }
         }
 
@@ -469,10 +625,16 @@ namespace Vigie.Core
         {
             EnsureBase();
             var others = OtherWriters(BaseDir);
-            if (others.Count > 0) throw new ToolRefused("Le dossier de travail est modifiable par d'autres comptes (" + string.Join(", ", others) + ").");
+            if (others.Count > 0)
+            {
+                throw new ToolRefused("Le dossier de travail est modifiable par d'autres comptes (" + string.Join(", ", others) + ").");
+            }
 
             var dir = s.Dir;
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, true);
+            }
             Directory.CreateDirectory(dir);
             var part = Path.Combine(dir, s.FileName + ".part");
             var final = Path.Combine(dir, s.FileName);
@@ -481,13 +643,19 @@ namespace Vigie.Core
                 var hops = new List<string>();
                 using (var a = await Follow(p.Url, "GET", hops, ct).ConfigureAwait(false))
                 {
-                    if ((int)a.StatusCode >= 400) throw new ToolRefused("Le serveur répond " + (int)a.StatusCode + ".");
+                    if ((int)a.StatusCode >= 400)
+                    {
+                        throw new ToolRefused("Le serveur répond " + (int)a.StatusCode + ".");
+                    }
                     log?.Invoke("Source : " + string.Join(" > ", hops));
                     var total = a.ContentLength > 0 ? a.ContentLength : p.Size;
                     if (total > 0)
                     {
                         var free = new DriveInfo(Path.GetPathRoot(dir)).AvailableFreeSpace;
-                        if (free < total * 2) throw new ToolRefused("Espace libre insuffisant : " + Fmt.Size(free) + " pour " + Fmt.Size(total * 2) + " nécessaires.");
+                        if (free < total * 2)
+                        {
+                            throw new ToolRefused("Espace libre insuffisant : " + Fmt.Size(free) + " pour " + Fmt.Size(total * 2) + " nécessaires.");
+                        }
                     }
                     using var net = a.GetResponseStream();
                     using var file = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true);
@@ -495,16 +663,31 @@ namespace Vigie.Core
                     long got = 0;
                     var limit = total > 0 ? total + 1024 : s.ApproxBytes * 4;
                     int n;
-                    using (ct.Register(() => { try { net.Close(); } catch { } }))
+                    using (ct.Register(() =>
+                    {
+                        try
+                        {
+                            net.Close();
+                        }
+                        catch { }
+                    }))
+                    {
                         while ((n = await net.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
                         {
                             await file.WriteAsync(buf, 0, n, ct).ConfigureAwait(false);
                             got += n;
-                            if (got > limit) throw new ToolRefused("Le fichier reçu dépasse la taille annoncée.");
+                            if (got > limit)
+                            {
+                                throw new ToolRefused("Le fichier reçu dépasse la taille annoncée.");
+                            }
                             progress?.Invoke(got, total);
                         }
+                    }
                     ct.ThrowIfCancellationRequested();
-                    if (total > 0 && got != total) throw new ToolRefused("Téléchargement incomplet.");
+                    if (total > 0 && got != total)
+                    {
+                        throw new ToolRefused("Téléchargement incomplet.");
+                    }
                 }
                 File.Move(part, final);
 
@@ -512,7 +695,10 @@ namespace Vigie.Core
                 if (p.Sha256.Length > 0)
                 {
                     var h = Sha256(final);
-                    if (!h.Equals(p.Sha256, StringComparison.OrdinalIgnoreCase)) throw new ToolRefused("Empreinte SHA-256 différente de celle publiée : fichier refusé.");
+                    if (!h.Equals(p.Sha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new ToolRefused("Empreinte SHA-256 différente de celle publiée : fichier refusé.");
+                    }
                     log?.Invoke("Empreinte SHA-256 conforme à celle publiée (" + h.Substring(0, 16) + "…).");
                     zipHash = true;
                 }
@@ -525,16 +711,34 @@ namespace Vigie.Core
 
                 var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 if (zipHash && s.HashAllowed)
-                    foreach (var f in PeFiles(dir)) map[Rel(dir, f)] = Sha256(f);
-                lock (Gate) Hashes[s.Id] = map;
+                {
+                    foreach (var f in PeFiles(dir))
+                    {
+                        map[Rel(dir, f)] = Sha256(f);
+                    }
+                }
+                lock (Gate)
+                {
+                    Hashes[s.Id] = map;
+                }
 
                 using var check = Lease(s);
                 log?.Invoke(check.Publisher.Length > 0 ? "Signature vérifiée : " + check.Publisher + "." : "Aucune signature exploitable : contrôle par empreinte.");
             }
             catch
             {
-                try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
-                lock (Gate) Hashes.Remove(s.Id);
+                try
+                {
+                    if (Directory.Exists(dir))
+                    {
+                        Directory.Delete(dir, true);
+                    }
+                }
+                catch { }
+                lock (Gate)
+                {
+                    Hashes.Remove(s.Id);
+                }
                 throw;
             }
         }
@@ -555,17 +759,32 @@ namespace Vigie.Core
             var end = r.ReadBytes(tail);
             var eocd = -1;
             for (var i = end.Length - 22; i >= 0; i--)
-                if (end[i] == 0x50 && end[i + 1] == 0x4B && end[i + 2] == 5 && end[i + 3] == 6) { eocd = i; break; }
-            if (eocd < 0) throw new ToolRefused("Archive illisible.");
+            {
+                if (end[i] == 0x50 && end[i + 1] == 0x4B && end[i + 2] == 5 && end[i + 3] == 6)
+                {
+                    eocd = i;
+                    break;
+                }
+            }
+            if (eocd < 0)
+            {
+                throw new ToolRefused("Archive illisible.");
+            }
             int count = BitConverter.ToUInt16(end, eocd + 10);
             long dirPos = BitConverter.ToUInt32(end, eocd + 16);
-            if (count == 0xFFFF || dirPos == 0xFFFFFFFF) throw new ToolRefused("Archive ZIP64 non prise en charge.");
+            if (count == 0xFFFF || dirPos == 0xFFFFFFFF)
+            {
+                throw new ToolRefused("Archive ZIP64 non prise en charge.");
+            }
 
             f.Position = dirPos;
             for (var i = 0; i < count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (r.ReadUInt32() != 0x02014B50) throw new ToolRefused("Archive corrompue.");
+                if (r.ReadUInt32() != 0x02014B50)
+                {
+                    throw new ToolRefused("Archive corrompue.");
+                }
                 f.Position += 4;
                 var flags = r.ReadUInt16();
                 var method = r.ReadUInt16();
@@ -576,16 +795,28 @@ namespace Vigie.Core
                 long local = r.ReadUInt32();
                 var name = ((flags & 0x800) != 0 ? Encoding.UTF8 : Oem()).GetString(r.ReadBytes(nameLen));
                 var next = f.Position + extra + note;
-                if (packed == 0xFFFFFFFF || size == 0xFFFFFFFF) throw new ToolRefused("Archive ZIP64 non prise en charge.");
+                if (packed == 0xFFFFFFFF || size == 0xFFFFFFFF)
+                {
+                    throw new ToolRefused("Archive ZIP64 non prise en charge.");
+                }
 
                 var leaf = name.Substring(name.LastIndexOfAny(new[] { '/', '\\' }) + 1);
                 if (leaf.Length > 0 && (s.Keep == null || s.Keep.Contains(leaf, StringComparer.OrdinalIgnoreCase)))
                 {
                     var to = Path.GetFullPath(Path.Combine(root, s.Keep != null ? leaf : name));
-                    if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new ToolRefused("Archive refusée : chemin sortant du dossier (" + name + ").");
+                    if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new ToolRefused("Archive refusée : chemin sortant du dossier (" + name + ").");
+                    }
                     total += size;
-                    if (total > MaxExtract) throw new ToolRefused("Archive refusée : contenu démesuré.");
-                    if ((flags & 1) != 0 || (method != 0 && method != 8)) throw new ToolRefused("Archive refusée : entrée chiffrée ou méthode inconnue (" + name + ").");
+                    if (total > MaxExtract)
+                    {
+                        throw new ToolRefused("Archive refusée : contenu démesuré.");
+                    }
+                    if ((flags & 1) != 0 || (method != 0 && method != 8))
+                    {
+                        throw new ToolRefused("Archive refusée : entrée chiffrée ou méthode inconnue (" + name + ").");
+                    }
 
                     f.Position = local + 26;
                     int ln = r.ReadUInt16(), lx = r.ReadUInt16();
@@ -602,7 +833,10 @@ namespace Vigie.Core
                         o.Write(buf, 0, n);
                         left -= n;
                     }
-                    if (o.Length != size) throw new ToolRefused("Archive corrompue : taille inattendue (" + name + ").");
+                    if (o.Length != size)
+                    {
+                        throw new ToolRefused("Archive corrompue : taille inattendue (" + name + ").");
+                    }
                 }
                 f.Position = next;
             }
@@ -613,10 +847,17 @@ namespace Vigie.Core
         {
             private readonly Stream _s;
             private long _left;
-            public Slice(Stream s, long length) { _s = s; _left = length; }
+            public Slice(Stream s, long length)
+            {
+                _s = s;
+                _left = length;
+            }
             public override int Read(byte[] b, int o, int c)
             {
-                if (_left <= 0) return 0;
+                if (_left <= 0)
+                {
+                    return 0;
+                }
                 var n = _s.Read(b, o, (int)Math.Min(c, _left));
                 _left -= n;
                 return n;
@@ -646,7 +887,7 @@ namespace Vigie.Core
             return Sha256(f);
         }
 
-        private static string Sha256(FileStream f)
+        internal static string Sha256(FileStream f)
         {
             f.Position = 0;
             using var h = SHA256.Create();
@@ -660,12 +901,21 @@ namespace Vigie.Core
         public static ToolLease Lease(ToolSource s)
         {
             var dir = s.Dir;
-            if (!Directory.Exists(dir)) throw new ToolRefused(s.Name + " n'est pas téléchargé.");
+            if (!Directory.Exists(dir))
+            {
+                throw new ToolRefused(s.Name + " n'est pas téléchargé.");
+            }
             var others = OtherWriters(dir);
-            if (others.Count > 0) throw new ToolRefused("Le dossier " + dir + " est modifiable par d'autres comptes (" + string.Join(", ", others) + ") : lancement refusé.");
+            if (others.Count > 0)
+            {
+                throw new ToolRefused("Le dossier " + dir + " est modifiable par d'autres comptes (" + string.Join(", ", others) + ") : lancement refusé.");
+            }
 
             Dictionary<string, string> map;
-            lock (Gate) Hashes.TryGetValue(s.Id, out map);
+            lock (Gate)
+            {
+                Hashes.TryGetValue(s.Id, out map);
+            }
             var lease = new ToolLease();
             try
             {
@@ -673,29 +923,56 @@ namespace Vigie.Core
                 {
                     var name = Path.GetFileName(f);
                     FileStream fs;
-                    try { fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16); }
-                    catch (Exception ex) { throw new ToolRefused(name + " ne peut pas être verrouillé pour vérification : " + ex.Message); }
+                    try
+                    {
+                        fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new ToolRefused(name + " ne peut pas être verrouillé pour vérification : " + ex.Message);
+                    }
                     lease.Locks.Add(fs);
 
                     var main = s.Mains.Contains(name, StringComparer.OrdinalIgnoreCase);
                     var t = Authenticode.Check(fs, s.Publishers);
-                    if (t.Note.Length > 0) lease.Note = t.Note;
+                    if (t.Note.Length > 0)
+                    {
+                        lease.Note = t.Note;
+                    }
                     if (t.Ok)
                     {
-                        if (main) lease.Publisher = t.Publisher;
+                        if (main)
+                        {
+                            lease.Publisher = t.Publisher;
+                        }
                         continue;
                     }
                     // Signé par quelqu'un d'autre ou signature abîmée : jamais de rattrapage par l'empreinte.
-                    if (t.Signed || !s.HashAllowed) throw new ToolRefused(name + " refusé : " + t.Reason);
-                    if (t.Reason.StartsWith("Signature invalide")) throw new ToolRefused(name + " refusé : " + t.Reason);
+                    if (t.Signed || !s.HashAllowed)
+                    {
+                        throw new ToolRefused(name + " refusé : " + t.Reason);
+                    }
+                    if (t.Reason.StartsWith("Signature invalide", StringComparison.Ordinal))
+                    {
+                        throw new ToolRefused(name + " refusé : " + t.Reason);
+                    }
 
                     if (map == null || !map.TryGetValue(Rel(dir, f), out var known))
+                    {
                         throw new ToolRefused(name + " n'est pas signé et son empreinte n'est plus connue de Vigie : retélécharger l'outil pour le recontrôler.");
-                    if (Sha256(fs) != known) throw new ToolRefused(name + " a changé depuis son extraction : lancement refusé.");
+                    }
+                    if (Sha256(fs) != known)
+                    {
+                        throw new ToolRefused(name + " a changé depuis son extraction : lancement refusé.");
+                    }
                 }
                 foreach (var m in s.Mains)
+                {
                     if (!lease.Locks.Any(f => Path.GetFileName(f.Name).Equals(m, StringComparison.OrdinalIgnoreCase)))
+                    {
                         throw new ToolRefused(m + " est introuvable dans " + dir + ".");
+                    }
+                }
                 return lease;
             }
             catch
@@ -711,13 +988,19 @@ namespace Vigie.Core
         {
             // Un antislash final échapperait le guillemet fermant (« C:\ »).
             var p = path.Replace("\"", "");
-            return "\"" + (p.EndsWith("\\") ? p + "\\" : p) + "\"";
+            return "\"" + (p.EndsWith("\\", StringComparison.Ordinal) ? p + "\\" : p) + "\"";
         }
 
         private static Encoding Oem()
         {
-            try { return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
-            catch { return Encoding.UTF8; }
+            try
+            {
+                return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+            }
+            catch
+            {
+                return Encoding.UTF8;
+            }
         }
 
         private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
@@ -736,15 +1019,30 @@ namespace Vigie.Core
             Decoder dec = null;
             int n;
 
-            void Emit(string x) { if (x.Length > 0) onLine?.Invoke(x); }
+            void Emit(string x)
+            {
+                if (x.Length > 0)
+                {
+                    onLine?.Invoke(x);
+                }
+            }
             void EmitRaw()
             {
-                if (raw.Length == 0) return;
+                if (raw.Length == 0)
+                {
+                    return;
+                }
                 var b = raw.ToArray();
                 raw.SetLength(0);
                 string line;
-                try { line = StrictUtf8.GetString(b); }
-                catch (ArgumentException) { line = Oem().GetString(b); }
+                try
+                {
+                    line = StrictUtf8.GetString(b);
+                }
+                catch (ArgumentException)
+                {
+                    line = Oem().GetString(b);
+                }
                 Emit(line);
             }
 
@@ -757,24 +1055,45 @@ namespace Vigie.Core
                     {
                         var bom = n >= 2 && buf[0] == 0xFF && buf[1] == 0xFE;
                         wide = bom || (n >= 4 && buf[1] == 0 && buf[3] == 0);
-                        if (bom) start = 2;
-                        if (wide == true) dec = Encoding.Unicode.GetDecoder();
+                        if (bom)
+                        {
+                            start = 2;
+                        }
+                        if (wide == true)
+                        {
+                            dec = Encoding.Unicode.GetDecoder();
+                        }
                     }
                     if (wide == true)
                     {
                         var c = dec.GetChars(buf, start, n - start, chars, 0);
                         for (var i = 0; i < c; i++)
                         {
-                            if (chars[i] == '\n' || chars[i] == '\r') { Emit(text.ToString()); text.Clear(); }
-                            else text.Append(chars[i]);
+                            if (chars[i] == '\n' || chars[i] == '\r')
+                            {
+                                Emit(text.ToString());
+                                text.Clear();
+                            }
+                            else
+                            {
+                                text.Append(chars[i]);
+                            }
                         }
                     }
                     else
+                    {
                         for (var i = start; i < n; i++)
                         {
-                            if (buf[i] == 10 || buf[i] == 13) EmitRaw();
-                            else raw.WriteByte(buf[i]);
+                            if (buf[i] == 10 || buf[i] == 13)
+                            {
+                                EmitRaw();
+                            }
+                            else
+                            {
+                                raw.WriteByte(buf[i]);
+                            }
                         }
+                    }
                 }
                 Emit(text.ToString());
                 EmitRaw();
@@ -790,7 +1109,14 @@ namespace Vigie.Core
                 k?.WaitForExit(4000);
             }
             catch { }
-            try { if (!p.HasExited) p.Kill(); } catch { }
+            try
+            {
+                if (!p.HasExited)
+                {
+                    p.Kill();
+                }
+            }
+            catch { }
         }
 
         /// <summary>Lance un processus, sortie en flux. L'annulation tue tout l'arbre et confirme que le processus est bien mort.</summary>
@@ -818,7 +1144,9 @@ namespace Vigie.Core
                         b = Task.Run(() => Pump(p.StandardError.BaseStream, onLine));
                     }
                     using (ct.Register(() => KillTree(p)))
+                    {
                         p.WaitForExit();
+                    }
                     Task.WaitAll(new[] { a, b }, 3000);
                     r.Canceled = ct.IsCancellationRequested;
                     r.StillAlive = !p.HasExited;

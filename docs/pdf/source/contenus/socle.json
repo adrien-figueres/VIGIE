@@ -2,7 +2,6 @@
  "id": "socle",
  "title": "Socle commun",
  "tagline": "Démarrage, fenêtre, exécution, traçage et élévation partagés par tous les modules",
- "plan": "Tous",
  "summary": "Le socle regroupe ce que tous les modules de Vigie partagent : le démarrage de l'application, la fenêtre principale avec son dock, sa palette Ctrl+K et sa Boîte noire, l'exécution des commandes, le journal des actions et la gestion des droits administrateur. Vigie est une application WPF pour .NET Framework 4.7.2, compilée en un seul exécutable sans paquet NuGet, qui s'ouvre sans élévation (asInvoker). Toute action passe par un point d'entrée unique qui demande les paramètres, confirme ce qui est sensible, propose l'élévation et trace la sortie complète. Un banc d'essai intégré parcourt les pages et en écrit des captures, pour valider l'interface sans intervention.",
  "fundamentals": [
   {
@@ -33,15 +32,15 @@
  "how_it_works": [
   {
    "title": "Démarrage",
-   "text": "App.OnStartup branche d'abord un filet sur les exceptions du fil d'interface : elles sont tracées dans la Boîte noire et signalées par une notification, sans faire tomber l'outil ; les exceptions de tâches non observées sont absorbées. Viennent ensuite les réglages, la licence en cache, puis le thème. Avec l'argument --restore-vmnet, Vigie recrée seulement les réseaux de VM et quitte, sans fenêtre ni télémétrie. Sinon il démarre la télémétrie, ouvre la fenêtre, lance le suivi de licence, recrée les réseaux NAT des VM effacés par Windows au redémarrage, et démarre le banc d'essai s'il est demandé."
+   "text": "App.OnStartup branche d'abord un filet sur les exceptions du fil d'interface : elles sont tracées dans la Boîte noire et signalées par une notification, sans faire tomber l'outil ; les exceptions de tâches non observées sont absorbées. Viennent ensuite les réglages, l'effacement des restes de l'ancien compte, puis le thème. Avec l'argument --restore-vmnet, Vigie recrée seulement les réseaux de VM et quitte, sans fenêtre ni télémétrie. Sinon il démarre la télémétrie, ouvre la fenêtre, recrée les réseaux NAT des VM effacés par Windows au redémarrage, et démarre le banc d'essai s'il est demandé."
   },
   {
    "title": "Fenêtre principale et dock",
-   "text": "MainWindow construit un dock à partir de la liste des modules de Nav, avec un cadenas d'offre par icône et un léger zoom au survol. Chaque page est créée à la première visite puis gardée ; un module hors offre est remplacé par LockedPage sans être instancié. En quittant une page, OnLeave lui permet d'arrêter son travail, et OnEnter est rappelé à chaque retour. La page arrive par un zoom depuis l'icône ou l'étoile cliquée, le fond est voilé hors de l'accueil, et un échec de création de module est tracé au lieu de planter la fenêtre."
+   "text": "MainWindow construit un dock à partir de la liste des modules de Nav, avec un léger zoom au survol. Chaque page est créée à la première visite puis gardée. En quittant une page, OnLeave lui permet d'arrêter son travail, et OnEnter est rappelé à chaque retour. La page arrive par un zoom depuis l'icône ou l'étoile cliquée, le fond est voilé hors de l'accueil, et un échec de création de module est tracé au lieu de planter la fenêtre."
   },
   {
    "title": "Palette de commandes Ctrl+K",
-   "text": "La palette réunit modules, thèmes et toutes les actions du catalogue. La recherche ignore la casse et les accents, exige que chaque mot tapé apparaisse, met en tête les titres qui commencent par le premier mot et affiche 40 résultats au plus. Flèches et Entrée la pilotent au clavier. Les thèmes passent par le contrôle d'offre, et les commandes par Gate.Pass puis par ActionRunner, exactement comme depuis l'Arsenal. Dans un terminal intégré, Ctrl+K et Ctrl+J sont laissés au shell."
+   "text": "La palette réunit modules, thèmes et toutes les actions du catalogue. La recherche ignore la casse et les accents, exige que chaque mot tapé apparaisse, met en tête les titres qui commencent par le premier mot et affiche 40 résultats au plus. Flèches et Entrée la pilotent au clavier. Les commandes passent par ActionRunner, exactement comme depuis l'Arsenal. Dans un terminal intégré, Ctrl+K et Ctrl+J sont laissés au shell."
   },
   {
    "title": "Boîte noire",

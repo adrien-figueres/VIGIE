@@ -2,8 +2,7 @@
   "id": "virt",
   "title": "Virtualisation",
   "tagline": "Hangar d'OS, flotte WSL et VM Hyper-V, écrans et terminaux intégrés",
-  "plan": "Gratuite et Pro",
-  "summary": "Le module Virtualisation réunit dans une seule page quatre onglets : Hangar, Sous-systèmes WSL, Machines virtuelles et Réseau des VM. Il pilote wsl.exe et Hyper-V sans console externe : terminal intégré par pseudo-console Windows, écran de VM intégré par le contrôle de bureau à distance, paquets installés par wsl.exe ou SSH, et schéma réseau dessiné à la souris puis appliqué après confirmation. Tout ce qui est téléchargé (images WSL, ISO, images cloud) est contrôlé par l'empreinte SHA-256 ou SHA-512 publiée par l'éditeur, et rien de ce qui vient d'Internet ou d'une machine invitée n'entre tel quel dans une commande. Dans l'offre Gratuite, on garde la liste des distributions WSL, leur terminal, leurs paquets, l'installation depuis le catalogue Microsoft, l'import, l'export et la consultation du catalogue du Hangar. L'offre Pro ajoute Feature.Hangar (images gardées et revérifiées, plusieurs copies d'un OS, clones, points de restauration WSL, déplacement vers un autre disque) et Feature.HyperV (VM Hyper-V guidées avec écran intégré, VM dans la flotte, ISO gardés, schéma réseau des VM).",
+  "summary": "Le module Virtualisation réunit dans une seule page quatre onglets : Hangar, Sous-systèmes WSL, Machines virtuelles et Réseau des VM. Il pilote wsl.exe et Hyper-V sans console externe : terminal intégré par pseudo-console Windows, écran de VM intégré par le contrôle de bureau à distance, paquets installés par wsl.exe ou SSH, et schéma réseau dessiné à la souris puis appliqué après confirmation. Tout ce qui est téléchargé (images WSL, ISO, images cloud) est contrôlé par l'empreinte SHA-256 ou SHA-512 publiée par l'éditeur, et rien de ce qui vient d'Internet ou d'une machine invitée n'entre tel quel dans une commande.",
   "fundamentals": [
     {
       "title": "WSL 2 et sa machine virtuelle légère",
@@ -41,7 +40,7 @@
     },
     {
       "title": "Flotte, clones et points de restauration",
-      "text": "La flotte liste distributions WSL et VM Hyper-V sur une seule liste, avec état, taille du disque et nombre de vCPU ; les VM n'y figurent qu'avec l'offre Pro et un Hyper-V prêt. Un clone exporte la distribution en tar puis l'importe sous un autre nom, et reporte l'utilisateur par défaut, qu'un import oublierait, par wsl --manage --set-default-user. Un point de restauration est un export tar.gz horodaté dans Points\\<distribution>. Restaurer prend d'abord un point de sécurité de l'état actuel, puis détruit et réimporte la distribution, en conservant son utilisateur et son rôle par défaut ; sans ce point, rien n'est touché. Déplacer passe aussi par export et import, car wsl --manage --move échoue tant qu'une autre distribution garde WSL actif."
+      "text": "La flotte liste distributions WSL et VM Hyper-V sur une seule liste, avec état, taille du disque et nombre de vCPU ; les VM n'y figurent que si Hyper-V est prêt. Un clone exporte la distribution en tar puis l'importe sous un autre nom, et reporte l'utilisateur par défaut, qu'un import oublierait, par wsl --manage --set-default-user. Un point de restauration est un export tar.gz horodaté dans Points\\<distribution>. Restaurer prend d'abord un point de sécurité de l'état actuel, puis détruit et réimporte la distribution, en conservant son utilisateur et son rôle par défaut ; sans ce point, rien n'est touché. Déplacer passe aussi par export et import, car wsl --manage --move échoue tant qu'une autre distribution garde WSL actif."
     },
     {
       "title": "Sous-systèmes WSL",
@@ -49,7 +48,7 @@
     },
     {
       "title": "Création d'une VM depuis un ISO",
-      "text": "Pour une installation classique, l'assistant propose sept systèmes téléchargés (Ubuntu bureau et serveur, Debian netinst, Alpine, Rocky, AlmaLinux, Kali), plus Windows 11 et tout autre ISO fournis par l'utilisateur, chacun avec ses vCPU, sa mémoire, sa taille de disque et son profil de démarrage. IsoFetcher lit le fichier d'empreintes sur son hôte exact, choisit la version la plus récente, puis télécharge dans un fichier .part, hache au fil de l'eau et ne renomme qu'après contrôle ; un serveur muet 20 s est relancé en HTTP Range, cinq fois au plus. Le script PowerShell crée une VM de génération 2 avec mémoire fixe, sans instantanés automatiques, ordre de démarrage disque puis DVD puis réseau, et le profil Secure Boot choisi. Si une étape échoue, le bloc catch supprime la VM et le disque à peine créés. Sur un disque amovible, l'ISO est copié à côté de la VM."
+      "text": "Pour une installation classique, l'assistant propose sept systèmes téléchargés (Ubuntu bureau et serveur, Debian netinst, Alpine, Rocky, AlmaLinux, Kali), plus Windows 10, Windows 11 et tout autre ISO fournis par l'utilisateur, chacun avec ses vCPU, sa mémoire, sa taille de disque et son profil de démarrage. IsoFetcher lit le fichier d'empreintes sur son hôte exact, choisit la version la plus récente, puis télécharge dans un fichier .part, hache au fil de l'eau et ne renomme qu'après contrôle ; un serveur muet 20 s est relancé en HTTP Range, cinq fois au plus. Le script PowerShell crée une VM de génération 2 avec mémoire fixe, sans instantanés automatiques, ordre de démarrage disque puis DVD puis réseau, et le profil Secure Boot choisi. Si une étape échoue, le bloc catch supprime la VM et le disque à peine créés. Sur un disque amovible, l'ISO est copié à côté de la VM."
     },
     {
       "title": "VM prêtes à l'emploi (images cloud)",
@@ -69,7 +68,7 @@
     },
     {
       "title": "Recréation des réseaux après un redémarrage",
-      "text": "VmNet.Restore recrée, au démarrage de Vigie et à l'ouverture de l'onglet, les réseaux NAT disparus, sous le même GUID et la même plage. L'option LogonRestore, désactivée par défaut, ajoute la valeur VigieReseauxVM sous HKCU Run qui lance Vigie.exe --restore-vmnet à l'ouverture de session : Vigie recrée alors les réseaux sans fenêtre, sans télémétrie ni accès au serveur de licence, et s'arrête. Le résultat est écrit dans Vigie.data\\reseaux-vm-ouverture.txt, relu par l'onglet. C'est l'une des deux écritures de Vigie dans le registre, avec le repère d'heure de la licence ; le mode Fantôme la retire, et un Vigie élevé refuse de la poser."
+      "text": "VmNet.Restore recrée, au démarrage de Vigie et à l'ouverture de l'onglet, les réseaux NAT disparus, sous le même GUID et la même plage. L'option LogonRestore, désactivée par défaut, ajoute la valeur VigieReseauxVM sous HKCU Run qui lance Vigie.exe --restore-vmnet à l'ouverture de session : Vigie recrée alors les réseaux sans fenêtre, sans télémétrie ni accès à Internet, et s'arrête. Le résultat est écrit dans Vigie.data\\reseaux-vm-ouverture.txt, relu par l'onglet. C'est la seule écriture de Vigie pour lui-même dans le registre ; le mode Fantôme la retire, et un Vigie élevé refuse de la poser."
     },
     {
       "title": "Paquets des machines",

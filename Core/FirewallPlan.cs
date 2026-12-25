@@ -44,7 +44,7 @@ namespace Vigie.Core
         public bool Local => Source == "Local";
         public bool Blocks => Action == "Block";
         public bool StoreApp => Package.Length > 0 || Owner.Length > 0;
-        public string Title => Name.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase) || Name.StartsWith("@") ? "Application du Store" : Name;
+        public string Title => Name.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase) || Name.StartsWith("@", StringComparison.Ordinal) ? "Application du Store" : Name;
         public string DirText => Inbound ? "Entrant" : "Sortant";
         public string ActionText => Blocks ? "Bloque" : Action == "Allow" ? "Autorise" : Action;
         public string ProfilesText => FwPlan.ProfileLabel(Profiles);
@@ -54,8 +54,14 @@ namespace Vigie.Core
         {
             get
             {
-                if (!Known) return "—";
-                if (FwPlan.IsIcmp(Protocol)) return Icmp == "Any" ? "Tous types" : "Type " + Icmp;
+                if (!Known)
+                {
+                    return "—";
+                }
+                if (FwPlan.IsIcmp(Protocol))
+                {
+                    return Icmp == "Any" ? "Tous types" : "Type " + Icmp;
+                }
                 var port = Inbound ? LocalPort : RemotePort;
                 return port == "Any" ? "Tous" : port;
             }
@@ -137,7 +143,7 @@ namespace Vigie.Core
             {
                 Key = "blockout", Param = "DefaultOutboundAction", IfOn = "Block", IfOff = "Allow", Policy = "DefaultOutboundAction",
                 Label = "Bloquer le sortant sans règle", Hint = "Mode liste blanche : chaque programme a besoin d'une règle sortante.",
-                Danger = on => on ? "Tout programme sans règle sortante perd le réseau : navigateur, Windows Update, et Vigie pour sa licence." : null
+                Danger = on => on ? "Tout programme sans règle sortante perd le réseau : navigateur et Windows Update compris." : null
             },
             new FwToggleDef
             {
@@ -175,9 +181,17 @@ namespace Vigie.Core
         public static string Protocol(string s)
         {
             s = (s ?? "").Trim();
-            if (s == "" || s.Equals("Any", StringComparison.OrdinalIgnoreCase)) return "Any";
+            if (s == "" || s.Equals("Any", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Any";
+            }
             foreach (var k in new[] { "TCP", "UDP", "ICMPv4", "ICMPv6" })
-                if (s.Equals(k, StringComparison.OrdinalIgnoreCase)) return k;
+            {
+                if (s.Equals(k, StringComparison.OrdinalIgnoreCase))
+                {
+                    return k;
+                }
+            }
             return s == "6" ? "TCP" : s == "17" ? "UDP" : s == "1" ? "ICMPv4" : s == "58" ? "ICMPv6" : s;
         }
 
@@ -195,7 +209,10 @@ namespace Vigie.Core
         public static string Profiles(string s)
         {
             var parts = Split(s);
-            if (parts.Length == 0 || parts.Any(p => p == "Any" || p == "NotApplicable")) return "Any";
+            if (parts.Length == 0 || parts.Any(p => p == "Any" || p == "NotApplicable"))
+            {
+                return "Any";
+            }
             var known = ProfileNames.Where(n => parts.Contains(n, StringComparer.OrdinalIgnoreCase)).ToArray();
             return known.Length == 3 ? "Any" : string.Join(",", known);
         }
@@ -214,10 +231,19 @@ namespace Vigie.Core
         {
             foreach (var p in Split(s))
             {
-                if (p.Equals("Any", StringComparison.OrdinalIgnoreCase) || PortWords.Contains(p, StringComparer.OrdinalIgnoreCase)) continue;
+                if (p.Equals("Any", StringComparison.OrdinalIgnoreCase) || PortWords.Contains(p, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 var range = p.Split('-');
-                if (range.Length > 2 || !range.All(IsPort)) return "Port invalide : " + p;
-                if (range.Length == 2 && int.Parse(range[0]) > int.Parse(range[1])) return "Plage inversée : " + p;
+                if (range.Length > 2 || !range.All(IsPort))
+                {
+                    return "Port invalide : " + p;
+                }
+                if (range.Length == 2 && int.Parse(range[0]) > int.Parse(range[1]))
+                {
+                    return "Plage inversée : " + p;
+                }
             }
             return null;
         }
@@ -227,20 +253,40 @@ namespace Vigie.Core
         public static string CheckAddresses(string s)
         {
             foreach (var a in Split(s))
-                if (!AddressWords.Contains(a, StringComparer.OrdinalIgnoreCase) && !IsAddress(a)) return "Adresse invalide : " + a;
+            {
+                if (!AddressWords.Contains(a, StringComparer.OrdinalIgnoreCase) && !IsAddress(a))
+                {
+                    return "Adresse invalide : " + a;
+                }
+            }
             return null;
         }
 
         private static bool IsAddress(string a)
         {
             var range = a.Split('-');
-            if (range.Length == 2) return IsIp(range[0]) && IsIp(range[1]) && range[0].Contains(':') == range[1].Contains(':');
-            if (range.Length != 1) return false;
+            if (range.Length == 2)
+            {
+                return IsIp(range[0]) && IsIp(range[1]) && range[0].Contains(':') == range[1].Contains(':');
+            }
+            if (range.Length != 1)
+            {
+                return false;
+            }
 
             var mask = a.Split('/');
-            if (mask.Length == 1) return IsIp(a);
-            if (mask.Length != 2 || !IsIp(mask[0])) return false;
-            if (IsIp(mask[1])) return mask[0].Contains(':') == mask[1].Contains(':');
+            if (mask.Length == 1)
+            {
+                return IsIp(a);
+            }
+            if (mask.Length != 2 || !IsIp(mask[0]))
+            {
+                return false;
+            }
+            if (IsIp(mask[1]))
+            {
+                return mask[0].Contains(':') == mask[1].Contains(':');
+            }
             return Regex.IsMatch(mask[1], @"^\d{1,3}$") && int.Parse(mask[1]) <= (mask[0].Contains(':') ? 128 : 32);
         }
 
@@ -251,8 +297,14 @@ namespace Vigie.Core
         public static string CheckProgram(string s)
         {
             s = (s ?? "").Trim();
-            if (s == "" || s.Equals("Any", StringComparison.OrdinalIgnoreCase) || s.Equals("System", StringComparison.OrdinalIgnoreCase)) return null;
-            if (s.Length > 512 || s.IndexOfAny(new[] { '"', '*', '?', '<', '>', '|' }) >= 0 || s.Any(char.IsControl)) return "Chemin de programme invalide.";
+            if (s == "" || s.Equals("Any", StringComparison.OrdinalIgnoreCase) || s.Equals("System", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            if (s.Length > 512 || s.IndexOfAny(new[] { '"', '*', '?', '<', '>', '|' }) >= 0 || s.Any(char.IsControl))
+            {
+                return "Chemin de programme invalide.";
+            }
             return Regex.IsMatch(s, @"^([A-Za-z]:\\|%[A-Za-z0-9_()]+%\\)") ? null : "Le programme doit être un chemin complet, comme C:\\Outils\\app.exe.";
         }
 
@@ -266,10 +318,15 @@ namespace Vigie.Core
         {
             foreach (var t in Split(s))
             {
-                if (t.Equals("Any", StringComparison.OrdinalIgnoreCase)) continue;
+                if (t.Equals("Any", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 var m = Regex.Match(t, @"^(\d{1,3})(:(\d{1,3}))?$");
                 if (!m.Success || int.Parse(m.Groups[1].Value) > 255 || (m.Groups[3].Success && int.Parse(m.Groups[3].Value) > 255))
+                {
                     return "Type ICMP invalide : " + t;
+                }
             }
             return null;
         }
@@ -277,7 +334,10 @@ namespace Vigie.Core
         public static string CheckProtocol(string s)
         {
             s = Protocol(s);
-            if (s == "Any" || HasPorts(s) || IsIcmp(s)) return null;
+            if (s == "Any" || HasPorts(s) || IsIcmp(s))
+            {
+                return null;
+            }
             return Regex.IsMatch(s, @"^\d{1,3}$") && int.Parse(s) <= 255 ? null : "Protocole invalide : " + s;
         }
 
@@ -285,8 +345,14 @@ namespace Vigie.Core
         private static string CheckText(string s, string label, int max, bool required)
         {
             s = (s ?? "").Trim();
-            if (required && s.Length == 0) return label + " obligatoire.";
-            if (s.Length > max) return label + " trop long.";
+            if (required && s.Length == 0)
+            {
+                return label + " obligatoire.";
+            }
+            if (s.Length > max)
+            {
+                return label + " trop long.";
+            }
             return s.IndexOf('|') >= 0 || s.Any(char.IsControl) ? label + " : caractère refusé." : null;
         }
 
@@ -296,23 +362,65 @@ namespace Vigie.Core
             bool New(Func<FwRule, string> f) => before == null || f(d) != f(before);
 
             string e = null;
-            if (New(r => r.Name)) e ??= CheckText(d.Name, "Nom", 400, true);
-            if (New(r => r.Description)) e ??= CheckText(d.Description, "Description", 1000, false);
-            if (New(r => r.Protocol)) e ??= CheckProtocol(d.Protocol);
+            if (New(r => r.Name))
+            {
+                e ??= CheckText(d.Name, "Nom", 400, true);
+            }
+            if (New(r => r.Description))
+            {
+                e ??= CheckText(d.Description, "Description", 1000, false);
+            }
+            if (New(r => r.Protocol))
+            {
+                e ??= CheckProtocol(d.Protocol);
+            }
             if (HasPorts(d.Protocol))
             {
-                if (New(r => r.LocalPort)) e ??= CheckPorts(d.LocalPort);
-                if (New(r => r.RemotePort)) e ??= CheckPorts(d.RemotePort);
+                if (New(r => r.LocalPort))
+                {
+                    e ??= CheckPorts(d.LocalPort);
+                }
+                if (New(r => r.RemotePort))
+                {
+                    e ??= CheckPorts(d.RemotePort);
+                }
             }
-            if (IsIcmp(d.Protocol) && New(r => r.Icmp)) e ??= CheckIcmp(d.Icmp);
-            if (New(r => r.LocalAddress)) e ??= CheckAddresses(d.LocalAddress);
-            if (New(r => r.RemoteAddress)) e ??= CheckAddresses(d.RemoteAddress);
-            if (New(r => r.Program)) e ??= CheckProgram(d.Program);
-            if (New(r => r.Service)) e ??= CheckService(d.Service);
-            if (New(r => r.Action) && !Actions.Contains(d.Action)) e ??= "Action invalide.";
-            if (New(r => r.InterfaceType) && !Interfaces.Contains(d.InterfaceType)) e ??= "Type de carte invalide.";
-            if (New(r => r.Edge) && !Edges.Contains(d.Edge)) e ??= "Traversée invalide.";
-            if (New(r => r.Profiles) && d.Profiles.Length == 0) e ??= "Cochez au moins un profil.";
+            if (IsIcmp(d.Protocol) && New(r => r.Icmp))
+            {
+                e ??= CheckIcmp(d.Icmp);
+            }
+            if (New(r => r.LocalAddress))
+            {
+                e ??= CheckAddresses(d.LocalAddress);
+            }
+            if (New(r => r.RemoteAddress))
+            {
+                e ??= CheckAddresses(d.RemoteAddress);
+            }
+            if (New(r => r.Program))
+            {
+                e ??= CheckProgram(d.Program);
+            }
+            if (New(r => r.Service))
+            {
+                e ??= CheckService(d.Service);
+            }
+            if (New(r => r.Action) && !Actions.Contains(d.Action))
+            {
+                e ??= "Action invalide.";
+            }
+            if (New(r => r.InterfaceType) && !Interfaces.Contains(d.InterfaceType))
+            {
+                e ??= "Type de carte invalide.";
+            }
+            if (New(r => r.Edge) && !Edges.Contains(d.Edge))
+            {
+                e ??= "Traversée invalide.";
+            }
+            if (New(r => r.Profiles) && d.Profiles.Length == 0)
+            {
+                e ??= "Cochez au moins un profil.";
+            }
             return e;
         }
 
@@ -322,12 +430,18 @@ namespace Vigie.Core
             var wide = !d.StoreApp && d.Program == "Any" && d.Service == "Any" && d.RemoteAddress == "Any";
             var allPorts = !HasPorts(d.Protocol) || (d.Inbound ? d.LocalPort : d.RemotePort) == "Any";
             if (d.Enabled && d.Inbound && !d.Blocks && wide && allPorts && d.Protocol == "Any")
+            {
                 return "Cette règle laisse entrer tout le trafic : le pare-feu ne filtrerait plus rien sur ces profils.";
+            }
             if (d.Enabled && d.Blocks && wide && allPorts)
+            {
                 return (d.Inbound ? "Cette règle bloque tout l'entrant" : "Cette règle bloque tout le sortant") +
                     ", et un blocage l'emporte sur toute autorisation. Vigie comme le reste du poste peuvent perdre le réseau.";
+            }
             if (remote && d.Enabled && d.Blocks && d.Inbound && (d.Protocol == "Any" || d.Protocol == "TCP") && PortIncludes(d.LocalPort, 3389))
+            {
                 return "Cette règle bloque le Bureau à distance : vous êtes en session à distance, elle vous couperait de cette machine.";
+            }
             return null;
         }
 
@@ -335,9 +449,15 @@ namespace Vigie.Core
         {
             foreach (var p in Split(ports))
             {
-                if (p == "Any") return true;
+                if (p == "Any")
+                {
+                    return true;
+                }
                 var r = p.Split('-');
-                if (r.All(x => int.TryParse(x, out _)) && int.Parse(r[0]) <= port && port <= int.Parse(r[r.Length - 1])) return true;
+                if (r.All(x => int.TryParse(x, out _)) && int.Parse(r[0]) <= port && port <= int.Parse(r[r.Length - 1]))
+                {
+                    return true;
+                }
             }
             return false;
         }
@@ -361,8 +481,14 @@ namespace Vigie.Core
         private static string Common(FwRule d, bool create)
         {
             var a = new List<string>();
-            if (create) a.Add("-DisplayName " + Q(d.Name.Trim()));
-            if (d.Description.Trim().Length > 0) a.Add("-Description " + Q(d.Description.Trim()));
+            if (create)
+            {
+                a.Add("-DisplayName " + Q(d.Name.Trim()));
+            }
+            if (d.Description.Trim().Length > 0)
+            {
+                a.Add("-Description " + Q(d.Description.Trim()));
+            }
             a.Add("-Enabled " + Bool(d.Enabled));
             a.Add("-Direction " + (d.Inbound ? "Inbound" : "Outbound"));
             a.Add("-Action " + Q(d.Action));
@@ -370,18 +496,36 @@ namespace Vigie.Core
             a.Add(ProtocolArgs(d));
             a.Add("-LocalAddress " + QList(d.LocalAddress));
             a.Add("-RemoteAddress " + QList(d.RemoteAddress));
-            if (d.Program != "Any") a.Add("-Program " + Q(d.Program));
-            if (d.Service != "Any") a.Add("-Service " + Q(d.Service));
-            if (d.InterfaceType != "Any") a.Add("-InterfaceType " + Q(d.InterfaceType));
-            if (d.Inbound && d.Edge != "Block") a.Add("-EdgeTraversalPolicy " + Q(d.Edge));
-            if (d.Auth != "NotRequired" || d.Encrypt != "NotRequired") a.Add(SecurityArgs(d));
+            if (d.Program != "Any")
+            {
+                a.Add("-Program " + Q(d.Program));
+            }
+            if (d.Service != "Any")
+            {
+                a.Add("-Service " + Q(d.Service));
+            }
+            if (d.InterfaceType != "Any")
+            {
+                a.Add("-InterfaceType " + Q(d.InterfaceType));
+            }
+            if (d.Inbound && d.Edge != "Block")
+            {
+                a.Add("-EdgeTraversalPolicy " + Q(d.Edge));
+            }
+            if (d.Auth != "NotRequired" || d.Encrypt != "NotRequired")
+            {
+                a.Add(SecurityArgs(d));
+            }
             return string.Join(" ", a);
         }
 
         private static string ProtocolArgs(FwRule d)
         {
             var p = "-Protocol " + Q(d.Protocol);
-            if (HasPorts(d.Protocol)) return p + " -LocalPort " + QList(d.LocalPort) + " -RemotePort " + QList(d.RemotePort);
+            if (HasPorts(d.Protocol))
+            {
+                return p + " -LocalPort " + QList(d.LocalPort) + " -RemotePort " + QList(d.RemotePort);
+            }
             return IsIcmp(d.Protocol) ? p + " -IcmpType " + QList(d.Icmp) : p;
         }
 
@@ -399,23 +543,68 @@ namespace Vigie.Core
         public static string Update(FwRule before, FwRule d)
         {
             var a = new List<string>();
-            if (d.Name.Trim() != before.Name) a.Add("-NewDisplayName " + Q(d.Name.Trim()));
-            if (d.Description.Trim() != before.Description) a.Add("-Description " + Q(d.Description.Trim()));
-            if (d.Enabled != before.Enabled) a.Add("-Enabled " + Bool(d.Enabled));
-            if (d.Inbound != before.Inbound) a.Add("-Direction " + (d.Inbound ? "Inbound" : "Outbound"));
-            if (d.Action != before.Action) a.Add("-Action " + Q(d.Action));
-            if (Profiles(d.Profiles) != Profiles(before.Profiles)) a.Add("-Profile " + Q(Profiles(d.Profiles)));
-            if (PortPart(d) != PortPart(before)) a.Add(ProtocolArgs(d));
-            if (List(d.LocalAddress) != List(before.LocalAddress)) a.Add("-LocalAddress " + QList(d.LocalAddress));
-            if (List(d.RemoteAddress) != List(before.RemoteAddress)) a.Add("-RemoteAddress " + QList(d.RemoteAddress));
-            if (d.Program != before.Program) a.Add("-Program " + Q(d.Program));
-            if (d.Service != before.Service) a.Add("-Service " + Q(d.Service));
-            if (d.InterfaceType != before.InterfaceType) a.Add("-InterfaceType " + Q(d.InterfaceType));
+            if (d.Name.Trim() != before.Name)
+            {
+                a.Add("-NewDisplayName " + Q(d.Name.Trim()));
+            }
+            if (d.Description.Trim() != before.Description)
+            {
+                a.Add("-Description " + Q(d.Description.Trim()));
+            }
+            if (d.Enabled != before.Enabled)
+            {
+                a.Add("-Enabled " + Bool(d.Enabled));
+            }
+            if (d.Inbound != before.Inbound)
+            {
+                a.Add("-Direction " + (d.Inbound ? "Inbound" : "Outbound"));
+            }
+            if (d.Action != before.Action)
+            {
+                a.Add("-Action " + Q(d.Action));
+            }
+            if (Profiles(d.Profiles) != Profiles(before.Profiles))
+            {
+                a.Add("-Profile " + Q(Profiles(d.Profiles)));
+            }
+            if (PortPart(d) != PortPart(before))
+            {
+                a.Add(ProtocolArgs(d));
+            }
+            if (List(d.LocalAddress) != List(before.LocalAddress))
+            {
+                a.Add("-LocalAddress " + QList(d.LocalAddress));
+            }
+            if (List(d.RemoteAddress) != List(before.RemoteAddress))
+            {
+                a.Add("-RemoteAddress " + QList(d.RemoteAddress));
+            }
+            if (d.Program != before.Program)
+            {
+                a.Add("-Program " + Q(d.Program));
+            }
+            if (d.Service != before.Service)
+            {
+                a.Add("-Service " + Q(d.Service));
+            }
+            if (d.InterfaceType != before.InterfaceType)
+            {
+                a.Add("-InterfaceType " + Q(d.InterfaceType));
+            }
             // La traversée n'existe qu'en entrant : passer en sortant impose de la retirer.
             var edge = d.Inbound ? d.Edge : "Block";
-            if (edge != before.Edge) a.Add("-EdgeTraversalPolicy " + Q(edge));
-            if (d.Auth != before.Auth || d.Encrypt != before.Encrypt) a.Add(SecurityArgs(d));
-            if (a.Count == 0) return null;
+            if (edge != before.Edge)
+            {
+                a.Add("-EdgeTraversalPolicy " + Q(edge));
+            }
+            if (d.Auth != before.Auth || d.Encrypt != before.Encrypt)
+            {
+                a.Add(SecurityArgs(d));
+            }
+            if (a.Count == 0)
+            {
+                return null;
+            }
             return Wrap(Pick("Get-NetFirewallRule", new[] { before.Id }) + "$r|Set-NetFirewallRule " + string.Join(" ", a));
         }
 
@@ -480,8 +669,14 @@ namespace Vigie.Core
             };
             if (HasPorts(proto))
             {
-                if (l.Inbound) r.LocalPort = port;
-                else r.RemotePort = port;
+                if (l.Inbound)
+                {
+                    r.LocalPort = port;
+                }
+                else
+                {
+                    r.RemotePort = port;
+                }
             }
             return r;
         }
@@ -495,13 +690,16 @@ namespace Vigie.Core
             var result = new List<FwLogLine>();
             foreach (var line in lines)
             {
-                if (line.StartsWith("#"))
+                if (line.StartsWith("#", StringComparison.Ordinal))
                 {
                     fields = Columns(line) ?? fields;
                     continue;
                 }
                 var c = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                if (c.Length < 8) continue;
+                if (c.Length < 8)
+                {
+                    continue;
+                }
                 string Get(string name)
                 {
                     var i = Array.IndexOf(fields, name);

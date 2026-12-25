@@ -14,7 +14,6 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Vigie.Core;
 using Vigie.Core.Ad;
-using Vigie.Core.Licensing;
 using Vigie.Visual;
 using static Vigie.Views.Pages.PanelKit;
 
@@ -39,7 +38,11 @@ namespace Vigie.Views.Pages
         public AdHomePage()
         {
             InitializeComponent();
-            Tree.Picked += it => { _pick = it; ShowDetail(); };
+            Tree.Picked += it =>
+            {
+                _pick = it;
+                ShowDetail();
+            };
             _clock.Tick += (s, e) => SweepText.Text = _swept == null ? "Sondage des postes…" : "Présence lue il y a " + Math.Max(0, (int)(DateTime.Now - _swept.Value).TotalSeconds) + " s";
         }
 
@@ -52,7 +55,11 @@ namespace Vigie.Views.Pages
             _clock.Start();
             Render();
             // Sur un contrôleur ou un poste du domaine, la connexion se fait seule avec la session Windows, une fois.
-            if (AdLink.Session == null && !_tried && AdLink.OnDomain) { _tried = true; _ = Connect(); }
+            if (AdLink.Session == null && !_tried && AdLink.OnDomain)
+            {
+                _tried = true;
+                _ = Connect();
+            }
             StartSweep();
         }
 
@@ -73,13 +80,26 @@ namespace Vigie.Views.Pages
 
         private async Task Connect()
         {
-            if (_busy) return;
+            if (_busy)
+            {
+                return;
+            }
             _busy = true;
             LocalBtn.IsEnabled = false;
             Say("Connexion au domaine…", false);
-            try { await AdLink.Connect(null, null, null); }
-            catch (Exception ex) { Say(ex is InvalidOperationException && ex.InnerException != null ? ex.Message : AdSession.Explain(ex), true); }
-            finally { _busy = false; LocalBtn.IsEnabled = true; }
+            try
+            {
+                await AdLink.Connect(null, null, null);
+            }
+            catch (Exception ex)
+            {
+                Say(ex is InvalidOperationException && ex.InnerException != null ? ex.Message : AdSession.Explain(ex), true);
+            }
+            finally
+            {
+                _busy = false;
+                LocalBtn.IsEnabled = true;
+            }
         }
 
         private void Say(string text, bool problem)
@@ -91,7 +111,10 @@ namespace Vigie.Views.Pages
 
         private async void OnRefresh(object s, RoutedEventArgs e)
         {
-            if (AdLink.Session == null || _busy) return;
+            if (AdLink.Session == null || _busy)
+            {
+                return;
+            }
             _busy = true;
             RefreshBtn.IsEnabled = false;
             try
@@ -99,8 +122,15 @@ namespace Vigie.Views.Pages
                 await AdLink.Reload();
                 StartSweep();
             }
-            catch (Exception ex) { Toast.Show(AdSession.Explain(ex), ToastKind.Error); }
-            finally { _busy = false; RefreshBtn.IsEnabled = true; }
+            catch (Exception ex)
+            {
+                Toast.Show(AdSession.Explain(ex), ToastKind.Error);
+            }
+            finally
+            {
+                _busy = false;
+                RefreshBtn.IsEnabled = true;
+            }
         }
 
         // ---------- Présence en direct ----------
@@ -108,7 +138,10 @@ namespace Vigie.Views.Pages
         private void StartSweep()
         {
             _sweep?.Cancel();
-            if (AdLink.Session == null || !_clock.IsEnabled) return;
+            if (AdLink.Session == null || !_clock.IsEnabled)
+            {
+                return;
+            }
             _sweep = new CancellationTokenSource();
             _ = SweepLoop(_sweep.Token);
         }
@@ -121,18 +154,27 @@ namespace Vigie.Views.Pages
                 try
                 {
                     await AdPresence.Sweep(hosts, ct);
-                    if (ct.IsCancellationRequested) return;
+                    if (ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
                     _swept = DateTime.Now;
                     await Task.Delay(Every, ct);
                 }
-                catch (OperationCanceledException) { return; }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
         }
 
         private List<string> Hosts()
         {
             var d = AdLink.Session?.Domain;
-            if (d == null) return new List<string>();
+            if (d == null)
+            {
+                return new List<string>();
+            }
             return AdLink.Objects.Where(o => o.Kind == AdKind.Computer && !o.Disabled).Select(AdOrg.HostOf)
                 .Concat(d.Controllers.Select(c => string.IsNullOrEmpty(c.DnsName) ? c.Name : c.DnsName)).ToList();
         }
@@ -148,7 +190,10 @@ namespace Vigie.Views.Pages
             // Une session ouverte peut déplacer un poste sous son utilisateur : l'organisation se recalcule, c'est peu coûteux.
             Rebuild();
             // Pas sous la main de l'utilisateur : une liste déroulante ouverte se refermerait.
-            if (Detail.IsKeyboardFocusWithin || Detail.IsMouseOver) return;
+            if (Detail.IsKeyboardFocusWithin || Detail.IsMouseOver)
+            {
+                return;
+            }
             ShowDetail();
         }
 
@@ -179,11 +224,17 @@ namespace Vigie.Views.Pages
         private void Rebuild()
         {
             var s = AdLink.Session;
-            if (s == null) return;
+            if (s == null)
+            {
+                return;
+            }
             _org = AdOrg.Build(s.Domain, AdLink.Objects, DisabledBox.IsChecked == true, pc => AdPresence.Get(AdOrg.HostOf(pc))?.Session);
             Tree.OnlineOnly = OnlineBox.IsChecked == true;
             Tree.Show(s.Domain, _org);
-            if (_pick != null) _pick = Tree.Find(_pick.Obj?.Dn) ?? (_pick.Obj == null ? _pick : null);
+            if (_pick != null)
+            {
+                _pick = Tree.Find(_pick.Obj?.Dn) ?? (_pick.Obj == null ? _pick : null);
+            }
 
             var hosts = _org.Computers.Select(AdOrg.HostOf).ToList();
             KpiOnline.Text = AdPresence.OnlineCount(hosts).ToString();
@@ -203,10 +254,22 @@ namespace Vigie.Views.Pages
 
         private void OnSearchKey(object s, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) { SearchBox.Clear(); e.Handled = true; return; }
-            if (e.Key != Key.Enter) return;
+            if (e.Key == Key.Escape)
+            {
+                SearchBox.Clear();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key != Key.Enter)
+            {
+                return;
+            }
             var hit = Tree.FirstMatch();
-            if (hit == null) { Toast.Show("Rien ne correspond à « " + SearchBox.Text.Trim() + " ».", ToastKind.Info); return; }
+            if (hit == null)
+            {
+                Toast.Show("Rien ne correspond à « " + SearchBox.Text.Trim() + " ».", ToastKind.Info);
+                return;
+            }
             Tree.Reveal(hit);
             _pick = hit;
             ShowDetail();
@@ -228,7 +291,10 @@ namespace Vigie.Views.Pages
 
         private void OnPageKey(object s, KeyEventArgs e)
         {
-            if (e.Key != Key.F11 || Body.Visibility != Visibility.Visible) return;
+            if (e.Key != Key.F11 || Body.Visibility != Visibility.Visible)
+            {
+                return;
+            }
             SetFull(true);
             e.Handled = true;
         }
@@ -253,11 +319,17 @@ namespace Vigie.Views.Pages
         /// </summary>
         private void SetFull(bool on)
         {
-            if (on == (_full != null)) return;
+            if (on == (_full != null))
+            {
+                return;
+            }
             if (on)
             {
                 var owner = Window.GetWindow(this);
-                if (owner == null || AdLink.Session == null) return;
+                if (owner == null || AdLink.Session == null)
+                {
+                    return;
+                }
                 Root.Children.Remove(Toolbar);
                 Root.Children.Remove(Body);
                 var host = new Grid { Margin = new Thickness(22, 14, 22, 22) };
@@ -283,17 +355,26 @@ namespace Vigie.Views.Pages
                 w.SetResourceReference(BackgroundProperty, "B.Bg");
                 w.SetResourceReference(ForegroundProperty, "B.Text");
                 var area = MonitorOf(owner);
-                w.Left = area.Left; w.Top = area.Top; w.Width = area.Width; w.Height = area.Height;
+                w.Left = area.Left;
+                w.Top = area.Top;
+                w.Width = area.Width;
+                w.Height = area.Height;
                 w.KeyDown += (s, e) =>
                 {
                     // Échap dans une recherche remplie est d'abord pris par la zone de recherche, qui se vide.
-                    if (e.Key != Key.Escape && e.Key != Key.F11) return;
+                    if (e.Key != Key.Escape && e.Key != Key.F11)
+                    {
+                        return;
+                    }
                     SetFull(false);
                     e.Handled = true;
                 };
                 w.Closing += (s, e) =>
                 {
-                    if (_full != w) return;
+                    if (_full != w)
+                    {
+                        return;
+                    }
                     e.Cancel = true; // Alt+F4 : l'arbre revient d'abord dans la page
                     Dispatcher.BeginInvoke(new Action(() => SetFull(false)));
                 };
@@ -341,16 +422,33 @@ namespace Vigie.Views.Pages
         private void ShowDetail()
         {
             Detail.Children.Clear();
-            if (AdLink.Session == null || _org == null) return;
+            if (AdLink.Session == null || _org == null)
+            {
+                return;
+            }
             var it = _pick;
-            if (it == null) { ShowOverview(); return; }
+            if (it == null)
+            {
+                ShowOverview();
+                return;
+            }
             switch (it.Kind)
             {
-                case TreeKind.Server: ShowServer(it); break;
-                case TreeKind.Forest: ShowOverview(); break;
-                case TreeKind.Group: ShowGroup(it); break;
-                case TreeKind.User: ShowUser(it.Obj); break;
-                case TreeKind.Pc: ShowPc(it.Pc); break;
+                case TreeKind.Server:
+                    ShowServer(it);
+                    break;
+                case TreeKind.Forest:
+                    ShowOverview();
+                    break;
+                case TreeKind.Group:
+                    ShowGroup(it);
+                    break;
+                case TreeKind.User:
+                    ShowUser(it.Obj);
+                    break;
+                case TreeKind.Pc:
+                    ShowPc(it.Pc);
+                    break;
             }
         }
 
@@ -364,7 +462,10 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Row("NetBIOS", d.NetBios ?? "—"));
             Detail.Children.Add(Row("Forêt", d.Forest ?? d.DnsName));
             Detail.Children.Add(Row("Niveau", "Domaine " + AdText.Level(d.DomainLevel) + " · forêt " + AdText.Level(d.ForestLevel)));
-            if (d.Created.HasValue) Detail.Children.Add(Row("Créé le", AdText.Date(d.Created.Value, "d MMMM yyyy")));
+            if (d.Created.HasValue)
+            {
+                Detail.Children.Add(Row("Créé le", AdText.Date(d.Created.Value, "d MMMM yyyy")));
+            }
             Section("RÔLES FSMO");
             Detail.Children.Add(Row("PDC", d.PdcOwner ?? "—"));
             Detail.Children.Add(Row("RID", d.RidOwner ?? "—"));
@@ -380,7 +481,9 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Row("Verrouillés", locked.Count == 0 ? "aucun compte" : string.Join(", ", locked.Take(6).Select(u => u.Sam)) + (locked.Count > 6 ? "…" : "")));
             Detail.Children.Add(Row("Sans utilisateur", _org.Orphans.Count + " poste(s)"));
             if (_org.Orphans.Count > 0)
+            {
                 Detail.Children.Add(Note("Un poste se range sous une personne par son attribut « géré par », sa session ouverte ou son nom. Choisissez-en un pour l'attribuer.", top: 8));
+            }
             Detail.Children.Add(Knob("Gérer le domaine (comptes, GPO, scripts)", (s, e) => Nav.Go("domain"), "Btn", 14));
         }
 
@@ -398,13 +501,31 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Row("Site", string.IsNullOrEmpty(dc.Site) ? "—" : dc.Site));
             Detail.Children.Add(Row("Système", dc.Os ?? "—"));
             Detail.Children.Add(Row("Catalogue", dc.GlobalCatalog ? "catalogue global" : "non"));
-            if (dc.ReadOnly) Detail.Children.Add(Row("Type", "lecture seule (RODC)"));
+            if (dc.ReadOnly)
+            {
+                Detail.Children.Add(Row("Type", "lecture seule (RODC)"));
+            }
             var roles = new List<string>();
-            if (Same(d.PdcOwner, dc.Name)) roles.Add("PDC");
-            if (Same(d.RidOwner, dc.Name)) roles.Add("RID");
-            if (Same(d.InfraOwner, dc.Name)) roles.Add("Infrastructure");
-            if (Same(d.SchemaOwner, dc.Name)) roles.Add("Schéma");
-            if (Same(d.NamingOwner, dc.Name)) roles.Add("Attribution des noms");
+            if (Same(d.PdcOwner, dc.Name))
+            {
+                roles.Add("PDC");
+            }
+            if (Same(d.RidOwner, dc.Name))
+            {
+                roles.Add("RID");
+            }
+            if (Same(d.InfraOwner, dc.Name))
+            {
+                roles.Add("Infrastructure");
+            }
+            if (Same(d.SchemaOwner, dc.Name))
+            {
+                roles.Add("Schéma");
+            }
+            if (Same(d.NamingOwner, dc.Name))
+            {
+                roles.Add("Attribution des noms");
+            }
             Detail.Children.Add(Row("Rôles FSMO", roles.Count == 0 ? "aucun" : string.Join(", ", roles)));
             Detail.Children.Add(Buttons(Knob("Bureau à distance", (s, e) => Rdp(it.Host)), Knob("Sonder", async (s, e) => await Probe(it.Host))));
         }
@@ -417,21 +538,33 @@ namespace Vigie.Views.Pages
                 Detail.Children.Add(Head("Postes sans utilisateur"));
                 Detail.Children.Add(Note(_org.Orphans.Count + " poste(s) que rien ne relie à une personne : ni « géré par », ni session ouverte, ni identifiant dans le nom."));
                 Section("POSTES");
-                foreach (var pc in _org.Orphans) Detail.Children.Add(PcLine(pc));
+                foreach (var pc in _org.Orphans)
+                {
+                    Detail.Children.Add(PcLine(pc));
+                }
                 return;
             }
             var g = it.Group;
             Detail.Children.Add(Badge("", g.BuiltIn ? "B.Dim" : "B.Accent"));
             Detail.Children.Add(Head(g.Title));
             Detail.Children.Add(Note(g.Group != null ? g.Group.KindText + " · " + g.Group.Location : "Comptes qui n'appartiennent qu'au groupe principal du domaine."));
-            if (!string.IsNullOrEmpty(g.Group?.Description)) Detail.Children.Add(Note(g.Group.Description, "T.Body", 8));
+            if (!string.IsNullOrEmpty(g.Group?.Description))
+            {
+                Detail.Children.Add(Note(g.Group.Description, "T.Body", 8));
+            }
             var pcs = g.Users.SelectMany(u => _org.Pcs(u)).ToList();
             Section("EN CHIFFRES");
             Detail.Children.Add(Row("Membres", g.Users.Count + " utilisateur(s) montré(s)" + (g.Group != null && g.Group.Members > g.Users.Count ? " sur " + g.Group.Members + " membres" : "")));
             Detail.Children.Add(Row("Postes", AdPresence.OnlineCount(pcs.Select(p => p.Host)) + " en ligne sur " + pcs.Count));
             Section("MEMBRES");
-            foreach (var u in g.Users.Take(60)) Detail.Children.Add(UserLine(u));
-            if (g.Users.Count > 60) Detail.Children.Add(Note("… et " + (g.Users.Count - 60) + " autres."));
+            foreach (var u in g.Users.Take(60))
+            {
+                Detail.Children.Add(UserLine(u));
+            }
+            if (g.Users.Count > 60)
+            {
+                Detail.Children.Add(Note("… et " + (g.Users.Count - 60) + " autres."));
+            }
             Detail.Children.Add(Buttons(Knob(it.Collapsed ? "Déplier" : "Replier", (s, e) => Tree.Toggle(it)),
                 Knob("Ouvrir dans Domaine", (s, e) => Open(g.Group?.Dn))));
         }
@@ -444,17 +577,29 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Note((u.Upn ?? u.Sam) + (u.Disabled ? " · désactivé" : u.Locked ? " · verrouillé" : " · actif")));
             Section("COMPTE");
             Detail.Children.Add(Row("Identifiant", u.Sam ?? "—"));
-            if (!string.IsNullOrEmpty(u.Mail)) Detail.Children.Add(Row("Courriel", u.Mail));
+            if (!string.IsNullOrEmpty(u.Mail))
+            {
+                Detail.Children.Add(Row("Courriel", u.Mail));
+            }
             Detail.Children.Add(Row("Connexion", u.LastLogon.HasValue ? AdText.Date(u.LastLogon.Value, "d MMM yyyy à HH:mm") : "jamais"));
             Detail.Children.Add(Row("Mot de passe", u.PasswordNeverExpires ? "n'expire jamais" : u.PasswordSet.HasValue ? "changé le " + AdText.Date(u.PasswordSet.Value, "d MMM yyyy") : "à définir"));
             Detail.Children.Add(Row("Emplacement", u.Location));
             Section("GROUPES");
             Detail.Children.Add(Chips(u.MemberOf.Select(AdNames.Leaf).OrderBy(x => x)));
             Section("POSTES");
-            if (pcs.Count == 0) Detail.Children.Add(Note("Aucun poste relié pour l'instant. Choisissez un poste dans l'arbre pour le lui attribuer."));
-            foreach (var pc in pcs) Detail.Children.Add(PcLine(pc));
+            if (pcs.Count == 0)
+            {
+                Detail.Children.Add(Note("Aucun poste relié pour l'instant. Choisissez un poste dans l'arbre pour le lui attribuer."));
+            }
+            foreach (var pc in pcs)
+            {
+                Detail.Children.Add(PcLine(pc));
+            }
             var actions = new List<Button> { Knob("Ouvrir dans Domaine", (s, e) => Open(u.Dn)) };
-            if (u.Locked) actions.Insert(0, Knob("Déverrouiller", async (s, e) => await Write(() => AdLink.Session.Unlock(u)), "Btn.Primary"));
+            if (u.Locked)
+            {
+                actions.Insert(0, Knob("Déverrouiller", async (s, e) => await Write(() => AdLink.Session.Unlock(u)), "Btn.Primary"));
+            }
             Detail.Children.Add(Buttons(actions.ToArray()));
         }
 
@@ -470,14 +615,26 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Row("Adresse IP", p?.Ip ?? "inconnue"));
             Detail.Children.Add(Row("Nom DNS", o.DnsHost ?? "—"));
             Detail.Children.Add(Row("Système", o.Os ?? "—"));
-            if (p?.Session != null) Detail.Children.Add(Row("Session", p.Session));
-            if (p?.LastSeen != null && p.State != Reach.Online) Detail.Children.Add(Row("Vu en ligne", AdText.Date(p.LastSeen.Value, "HH:mm:ss")));
-            if (p?.Via != null) Detail.Children.Add(Row("Sondé par", p.Via));
+            if (p?.Session != null)
+            {
+                Detail.Children.Add(Row("Session", p.Session));
+            }
+            if (p?.LastSeen != null && p.State != Reach.Online)
+            {
+                Detail.Children.Add(Row("Vu en ligne", AdText.Date(p.LastSeen.Value, "HH:mm:ss")));
+            }
+            if (p?.Via != null)
+            {
+                Detail.Children.Add(Row("Sondé par", p.Via));
+            }
             Detail.Children.Add(Row("Emplacement", o.Location));
 
             Section("UTILISATEUR");
             Detail.Children.Add(owner != null ? (UIElement)UserLine(owner) : Note("Personne pour l'instant."));
-            if (owner != null) Detail.Children.Add(Note("Rangé ici : " + pc.LinkText + ".", top: 2));
+            if (owner != null)
+            {
+                Detail.Children.Add(Note("Rangé ici : " + pc.LinkText + ".", top: 2));
+            }
 
             // Attribution : écrit l'attribut « géré par » du poste, avec un utilisateur choisi dans l'annuaire lu.
             var pick = new ComboBox { DisplayMemberPath = "Name", Margin = new Thickness(0, 8, 0, 0), ToolTip = "Utilisateur à qui attribuer ce poste (attribut « géré par »)" };
@@ -486,11 +643,18 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(pick);
             var assign = Knob("Attribuer", async (s, e) =>
             {
-                if (!(pick.SelectedItem is AdObject user)) { Toast.Show("Choisissez un utilisateur.", ToastKind.Warn); return; }
+                if (!(pick.SelectedItem is AdObject user))
+                {
+                    Toast.Show("Choisissez un utilisateur.", ToastKind.Warn);
+                    return;
+                }
                 await Write(() => AdLink.Session.SetOwner(o, user));
             }, "Btn.Primary");
             var buttons = new List<Button> { assign };
-            if (!string.IsNullOrEmpty(o.ManagedBy)) buttons.Add(Knob("Retirer", async (s, e) => await Write(() => AdLink.Session.SetOwner(o, null))));
+            if (!string.IsNullOrEmpty(o.ManagedBy))
+            {
+                buttons.Add(Knob("Retirer", async (s, e) => await Write(() => AdLink.Session.SetOwner(o, null))));
+            }
             Detail.Children.Add(Buttons(buttons.ToArray()));
 
             Section("ACTIONS");
@@ -502,14 +666,20 @@ namespace Vigie.Views.Pages
 
         private async Task Write(Func<Task> change)
         {
-            if (AdLink.Session == null || !await Gate.Pass(Feature.ActiveDirectory)) return;
+            if (AdLink.Session == null)
+            {
+                return;
+            }
             try
             {
                 await change();
                 await AdLink.Reload();
                 Toast.Show("Enregistré dans l'annuaire.", ToastKind.Success);
             }
-            catch (Exception ex) { Toast.Show(ex is InvalidOperationException ? ex.Message : AdSession.Explain(ex), ToastKind.Error); }
+            catch (Exception ex)
+            {
+                Toast.Show(ex is InvalidOperationException ? ex.Message : AdSession.Explain(ex), ToastKind.Error);
+            }
         }
 
         private async Task Probe(string host)
@@ -527,25 +697,40 @@ namespace Vigie.Views.Pages
                 return;
             }
             var mstsc = Sh.System32("mstsc.exe");
-            if (!File.Exists(mstsc)) { Toast.Show("Client Bureau à distance absent de Windows.", ToastKind.Warn); return; }
+            if (!File.Exists(mstsc))
+            {
+                Toast.Show("Client Bureau à distance absent de Windows.", ToastKind.Warn);
+                return;
+            }
             try
             {
                 Process.Start(new ProcessStartInfo(mstsc, "/v:" + host) { UseShellExecute = false });
                 Journal.Note("Bureau à distance vers " + host, "mstsc /v:" + host);
             }
-            catch (System.ComponentModel.Win32Exception ex) { Toast.Show(ex.Message, ToastKind.Error); }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
         }
 
         private static void Copy(string text)
         {
-            if (string.IsNullOrEmpty(text)) { Toast.Show("Adresse encore inconnue.", ToastKind.Info); return; }
+            if (string.IsNullOrEmpty(text))
+            {
+                Toast.Show("Adresse encore inconnue.", ToastKind.Info);
+                return;
+            }
             Clipboard.SetText(text);
             Toast.Show(text + " copiée.", ToastKind.Success);
         }
 
         private static void Open(string dn)
         {
-            if (dn == null) { Nav.Go("domain"); return; }
+            if (dn == null)
+            {
+                Nav.Go("domain");
+                return;
+            }
             DomainPage.PendingDn = dn;
             Nav.Go("domain");
         }
@@ -601,7 +786,20 @@ namespace Vigie.Views.Pages
             g.Children.Add(new TextBlock { Text = pc.Pc.Name, Style = PanelKit.Style("T.Body"), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
             b.Content = g;
             b.ToolTip = (p?.StateText ?? "Pas encore sondé") + "\n" + pc.LinkText;
-            b.Click += (s, e) => { var it = Tree.Find(pc.Pc.Dn); if (it != null) { Tree.Reveal(it); _pick = it; } else _pick = new TreeItem { Kind = TreeKind.Pc, Pc = pc, Obj = pc.Pc, Host = pc.Host }; ShowDetail(); };
+            b.Click += (s, e) =>
+            {
+                var it = Tree.Find(pc.Pc.Dn);
+                if (it != null)
+                {
+                    Tree.Reveal(it);
+                    _pick = it;
+                }
+                else
+                {
+                    _pick = new TreeItem { Kind = TreeKind.Pc, Pc = pc, Obj = pc.Pc, Host = pc.Host };
+                }
+                ShowDetail();
+            };
             return b;
         }
 
@@ -629,8 +827,15 @@ namespace Vigie.Views.Pages
             b.Click += (s, e) =>
             {
                 var it = Tree.Find(u.Dn);
-                if (it != null) { Tree.Reveal(it); _pick = it; }
-                else _pick = new TreeItem { Kind = TreeKind.User, Obj = u };
+                if (it != null)
+                {
+                    Tree.Reveal(it);
+                    _pick = it;
+                }
+                else
+                {
+                    _pick = new TreeItem { Kind = TreeKind.User, Obj = u };
+                }
                 ShowDetail();
             };
             return b;
@@ -646,14 +851,20 @@ namespace Vigie.Views.Pages
                 var chip = new Border { Style = PanelKit.Style("Chip"), Margin = new Thickness(0, 0, 6, 6), Child = new TextBlock { Text = n, FontSize = 11.5 } };
                 w.Children.Add(chip);
             }
-            if (!any) w.Children.Add(new TextBlock { Text = "Groupe principal seulement (Utilisateurs du domaine).", Style = PanelKit.Style("T.Sub") });
+            if (!any)
+            {
+                w.Children.Add(new TextBlock { Text = "Groupe principal seulement (Utilisateurs du domaine).", Style = PanelKit.Style("T.Sub") });
+            }
             return w;
         }
 
         private static string Initials(string name)
         {
             var parts = (name ?? "?").Split(new[] { ' ', '.', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return "?";
+            if (parts.Length == 0)
+            {
+                return "?";
+            }
             return (parts.Length == 1 ? parts[0].Substring(0, Math.Min(2, parts[0].Length)) : "" + parts[0][0] + parts[parts.Length - 1][0]).ToUpperInvariant();
         }
     }

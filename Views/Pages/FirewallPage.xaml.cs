@@ -15,7 +15,7 @@ using Vigie.Core;
 namespace Vigie.Views.Pages
 {
     /// <summary>
-    /// Page du pare-feu, ouverte à toutes les offres. Après chaque changement, l'affichage revient de Windows et non du geste :
+    /// Page du pare-feu. Après chaque changement, l'affichage revient de Windows et non du geste :
     /// un interrupteur qui reste en place prouve que le réglage a été pris.
     /// </summary>
     public partial class FirewallPage : UserControl, IPage
@@ -38,11 +38,23 @@ namespace Vigie.Views.Pages
 
         public void OnEnter()
         {
-            if (_opened) return;
-            var sub = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--tab="))?.Substring(6);
-            if (sub == "rules") Inner.SelectedItem = RulesTab;
-            else if (sub == "log") Inner.SelectedItem = LogTab;
-            else if (sub == "ipsec") Inner.SelectedItem = IpsecTab;
+            if (_opened)
+            {
+                return;
+            }
+            var sub = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--tab=", StringComparison.Ordinal))?.Substring(6);
+            if (sub == "rules")
+            {
+                Inner.SelectedItem = RulesTab;
+            }
+            else if (sub == "log")
+            {
+                Inner.SelectedItem = LogTab;
+            }
+            else if (sub == "ipsec")
+            {
+                Inner.SelectedItem = IpsecTab;
+            }
             _opened = true;
             _ = Reload();
         }
@@ -51,16 +63,28 @@ namespace Vigie.Views.Pages
 
         private void OnInnerTab(object s, SelectionChangedEventArgs e)
         {
-            if (!ReferenceEquals(e.OriginalSource, Inner) || !_opened) return;
-            if (Inner.SelectedItem == LogTab && !_logRead) _ = ReadLog();
-            if (Inner.SelectedItem == IpsecTab && !_ipsecRead) _ = ReadIpsec();
+            if (!ReferenceEquals(e.OriginalSource, Inner) || !_opened)
+            {
+                return;
+            }
+            if (Inner.SelectedItem == LogTab && !_logRead)
+            {
+                _ = ReadLog();
+            }
+            if (Inner.SelectedItem == IpsecTab && !_ipsecRead)
+            {
+                _ = ReadIpsec();
+            }
         }
 
         private void OnReload(object s, RoutedEventArgs e) => _ = Reload();
 
         private async Task Reload()
         {
-            if (_busy) return;
+            if (_busy)
+            {
+                return;
+            }
             _busy = true;
             Status.Text = "Lecture du pare-feu…";
             try
@@ -74,14 +98,23 @@ namespace Vigie.Views.Pages
                 _rulesRead = true;
                 ShowState();
                 ShowRules(keep);
-                if (Inner.SelectedItem == LogTab) await ReadLog();
-                if (Inner.SelectedItem == IpsecTab) await ReadIpsec();
+                if (Inner.SelectedItem == LogTab)
+                {
+                    await ReadLog();
+                }
+                if (Inner.SelectedItem == IpsecTab)
+                {
+                    await ReadIpsec();
+                }
             }
             catch (Exception ex)
             {
                 Status.Text = "Pare-feu illisible : " + ex.Message;
             }
-            finally { _busy = false; }
+            finally
+            {
+                _busy = false;
+            }
         }
 
         private void ShowState()
@@ -103,10 +136,22 @@ namespace Vigie.Views.Pages
             StatusNote.Text = _rules.Count + " règles" + (hidden > 0 ? ", dont " + hidden + " sans détail hors élévation" : "") + ".";
 
             var notes = new List<string>();
-            if (!st.ServiceRunning) notes.Add("Le service du pare-feu Windows est arrêté : aucune règle ne s'applique.");
-            if (st.OtherProducts.Count > 0) notes.Add("Autre pare-feu déclaré à Windows : " + string.Join(", ", st.OtherProducts) + ". Il peut avoir pris la main, et ce qui est réglé ici rester sans effet.");
-            if (st.Profiles.Any(p => p.Toggles.Any(t => t.Locked))) notes.Add("Une stratégie de groupe impose certains réglages : ils sont grisés, car les changer ici n'aurait aucun effet.");
-            if (st.Profiles.Any(p => !p.LocalRules)) notes.Add("Une stratégie de groupe ignore les règles locales : celles créées ici sont enregistrées, mais ne s'appliquent pas.");
+            if (!st.ServiceRunning)
+            {
+                notes.Add("Le service du pare-feu Windows est arrêté : aucune règle ne s'applique.");
+            }
+            if (st.OtherProducts.Count > 0)
+            {
+                notes.Add("Autre pare-feu déclaré à Windows : " + string.Join(", ", st.OtherProducts) + ". Il peut avoir pris la main, et ce qui est réglé ici rester sans effet.");
+            }
+            if (st.Profiles.Any(p => p.Toggles.Any(t => t.Locked)))
+            {
+                notes.Add("Une stratégie de groupe impose certains réglages : ils sont grisés, car les changer ici n'aurait aucun effet.");
+            }
+            if (st.Profiles.Any(p => !p.LocalRules))
+            {
+                notes.Add("Une stratégie de groupe ignore les règles locales : celles créées ici sont enregistrées, mais ne s'appliquent pas.");
+            }
             Notice.Text = string.Join("\n", notes);
             NoticeBanner.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -130,25 +175,43 @@ namespace Vigie.Views.Pages
         /// <summary>À poser en tête de tout gestionnaire qui modifie le pare-feu.</summary>
         private async Task<bool> Allowed()
         {
-            if (Elevation.IsAdmin) return true;
+            if (Elevation.IsAdmin)
+            {
+                return true;
+            }
             if (await Dlg.Confirm("Droits administrateur requis", "Modifier le pare-feu demande l'élévation. Relancer Vigie en administrateur ?", "Relancer", Risk.Caution))
+            {
                 Elevate();
+            }
             return false;
         }
 
         private static void Elevate()
         {
-            if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch(Nav.CurrentId))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         /// <summary>Applique un script, le trace, puis relit tout. Sortie du script en retour, null en cas d'échec.</summary>
         private async Task<string> Apply(string title, string before, string script)
         {
-            if (_busy) { Toast.Show("Lecture en cours, réessayez dans un instant.", ToastKind.Warn); return null; }
+            if (_busy)
+            {
+                Toast.Show("Lecture en cours, réessayez dans un instant.", ToastKind.Warn);
+                return null;
+            }
             _busy = true;
             ShResult r;
-            try { r = await Sh.Ps(script); }
-            finally { _busy = false; }
+            try
+            {
+                r = await Sh.Ps(script);
+            }
+            finally
+            {
+                _busy = false;
+            }
             return await Done(title, before + "\n\n" + script, r);
         }
 
@@ -156,8 +219,14 @@ namespace Vigie.Views.Pages
         {
             var error = (r.Err.Trim().Length > 0 ? r.Err : r.Out).Trim();
             Journal.Note(title, detail + (r.Ok ? "" : "\n\n" + error), r.Ok ? JournalLevel.Success : JournalLevel.Error);
-            if (r.Ok) Toast.Show(title, ToastKind.Success);
-            else Toast.Show("Échec : " + error, ToastKind.Error);
+            if (r.Ok)
+            {
+                Toast.Show(title, ToastKind.Success);
+            }
+            else
+            {
+                Toast.Show("Échec : " + error, ToastKind.Error);
+            }
             await Reload();
             return r.Ok ? r.Out.Trim() : null;
         }
@@ -166,8 +235,14 @@ namespace Vigie.Views.Pages
 
         private void OnConsole(object s, RoutedEventArgs e)
         {
-            try { Process.Start(new ProcessStartInfo(Sh.System32("mmc.exe"), "\"" + Sh.System32("wf.msc") + "\"") { UseShellExecute = true }); }
-            catch (Exception ex) { Toast.Show("Console indisponible : " + ex.Message, ToastKind.Warn); }
+            try
+            {
+                Process.Start(new ProcessStartInfo(Sh.System32("mmc.exe"), "\"" + Sh.System32("wf.msc") + "\"") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Console indisponible : " + ex.Message, ToastKind.Warn);
+            }
         }
 
         // ---------- Profils et réseaux ----------
@@ -191,22 +266,38 @@ namespace Vigie.Views.Pages
                 }
             }
             // Refus ou abandon : l'interrupteur reprend l'état réel.
-            if (!done) box.IsChecked = t.On;
+            if (!done)
+            {
+                box.IsChecked = t.On;
+            }
         }
 
         private async void OnExcluded(object s, RoutedEventArgs e)
         {
             var p = (FwProfile)((Button)s).DataContext;
-            if (!await Allowed()) return;
+            if (!await Allowed())
+            {
+                return;
+            }
             var names = string.Join(", ", _state.Adapters);
             var text = await Dlg.Prompt("Cartes exclues, profil " + p.Label,
                 "Cartes séparées par des virgules, vide pour aucune. Une carte exclue n'est plus filtrée du tout.\nDisponibles : " + names, string.Join(", ", p.Excluded));
-            if (text == null) return;
+            if (text == null)
+            {
+                return;
+            }
 
             var wanted = text.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
             var unknown = wanted.Where(w => !_state.Adapters.Contains(w, StringComparer.OrdinalIgnoreCase)).ToList();
-            if (unknown.Count > 0) { Toast.Show("Carte inconnue : " + unknown[0], ToastKind.Error); return; }
-            if (wanted.Count > 0 && !await Dlg.Confirm("Exclure du pare-feu", string.Join(", ", wanted) + " ne sera plus filtré sur le profil " + p.Label + "." + RemoteWarning(), "Exclure", Risk.Danger)) return;
+            if (unknown.Count > 0)
+            {
+                Toast.Show("Carte inconnue : " + unknown[0], ToastKind.Error);
+                return;
+            }
+            if (wanted.Count > 0 && !await Dlg.Confirm("Exclure du pare-feu", string.Join(", ", wanted) + " ne sera plus filtré sur le profil " + p.Label + "." + RemoteWarning(), "Exclure", Risk.Danger))
+            {
+                return;
+            }
 
             await Apply("Pare-feu, profil " + p.Label + " : cartes exclues modifiées", "État avant : " + p.ExcludedText, FwPlan.SetExcluded(p.Name, wanted));
         }
@@ -226,7 +317,10 @@ namespace Vigie.Views.Pages
                     done = true;
                 }
             }
-            if (!done) box.IsChecked = n.Private;
+            if (!done)
+            {
+                box.IsChecked = n.Private;
+            }
         }
 
         // ---------- Règles : liste ----------
@@ -243,28 +337,58 @@ namespace Vigie.Views.Pages
             RuleGrid.ItemsSource = _view;
             UpdateCount();
 
-            if (_isNew) return;
+            if (_isNew)
+            {
+                return;
+            }
             RuleGrid.SelectedItem = keepId == null ? null : _rules.FirstOrDefault(r => r.Id == keepId);
-            if (RuleGrid.SelectedItem == null) ShowRule(null);
+            if (RuleGrid.SelectedItem == null)
+            {
+                ShowRule(null);
+            }
         }
 
         private bool Match(object o)
         {
             var r = (FwRule)o;
-            if (FDir.SelectedIndex == 1 && !r.Inbound || FDir.SelectedIndex == 2 && r.Inbound) return false;
-            if (FAction.SelectedIndex == 1 && r.Blocks || FAction.SelectedIndex == 2 && !r.Blocks) return false;
-            if (FState.SelectedIndex == 1 && !r.Enabled || FState.SelectedIndex == 2 && r.Enabled) return false;
-            if (FOrigin.SelectedIndex == 1 && !(r.Local && r.Group.Length == 0)) return false;
-            if (FOrigin.SelectedIndex == 2 && !(r.Local && r.Group.Length > 0)) return false;
-            if (FOrigin.SelectedIndex == 3 && r.Local) return false;
-            if (FGroup.SelectedIndex > 0 && r.Group != FGroup.SelectedItem as string) return false;
+            if (FDir.SelectedIndex == 1 && !r.Inbound || FDir.SelectedIndex == 2 && r.Inbound)
+            {
+                return false;
+            }
+            if (FAction.SelectedIndex == 1 && r.Blocks || FAction.SelectedIndex == 2 && !r.Blocks)
+            {
+                return false;
+            }
+            if (FState.SelectedIndex == 1 && !r.Enabled || FState.SelectedIndex == 2 && r.Enabled)
+            {
+                return false;
+            }
+            if (FOrigin.SelectedIndex == 1 && !(r.Local && r.Group.Length == 0))
+            {
+                return false;
+            }
+            if (FOrigin.SelectedIndex == 2 && !(r.Local && r.Group.Length > 0))
+            {
+                return false;
+            }
+            if (FOrigin.SelectedIndex == 3 && r.Local)
+            {
+                return false;
+            }
+            if (FGroup.SelectedIndex > 0 && r.Group != FGroup.SelectedItem as string)
+            {
+                return false;
+            }
             var q = Search.Text.Trim().ToLowerInvariant();
             return q.Length == 0 || r.Haystack.Contains(q);
         }
 
         private void OnFilter(object s, RoutedEventArgs e)
         {
-            if (_view == null) return;
+            if (_view == null)
+            {
+                return;
+            }
             _view.Refresh();
             UpdateCount();
         }
@@ -288,7 +412,10 @@ namespace Vigie.Views.Pages
             DeleteBtn.IsEnabled = editable.Count > 0;
             // Le lien à une application du Store ne se recrée pas : sa copie vaudrait pour tous les programmes.
             CopyBtn.IsEnabled = sel.Count == 1 && sel[0].Known && !sel[0].StoreApp;
-            if (sel.Count == 0) return;
+            if (sel.Count == 0)
+            {
+                return;
+            }
             _isNew = false;
             ShowRule(sel.Count == 1 ? sel[0] : null, sel.Count);
         }
@@ -298,20 +425,38 @@ namespace Vigie.Views.Pages
 
         private async Task SwitchRules(bool on)
         {
-            if (!await Allowed()) return;
+            if (!await Allowed())
+            {
+                return;
+            }
             var list = Selected().Where(r => r.Local && r.Enabled != on).ToList();
-            if (list.Count == 0) return;
-            if (!on && !await Dlg.Confirm("Désactiver " + Plural(list.Count), Names(list) + "\n\nCe qu'elles autorisent ou bloquent cessera de s'appliquer." + RemoteWarning(), "Désactiver", Risk.Caution)) return;
+            if (list.Count == 0)
+            {
+                return;
+            }
+            if (!on && !await Dlg.Confirm("Désactiver " + Plural(list.Count), Names(list) + "\n\nCe qu'elles autorisent ou bloquent cessera de s'appliquer." + RemoteWarning(), "Désactiver", Risk.Caution))
+            {
+                return;
+            }
             await Apply(Plural(list.Count) + (on ? " activée(s)" : " désactivée(s)"), string.Join("\n", list.Select(r => r.Summary)), FwPlan.Switch(list.Select(r => r.Id), on));
         }
 
         private async void OnDeleteRules(object s, RoutedEventArgs e)
         {
-            if (!await Allowed()) return;
+            if (!await Allowed())
+            {
+                return;
+            }
             var list = Selected().Where(r => r.Local).ToList();
-            if (list.Count == 0) return;
+            if (list.Count == 0)
+            {
+                return;
+            }
             var builtin = list.Any(r => r.Group.Length > 0) ? "\n\nCertaines viennent de Windows ou d'une application : désactiver suffit le plus souvent, et seule une réinitialisation les rétablit." : "";
-            if (!await Dlg.Confirm("Supprimer " + Plural(list.Count), Names(list) + builtin + RemoteWarning(), "Supprimer", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Supprimer " + Plural(list.Count), Names(list) + builtin + RemoteWarning(), "Supprimer", Risk.Danger))
+            {
+                return;
+            }
             await Apply(Plural(list.Count) + " supprimée(s)", string.Join("\n", list.Select(r => r.Summary)), FwPlan.Delete(list.Select(r => r.Id)));
         }
 
@@ -332,7 +477,10 @@ namespace Vigie.Views.Pages
         private void OnCopyRule(object s, RoutedEventArgs e)
         {
             var c = Selected().FirstOrDefault()?.Clone();
-            if (c == null) return;
+            if (c == null)
+            {
+                return;
+            }
             c.Id = "";
             c.Source = "Local";
             c.Group = "";
@@ -386,14 +534,20 @@ namespace Vigie.Views.Pages
         private static void Pick(ComboBox box, string tag)
         {
             foreach (ComboBoxItem i in box.Items)
-                if ((string)i.Tag == tag) { box.SelectedItem = i; return; }
+            {
+                if ((string)i.Tag == tag)
+                {
+                    box.SelectedItem = i;
+                    return;
+                }
+            }
             // Valeur que le formulaire ne propose pas : elle reste visible, et n'est réécrite que si l'utilisateur en change.
             var extra = new ComboBoxItem { Content = tag, Tag = tag };
             box.Items.Add(extra);
             box.SelectedItem = extra;
         }
 
-        private static string Tag(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        private static string SelectedTag(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
 
         private void Fill(FwRule r)
         {
@@ -429,12 +583,15 @@ namespace Vigie.Views.Pages
 
         private void ShowFields()
         {
-            if (Form == null) return;
-            var p = Tag(FProto);
+            if (Form == null)
+            {
+                return;
+            }
+            var p = SelectedTag(FProto);
             FProtoNum.Visibility = p == "Num" ? Visibility.Visible : Visibility.Collapsed;
             PortFields.Visibility = FwPlan.HasPorts(p) ? Visibility.Visible : Visibility.Collapsed;
             IcmpFields.Visibility = FwPlan.IsIcmp(p) ? Visibility.Visible : Visibility.Collapsed;
-            EdgeFields.Visibility = Tag(FDirBox) == "In" ? Visibility.Visible : Visibility.Collapsed;
+            EdgeFields.Visibility = SelectedTag(FDirBox) == "In" ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private FwRule ReadForm()
@@ -443,11 +600,14 @@ namespace Vigie.Views.Pages
             d.Name = FName.Text.Trim();
             d.Description = FDesc.Text.Trim();
             d.Enabled = FEnabled.IsChecked == true;
-            d.Inbound = Tag(FDirBox) == "In";
-            d.Action = Tag(FActionBox);
+            d.Inbound = SelectedTag(FDirBox) == "In";
+            d.Action = SelectedTag(FActionBox);
             d.Profiles = FwPlan.Profiles(string.Join(",", new[] { FDomain.IsChecked == true ? "Domain" : null, FPrivate.IsChecked == true ? "Private" : null, FPublic.IsChecked == true ? "Public" : null }.Where(x => x != null)));
-            if (FDomain.IsChecked != true && FPrivate.IsChecked != true && FPublic.IsChecked != true) d.Profiles = "";
-            d.Protocol = FwPlan.Protocol(Tag(FProto) == "Num" ? FProtoNum.Text : Tag(FProto));
+            if (FDomain.IsChecked != true && FPrivate.IsChecked != true && FPublic.IsChecked != true)
+            {
+                d.Profiles = "";
+            }
+            d.Protocol = FwPlan.Protocol(SelectedTag(FProto) == "Num" ? FProtoNum.Text : SelectedTag(FProto));
             d.LocalPort = FwPlan.List(FLocalPort.Text);
             d.RemotePort = FwPlan.List(FRemotePort.Text);
             d.Icmp = FwPlan.List(FIcmp.Text);
@@ -455,9 +615,9 @@ namespace Vigie.Views.Pages
             d.RemoteAddress = FwPlan.List(FRemoteAddr.Text);
             d.Program = FProgram.Text.Trim().Length > 0 ? FProgram.Text.Trim() : "Any";
             d.Service = FService.Text.Trim().Length > 0 ? FService.Text.Trim() : "Any";
-            d.InterfaceType = Tag(FIface);
-            d.Edge = Tag(FEdge);
-            var secure = Tag(FSecure);
+            d.InterfaceType = SelectedTag(FIface);
+            d.Edge = SelectedTag(FEdge);
+            var secure = SelectedTag(FSecure);
             if (secure != SecureTag(_cur))
             {
                 d.Auth = secure == "None" ? "NotRequired" : "Required";
@@ -471,7 +631,10 @@ namespace Vigie.Views.Pages
         private void OnBrowseProgram(object s, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog { Filter = "Programmes (*.exe)|*.exe|Tous les fichiers (*.*)|*.*", Title = "Choisir un programme" };
-            if (dlg.ShowDialog() == true) FProgram.Text = dlg.FileName;
+            if (dlg.ShowDialog() == true)
+            {
+                FProgram.Text = dlg.FileName;
+            }
         }
 
         private void OnCancelRule(object s, RoutedEventArgs e)
@@ -483,26 +646,47 @@ namespace Vigie.Views.Pages
 
         private async void OnSaveRule(object s, RoutedEventArgs e)
         {
-            if (_cur == null || !await Allowed()) return;
+            if (_cur == null || !await Allowed())
+            {
+                return;
+            }
             var d = ReadForm();
             var before = _isNew ? null : _cur;
             var error = FwPlan.Check(d, before);
-            if (error != null) { Toast.Show(error, ToastKind.Error); return; }
+            if (error != null)
+            {
+                Toast.Show(error, ToastKind.Error);
+                return;
+            }
 
             var script = _isNew ? FwPlan.Create(d) : FwPlan.Update(_cur, d);
-            if (script == null) { Toast.Show("Rien n'a changé.", ToastKind.Info); return; }
+            if (script == null)
+            {
+                Toast.Show("Rien n'a changé.", ToastKind.Info);
+                return;
+            }
 
             var alert = FwPlan.Alert(d, NetTools.IsRemoteSession());
-            if (alert != null && !await Dlg.Confirm(_isNew ? "Créer cette règle" : "Modifier cette règle", alert + RemoteWarning(), _isNew ? "Créer" : "Enregistrer", Risk.Danger)) return;
+            if (alert != null && !await Dlg.Confirm(_isNew ? "Créer cette règle" : "Modifier cette règle", alert + RemoteWarning(), _isNew ? "Créer" : "Enregistrer", Risk.Danger))
+            {
+                return;
+            }
 
             var title = _isNew ? "Règle créée : " + d.Name : "Règle modifiée : " + d.Name;
             var output = await Apply(title, _isNew ? d.Summary : "État avant :\n" + _cur.Summary, script);
-            if (output == null) return;
+            if (output == null)
+            {
+                return;
+            }
 
             var id = _isNew ? output.Split('\n').LastOrDefault()?.Trim() : _cur.Id;
             _isNew = false;
             var saved = _rules.FirstOrDefault(r => r.Id == id);
-            if (saved == null) { ShowRule(null); return; }
+            if (saved == null)
+            {
+                ShowRule(null);
+                return;
+            }
             ClearFilters(saved);
             RuleGrid.SelectedItem = saved;
             RuleGrid.ScrollIntoView(saved);
@@ -511,7 +695,10 @@ namespace Vigie.Views.Pages
         // La règle qu'on vient d'écrire doit se voir, même si elle sort des filtres posés.
         private void ClearFilters(FwRule r)
         {
-            if (_view.Cast<object>().Contains(r)) return;
+            if (_view.Cast<object>().Contains(r))
+            {
+                return;
+            }
             Search.Text = "";
             FDir.SelectedIndex = FAction.SelectedIndex = FState.SelectedIndex = FOrigin.SelectedIndex = FGroup.SelectedIndex = 0;
         }
@@ -524,7 +711,11 @@ namespace Vigie.Views.Pages
             LogEmpty.Text = "Lecture du journal…";
             LogEmpty.Visibility = Visibility.Visible;
             var file = _state.Profiles.FirstOrDefault()?.LogFile;
-            if (string.IsNullOrEmpty(file)) { LogEmpty.Text = "Chemin du journal inconnu."; return; }
+            if (string.IsNullOrEmpty(file))
+            {
+                LogEmpty.Text = "Chemin du journal inconnu.";
+                return;
+            }
 
             var read = await Firewall.ReadLog(file);
             _log = read.Lines;
@@ -537,14 +728,20 @@ namespace Vigie.Views.Pages
         private bool LogMatch(object o)
         {
             var l = (FwLogLine)o;
-            if (LogDrops.IsChecked == true && !l.Dropped) return false;
+            if (LogDrops.IsChecked == true && !l.Dropped)
+            {
+                return false;
+            }
             var q = LogSearch.Text.Trim().ToLowerInvariant();
             return q.Length == 0 || l.Haystack.Contains(q);
         }
 
         private void OnLogFilter(object s, RoutedEventArgs e)
         {
-            if (_logView == null) return;
+            if (_logView == null)
+            {
+                return;
+            }
             _logView.Refresh();
             ShowLogState(null);
         }
@@ -564,13 +761,22 @@ namespace Vigie.Views.Pages
         private void OnFromLog(object s, RoutedEventArgs e)
         {
             if (LogGrid.SelectedItem is FwLogLine l)
+            {
                 StartDraft(FwPlan.FromLog(l), "Brouillon tiré du journal : vérifiez-le, rien n'est appliqué avant Créer la règle.");
+            }
         }
 
         private async void OnLogging(object s, RoutedEventArgs e)
         {
-            if (!await Allowed()) return;
-            if (!int.TryParse(LogSize.Text.Trim(), out var size) || size < 1 || size > 32767) { Toast.Show("Taille entre 1 et 32767 Ko.", ToastKind.Error); return; }
+            if (!await Allowed())
+            {
+                return;
+            }
+            if (!int.TryParse(LogSize.Text.Trim(), out var size) || size < 1 || size > 32767)
+            {
+                Toast.Show("Taille entre 1 et 32767 Ko.", ToastKind.Error);
+                return;
+            }
             var first = _state.Profiles.FirstOrDefault();
             await Apply("Consignation du pare-feu modifiée",
                 first == null ? "" : "État avant : blocages " + first.LogBlocked + ", autorisations " + first.LogAllowed + ", " + first.LogSize + " Ko",
@@ -603,19 +809,37 @@ namespace Vigie.Views.Pages
 
         private async Task SwitchIpsec(bool on)
         {
-            if (!await Allowed()) return;
+            if (!await Allowed())
+            {
+                return;
+            }
             var list = IpsecSelected().Where(r => r.Enabled != on).ToList();
-            if (list.Count == 0) return;
-            if (!await Dlg.Confirm((on ? "Activer " : "Désactiver ") + Plural(list.Count) + " IPsec", string.Join("\n", list.Select(r => r.Name).Take(MaxNamesShown)) + "\n\nLes connexions entre machines qui en dépendent peuvent s'interrompre." + RemoteWarning(), "Appliquer", Risk.Caution)) return;
+            if (list.Count == 0)
+            {
+                return;
+            }
+            if (!await Dlg.Confirm((on ? "Activer " : "Désactiver ") + Plural(list.Count) + " IPsec", string.Join("\n", list.Select(r => r.Name).Take(MaxNamesShown)) + "\n\nLes connexions entre machines qui en dépendent peuvent s'interrompre." + RemoteWarning(), "Appliquer", Risk.Caution))
+            {
+                return;
+            }
             await Apply("IPsec : " + Plural(list.Count) + (on ? " activée(s)" : " désactivée(s)"), string.Join("\n", list.Select(r => r.Name)), FwPlan.SwitchIpsec(list.Select(r => r.Id), on));
         }
 
         private async void OnIpsecDelete(object s, RoutedEventArgs e)
         {
-            if (!await Allowed()) return;
+            if (!await Allowed())
+            {
+                return;
+            }
             var list = IpsecSelected();
-            if (list.Count == 0) return;
-            if (!await Dlg.Confirm("Supprimer " + Plural(list.Count) + " IPsec", string.Join("\n", list.Select(r => r.Name).Take(MaxNamesShown)) + RemoteWarning(), "Supprimer", Risk.Danger)) return;
+            if (list.Count == 0)
+            {
+                return;
+            }
+            if (!await Dlg.Confirm("Supprimer " + Plural(list.Count) + " IPsec", string.Join("\n", list.Select(r => r.Name).Take(MaxNamesShown)) + RemoteWarning(), "Supprimer", Risk.Danger))
+            {
+                return;
+            }
             await Apply("IPsec : " + Plural(list.Count) + " supprimée(s)", string.Join("\n", list.Select(r => r.Name + ", " + r.Mode + ", " + r.InSecurity + " / " + r.OutSecurity)), FwPlan.DeleteIpsec(list.Select(r => r.Id)));
         }
 
@@ -630,41 +854,82 @@ namespace Vigie.Views.Pages
         /// <summary>netsh refuse d'écraser : la boîte de dialogue a déjà fait confirmer le remplacement.</summary>
         private static async Task<bool> Backup(string path)
         {
-            try { if (File.Exists(path)) File.Delete(path); }
-            catch (Exception ex) { Toast.Show("Fichier non remplaçable : " + ex.Message, ToastKind.Error); return false; }
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Fichier non remplaçable : " + ex.Message, ToastKind.Error);
+                return false;
+            }
             var r = await Firewall.Export(path);
             Journal.Note("Pare-feu sauvegardé", path + (r.Ok ? "" : "\n\n" + (r.Err + r.Out).Trim()), r.Ok ? JournalLevel.Success : JournalLevel.Error);
-            if (!r.Ok) Toast.Show("Sauvegarde impossible, rien n'a été modifié.", ToastKind.Error);
+            if (!r.Ok)
+            {
+                Toast.Show("Sauvegarde impossible, rien n'a été modifié.", ToastKind.Error);
+            }
             return r.Ok;
         }
 
         private async void OnExport(object s, RoutedEventArgs e)
         {
-            if (!Elevation.IsAdmin) { Toast.Show("netsh n'exporte la configuration qu'en administrateur.", ToastKind.Warn); return; }
+            if (!Elevation.IsAdmin)
+            {
+                Toast.Show("netsh n'exporte la configuration qu'en administrateur.", ToastKind.Warn);
+                return;
+            }
             var path = AskSavePath("Sauvegarder le pare-feu", "pare-feu");
-            if (path != null && await Backup(path)) Toast.Show("Pare-feu sauvegardé.", ToastKind.Success);
+            if (path != null && await Backup(path))
+            {
+                Toast.Show("Pare-feu sauvegardé.", ToastKind.Success);
+            }
         }
 
         private async void OnImport(object s, RoutedEventArgs e)
         {
-            if (!await Allowed()) return;
+            if (!await Allowed())
+            {
+                return;
+            }
             var open = new OpenFileDialog { Title = "Restaurer le pare-feu", Filter = "Pare-feu Windows (*.wfw)|*.wfw" };
-            if (open.ShowDialog() != true) return;
+            if (open.ShowDialog() != true)
+            {
+                return;
+            }
             if (!await Dlg.Confirm("Restaurer le pare-feu", "Toute la configuration actuelle, règles comprises, sera remplacée par celle de :\n" + open.FileName +
-                "\n\nN'utilisez qu'un fichier de confiance : il peut ouvrir ce poste. Choisissez ensuite où garder l'état actuel." + RemoteWarning(), "Continuer", Risk.Danger)) return;
+                "\n\nN'utilisez qu'un fichier de confiance : il peut ouvrir ce poste. Choisissez ensuite où garder l'état actuel." + RemoteWarning(), "Continuer", Risk.Danger))
+            {
+                return;
+            }
 
             var keep = AskSavePath("Garder l'état actuel avant de restaurer", "pare-feu-avant-restauration");
-            if (keep == null || !await Backup(keep)) return;
+            if (keep == null || !await Backup(keep))
+            {
+                return;
+            }
             await Done("Pare-feu restauré", open.FileName + "\nÉtat précédent : " + keep, await Firewall.Import(open.FileName));
         }
 
         private async void OnReset(object s, RoutedEventArgs e)
         {
-            if (!await Allowed()) return;
-            if (!await Dlg.Confirm("Réinitialiser le pare-feu", "Les réglages d'origine de Windows reviennent, et toutes les règles ajoutées disparaissent, celles de vos applications comprises : elles vous redemanderont l'accès.\n\nChoisissez ensuite où garder l'état actuel." + RemoteWarning(), "Continuer", Risk.Danger)) return;
+            if (!await Allowed())
+            {
+                return;
+            }
+            if (!await Dlg.Confirm("Réinitialiser le pare-feu", "Les réglages d'origine de Windows reviennent, et toutes les règles ajoutées disparaissent, celles de vos applications comprises : elles vous redemanderont l'accès.\n\nChoisissez ensuite où garder l'état actuel." + RemoteWarning(), "Continuer", Risk.Danger))
+            {
+                return;
+            }
 
             var keep = AskSavePath("Garder l'état actuel avant de réinitialiser", "pare-feu-avant-reinitialisation");
-            if (keep == null || !await Backup(keep)) return;
+            if (keep == null || !await Backup(keep))
+            {
+                return;
+            }
             await Done("Pare-feu réinitialisé", "État précédent : " + keep, await Firewall.Reset());
         }
     }

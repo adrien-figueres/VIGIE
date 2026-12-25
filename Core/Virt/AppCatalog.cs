@@ -82,7 +82,10 @@ namespace Vigie.Core.Virt
             while (true)
             {
                 var p = ComposeKit.NewSecret(20);
-                if (p.Any(char.IsUpper) && p.Any(char.IsLower) && p.Any(char.IsDigit)) return p;
+                if (p.Any(char.IsUpper) && p.Any(char.IsLower) && p.Any(char.IsDigit))
+                {
+                    return p;
+                }
             }
         }
 
@@ -311,7 +314,10 @@ namespace Vigie.Core.Virt
             var b = new StringBuilder("set -eu\nexport DEBIAN_FRONTEND=noninteractive\nstep() { echo \"::vigie-step $1\"; }\n");
             foreach (var pair in v)
             {
-                if (!Regex.IsMatch(pair.Key, @"^[A-Z][A-Z0-9_]{0,31}\z") || !IsShellValue(pair.Value)) throw new ArgumentException("Valeur refusée pour " + pair.Key + ".");
+                if (!Regex.IsMatch(pair.Key, @"^[A-Z][A-Z0-9_]{0,31}\z") || !IsShellValue(pair.Value))
+                {
+                    throw new ArgumentException("Valeur refusée pour " + pair.Key + ".");
+                }
                 b.Append(pair.Key).Append("='").Append(pair.Value).Append("'\n");
             }
             return b.ToString();

@@ -18,14 +18,22 @@ namespace Vigie.Core
 
     public sealed class DriverDownloadProgress
     {
-        public DriverDownloadProgress(double percent, string message) { Percent = percent; Message = message; }
+        public DriverDownloadProgress(double percent, string message)
+        {
+            Percent = percent;
+            Message = message;
+        }
         public double Percent { get; }
         public string Message { get; }
     }
 
     public sealed class DriverDownloadResult
     {
-        public DriverDownloadResult(string folder, bool extracted) { Folder = folder; Extracted = extracted; }
+        public DriverDownloadResult(string folder, bool extracted)
+        {
+            Folder = folder;
+            Extracted = extracted;
+        }
         public string Folder { get; }
         public bool Extracted { get; }
     }
@@ -73,16 +81,30 @@ namespace Vigie.Core
 
                 var paths = new List<string>();
                 for (var i = 0; i < files.Count; i++)
+                {
                     paths.Add(await DownloadFileAsync(files[i], folder, i, files.Count, progress, ct).ConfigureAwait(false));
+                }
 
                 progress.Report(new DriverDownloadProgress(100, "Extraction…"));
                 var extracted = await ExtractAsync(paths, folder, ct).ConfigureAwait(false);
                 return new DriverDownloadResult(folder, extracted);
             }
-            catch (DriverHttpException ex) { throw new DownloadException("Téléchargement impossible : " + ex.Message, ex); }
-            catch (IOException ex) { throw new DownloadException("Écriture impossible : " + ex.Message, ex); }
-            catch (UnauthorizedAccessException ex) { throw new DownloadException("Écriture impossible : " + ex.Message, ex); }
-            finally { _gate.Release(); }
+            catch (DriverHttpException ex)
+            {
+                throw new DownloadException("Téléchargement impossible : " + ex.Message, ex);
+            }
+            catch (IOException ex)
+            {
+                throw new DownloadException("Écriture impossible : " + ex.Message, ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                throw new DownloadException("Écriture impossible : " + ex.Message, ex);
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
 
         public async Task<List<CatalogDownloadFile>> GetFilesAsync(string updateId, CancellationToken ct)
@@ -90,8 +112,14 @@ namespace Vigie.Core
             var payload = "[{\"size\":0,\"languages\":\"\",\"uidInfo\":\"" + updateId + "\",\"updateID\":\"" + updateId + "\"}]";
             var form = "updateIDs=" + Uri.EscapeDataString(payload) +
                        "&updateIDsBlockedForImport=&wsusApiPresent=&contentImport=&sku=&serverName=&ssl=&portNumber=&version=";
-            try { return CatalogParser.ParseDownloadFiles(await _http.Post(DialogUrl, form, ct).ConfigureAwait(false), updateId); }
-            catch (CatalogException ex) { throw new DownloadException(ex.Message, ex); }
+            try
+            {
+                return CatalogParser.ParseDownloadFiles(await _http.Post(DialogUrl, form, ct).ConfigureAwait(false), updateId);
+            }
+            catch (CatalogException ex)
+            {
+                throw new DownloadException(ex.Message, ex);
+            }
         }
 
         private async Task<string> DownloadFileAsync(CatalogDownloadFile file, string folder, int index, int count, IProgress<DriverDownloadProgress> progress, CancellationToken ct)
@@ -100,7 +128,10 @@ namespace Vigie.Core
             var expected = ExpectedHash(file);
             var path = Path.Combine(folder, SafeName(Path.GetFileName(uri.LocalPath)));
 
-            if (File.Exists(path) && (await HashOfAsync(path, ct).ConfigureAwait(false)).SequenceEqual(expected)) return path;
+            if (File.Exists(path) && (await HashOfAsync(path, ct).ConfigureAwait(false)).SequenceEqual(expected))
+            {
+                return path;
+            }
 
             var partial = path + ".part";
             try
@@ -125,13 +156,24 @@ namespace Vigie.Core
                 }
 
                 if (!hash.SequenceEqual(expected))
+                {
                     throw new DownloadException("Fichier rejeté : son SHA-256 ne correspond pas à celui publié par Microsoft.");
+                }
 
-                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
                 File.Move(partial, path);
                 return path;
             }
-            finally { if (File.Exists(partial)) File.Delete(partial); }
+            finally
+            {
+                if (File.Exists(partial))
+                {
+                    File.Delete(partial);
+                }
+            }
         }
 
         private static async Task<int> ReadAsync(DriverHttpBody body, byte[] buffer, CancellationToken ct)
@@ -141,7 +183,10 @@ namespace Vigie.Core
             stall.CancelAfter(StallTimeout);
             using (stall.Token.Register(body.Abort))
             {
-                try { return await body.Stream.ReadAsync(buffer, 0, buffer.Length, ct).ConfigureAwait(false); }
+                try
+                {
+                    return await body.Stream.ReadAsync(buffer, 0, buffer.Length, ct).ConfigureAwait(false);
+                }
                 catch (Exception ex) when (stall.IsCancellationRequested && !ct.IsCancellationRequested)
                 {
                     throw new DownloadException("Téléchargement interrompu : le serveur ne répond plus.", ex);
@@ -152,7 +197,10 @@ namespace Vigie.Core
         private static DriverDownloadProgress Describe(long received, long? total, int index, int count)
         {
             var size = (received / 1_048_576.0).ToString("0.0") + " Mo";
-            if (!(total > 0)) return new DriverDownloadProgress(-1, size);
+            if (!(total > 0))
+            {
+                return new DriverDownloadProgress(-1, size);
+            }
             var percent = 100.0 * (index + (double)received / total.Value) / count;
             return new DriverDownloadProgress(percent, size + " sur " + (total.Value / 1_048_576.0).ToString("0.0") + " Mo");
         }
@@ -163,7 +211,9 @@ namespace Vigie.Core
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
                 || !TrustedHostSuffixes.Any(s => uri.Host.EndsWith(s, StringComparison.OrdinalIgnoreCase)))
+            {
                 throw new DownloadException("Adresse de téléchargement refusée : " + url);
+            }
             return uri;
         }
 
@@ -172,7 +222,10 @@ namespace Vigie.Core
             try
             {
                 var hash = Convert.FromBase64String(file.Sha256);
-                if (hash.Length == 32) return hash;
+                if (hash.Length == 32)
+                {
+                    return hash;
+                }
             }
             // Traité comme une empreinte absente juste en dessous.
             catch (FormatException) { }
@@ -190,7 +243,10 @@ namespace Vigie.Core
         private static async Task<bool> ExtractAsync(List<string> paths, string folder, CancellationToken ct)
         {
             var cabinets = paths.Where(p => p.EndsWith(".cab", StringComparison.OrdinalIgnoreCase)).ToList();
-            if (cabinets.Count == 0) return false;
+            if (cabinets.Count == 0)
+            {
+                return false;
+            }
 
             var destination = Path.Combine(folder, ExtractedFolder);
             Directory.CreateDirectory(destination);
@@ -199,7 +255,10 @@ namespace Vigie.Core
             {
                 var r = await Sh.Run(Path.Combine(Environment.SystemDirectory, "expand.exe"), "-F:* \"" + cabinet + "\" \"" + destination + "\"", null, ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                if (!r.Ok) return false;
+                if (!r.Ok)
+                {
+                    return false;
+                }
             }
             return Directory.EnumerateFiles(destination, "*.inf", SearchOption.AllDirectories).Any();
         }
@@ -224,7 +283,11 @@ namespace Vigie.Core
 
     public sealed class InstallResult
     {
-        public InstallResult(InstallOutcome outcome, string message) { Outcome = outcome; Message = message; }
+        public InstallResult(InstallOutcome outcome, string message)
+        {
+            Outcome = outcome;
+            Message = message;
+        }
         public InstallOutcome Outcome { get; }
         public string Message { get; }
         public bool IsDone => Outcome == InstallOutcome.Installed || Outcome == InstallOutcome.RebootRequired;
@@ -257,10 +320,14 @@ namespace Vigie.Core
             var exitCode = await _run(pattern).ConfigureAwait(false);
 
             if (exitCode == UserDeclined)
+            {
                 return new InstallResult(InstallOutcome.Cancelled, "Installation annulée : autorisation refusée.");
+            }
 
             if (exitCode != 0 && exitCode != RebootRequiredCode && exitCode != NoDeviceUpdatedCode)
+            {
                 return new InstallResult(InstallOutcome.Failed, "Windows a refusé l'installation (code " + exitCode + "). Le pilote actuel n'a pas changé.");
+            }
 
             // L'appareil redémarre après pnputil : sa nouvelle version peut mettre un instant à apparaître.
             var installed = _readVersion(instanceId);
@@ -271,12 +338,16 @@ namespace Vigie.Core
             }
 
             if (Reached(installed, target))
+            {
                 return exitCode == RebootRequiredCode
                     ? new InstallResult(InstallOutcome.RebootRequired, "Version " + installed + " installée. Redémarrez le PC pour terminer.")
                     : new InstallResult(InstallOutcome.Installed, "Installé : l'appareil utilise maintenant la version " + installed + ".");
+            }
 
             if (exitCode == RebootRequiredCode)
+            {
                 return new InstallResult(InstallOutcome.RebootRequired, "Paquet installé. Redémarrez le PC pour que la nouvelle version s'applique.");
+            }
 
             return new InstallResult(InstallOutcome.NotApplied,
                 "Paquet ajouté à Windows, mais l'appareil garde la version " + (installed?.Text ?? "actuelle") + " : Windows a préféré ce pilote.");
@@ -303,11 +374,17 @@ namespace Vigie.Core
             try
             {
                 using var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
-                if (p == null) throw new InvalidOperationException("pnputil n'a pas démarré.");
+                if (p == null)
+                {
+                    throw new InvalidOperationException("pnputil n'a pas démarré.");
+                }
                 p.WaitForExit();
                 return p.ExitCode;
             }
-            catch (Win32Exception ex) when (ex.NativeErrorCode == UserDeclined) { return UserDeclined; }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == UserDeclined)
+            {
+                return UserDeclined;
+            }
         }
     }
 }

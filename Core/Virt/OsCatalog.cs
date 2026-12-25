@@ -25,6 +25,12 @@ namespace Vigie.Core.Virt
         /// <summary>Pas de téléchargement : l'utilisateur fournit l'ISO.</summary>
         public bool LocalIso { get; set; }
 
+        /// <summary>Page officielle où l'utilisateur obtient l'ISO à fournir ; null si aucune n'est connue.</summary>
+        public string DownloadPage { get; set; }
+
+        /// <summary>Marche à suivre sur cette page, quand elle ne propose pas l'ISO directement.</summary>
+        public string DownloadHelp { get; set; }
+
         /// <summary>Fichier d'empreintes officiel, seul point de confiance : son hôte doit répondre sans redirection vers un tiers.</summary>
         public string Sums { get; set; }
 
@@ -59,8 +65,6 @@ namespace Vigie.Core.Virt
 
     public static class OsCatalog
     {
-        public const string WindowsDownloadPage = "https://www.microsoft.com/software-download/windows11";
-
         private const string AlpineRoot = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/";
 
         /// <summary>Absente du manifeste de Microsoft : Alpine publie son système de base avec son empreinte, importable tel quel.</summary>
@@ -140,7 +144,15 @@ namespace Vigie.Core.Virt
             },
             new OsEntry
             {
-                Id = "windows", Title = "Windows 11 (ISO fourni)", Hint = "ISO à télécharger chez Microsoft. Appuyez sur une touche au démarrage de la VM pour lancer l'installation.",
+                Id = "windows", Title = "Windows 11 (ISO fourni)", Hint = "ISO 64 bits à télécharger chez Microsoft. Démarrage sécurisé et TPM virtuel activés, comme Windows 11 l'exige.",
+                DownloadPage = "https://www.microsoft.com/software-download/windows11",
+                LocalIso = true, Boot = VmBoot.Windows, Cores = 2, MemoryGb = 4, DiskGb = 64
+            },
+            new OsEntry
+            {
+                Id = "windows10", Title = "Windows 10 (ISO fourni)", Hint = "ISO 64 bits à créer avec l'outil de Microsoft. Support standard terminé depuis le 14 octobre 2025.",
+                DownloadPage = "https://www.microsoft.com/software-download/windows10",
+                DownloadHelp = "Lancez l'outil de création de support de Microsoft, puis choisissez « Créer un support d'installation » et « Fichier ISO », en 64 bits.",
                 LocalIso = true, Boot = VmBoot.Windows, Cores = 2, MemoryGb = 4, DiskGb = 64
             },
             new OsEntry
@@ -166,8 +178,14 @@ namespace Vigie.Core.Virt
         {
             text = (text ?? "").Replace("\r", "");
             var sums = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (Match m in Gnu.Matches(text)) sums[m.Groups[2].Value] = m.Groups[1].Value.ToLowerInvariant();
-            foreach (Match m in Bsd.Matches(text)) sums[m.Groups[1].Value] = m.Groups[2].Value.ToLowerInvariant();
+            foreach (Match m in Gnu.Matches(text))
+            {
+                sums[m.Groups[2].Value] = m.Groups[1].Value.ToLowerInvariant();
+            }
+            foreach (Match m in Bsd.Matches(text))
+            {
+                sums[m.Groups[1].Value] = m.Groups[2].Value.ToLowerInvariant();
+            }
             return sums;
         }
 
@@ -179,12 +197,22 @@ namespace Vigie.Core.Virt
             foreach (var raw in (text ?? "").Split('\n'))
             {
                 var line = raw.Trim();
-                if (line.StartsWith("- ")) { file = null; line = line.Substring(2); }
-                if (line.StartsWith("file:")) file = line.Substring(5).Trim();
-                else if (line.StartsWith("sha256:") && file != null)
+                if (line.StartsWith("- ", StringComparison.Ordinal))
+                {
+                    file = null;
+                    line = line.Substring(2);
+                }
+                if (line.StartsWith("file:", StringComparison.Ordinal))
+                {
+                    file = line.Substring(5).Trim();
+                }
+                else if (line.StartsWith("sha256:", StringComparison.Ordinal) && file != null)
                 {
                     var hash = line.Substring(7).Trim().ToLowerInvariant();
-                    if (Regex.IsMatch(hash, @"^[0-9a-f]{64}\z")) sums[file] = hash;
+                    if (Regex.IsMatch(hash, @"^[0-9a-f]{64}\z"))
+                    {
+                        sums[file] = hash;
+                    }
                 }
             }
             return sums;
@@ -203,7 +231,12 @@ namespace Vigie.Core.Virt
         private static readonly Comparer<int[]> VersionOrder = Comparer<int[]>.Create((a, b) =>
         {
             for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
-                if (a[i] != b[i]) return a[i].CompareTo(b[i]);
+            {
+                if (a[i] != b[i])
+                {
+                    return a[i].CompareTo(b[i]);
+                }
+            }
             return a.Length.CompareTo(b.Length);
         });
     }

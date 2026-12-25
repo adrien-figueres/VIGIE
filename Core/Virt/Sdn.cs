@@ -143,7 +143,10 @@ namespace Vigie.Core.Virt
         {
             try
             {
-                if (!File.Exists(FilePath)) return new SdnStore();
+                if (!File.Exists(FilePath))
+                {
+                    return new SdnStore();
+                }
                 var s = Json.Read<SdnStore>(File.ReadAllText(FilePath)) ?? new SdnStore();
                 // Le fichier est relu comme une saisie : ce qu'il décrit part ensuite dans des scripts.
                 s.Zones = (s.Zones ?? new List<SdnZone>()).Where(z => z != null && Check(z, new List<SdnZone>()) == null).ToList();
@@ -157,7 +160,10 @@ namespace Vigie.Core.Virt
 
         public static void Save()
         {
-            if (!Settings.Writable) return;
+            if (!Settings.Writable)
+            {
+                return;
+            }
             try
             {
                 Directory.CreateDirectory(Settings.DataDir);
@@ -184,7 +190,10 @@ namespace Vigie.Core.Virt
         /// <summary>Nom de domaine : deux étiquettes au moins, minuscules. Un vrai domaine public masquerait ses sites pour les VM.</summary>
         public static bool IsValidDomain(string s)
         {
-            if (string.IsNullOrEmpty(s) || s.Length > 120) return false;
+            if (string.IsNullOrEmpty(s) || s.Length > 120)
+            {
+                return false;
+            }
             var parts = s.Split('.');
             return parts.Length >= 2 && parts.All(p => LabelRx.IsMatch(p)) && !parts.Last().All(char.IsDigit);
         }
@@ -193,7 +202,12 @@ namespace Vigie.Core.Virt
         {
             var list = new List<uint>();
             foreach (var p in (z.Upstream ?? "").Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries))
-                if (Cidr.TryParseIp(p.Trim(), out var ip)) list.Add(ip);
+            {
+                if (Cidr.TryParseIp(p.Trim(), out var ip))
+                {
+                    list.Add(ip);
+                }
+            }
             return list;
         }
 
@@ -205,7 +219,10 @@ namespace Vigie.Core.Virt
         /// <summary>Plage DHCP effective : celle saisie, sinon de .100 à .199 (ou la moitié haute d'une petite plage).</summary>
         public static (uint Start, uint End) RangeOf(SdnSubnet s, Cidr c)
         {
-            if (Ip(s.DhcpStart, out var a) && Ip(s.DhcpEnd, out var b)) return (a, b);
+            if (Ip(s.DhcpStart, out var a) && Ip(s.DhcpEnd, out var b))
+            {
+                return (a, b);
+            }
             var size = 1u << (32 - c.Bits);
             return size >= 256 ? (c.Addr + 100, c.Addr + 199) : (c.Addr + size / 2, c.Addr + size - 2);
         }
@@ -213,63 +230,153 @@ namespace Vigie.Core.Virt
         /// <summary>Raison de refuser une zone, ou null. Tout ce qui entrera dans un script ou un fichier passe par ici.</summary>
         public static string Check(SdnZone z, IEnumerable<SdnZone> others)
         {
-            if (!IsValidId(z.Id)) return "Identifiant de zone refusé : une lettre minuscule puis lettres et chiffres, 2 à 8 signes (règle de Proxmox).";
-            if (others.Any(o => o != z && o.Id == z.Id)) return "Une zone porte déjà l'identifiant " + z.Id + ".";
-            if (z.Type != nameof(SdnZoneType.Simple) && z.Type != nameof(SdnZoneType.Vlan)) return "Type de zone inconnu.";
-            if (!IsValidDomain(z.Domain)) return "Domaine refusé : minuscules, chiffres et tirets, au moins deux parties, par exemple lab.local.";
+            if (!IsValidId(z.Id))
+            {
+                return "Identifiant de zone refusé : une lettre minuscule puis lettres et chiffres, 2 à 8 signes (règle de Proxmox).";
+            }
+            if (others.Any(o => o != z && o.Id == z.Id))
+            {
+                return "Une zone porte déjà l'identifiant " + z.Id + ".";
+            }
+            if (z.Type != nameof(SdnZoneType.Simple) && z.Type != nameof(SdnZoneType.Vlan))
+            {
+                return "Type de zone inconnu.";
+            }
+            if (!IsValidDomain(z.Domain))
+            {
+                return "Domaine refusé : minuscules, chiffres et tirets, au moins deux parties, par exemple lab.local.";
+            }
             var up = (z.Upstream ?? "").Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-            if (up.Length > 3 || up.Any(p => !Ip(p.Trim(), out _))) return "DNS extérieurs : trois adresses IPv4 au plus, séparées par des virgules.";
+            if (up.Length > 3 || up.Any(p => !Ip(p.Trim(), out _)))
+            {
+                return "DNS extérieurs : trois adresses IPv4 au plus, séparées par des virgules.";
+            }
             if (z.Switch != null && !Guid.TryParse(z.Switch, out _) || z.Uplink != null && !Guid.TryParse(z.Uplink, out _) || z.Router != null && !Guid.TryParse(z.Router, out _))
+            {
                 return "Identifiant Hyper-V illisible.";
-            if (z.RouterMac != null && !IsValidMac(z.RouterMac)) return "Adresse MAC du routeur illisible.";
+            }
+            if (z.RouterMac != null && !IsValidMac(z.RouterMac))
+            {
+                return "Adresse MAC du routeur illisible.";
+            }
             z.Vnets ??= new List<SdnVnet>();
             z.Records ??= new List<SdnRecord>();
             z.Hosts ??= new List<SdnHost>();
-            if (z.Vnets.Count > 64) return "64 réseaux au plus par zone.";
+            if (z.Vnets.Count > 64)
+            {
+                return "64 réseaux au plus par zone.";
+            }
 
             var all = others.Where(o => o != z).SelectMany(o => o.Vnets ?? new List<SdnVnet>()).ToList();
             var ranges = new List<Cidr>();
             foreach (var v in z.Vnets)
             {
-                if (v == null) return "Réseau vide.";
-                if (!IsValidId(v.Id)) return "Identifiant de réseau refusé : " + v.Id + " (une lettre minuscule puis lettres et chiffres, 2 à 8 signes).";
-                if (v.Id == z.Id) return "Un réseau ne peut pas porter l'identifiant de sa zone.";
-                if (z.Vnets.Count(x => x.Id == v.Id) > 1 || all.Any(x => x.Id == v.Id)) return "Identifiant de réseau déjà pris : " + v.Id + ". Proxmox les veut uniques dans tout le cluster.";
-                if (!IsValidAlias(v.Alias)) return "Description de " + v.Id + " refusée : lettres sans accent, chiffres, espace, point, tiret et parenthèses, 40 signes.";
+                if (v == null)
+                {
+                    return "Réseau vide.";
+                }
+                if (!IsValidId(v.Id))
+                {
+                    return "Identifiant de réseau refusé : " + v.Id + " (une lettre minuscule puis lettres et chiffres, 2 à 8 signes).";
+                }
+                if (v.Id == z.Id)
+                {
+                    return "Un réseau ne peut pas porter l'identifiant de sa zone.";
+                }
+                if (z.Vnets.Count(x => x.Id == v.Id) > 1 || all.Any(x => x.Id == v.Id))
+                {
+                    return "Identifiant de réseau déjà pris : " + v.Id + ". Proxmox les veut uniques dans tout le cluster.";
+                }
+                if (!IsValidAlias(v.Alias))
+                {
+                    return "Description de " + v.Id + " refusée : lettres sans accent, chiffres, espace, point, tiret et parenthèses, 40 signes.";
+                }
                 // 1 sert de VLAN natif à la carte du routeur : un réseau n'y est jamais posé.
-                if (v.Tag < 2 || v.Tag > 4094) return "VLAN de " + v.Id + " : entre 2 et 4094.";
-                if (z.Vnets.Count(x => x.Tag == v.Tag) > 1) return "Deux réseaux de la zone portent le VLAN " + v.Tag + ".";
+                if (v.Tag < 2 || v.Tag > 4094)
+                {
+                    return "VLAN de " + v.Id + " : entre 2 et 4094.";
+                }
+                if (z.Vnets.Count(x => x.Tag == v.Tag) > 1)
+                {
+                    return "Deux réseaux de la zone portent le VLAN " + v.Tag + ".";
+                }
                 v.Subnets ??= new List<SdnSubnet>();
-                if (v.Subnets.Count > 8) return v.Id + " : huit sous-réseaux au plus.";
+                if (v.Subnets.Count > 8)
+                {
+                    return v.Id + " : huit sous-réseaux au plus.";
+                }
                 foreach (var s in v.Subnets)
                 {
                     var bad = CheckSubnet(v, s);
-                    if (bad != null) return bad;
+                    if (bad != null)
+                    {
+                        return bad;
+                    }
                     var c = Parse(s);
-                    if (ranges.Any(r => r.Overlaps(c))) return c + " recouvre un autre sous-réseau de la zone.";
+                    if (ranges.Any(r => r.Overlaps(c)))
+                    {
+                        return c + " recouvre un autre sous-réseau de la zone.";
+                    }
                     ranges.Add(c);
                 }
             }
             foreach (var o in others.Where(o => o != z))
+            {
                 foreach (var c in Ranges(o))
-                    if (ranges.Any(r => r.Overlaps(c))) return "Un sous-réseau recouvre " + c + ", de la zone " + o.Id + ".";
+                {
+                    if (ranges.Any(r => r.Overlaps(c)))
+                    {
+                        return "Un sous-réseau recouvre " + c + ", de la zone " + o.Id + ".";
+                    }
+                }
+            }
 
-            if (z.Records.Count > 500 || z.Hosts.Count > 500) return "500 noms au plus par zone.";
+            if (z.Records.Count > 500 || z.Hosts.Count > 500)
+            {
+                return "500 noms au plus par zone.";
+            }
             foreach (var r in z.Records)
             {
-                if (r == null || !IsValidLabel(r.Name)) return "Nom DNS refusé : " + r?.Name + " (minuscules, chiffres et tirets).";
-                if (!Ip(r.Ip, out _)) return "Adresse de " + r.Name + " illisible.";
-                if (z.Records.Count(x => x.Name == r.Name) > 1) return "Le nom " + r.Name + " est enregistré deux fois.";
+                if (r == null || !IsValidLabel(r.Name))
+                {
+                    return "Nom DNS refusé : " + r?.Name + " (minuscules, chiffres et tirets).";
+                }
+                if (!Ip(r.Ip, out _))
+                {
+                    return "Adresse de " + r.Name + " illisible.";
+                }
+                if (z.Records.Count(x => x.Name == r.Name) > 1)
+                {
+                    return "Le nom " + r.Name + " est enregistré deux fois.";
+                }
             }
             foreach (var h in z.Hosts)
             {
-                if (h == null || !IsValidMac(h.Mac)) return "Adresse MAC refusée.";
+                if (h == null || !IsValidMac(h.Mac))
+                {
+                    return "Adresse MAC refusée.";
+                }
                 h.Mac = NormalizeMac(h.Mac);
-                if (!IsValidLabel(h.Name)) return "Nom DNS refusé : " + h.Name + " (minuscules, chiffres et tirets).";
-                if (h.Ip != null && (!Ip(h.Ip, out var hip) || !ranges.Any(r => r.Contains(hip)))) return h.Name + " : l'adresse réservée doit appartenir à un sous-réseau de la zone.";
-                if (z.Hosts.Count(x => x.Mac == h.Mac) > 1) return "Carte " + h.Mac + " décrite deux fois.";
-                if (z.Hosts.Count(x => x.Name == h.Name) > 1 || z.Records.Any(x => x.Name == h.Name)) return "Le nom " + h.Name + " est déjà pris dans la zone.";
-                if (h.Ip != null && z.Hosts.Count(x => x.Ip == h.Ip) > 1) return h.Ip + " est réservée deux fois.";
+                if (!IsValidLabel(h.Name))
+                {
+                    return "Nom DNS refusé : " + h.Name + " (minuscules, chiffres et tirets).";
+                }
+                if (h.Ip != null && (!Ip(h.Ip, out var hip) || !ranges.Any(r => r.Contains(hip))))
+                {
+                    return h.Name + " : l'adresse réservée doit appartenir à un sous-réseau de la zone.";
+                }
+                if (z.Hosts.Count(x => x.Mac == h.Mac) > 1)
+                {
+                    return "Carte " + h.Mac + " décrite deux fois.";
+                }
+                if (z.Hosts.Count(x => x.Name == h.Name) > 1 || z.Records.Any(x => x.Name == h.Name))
+                {
+                    return "Le nom " + h.Name + " est déjà pris dans la zone.";
+                }
+                if (h.Ip != null && z.Hosts.Count(x => x.Ip == h.Ip) > 1)
+                {
+                    return h.Ip + " est réservée deux fois.";
+                }
             }
             return null;
         }
@@ -281,25 +388,55 @@ namespace Vigie.Core.Virt
 
         private static string CheckSubnet(SdnVnet v, SdnSubnet s)
         {
-            if (s == null || !Cidr.TryParse(s.Cidr, out var c)) return v.Id + " : plage illisible, par exemple 10.60.1.0/24.";
-            if (Cidr.Format(c.Addr) != s.Cidr.Split('/')[0].Trim()) return s.Cidr + " : indiquez l'adresse du réseau, " + c + ".";
+            if (s == null || !Cidr.TryParse(s.Cidr, out var c))
+            {
+                return v.Id + " : plage illisible, par exemple 10.60.1.0/24.";
+            }
+            if (Cidr.Format(c.Addr) != s.Cidr.Split('/')[0].Trim())
+            {
+                return s.Cidr + " : indiquez l'adresse du réseau, " + c + ".";
+            }
             s.Cidr = c.ToString();
-            if (!c.IsPrivateRange) return c + " : seules les plages privées (10/8, 172.16/12, 192.168/16) sont acceptées, une plage publique masquerait de vrais sites.";
-            if (c.Bits < 16 || c.Bits > 29) return c + " : un préfixe entre /16 et /29.";
+            if (!c.IsPrivateRange)
+            {
+                return c + " : seules les plages privées (10/8, 172.16/12, 192.168/16) sont acceptées, une plage publique masquerait de vrais sites.";
+            }
+            if (c.Bits < 16 || c.Bits > 29)
+            {
+                return c + " : un préfixe entre /16 et /29.";
+            }
             var last = c.Addr + (1u << (32 - c.Bits)) - 1;
-            if (s.Gateway != null && (!Ip(s.Gateway, out var g) || g <= c.Addr || g >= last)) return c + " : la passerelle doit être une adresse du sous-réseau.";
+            if (s.Gateway != null && (!Ip(s.Gateway, out var g) || g <= c.Addr || g >= last))
+            {
+                return c + " : la passerelle doit être une adresse du sous-réseau.";
+            }
             var gw = GatewayOf(s, c);
-            if ((s.DhcpStart == null) != (s.DhcpEnd == null)) return c + " : indiquez le début et la fin de la plage DHCP.";
+            if ((s.DhcpStart == null) != (s.DhcpEnd == null))
+            {
+                return c + " : indiquez le début et la fin de la plage DHCP.";
+            }
             var (a, b) = RangeOf(s, c);
-            if (a <= c.Addr || b >= last || a > b) return c + " : plage DHCP hors du sous-réseau ou à l'envers.";
-            if (gw >= a && gw <= b) return c + " : la passerelle " + Cidr.Format(gw) + " est dans la plage DHCP.";
+            if (a <= c.Addr || b >= last || a > b)
+            {
+                return c + " : plage DHCP hors du sous-réseau ou à l'envers.";
+            }
+            if (gw >= a && gw <= b)
+            {
+                return c + " : la passerelle " + Cidr.Format(gw) + " est dans la plage DHCP.";
+            }
             return null;
         }
 
         /// <summary>Premier VLAN libre de la zone, et premier sous-réseau 10.60.x.0/24 libre partout.</summary>
         public static int FreeTag(SdnZone z)
         {
-            for (var t = FirstTag; t < 4095; t++) if (z.Vnets.All(v => v.Tag != t)) return t;
+            for (var t = FirstTag; t < 4095; t++)
+            {
+                if (z.Vnets.All(v => v.Tag != t))
+                {
+                    return t;
+                }
+            }
             return 2;
         }
 
@@ -309,7 +446,10 @@ namespace Vigie.Core.Virt
             for (uint i = 1; i < 255; i++)
             {
                 var c = new Cidr(0x0A3C0000 | (i << 8), 24); // 10.60.x.0/24 : à l'écart des réseaux NAT de Vigie (10.42) et de Docker
-                if (!list.Any(t => t.Overlaps(c))) return c;
+                if (!list.Any(t => t.Overlaps(c)))
+                {
+                    return c;
+                }
             }
             return new Cidr(0x0A3D0000, 24);
         }
@@ -320,7 +460,10 @@ namespace Vigie.Core.Virt
             for (var i = 1; i < 1000; i++)
             {
                 var id = (z.Id.Length > 4 ? z.Id.Substring(0, 4) : z.Id) + "n" + i.ToString(CultureInfo.InvariantCulture);
-                if (id.Length <= 8 && !taken.Contains(id)) return id;
+                if (id.Length <= 8 && !taken.Contains(id))
+                {
+                    return id;
+                }
             }
             return "vnet" + new Random().Next(1000, 9999).ToString(CultureInfo.InvariantCulture);
         }
@@ -329,7 +472,10 @@ namespace Vigie.Core.Virt
         public static string NewMac()
         {
             var b = new byte[3];
-            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(b);
+            }
             return "00155D" + BitConverter.ToString(b).Replace("-", "");
         }
 
@@ -345,11 +491,17 @@ namespace Vigie.Core.Virt
         public static List<SdnMember> Members(SdnZone z, NetSnapshot s)
         {
             var list = new List<SdnMember>();
-            if (z.SwitchId is not Guid sw) return list;
+            if (z.SwitchId is not Guid sw)
+            {
+                return list;
+            }
             foreach (var nic in s.Nics.Where(n => n.Switch == sw))
             {
                 var vm = s.Vms.FirstOrDefault(v => v.Id == nic.Vm);
-                if (vm == null) continue;
+                if (vm == null)
+                {
+                    continue;
+                }
                 var router = z.RouterId == vm.Id;
                 list.Add(new SdnMember { Vm = vm, Nic = nic, Router = router, Vnet = router ? null : z.Vnets.FirstOrDefault(v => v.Tag == nic.Vlan) });
             }
@@ -360,10 +512,16 @@ namespace Vigie.Core.Virt
         public static string HostName(SdnZone z, SdnMember m, List<SdnMember> all)
         {
             var known = z.Hosts.FirstOrDefault(h => h.Mac == NormalizeMac(m.Nic.Mac));
-            if (known != null) return known.Name;
+            if (known != null)
+            {
+                return known.Name;
+            }
             var name = CloudSeed.HostName(m.Vm.Name);
             var mine = all.Where(x => x.Vm.Id == m.Vm.Id && !x.Router).OrderBy(x => x.Nic.Mac).ToList();
-            if (mine.Count > 1) name = name + "-" + (mine.IndexOf(m) + 1).ToString(CultureInfo.InvariantCulture);
+            if (mine.Count > 1)
+            {
+                name = name + "-" + (mine.IndexOf(m) + 1).ToString(CultureInfo.InvariantCulture);
+            }
             return IsValidLabel(name) ? name : "vm-" + NormalizeMac(m.Nic.Mac).Substring(6).ToLowerInvariant();
         }
 
@@ -378,44 +536,71 @@ namespace Vigie.Core.Virt
             var members = Members(z, s);
 
             if (z.Vnets.Count == 0)
+            {
                 found.Add(new Finding { Level = FindingLevel.Info, Title = "Aucun réseau", Text = "Ajoutez un réseau (VNet) et son sous-réseau : le routeur y sera la passerelle, le DHCP et le DNS.", Subject = subject });
+            }
             foreach (var v in z.Vnets.Where(v => v.Subnets.Count == 0))
+            {
                 found.Add(new Finding { Level = FindingLevel.Warn, Title = v.Id + " : aucun sous-réseau", Text = "Sans plage, le routeur ne donne ni adresse ni nom aux VM de ce réseau.", Subject = "vnet:" + v.Id });
+            }
 
             foreach (var c in ranges)
             {
                 if (s.HostSubnets.Any(h => h.Overlaps(c)))
+                {
                     found.Add(new Finding { Level = FindingLevel.Block, Title = c + " : plage de l'hôte", Text = "Ce poste utilise déjà cette plage : la sortie du routeur ne saurait plus où envoyer les réponses.", Subject = subject });
+                }
                 foreach (var n in s.Nets.Where(n => n.Subnet is Cidr x && x.Overlaps(c)))
+                {
                     found.Add(new Finding { Level = FindingLevel.Block, Title = c + " recouvre " + n.Name, Text = "Le routeur sort par un réseau de la même plage : choisissez-en une autre.", Subject = subject });
+                }
                 if (NetPlanner.DockerDefaults.Any(d => d.Overlaps(c)))
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = c + " : plage de Docker", Text = "Une VM qui fait tourner Docker enverrait ce réseau vers ses conteneurs.", Subject = subject });
+                }
             }
 
             if (z.UplinkId is Guid up && s.Nets.All(n => n.Id != up))
+            {
                 found.Add(new Finding { Level = FindingLevel.Warn, Title = "Réseau de sortie introuvable", Text = "Le réseau par lequel le routeur rejoint Internet n'existe plus. Un réseau NAT de Vigie se recrée à l'ouverture de l'onglet Réseau des VM.", Subject = subject });
+            }
             if (z.Uplink == null)
+            {
                 found.Add(new Finding { Level = FindingLevel.Info, Title = "Choisissez la sortie", Text = "Le routeur rejoint Internet par un réseau de l'hôte, le Default Switch en général. Vigie le pilote aussi par là.", Subject = subject });
+            }
 
             if (z.Router == null)
+            {
                 found.Add(new Finding { Level = FindingLevel.Info, Title = "Pas encore de VM DNS", Text = "Créez la VM routeur : une Debian 13 minimale (1 vCPU, 1 Go) avec dnsmasq et nftables, réglée par Vigie.", Subject = subject });
+            }
             else if (router == null)
+            {
                 found.Add(new Finding { Level = FindingLevel.Block, Title = "VM routeur introuvable", Text = "La VM DNS de la zone a été supprimée. Recréez-la : la configuration de la zone est gardée.", Subject = subject });
+            }
             else
             {
                 if (!router.Running)
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = router.Name + " arrêtée", Text = "Sans elle, les VM de la zone n'ont ni adresse, ni nom, ni Internet.", Subject = "vm:" + router.Id });
+                }
                 if (members.All(m => !m.Router))
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = router.Name + " : pas de carte sur la zone", Text = "Appliquer lui ajoute sa carte en mode trunk.", Subject = "vm:" + router.Id });
+                }
                 if (members.Any(m => m.Router && m.Nic.Vlan != 0))
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = router.Name + " : carte en VLAN d'accès", Text = "La carte du routeur doit être en mode trunk pour servir tous les réseaux. Appliquer la remet en place.", Subject = "vm:" + router.Id });
+                }
                 if (z.Applied != RouterConfigKey(z, members))
+                {
                     found.Add(new Finding { Level = FindingLevel.Info, Title = "Changements à envoyer au routeur", Text = "La configuration de dnsmasq et du pare-feu du routeur ne suit pas encore la zone : Appliquer la renvoie par SSH.", Subject = subject });
+                }
             }
 
             foreach (var m in members.Where(m => !m.Router))
             {
                 if (m.Vnet == null)
+                {
                     found.Add(new Finding
                     {
                         Level = FindingLevel.Warn,
@@ -423,25 +608,42 @@ namespace Vigie.Core.Virt
                         Text = m.Nic.Vlan == 0 ? "Sa carte est sur le commutateur de la zone sans VLAN : aucun réseau ne la sert. Rattachez-la à un réseau." : "Aucun réseau de la zone ne porte le VLAN " + m.Nic.Vlan + ".",
                         Subject = "vm:" + m.Vm.Id
                     });
+                }
                 if (m.Nic.Spoofing)
+                {
                     found.Add(new Finding { Level = FindingLevel.Info, Title = m.Vm.Name + " : usurpation MAC autorisée", Text = "Cette carte peut se faire passer pour une autre machine de la zone.", Subject = "vm:" + m.Vm.Id });
+                }
             }
 
             foreach (var h in z.Hosts.Where(h => h.Ip != null))
+            {
                 if (Ip(h.Ip, out var hip))
+                {
                     foreach (var v in z.Vnets)
+                    {
                         foreach (var sub in v.Subnets.Where(x => Parse(x).Contains(hip)))
                         {
                             var (a, b) = RangeOf(sub, Parse(sub));
                             if (hip == GatewayOf(sub, Parse(sub)))
+                            {
                                 found.Add(new Finding { Level = FindingLevel.Block, Title = h.Name + " : adresse du routeur", Text = h.Ip + " est la passerelle de " + v.Id + ".", Subject = subject });
+                            }
                             else if (hip >= a && hip <= b)
+                            {
                                 found.Add(new Finding { Level = FindingLevel.Info, Title = h.Name + " : réservée dans la plage DHCP", Text = "dnsmasq ne la donnera qu'à cette carte, mais une réservation hors plage reste plus lisible.", Subject = subject });
+                            }
                         }
+                    }
+                }
+            }
 
             foreach (var rec in z.Records)
+            {
                 if (Ip(rec.Ip, out var rip) && !ranges.Any(c => c.Contains(rip)))
+                {
                     found.Add(new Finding { Level = FindingLevel.Info, Title = rec.Name + "." + z.Domain + " hors de la zone", Text = rec.Ip + " n'appartient à aucun sous-réseau : le nom sera résolu, l'adresse joignable seulement si le routeur sait y aller.", Subject = subject });
+                }
+            }
 
             return found;
         }
@@ -465,12 +667,24 @@ namespace Vigie.Core.Virt
             b.Append("local=/").Append(z.Domain).Append("/\n");
             b.Append("domain=").Append(z.Domain).Append('\n');
             var up = UpstreamIps(z);
-            if (up.Count > 0) foreach (var ip in up) b.Append("server=").Append(Cidr.Format(ip)).Append('\n');
-            else b.Append("conf-file=/etc/vigie-sdn/upstream.conf\n");
+            if (up.Count > 0)
+            {
+                foreach (var ip in up)
+                {
+                    b.Append("server=").Append(Cidr.Format(ip)).Append('\n');
+                }
+            }
+            else
+            {
+                b.Append("conf-file=/etc/vigie-sdn/upstream.conf\n");
+            }
             b.Append("dhcp-option=option:domain-search,").Append(z.Domain).Append('\n');
             foreach (var v in z.Vnets.OrderBy(v => v.Tag))
             {
-                if (v.Subnets.Count == 0) continue;
+                if (v.Subnets.Count == 0)
+                {
+                    continue;
+                }
                 b.Append("interface=").Append(v.Iface).Append('\n');
                 foreach (var s in v.Subnets)
                 {
@@ -495,16 +709,26 @@ namespace Vigie.Core.Virt
             foreach (var m in members.Where(m => !m.Router && m.Vnet != null).OrderBy(m => m.Nic.Mac))
             {
                 var mac = NormalizeMac(m.Nic.Mac);
-                if (!IsValidMac(mac)) continue;
+                if (!IsValidMac(mac))
+                {
+                    continue;
+                }
                 var name = HostName(z, m, members);
-                if (!named.Add(name)) continue;
+                if (!named.Add(name))
+                {
+                    continue;
+                }
                 var ip = z.Hosts.FirstOrDefault(h => h.Mac == mac)?.Ip;
                 b.Append("dhcp-host=").Append(ColonMac(mac)).Append(',').Append(name).Append(ip != null ? "," + ip : "").Append('\n');
             }
             foreach (var h in z.Hosts.Where(h => !named.Contains(h.Name)).OrderBy(h => h.Mac))
+            {
                 b.Append("dhcp-host=").Append(ColonMac(h.Mac)).Append(',').Append(h.Name).Append(h.Ip != null ? "," + h.Ip : "").Append('\n');
+            }
             foreach (var r in z.Records.OrderBy(r => r.Name))
+            {
                 b.Append("host-record=").Append(r.Name).Append('.').Append(z.Domain).Append(',').Append(r.Name).Append(',').Append(r.Ip).Append('\n');
+            }
             return b.ToString();
         }
 
@@ -523,12 +747,19 @@ namespace Vigie.Core.Virt
             b.Append("  chain forward {\n    type filter hook forward priority 0; policy drop;\n");
             b.Append("    ct state established,related accept\n    ct state invalid drop\n");
             if (snat.Count > 0 && ifaces.Count > 0)
+            {
                 b.Append("    iifname { ").Append(string.Join(", ", ifaces)).Append(" } oifname \"@UP@\" ip saddr { ").Append(string.Join(", ", snat)).Append(" } accept\n");
+            }
             if (!z.Isolate && ifaces.Count > 1)
+            {
                 b.Append("    iifname { ").Append(string.Join(", ", ifaces)).Append(" } oifname { ").Append(string.Join(", ", ifaces)).Append(" } accept\n");
+            }
             b.Append("  }\n");
             b.Append("  chain postrouting {\n    type nat hook postrouting priority 100; policy accept;\n");
-            if (snat.Count > 0) b.Append("    oifname \"@UP@\" ip saddr { ").Append(string.Join(", ", snat)).Append(" } masquerade\n");
+            if (snat.Count > 0)
+            {
+                b.Append("    oifname \"@UP@\" ip saddr { ").Append(string.Join(", ", snat)).Append(" } masquerade\n");
+            }
             b.Append("  }\n}\n");
             return b.ToString();
         }
@@ -539,7 +770,10 @@ namespace Vigie.Core.Virt
         /// </summary>
         public static string RouterScript(SdnZone z, List<SdnMember> members, string uplinkMac, string lanMac)
         {
-            if (!IsValidMac(uplinkMac) || !IsValidMac(lanMac)) throw new ArgumentException("Adresse MAC refusée.");
+            if (!IsValidMac(uplinkMac) || !IsValidMac(lanMac))
+            {
+                throw new ArgumentException("Adresse MAC refusée.");
+            }
             var vnets = z.Vnets.Where(v => v.Subnets.Count > 0).OrderBy(v => v.Tag).ToList();
             var b = new StringBuilder();
             b.Append("set -e\nexport DEBIAN_FRONTEND=noninteractive\numask 022\n");
@@ -596,16 +830,25 @@ namespace Vigie.Core.Virt
         // Contenu écrit tel quel : le délimiteur entre apostrophes empêche le shell d'y développer quoi que ce soit.
         private static void Heredoc(StringBuilder b, string path, string content)
         {
-            if (content.Contains("\nVIGIE_EOF")) throw new ArgumentException("Contenu refusé.");
+            if (content.Contains("\nVIGIE_EOF"))
+            {
+                throw new ArgumentException("Contenu refusé.");
+            }
             b.Append("cat > ").Append(path).Append(" <<'VIGIE_EOF'\n").Append(content);
-            if (!content.EndsWith("\n")) b.Append('\n');
+            if (!content.EndsWith("\n", StringComparison.Ordinal))
+            {
+                b.Append('\n');
+            }
             b.Append("VIGIE_EOF\n");
         }
 
         /// <summary>Active le DHCP sur la carte d'une VM rattachée, retrouvée par son adresse MAC : NetworkManager, sinon systemd-networkd.</summary>
         public static string GuestDhcpScript(string mac)
         {
-            if (!IsValidMac(mac)) throw new ArgumentException("Adresse MAC refusée.");
+            if (!IsValidMac(mac))
+            {
+                throw new ArgumentException("Adresse MAC refusée.");
+            }
             var m = ColonMac(mac);
             var b = new StringBuilder();
             b.Append("set -e\n");
@@ -631,7 +874,10 @@ namespace Vigie.Core.Virt
             foreach (var line in (text ?? "").Replace("\r", "").Split('\n').Take(1000))
             {
                 var p = line.Split(' ');
-                if (p.Length < 4 || !long.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out var exp) || !IsValidMac(p[1]) || !Ip(p[2], out _)) continue;
+                if (p.Length < 4 || !long.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out var exp) || !IsValidMac(p[1]) || !Ip(p[2], out _))
+                {
+                    continue;
+                }
                 list.Add(new SdnLease
                 {
                     Mac = NormalizeMac(p[1]),
@@ -652,7 +898,10 @@ namespace Vigie.Core.Virt
         /// <summary>Carte trunk du routeur : tous les VLAN des réseaux, le natif (1) n'en porte aucun.</summary>
         public static string RouterNicScript(SdnZone z, Guid router, VmNic existing)
         {
-            if (!IsValidMac(z.RouterMac)) throw new ArgumentException("Adresse MAC refusée.");
+            if (!IsValidMac(z.RouterMac))
+            {
+                throw new ArgumentException("Adresse MAC refusée.");
+            }
             var head = existing != null
                 ? "$n = Get-VMNetworkAdapter -VM " + Vm(router) + " | Where-Object { $_.Id -eq '" + existing.Id + "' };"
                 : "$n = Add-VMNetworkAdapter -VM " + Vm(router) + " -Name '" + z.SwitchName + "' -StaticMacAddress '" + NormalizeMac(z.RouterMac) + "' -Passthru;";
@@ -664,10 +913,16 @@ namespace Vigie.Core.Virt
         public static string AttachScript(SdnZone z, Guid vm, SdnVnet v, VmNic move, string newMac)
         {
             string head;
-            if (move != null) head = "$n = Get-VMNetworkAdapter -VM " + Vm(vm) + " | Where-Object { $_.Id -eq '" + move.Id + "' };if (-not $n) { throw 'Carte introuvable.' };";
+            if (move != null)
+            {
+                head = "$n = Get-VMNetworkAdapter -VM " + Vm(vm) + " | Where-Object { $_.Id -eq '" + move.Id + "' };if (-not $n) { throw 'Carte introuvable.' };";
+            }
             else
             {
-                if (!IsValidMac(newMac)) throw new ArgumentException("Adresse MAC refusée.");
+                if (!IsValidMac(newMac))
+                {
+                    throw new ArgumentException("Adresse MAC refusée.");
+                }
                 head = "$n = Add-VMNetworkAdapter -VM " + Vm(vm) + " -Name '" + z.SwitchName + " " + v.Id + "' -StaticMacAddress '" + NormalizeMac(newMac) + "' -Passthru;";
             }
             return head + "Connect-VMNetworkAdapter -VMNetworkAdapter $n -VMSwitch (Get-VMSwitch -Id '" + z.SwitchId + "');"
@@ -701,14 +956,23 @@ namespace Vigie.Core.Virt
                 b.Append("# Zone Simple : Proxmox sert lui-même DHCP et SNAT sur chaque nœud (paquet dnsmasq, service par défaut coupé).\n");
                 b.Append("apt-get install -y dnsmasq && systemctl disable --now dnsmasq\n");
             }
-            else b.Append("# Zone VLAN : les réseaux passent par le pont ").Append(bridge).Append(", qui doit être « VLAN aware ». La VM DNS ci-dessous les sert.\n");
+            else
+            {
+                b.Append("# Zone VLAN : les réseaux passent par le pont ").Append(bridge).Append(", qui doit être « VLAN aware ». La VM DNS ci-dessous les sert.\n");
+            }
             b.Append("set -e\n\n");
             b.Append("pvesh create /cluster/sdn/zones --zone ").Append(z.Id).Append(" --type ").Append(simple ? "simple --dhcp dnsmasq" : "vlan --bridge " + bridge).Append(" --ipam pve\n");
             foreach (var v in z.Vnets.OrderBy(v => v.Tag))
             {
                 b.Append("pvesh create /cluster/sdn/vnets --vnet ").Append(v.Id).Append(" --zone ").Append(z.Id);
-                if (!simple) b.Append(" --tag ").Append(v.Tag);
-                if (!string.IsNullOrWhiteSpace(v.Alias)) b.Append(" --alias '").Append(v.Alias.Trim()).Append('\'');
+                if (!simple)
+                {
+                    b.Append(" --tag ").Append(v.Tag);
+                }
+                if (!string.IsNullOrWhiteSpace(v.Alias))
+                {
+                    b.Append(" --alias '").Append(v.Alias.Trim()).Append('\'');
+                }
                 b.Append('\n');
                 foreach (var s in v.Subnets)
                 {
@@ -716,8 +980,14 @@ namespace Vigie.Core.Virt
                     var (a, e) = RangeOf(s, c);
                     b.Append("pvesh create /cluster/sdn/vnets/").Append(v.Id).Append("/subnets --type subnet --subnet ").Append(c)
                         .Append(" --gateway ").Append(Cidr.Format(GatewayOf(s, c)));
-                    if (simple && s.Snat) b.Append(" --snat 1");
-                    if (simple && s.Dhcp) b.Append(" --dhcp-range start-address=").Append(Cidr.Format(a)).Append(",end-address=").Append(Cidr.Format(e));
+                    if (simple && s.Snat)
+                    {
+                        b.Append(" --snat 1");
+                    }
+                    if (simple && s.Dhcp)
+                    {
+                        b.Append(" --dhcp-range start-address=").Append(Cidr.Format(a)).Append(",end-address=").Append(Cidr.Format(e));
+                    }
                     b.Append('\n');
                 }
             }
@@ -730,17 +1000,27 @@ namespace Vigie.Core.Virt
             {
                 b.Append("# une carte par réseau, et adaptez le script : Proxmox est alors passerelle, la VM sert seulement le DNS.\n");
                 foreach (var v in z.Vnets.OrderBy(v => v.Tag).Select((v, i) => (v, i)))
+                {
                     b.Append("#   qm set <vmid> --net").Append(v.i + 1).Append(" virtio,bridge=").Append(v.v.Id).Append('\n');
+                }
             }
             else
+            {
                 b.Append("#   qm set <vmid> --net1 'virtio,bridge=").Append(bridge).Append(",trunks=").Append(string.Join(";", z.Vnets.OrderBy(v => v.Tag).Select(v => v.Tag))).Append("'\n")
                  .Append("# Puis, dans la VM, le script que Vigie envoie à son routeur, avec les adresses MAC de net0 et net1 :\n")
                  .Append("#   sh routeur-").Append(z.Id).Append(".sh  (bouton « Script du routeur » dans Vigie)\n");
+            }
             if (z.Hosts.Count > 0 || z.Records.Count > 0)
             {
                 b.Append("\n# Noms de la zone, servis par la VM DNS :\n");
-                foreach (var h in z.Hosts.OrderBy(h => h.Name)) b.Append("#   ").Append(h.Name).Append('.').Append(z.Domain).Append("  ").Append(h.Ip ?? "(DHCP)").Append("  ").Append(ColonMac(h.Mac)).Append('\n');
-                foreach (var r in z.Records.OrderBy(r => r.Name)) b.Append("#   ").Append(r.Name).Append('.').Append(z.Domain).Append("  ").Append(r.Ip).Append('\n');
+                foreach (var h in z.Hosts.OrderBy(h => h.Name))
+                {
+                    b.Append("#   ").Append(h.Name).Append('.').Append(z.Domain).Append("  ").Append(h.Ip ?? "(DHCP)").Append("  ").Append(ColonMac(h.Mac)).Append('\n');
+                }
+                foreach (var r in z.Records.OrderBy(r => r.Name))
+                {
+                    b.Append("#   ").Append(r.Name).Append('.').Append(z.Domain).Append("  ").Append(r.Ip).Append('\n');
+                }
             }
             return b.ToString();
         }
@@ -749,7 +1029,10 @@ namespace Vigie.Core.Virt
         public static SdnZone Template(string id, IEnumerable<Cidr> taken)
         {
             var z = new SdnZone { Id = id, Domain = id + ".lab" };
-            if (!IsValidDomain(z.Domain)) z.Domain = "lab.local";
+            if (!IsValidDomain(z.Domain))
+            {
+                z.Domain = "lab.local";
+            }
             var v = new SdnVnet { Id = FreeVnetId(z), Tag = FirstTag, Alias = "Serveurs" };
             v.Subnets.Add(new SdnSubnet { Cidr = FreeSubnet(taken).ToString() });
             z.Vnets.Add(v);

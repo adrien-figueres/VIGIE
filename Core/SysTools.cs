@@ -39,12 +39,96 @@ namespace Vigie.Core
         public string Name { get; set; }
         public long LastTicks;
 
-        public double Cpu { get => _cpu; set { if (Math.Abs(_cpu - value) < .0005) return; _cpu = value; Raise(nameof(Cpu)); Raise(nameof(CpuText)); Raise(nameof(CpuLevel)); Raise(nameof(Tone)); } }
-        public long Memory { get => _mem; set { if (_mem == value) return; _mem = value; Raise(nameof(Memory)); Raise(nameof(MemoryText)); Raise(nameof(MemLevel)); Raise(nameof(Tone)); } }
-        public string User { get => _user; set { if (_user == value) return; _user = value; Raise(nameof(User)); } }
-        public string Path { get => _path; set { if (_path == value) return; _path = value; Raise(nameof(Path)); Raise(nameof(CompanyText)); Raise(nameof(Tone)); } }
-        public string Company { get => _company; set { if (_company == value) return; _company = value; Raise(nameof(Company)); Raise(nameof(CompanyText)); Raise(nameof(Tone)); } }
-        public string Signature { get => _signature; set { if (_signature == value) return; _signature = value; Raise(nameof(Signature)); Raise(nameof(SigTone)); Raise(nameof(Tone)); } }
+        public double Cpu
+        {
+            get => _cpu;
+            set
+            {
+                if (Math.Abs(_cpu - value) < .0005)
+                {
+                    return;
+                }
+                _cpu = value;
+                Raise(nameof(Cpu));
+                Raise(nameof(CpuText));
+                Raise(nameof(CpuLevel));
+                Raise(nameof(Tone));
+            }
+        }
+        public long Memory
+        {
+            get => _mem;
+            set
+            {
+                if (_mem == value)
+                {
+                    return;
+                }
+                _mem = value;
+                Raise(nameof(Memory));
+                Raise(nameof(MemoryText));
+                Raise(nameof(MemLevel));
+                Raise(nameof(Tone));
+            }
+        }
+        public string User
+        {
+            get => _user;
+            set
+            {
+                if (_user == value)
+                {
+                    return;
+                }
+                _user = value;
+                Raise(nameof(User));
+            }
+        }
+        public string Path
+        {
+            get => _path;
+            set
+            {
+                if (_path == value)
+                {
+                    return;
+                }
+                _path = value;
+                Raise(nameof(Path));
+                Raise(nameof(CompanyText));
+                Raise(nameof(Tone));
+            }
+        }
+        public string Company
+        {
+            get => _company;
+            set
+            {
+                if (_company == value)
+                {
+                    return;
+                }
+                _company = value;
+                Raise(nameof(Company));
+                Raise(nameof(CompanyText));
+                Raise(nameof(Tone));
+            }
+        }
+        public string Signature
+        {
+            get => _signature;
+            set
+            {
+                if (_signature == value)
+                {
+                    return;
+                }
+                _signature = value;
+                Raise(nameof(Signature));
+                Raise(nameof(SigTone));
+                Raise(nameof(Tone));
+            }
+        }
 
         // Seuils lisibles plutôt qu'exacts : part de toute la machine pour le CPU, mémoire privée pour la RAM.
         public string CpuLevel => _cpu >= .25 ? "Bad" : _cpu >= .05 ? "Warn" : "";
@@ -80,7 +164,20 @@ namespace Vigie.Core
         public string Name { get; set; }
         public string Display { get; set; }
         public string Description { get; set; }
-        public string State { get => _state; set { _state = value; Raise(nameof(State)); Raise(nameof(Running)); Raise(nameof(StateText)); Raise(nameof(StartText)); Raise(nameof(Flag)); Raise(nameof(Note)); } }
+        public string State
+        {
+            get => _state;
+            set
+            {
+                _state = value;
+                Raise(nameof(State));
+                Raise(nameof(Running));
+                Raise(nameof(StateText));
+                Raise(nameof(StartText));
+                Raise(nameof(Flag));
+                Raise(nameof(Note));
+            }
+        }
         public string StartMode { get; set; }
         public bool Delayed { get; set; }
         public bool Triggered { get; set; }
@@ -140,8 +237,27 @@ namespace Vigie.Core
         public string ApprovedValue;
         public string ToggleHint { get; set; } = "";
 
-        public string State { get => _state; set { _state = value; Raise(nameof(State)); } }
-        public string Signature { get => _signature; set { _signature = value; Raise(nameof(Signature)); Raise(nameof(SigTone)); Raise(nameof(Flag)); Raise(nameof(Note)); } }
+        public string State
+        {
+            get => _state;
+            set
+            {
+                _state = value;
+                Raise(nameof(State));
+            }
+        }
+        public string Signature
+        {
+            get => _signature;
+            set
+            {
+                _signature = value;
+                Raise(nameof(Signature));
+                Raise(nameof(SigTone));
+                Raise(nameof(Flag));
+                Raise(nameof(Note));
+            }
+        }
         public string SigTone => SysTools.SigTone(_signature);
         public string Flag => SigTone == "Bad" ? "Bad" : Missing ? "Warn" : SigTone == "Trust" ? "Trust" : "";
         public string Note => Missing ? "Fichier cible introuvable" : SigTone == "Bad" ? "Signature altérée" : SigTone == "Trust" ? "Provenance à vérifier" : "";
@@ -181,9 +297,18 @@ namespace Vigie.Core
         /// <summary>Lecture du libellé de <see cref="SignatureInfo.Text"/>. Trust : aucun signataire connu. Dim : pas de réponse.</summary>
         public static string SigTone(string text)
         {
-            if (string.IsNullOrEmpty(text) || text == "…") return "";
-            if (text.StartsWith("Signé")) return "Good";
-            if (text == "Non signé" || text == "Signataire non approuvé") return "Trust";
+            if (string.IsNullOrEmpty(text) || text == "…")
+            {
+                return "";
+            }
+            if (text.StartsWith("Signé", StringComparison.Ordinal))
+            {
+                return "Good";
+            }
+            if (text == "Non signé" || text == "Signataire non approuvé")
+            {
+                return "Trust";
+            }
             return text == "Signature altérée" ? "Bad" : "Dim";
         }
 
@@ -206,8 +331,15 @@ namespace Vigie.Core
                 try
                 {
                     var st = NtQuerySystemInformation(5, buf, size, out var needed);
-                    if (st == unchecked((int)0xC0000004)) { size = Math.Max(size * 2, needed + 65536); continue; }
-                    if (st != 0) return list;
+                    if (st == unchecked((int)0xC0000004))
+                    {
+                        size = Math.Max(size * 2, needed + 65536);
+                        continue;
+                    }
+                    if (st != 0)
+                    {
+                        return list;
+                    }
                     var p = buf;
                     while (true)
                     {
@@ -222,12 +354,18 @@ namespace Vigie.Core
                                 Name = name, Ticks = e.UserTime + e.KernelTime, WsPrivate = e.WorkingSetPrivateSize, Created = e.CreateTime
                             });
                         }
-                        if (e.NextEntryOffset == 0) break;
+                        if (e.NextEntryOffset == 0)
+                        {
+                            break;
+                        }
                         p += (int)e.NextEntryOffset;
                     }
                     return list;
                 }
-                finally { Marshal.FreeHGlobal(buf); }
+                finally
+                {
+                    Marshal.FreeHGlobal(buf);
+                }
             }
             return list;
         }
@@ -235,7 +373,10 @@ namespace Vigie.Core
         public static Dictionary<int, string> ProcessNames()
         {
             var d = new Dictionary<int, string>();
-            foreach (var s in Snapshot()) d[s.Pid] = s.Name;
+            foreach (var s in Snapshot())
+            {
+                d[s.Pid] = s.Name;
+            }
             return d;
         }
 
@@ -244,7 +385,12 @@ namespace Vigie.Core
             var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var sb = new StringBuilder(512);
             for (var c = 'A'; c <= 'Z'; c++)
-                if (QueryDosDevice(c + ":", sb, 512) > 0) d[sb.ToString()] = c + ":";
+            {
+                if (QueryDosDevice(c + ":", sb, 512) > 0)
+                {
+                    d[sb.ToString()] = c + ":";
+                }
+            }
             return d;
         });
 
@@ -255,46 +401,84 @@ namespace Vigie.Core
             var info = new SystemProcessIdInfo { ProcessId = (IntPtr)pid, Length = 0, MaximumLength = 1024, Buffer = buf };
             try
             {
-                if (NtQuerySystemInformation(88, ref info, Marshal.SizeOf<SystemProcessIdInfo>(), out _) != 0 || info.Length == 0) return "";
+                if (NtQuerySystemInformation(88, ref info, Marshal.SizeOf<SystemProcessIdInfo>(), out _) != 0 || info.Length == 0)
+                {
+                    return "";
+                }
                 var nt = Marshal.PtrToStringUni(buf, info.Length / 2);
                 var parts = nt.Split('\\');
                 if (parts.Length > 3 && DeviceMap.Value.TryGetValue("\\" + parts[1] + "\\" + parts[2], out var drive))
+                {
                     return drive + "\\" + string.Join("\\", parts.Skip(3));
+                }
                 return nt;
             }
-            catch { return ""; }
-            finally { Marshal.FreeHGlobal(buf); }
+            catch
+            {
+                return "";
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
         }
 
         /// <summary>Compte propriétaire, ou vide si Windows refuse sans élévation.</summary>
         public static string OwnerOf(int pid)
         {
             var h = OpenProcess(0x1000, false, pid);
-            if (h == IntPtr.Zero) return "";
+            if (h == IntPtr.Zero)
+            {
+                return "";
+            }
             try
             {
-                if (!OpenProcessToken(h, 8, out var tok)) return "";
+                if (!OpenProcessToken(h, 8, out var tok))
+                {
+                    return "";
+                }
                 try
                 {
                     using var id = new WindowsIdentity(tok);
                     return id.Name;
                 }
-                catch { return ""; }
-                finally { CloseHandle(tok); }
+                catch
+                {
+                    return "";
+                }
+                finally
+                {
+                    CloseHandle(tok);
+                }
             }
-            finally { CloseHandle(h); }
+            finally
+            {
+                CloseHandle(h);
+            }
         }
 
         private static readonly Dictionary<string, string> CompanyCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public static string CompanyOf(string path)
         {
-            if (string.IsNullOrEmpty(path)) return "";
+            if (string.IsNullOrEmpty(path))
+            {
+                return "";
+            }
             lock (CompanyCache)
             {
-                if (CompanyCache.TryGetValue(path, out var c)) return c;
-                try { c = FileVersionInfo.GetVersionInfo(path).CompanyName?.Trim() ?? ""; }
-                catch { c = ""; }
+                if (CompanyCache.TryGetValue(path, out var c))
+                {
+                    return c;
+                }
+                try
+                {
+                    c = FileVersionInfo.GetVersionInfo(path).CompanyName?.Trim() ?? "";
+                }
+                catch
+                {
+                    c = "";
+                }
                 return CompanyCache[path] = c;
             }
         }
@@ -310,7 +494,10 @@ namespace Vigie.Core
             var res = new List<ProcRow>();
             void Walk(ProcRow p)
             {
-                foreach (var c in kids[p.Pid].Where(c => c.Created >= p.Created && c.Pid != p.Pid)) Walk(c);
+                foreach (var c in kids[p.Pid].Where(c => c.Created >= p.Created && c.Pid != p.Pid))
+                {
+                    Walk(c);
+                }
                 res.Add(p);
             }
             Walk(root);
@@ -323,18 +510,33 @@ namespace Vigie.Core
             try
             {
                 using var p = Process.GetProcessById(r.Pid);
-                if (Snapshot().FirstOrDefault(s => s.Pid == r.Pid)?.Created != r.Created) return "Ce processus n'existe plus.";
+                if (Snapshot().FirstOrDefault(s => s.Pid == r.Pid)?.Created != r.Created)
+                {
+                    return "Ce processus n'existe plus.";
+                }
                 p.Kill();
                 return null;
             }
-            catch (ArgumentException) { return "Ce processus n'existe plus."; }
-            catch (Exception ex) { return ex.Message; }
+            catch (ArgumentException)
+            {
+                return "Ce processus n'existe plus.";
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         }
 
         public static void Reveal(string path)
         {
-            try { Process.Start(new ProcessStartInfo(Sh.Explorer, "/select,\"" + path + "\"") { UseShellExecute = true }); }
-            catch (Exception ex) { Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error); }
+            try
+            {
+                Process.Start(new ProcessStartInfo(Sh.Explorer, "/select,\"" + path + "\"") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error);
+            }
         }
 
         // ---------- Signatures ----------
@@ -352,22 +554,36 @@ namespace Vigie.Core
             foreach (var p in paths.Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 lock (SigCache)
-                    if (SigCache.TryGetValue(p, out var c)) res[p] = c;
-                    else todo.Add(p);
+                {
+                    if (SigCache.TryGetValue(p, out var c))
+                    {
+                        res[p] = c;
+                    }
+                    else
+                    {
+                        todo.Add(p);
+                    }
+                }
             }
 
             var batch = new List<string>();
             var chars = 0;
             async Task Flush()
             {
-                if (batch.Count == 0) return;
+                if (batch.Count == 0)
+                {
+                    return;
+                }
                 var script = "@(" + string.Join(",", batch.Select(NetCmd.Q)) + ")|ForEach-Object{$s=Get-AuthenticodeSignature -LiteralPath $_ -ErrorAction SilentlyContinue;" +
                              "[pscustomobject]@{P=$_;S=\"$($s.Status)\";N=$s.SignerCertificate.Subject}}";
                 foreach (var r in await Sh.PsRows(script, 2, ct).ConfigureAwait(false))
                 {
                     var m = Regex.Match(r.S("N"), "CN=\"?([^,\"]+)");
                     var info = new SignatureInfo { Status = r.S("S"), Signer = m.Success ? m.Groups[1].Value : "" };
-                    lock (SigCache) SigCache[r.S("P")] = info;
+                    lock (SigCache)
+                    {
+                        SigCache[r.S("P")] = info;
+                    }
                     res[r.S("P")] = info;
                 }
                 batch.Clear();
@@ -379,7 +595,10 @@ namespace Vigie.Core
                 ct.ThrowIfCancellationRequested();
                 batch.Add(p);
                 chars += p.Length + 3;
-                if (chars > 9000) await Flush().ConfigureAwait(false);
+                if (chars > 9000)
+                {
+                    await Flush().ConfigureAwait(false);
+                }
             }
             await Flush().ConfigureAwait(false);
             return res;
@@ -396,24 +615,37 @@ namespace Vigie.Core
                 var path = o["PathName"]?.ToString() ?? "";
                 var name = o["Name"]?.ToString() ?? "";
                 var delayed = false;
-                try { delayed = o["DelayedAutoStart"] is bool d && d; } catch { }
+                try
+                {
+                    delayed = o["DelayedAutoStart"] is bool d && d;
+                }
+                catch { }
                 var triggered = false;
                 var exe = "";
                 try
                 {
                     using var k = hk.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + name);
                     // Sans élévation, WMI masque le chemin de certains services protégés : le registre le donne.
-                    if (path.Length == 0) path = k?.GetValue("ImagePath") as string ?? "";
+                    if (path.Length == 0)
+                    {
+                        path = k?.GetValue("ImagePath") as string ?? "";
+                    }
                     exe = ResolveExe(path).Path;
                     if (k != null)
                     {
-                        using (var t = k.OpenSubKey("TriggerInfo")) triggered = t != null;
+                        using (var t = k.OpenSubKey("TriggerInfo"))
+                        {
+                            triggered = t != null;
+                        }
                         // Un service hébergé par svchost a pour vrai éditeur celui de sa DLL.
                         if (Path.GetFileName(exe).Equals("svchost.exe", StringComparison.OrdinalIgnoreCase))
                         {
                             using var p = k.OpenSubKey("Parameters");
                             var dll = p?.GetValue("ServiceDll") as string;
-                            if (!string.IsNullOrEmpty(dll)) exe = Environment.ExpandEnvironmentVariables(dll);
+                            if (!string.IsNullOrEmpty(dll))
+                            {
+                                exe = Environment.ExpandEnvironmentVariables(dll);
+                            }
                         }
                     }
                 }
@@ -461,12 +693,22 @@ namespace Vigie.Core
         public static (string Path, bool Exists, bool Known) ResolveExe(string cmd)
         {
             cmd = Environment.ExpandEnvironmentVariables((cmd ?? "").Trim());
-            if (cmd.Length == 0) return ("", false, false);
-            if (cmd.StartsWith(@"\??\")) cmd = cmd.Substring(4);
+            if (cmd.Length == 0)
+            {
+                return ("", false, false);
+            }
+            if (cmd.StartsWith(@"\??\", StringComparison.Ordinal))
+            {
+                cmd = cmd.Substring(4);
+            }
             if (cmd.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
+            {
                 cmd = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + cmd.Substring(11);
+            }
             else if (cmd.StartsWith(@"system32\", StringComparison.OrdinalIgnoreCase))
+            {
                 cmd = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\" + cmd;
+            }
 
             string exe, rest;
             if (cmd[0] == '"')
@@ -477,7 +719,8 @@ namespace Vigie.Core
             }
             else
             {
-                exe = null; rest = "";
+                exe = null;
+                rest = "";
                 // Découpe progressive : « C:\Program Files\X\a.exe -b » peut s'arrêter à n'importe quel espace.
                 var i = -1;
                 while ((i = cmd.IndexOf(' ', i + 1)) > 0)
@@ -485,13 +728,17 @@ namespace Vigie.Core
                     var head = cmd.Substring(0, i);
                     if (Regex.IsMatch(head, @"\.(exe|cmd|bat|com|dll|sys|scr|vbs|js|ps1|lnk)$", RegexOptions.IgnoreCase) && Find(head) != null)
                     {
-                        exe = head; rest = cmd.Substring(i + 1).Trim();
+                        exe = head;
+                        rest = cmd.Substring(i + 1).Trim();
                         break;
                     }
                 }
                 if (exe == null)
                 {
-                    if (Find(cmd) != null) { exe = cmd; }
+                    if (Find(cmd) != null)
+                    {
+                        exe = cmd;
+                    }
                     else
                     {
                         var m = Regex.Match(cmd, @"^(.+?\.(exe|cmd|bat|com|dll|sys|scr))(\s|$)", RegexOptions.IgnoreCase);
@@ -503,7 +750,7 @@ namespace Vigie.Core
             var full = Find(exe);
             if (full == null)
             {
-                var rooted = exe.Length > 2 && exe[1] == ':' || exe.StartsWith(@"\\");
+                var rooted = exe.Length > 2 && exe[1] == ':' || exe.StartsWith(@"\\", StringComparison.Ordinal);
                 return (exe, false, rooted);
             }
 
@@ -524,18 +771,29 @@ namespace Vigie.Core
         {
             try
             {
-                if (string.IsNullOrWhiteSpace(f) || f.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return null;
-                if (Path.IsPathRooted(f)) return File.Exists(f) ? f : null;
+                if (string.IsNullOrWhiteSpace(f) || f.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+                {
+                    return null;
+                }
+                if (Path.IsPathRooted(f))
+                {
+                    return File.Exists(f) ? f : null;
+                }
                 var names = Path.HasExtension(f) ? new[] { f } : new[] { f + ".exe", f };
                 var sys = Environment.GetFolderPath(Environment.SpecialFolder.System);
                 var dirs = new[] { sys, Environment.GetFolderPath(Environment.SpecialFolder.Windows) }
                     .Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Where(d => d.Length > 0));
                 foreach (var d in dirs)
+                {
                     foreach (var n in names)
                     {
                         var full = Path.Combine(d.Trim(), n);
-                        if (File.Exists(full)) return full;
+                        if (File.Exists(full))
+                        {
+                            return full;
+                        }
                     }
+                }
             }
             catch { }
             return null;
@@ -552,7 +810,10 @@ namespace Vigie.Core
         {
             var v = new byte[12];
             v[0] = (byte)(enable ? 2 : 3);
-            if (!enable) Array.Copy(BitConverter.GetBytes(now.ToFileTimeUtc()), 0, v, 4, 8);
+            if (!enable)
+            {
+                Array.Copy(BitConverter.GetBytes(now.ToFileTimeUtc()), 0, v, 4, 8);
+            }
             return v;
         }
 
@@ -573,8 +834,14 @@ namespace Vigie.Core
                 it.State = enable ? "Activé" : "Désactivé";
                 return null;
             }
-            catch (UnauthorizedAccessException) { return "Droits administrateur requis pour cette entrée."; }
-            catch (Exception ex) { return ex.Message; }
+            catch (UnauthorizedAccessException)
+            {
+                return "Droits administrateur requis pour cette entrée.";
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         }
 
         private static bool ReadApproved(RegistryKey root, string sub, string value)
@@ -584,7 +851,10 @@ namespace Vigie.Core
                 using var k = root.OpenSubKey(ApprovedRoot + sub);
                 return IsApprovedEnabled(k?.GetValue(value) as byte[]);
             }
-            catch { return true; }
+            catch
+            {
+                return true;
+            }
         }
 
         // ---------- Inventaire du démarrage ----------
@@ -621,7 +891,10 @@ namespace Vigie.Core
                 var cmd = (r.S("E") + " " + r.S("A")).Trim();
                 var res = ResolveExe("\"" + r.S("E").Trim('"') + "\"");
                 var company = res.Exists ? CompanyOf(res.Path) : "";
-                if (IsMicrosoft(company)) continue;
+                if (IsMicrosoft(company))
+                {
+                    continue;
+                }
                 list.Add(new StartupItem
                 {
                     Kind = "Tâche", Source = "Tâche planifiée " + r.S("P"), Name = r.S("N"), Command = cmd, Target = res.Exists ? res.Path : "",
@@ -655,7 +928,10 @@ namespace Vigie.Core
             try
             {
                 using var k = hive.OpenSubKey(path);
-                if (k == null) return;
+                if (k == null)
+                {
+                    return;
+                }
                 foreach (var n in k.GetValueNames().Where(x => x.Length > 0))
                 {
                     var cmd = k.GetValue(n)?.ToString() ?? "";
@@ -678,7 +954,10 @@ namespace Vigie.Core
         {
             try
             {
-                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+                {
+                    return;
+                }
                 using var root = RegistryKey.OpenBaseKey(h, RegistryView.Registry64);
                 foreach (var f in Directory.GetFiles(dir).Where(x => !Path.GetFileName(x).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)))
                 {
@@ -708,11 +987,20 @@ namespace Vigie.Core
                 link = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
                 return link.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, link, null) as string ?? "";
             }
-            catch { return ""; }
+            catch
+            {
+                return "";
+            }
             finally
             {
-                if (link != null) Marshal.ReleaseComObject(link);
-                if (shell != null) Marshal.ReleaseComObject(shell);
+                if (link != null)
+                {
+                    Marshal.ReleaseComObject(link);
+                }
+                if (shell != null)
+                {
+                    Marshal.ReleaseComObject(shell);
+                }
             }
         }
 
@@ -725,20 +1013,34 @@ namespace Vigie.Core
             try
             {
                 var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"wdi\LogFiles\StartupInfo");
-                if (!Directory.Exists(dir)) return;
+                if (!Directory.Exists(dir))
+                {
+                    return;
+                }
                 var last = new DirectoryInfo(dir).GetFiles("*StartupInfo*.xml").OrderByDescending(f => f.LastWriteTime).FirstOrDefault();
-                if (last == null) return;
+                if (last == null)
+                {
+                    return;
+                }
                 var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var p in XDocument.Load(last.FullName).Descendants().Where(e => e.Name.LocalName == "Process"))
                 {
                     var name = Path.GetFileName((string)p.Attribute("Name") ?? "");
                     var cpu = Num(p, "CpuUsage");
                     var disk = Num(p, "DiskUsage");
-                    if (name.Length == 0) continue;
+                    if (name.Length == 0)
+                    {
+                        continue;
+                    }
                     byName[name] = cpu > 1000 || disk > 3_000_000 ? "Élevé" : cpu > 300 || disk > 300_000 ? "Moyen" : "Faible";
                 }
                 foreach (var it in list)
-                    if (it.Target.Length > 0 && byName.TryGetValue(Path.GetFileName(it.Target), out var v)) it.Impact = v;
+                {
+                    if (it.Target.Length > 0 && byName.TryGetValue(Path.GetFileName(it.Target), out var v))
+                    {
+                        it.Impact = v;
+                    }
+                }
             }
             catch { }
         }
@@ -897,11 +1199,18 @@ namespace Vigie.Core
             _box.LostKeyboardFocus += (s, e) => _frame.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
             _box.PreviewKeyDown += (s, e) =>
             {
-                if (e.Key != System.Windows.Input.Key.Escape || _box.Text.Length == 0) return;
+                if (e.Key != System.Windows.Input.Key.Escape || _box.Text.Length == 0)
+                {
+                    return;
+                }
                 _box.Clear();
                 e.Handled = true;
             };
-            _clear.Click += (s, e) => { _box.Clear(); _box.Focus(); };
+            _clear.Click += (s, e) =>
+            {
+                _box.Clear();
+                _box.Focus();
+            };
         }
 
         public string Text { get => _box.Text; set => _box.Text = value; }
@@ -924,14 +1233,27 @@ namespace Vigie.Core
         public static void Sync<T, K>(ObservableCollection<T> target, IList<T> fresh, Func<T, K> key, Action<T, T> update)
         {
             var seen = new Dictionary<K, T>();
-            foreach (var f in fresh) seen[key(f)] = f;
+            foreach (var f in fresh)
+            {
+                seen[key(f)] = f;
+            }
             for (var i = target.Count - 1; i >= 0; i--)
             {
                 var k = key(target[i]);
-                if (seen.TryGetValue(k, out var f)) { update(target[i], f); seen.Remove(k); }
-                else target.RemoveAt(i);
+                if (seen.TryGetValue(k, out var f))
+                {
+                    update(target[i], f);
+                    seen.Remove(k);
+                }
+                else
+                {
+                    target.RemoveAt(i);
+                }
             }
-            foreach (var f in seen.Values) target.Add(f);
+            foreach (var f in seen.Values)
+            {
+                target.Add(f);
+            }
         }
 
         /// <summary>Clic droit : sélectionne la ligne visée, le DataGrid ne le fait pas de lui-même.</summary>
@@ -939,7 +1261,9 @@ namespace Vigie.Core
         {
             var d = e.OriginalSource as DependencyObject;
             while (d != null && !(d is DataGridRow))
+            {
                 d = d is System.Windows.Media.Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            }
             if (d is DataGridRow row && sender is DataGrid g && !row.IsSelected)
             {
                 g.SelectedItem = row.Item;

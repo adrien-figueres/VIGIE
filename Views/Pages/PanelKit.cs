@@ -71,7 +71,10 @@ namespace Vigie.Views.Pages
         {
             var body = new StackPanel();
             body.Children.Add(new TextBlock { Text = title, Style = Style("T.Body"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            if (!string.IsNullOrEmpty(text)) body.Children.Add(Note(text, "T.Label", 2));
+            if (!string.IsNullOrEmpty(text))
+            {
+                body.Children.Add(Note(text, "T.Label", 2));
+            }
             return new Border { Background = (Brush)Application.Current.FindResource(soft), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 7, 10, 8), Margin = new Thickness(0, 0, 0, 6), Child = body };
         }
 

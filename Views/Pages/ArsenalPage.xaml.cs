@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Views.Pages
 {
@@ -61,20 +60,32 @@ namespace Vigie.Views.Pages
             // Une recherche part toujours de tout le catalogue depuis les Essentiels : on y cherche ce qui n'y est pas.
             var scoped = cat != null && cat != Featured && cat != Everything;
             IEnumerable<ToolAction> r = ActionCatalog.All;
-            if (scoped) r = r.Where(a => a.Category == cat);
+            if (scoped)
+            {
+                r = r.Where(a => a.Category == cat);
+            }
             var words = q.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-            if (words.Length > 0) r = r.Where(a => words.All(w => Matches(a, w)));
+            if (words.Length > 0)
+            {
+                r = r.Where(a => words.All(w => Matches(a, w)));
+            }
             var found = r.ToList();
 
             var tiles = cat == Featured && words.Length == 0;
             Essentials.Visibility = tiles ? Visibility.Visible : Visibility.Collapsed;
             List.Visibility = !tiles && found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             Empty.Visibility = !tiles && found.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (tiles) return;
+            if (tiles)
+            {
+                return;
+            }
 
             EmptyText.Text = "Rien ne correspond à « " + q + " »" + (scoped ? " dans " + cat + "." : ".");
             var view = new ListCollectionView(found);
-            if (!scoped) view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ToolAction.Category)));
+            if (!scoped)
+            {
+                view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ToolAction.Category)));
+            }
             List.ItemsSource = view;
         }
 
@@ -90,13 +101,16 @@ namespace Vigie.Views.Pages
 
         private async void OnRun(object s, RoutedEventArgs e)
         {
-            if (await Gate.Pass(Feature.Commands)) await ActionRunner.Execute((ToolAction)((Button)s).Tag);
+            await ActionRunner.Execute((ToolAction)((Button)s).Tag);
         }
 
         private void OnInfoLoaded(object s, RoutedEventArgs e)
         {
             var el = (FrameworkElement)s;
-            if (el.DataContext is ToolAction a) el.ToolTip = ActionTip.Build(a);
+            if (el.DataContext is ToolAction a)
+            {
+                el.ToolTip = ActionTip.Build(a);
+            }
         }
     }
 }

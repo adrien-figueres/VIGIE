@@ -69,7 +69,11 @@ namespace Vigie.Views.Pages
             Child = _viewer;
             SetResourceReference(BackgroundProperty, "B.Bg");
             _delay = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
-            _delay.Tick += (s, e) => { _delay.Stop(); Render(_pText, _pBase, _pRoot); };
+            _delay.Tick += (s, e) =>
+            {
+                _delay.Stop();
+                Render(_pText, _pBase, _pRoot);
+            };
         }
 
         /// <summary>Rendu différé (frappe) : le délai grandit un peu avec la taille du texte.</summary>
@@ -104,16 +108,28 @@ namespace Vigie.Views.Pages
                 var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n').Select(ExpandTabs).ToList();
                 _refs = CollectRefs(lines);
                 var slugs = new Dictionary<string, int>();
-                foreach (var b in ParseBlocks(lines, 0)) _doc.Blocks.Add(ToBlock(b, slugs, true));
-                if (_doc.Blocks.Count == 0) _doc.Blocks.Add(Dim("Rien à afficher pour l'instant."));
-                if (_text.Length > MaxChars) _doc.Blocks.Add(Dim("Aperçu limité au premier million de caractères."));
+                foreach (var b in ParseBlocks(lines, 0))
+                {
+                    _doc.Blocks.Add(ToBlock(b, slugs, true));
+                }
+                if (_doc.Blocks.Count == 0)
+                {
+                    _doc.Blocks.Add(Dim("Rien à afficher pour l'instant."));
+                }
+                if (_text.Length > MaxChars)
+                {
+                    _doc.Blocks.Add(Dim("Aperçu limité au premier million de caractères."));
+                }
             }
             catch (Exception ex)
             {
                 _doc.Blocks.Clear();
                 _doc.Blocks.Add(Dim("Aperçu impossible : " + ex.Message));
             }
-            if (sv != null && offset > 0) Dispatcher.BeginInvoke(new Action(() => FindScroll(_viewer)?.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
+            if (sv != null && offset > 0)
+            {
+                Dispatcher.BeginInvoke(new Action(() => FindScroll(_viewer)?.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
+            }
             FitImages();
         }
 
@@ -121,7 +137,10 @@ namespace Vigie.Views.Pages
         public void ScrollToRatio(double ratio)
         {
             var sv = FindScroll(_viewer);
-            if (sv == null || sv.ScrollableHeight <= 0) return;
+            if (sv == null || sv.ScrollableHeight <= 0)
+            {
+                return;
+            }
             sv.ScrollToVerticalOffset(Math.Max(0, Math.Min(1, ratio)) * sv.ScrollableHeight);
         }
 
@@ -129,26 +148,48 @@ namespace Vigie.Views.Pages
 
         private static ScrollViewer FindScroll(DependencyObject d)
         {
-            if (d is ScrollViewer s) return s;
-            for (var k = 0; k < VisualTreeHelper.GetChildrenCount(d); k++) { var r = FindScroll(VisualTreeHelper.GetChild(d, k)); if (r != null) return r; }
+            if (d is ScrollViewer s)
+            {
+                return s;
+            }
+            for (var k = 0; k < VisualTreeHelper.GetChildrenCount(d); k++)
+            {
+                var r = FindScroll(VisualTreeHelper.GetChild(d, k));
+                if (r != null)
+                {
+                    return r;
+                }
+            }
             return null;
         }
 
         private void FitImages()
         {
             var w = Math.Max(60, _viewer.ActualWidth - 72);
-            foreach (var img in _images) img.MaxWidth = w;
+            foreach (var img in _images)
+            {
+                img.MaxWidth = w;
+            }
         }
 
         private static string ExpandTabs(string l)
         {
-            if (l.IndexOf('\t') < 0) return l;
+            if (l.IndexOf('\t') < 0)
+            {
+                return l;
+            }
             var sb = new StringBuilder();
             var k = 0;
             for (; k < l.Length && (l[k] == ' ' || l[k] == '\t'); k++)
             {
-                if (l[k] == '\t') sb.Append(' ', 4 - sb.Length % 4);
-                else sb.Append(' ');
+                if (l[k] == '\t')
+                {
+                    sb.Append(' ', 4 - sb.Length % 4);
+                }
+                else
+                {
+                    sb.Append(' ');
+                }
             }
             return sb + l.Substring(k);
         }
@@ -158,13 +199,31 @@ namespace Vigie.Views.Pages
         // =====================================================================
 
         private abstract class Blk { }
-        private sealed class HeadingB : Blk { public int Level; public string Text; }
+        private sealed class HeadingB : Blk
+        {
+            public int Level;
+            public string Text;
+        }
         private sealed class ParaB : Blk { public string Text; }
         private sealed class CodeB : Blk { public string Lang, Text; }
         private sealed class QuoteB : Blk { public List<Blk> Children; }
-        private sealed class ListB : Blk { public bool Ordered, Loose; public int Start; public List<ItemB> Items = new List<ItemB>(); }
-        private sealed class ItemB { public bool? Task; public List<Blk> Children; }
-        private sealed class TableB : Blk { public char[] Align; public List<string> Head; public List<List<string>> Rows = new List<List<string>>(); }
+        private sealed class ListB : Blk
+        {
+            public bool Ordered, Loose;
+            public int Start;
+            public List<ItemB> Items = new List<ItemB>();
+        }
+        private sealed class ItemB
+        {
+            public bool? Task;
+            public List<Blk> Children;
+        }
+        private sealed class TableB : Blk
+        {
+            public char[] Align;
+            public List<string> Head;
+            public List<List<string>> Rows = new List<List<string>>();
+        }
         private sealed class HrB : Blk { }
         private sealed class HtmlB : Blk { public string Text; }
 
@@ -179,10 +238,18 @@ namespace Vigie.Views.Pages
         private static readonly Regex Task = new Regex(@"^\[([ xX])\](?:[ \t]+|$)", RegexOptions.Compiled);
 
         private static bool Blank(string l) => l.Trim().Length == 0;
-        private static int Indent(string l) { var k = 0; while (k < l.Length && l[k] == ' ') k++; return k; }
+        private static int Indent(string l)
+        {
+            var k = 0;
+            while (k < l.Length && l[k] == ' ')
+            {
+                k++;
+            }
+            return k;
+        }
 
         private static bool StartsBlock(string l) =>
-            Fence.IsMatch(l) || Atx.IsMatch(l) || Hr.IsMatch(l) || (Indent(l) < 4 && l.TrimStart().StartsWith(">")) || (Html.IsMatch(l) && !IsAutolinkLine(l));
+            Fence.IsMatch(l) || Atx.IsMatch(l) || Hr.IsMatch(l) || (Indent(l) < 4 && l.TrimStart().StartsWith(">", StringComparison.Ordinal)) || (Html.IsMatch(l) && !IsAutolinkLine(l));
 
         private static bool IsAutolinkLine(string l) => Regex.IsMatch(l.TrimStart(), @"^<(?:https?|mailto):[^\s<>]*>");
 
@@ -192,12 +259,25 @@ namespace Vigie.Views.Pages
             var inFence = false;
             foreach (var l in lines)
             {
-                if (Fence.IsMatch(l)) { inFence = !inFence; continue; }
-                if (inFence) continue;
+                if (Fence.IsMatch(l))
+                {
+                    inFence = !inFence;
+                    continue;
+                }
+                if (inFence)
+                {
+                    continue;
+                }
                 var m = RefDef.Match(l);
-                if (!m.Success) continue;
+                if (!m.Success)
+                {
+                    continue;
+                }
                 var key = Norm(m.Groups[1].Value);
-                if (!refs.ContainsKey(key)) refs[key] = (m.Groups[2].Value, m.Groups[3].Success ? m.Groups[3].Value : m.Groups[4].Success ? m.Groups[4].Value : m.Groups[5].Value);
+                if (!refs.ContainsKey(key))
+                {
+                    refs[key] = (m.Groups[2].Value, m.Groups[3].Success ? m.Groups[3].Value : m.Groups[4].Success ? m.Groups[4].Value : m.Groups[5].Value);
+                }
             }
             return refs;
         }
@@ -207,19 +287,34 @@ namespace Vigie.Views.Pages
         private List<Blk> ParseBlocks(List<string> lines, int depth)
         {
             var res = new List<Blk>();
-            if (depth > 24) { res.Add(new ParaB { Text = string.Join("\n", lines) }); return res; }
+            if (depth > 24)
+            {
+                res.Add(new ParaB { Text = string.Join("\n", lines) });
+                return res;
+            }
             var i = 0;
             while (i < lines.Count)
             {
                 var l = lines[i];
-                if (Blank(l)) { i++; continue; }
+                if (Blank(l))
+                {
+                    i++;
+                    continue;
+                }
                 var ind = Indent(l);
 
                 if (ind >= 4)
                 {
                     var code = new List<string>();
-                    while (i < lines.Count && (Indent(lines[i]) >= 4 || Blank(lines[i]))) { code.Add(lines[i].Length >= 4 ? lines[i].Substring(4) : ""); i++; }
-                    while (code.Count > 0 && Blank(code[code.Count - 1])) code.RemoveAt(code.Count - 1);
+                    while (i < lines.Count && (Indent(lines[i]) >= 4 || Blank(lines[i])))
+                    {
+                        code.Add(lines[i].Length >= 4 ? lines[i].Substring(4) : "");
+                        i++;
+                    }
+                    while (code.Count > 0 && Blank(code[code.Count - 1]))
+                    {
+                        code.RemoveAt(code.Count - 1);
+                    }
                     res.Add(new CodeB { Text = string.Join("\n", code) });
                     continue;
                 }
@@ -251,25 +346,38 @@ namespace Vigie.Views.Pages
                     continue;
                 }
 
-                if (Hr.IsMatch(l)) { res.Add(new HrB()); i++; continue; }
+                if (Hr.IsMatch(l))
+                {
+                    res.Add(new HrB());
+                    i++;
+                    continue;
+                }
 
-                if (l.TrimStart().StartsWith(">"))
+                if (l.TrimStart().StartsWith(">", StringComparison.Ordinal))
                 {
                     var inner = new List<string>();
                     var lastBlank = false;
                     while (i < lines.Count)
                     {
                         var q = lines[i];
-                        if (Indent(q) < 4 && q.TrimStart().StartsWith(">"))
+                        if (Indent(q) < 4 && q.TrimStart().StartsWith(">", StringComparison.Ordinal))
                         {
                             var t = q.TrimStart().Substring(1);
-                            if (t.StartsWith(" ")) t = t.Substring(1);
+                            if (t.StartsWith(" ", StringComparison.Ordinal))
+                            {
+                                t = t.Substring(1);
+                            }
                             inner.Add(t);
                             lastBlank = Blank(t);
                             i++;
                             continue;
                         }
-                        if (!Blank(q) && !lastBlank && inner.Count > 0 && !StartsBlock(q) && !Marker.IsMatch(q)) { inner.Add(q); i++; continue; } // suite paresseuse
+                        if (!Blank(q) && !lastBlank && inner.Count > 0 && !StartsBlock(q) && !Marker.IsMatch(q))
+                        {
+                            inner.Add(q);
+                            i++;
+                            continue;
+                        } // suite paresseuse
                         break;
                     }
                     res.Add(new QuoteB { Children = ParseBlocks(inner, depth + 1) });
@@ -292,14 +400,20 @@ namespace Vigie.Views.Pages
                         var tb = new TableB
                         {
                             Head = head,
-                            Align = delim.Select(d => d.StartsWith(":") && d.EndsWith(":") ? 'c' : d.EndsWith(":") ? 'r' : 'l').ToArray(),
+                            Align = delim.Select(d => d.StartsWith(":", StringComparison.Ordinal) && d.EndsWith(":", StringComparison.Ordinal) ? 'c' : d.EndsWith(":", StringComparison.Ordinal) ? 'r' : 'l').ToArray(),
                         };
                         i += 2;
                         while (i < lines.Count && !Blank(lines[i]) && !StartsBlock(lines[i]))
                         {
                             var r = Cells(lines[i]);
-                            while (r.Count < head.Count) r.Add("");
-                            if (r.Count > head.Count) r = r.Take(head.Count).ToList();
+                            while (r.Count < head.Count)
+                            {
+                                r.Add("");
+                            }
+                            if (r.Count > head.Count)
+                            {
+                                r = r.Take(head.Count).ToList();
+                            }
                             tb.Rows.Add(r);
                             i++;
                         }
@@ -311,7 +425,10 @@ namespace Vigie.Views.Pages
                 if (Html.IsMatch(l) && !IsAutolinkLine(l))
                 {
                     var html = new List<string>();
-                    while (i < lines.Count && !Blank(lines[i])) html.Add(lines[i++]);
+                    while (i < lines.Count && !Blank(lines[i]))
+                    {
+                        html.Add(lines[i++]);
+                    }
                     res.Add(new HtmlB { Text = string.Join("\n", html) });
                     continue;
                 }
@@ -321,8 +438,15 @@ namespace Vigie.Views.Pages
                 while (i < lines.Count)
                 {
                     var p = lines[i];
-                    if (Blank(p)) break;
-                    if (para.Count == 0 && RefDef.IsMatch(p)) { i++; continue; }
+                    if (Blank(p))
+                    {
+                        break;
+                    }
+                    if (para.Count == 0 && RefDef.IsMatch(p))
+                    {
+                        i++;
+                        continue;
+                    }
                     if (para.Count > 0)
                     {
                         var se = Setext.Match(p);
@@ -333,14 +457,23 @@ namespace Vigie.Views.Pages
                             i++;
                             break;
                         }
-                        if (StartsBlock(p)) break;
+                        if (StartsBlock(p))
+                        {
+                            break;
+                        }
                         var m2 = Marker.Match(p);
-                        if (m2.Success && p.Length > m2.Length && (!m2.Groups[3].Success || m2.Groups[3].Value == "1")) break;
+                        if (m2.Success && p.Length > m2.Length && (!m2.Groups[3].Success || m2.Groups[3].Value == "1"))
+                        {
+                            break;
+                        }
                     }
                     para.Add(p);
                     i++;
                 }
-                if (para != null && para.Count > 0) res.Add(new ParaB { Text = string.Join("\n", para.Select(x => x.TrimStart())) });
+                if (para != null && para.Count > 0)
+                {
+                    res.Add(new ParaB { Text = string.Join("\n", para.Select(x => x.TrimStart())) });
+                }
             }
             return res;
         }
@@ -355,40 +488,90 @@ namespace Vigie.Views.Pages
             {
                 var l = lines[i];
                 var m = Marker.Match(l);
-                if (!m.Success || Hr.IsMatch(l)) break;
-                if (m.Groups[3].Success != ordered || (ordered ? m.Groups[4].Value : m.Groups[2].Value) != kind) break;
+                if (!m.Success || Hr.IsMatch(l))
+                {
+                    break;
+                }
+                if (m.Groups[3].Success != ordered || (ordered ? m.Groups[4].Value : m.Groups[2].Value) != kind)
+                {
+                    break;
+                }
                 var markerEnd = m.Groups[1].Length + m.Groups[2].Length;
                 var spaces = m.Groups[5].Length;
                 var rest = l.Substring(m.Length);
                 int contentIndent;
-                if (rest.Length == 0 && spaces == 0) contentIndent = markerEnd + 1;
-                else if (spaces > 4) { contentIndent = markerEnd + 1; rest = new string(' ', spaces - 1) + rest; }
-                else contentIndent = markerEnd + spaces;
+                if (rest.Length == 0 && spaces == 0)
+                {
+                    contentIndent = markerEnd + 1;
+                }
+                else if (spaces > 4)
+                {
+                    contentIndent = markerEnd + 1;
+                    rest = new string(' ', spaces - 1) + rest;
+                }
+                else
+                {
+                    contentIndent = markerEnd + spaces;
+                }
                 var item = new List<string> { rest };
                 i++;
                 var sawBlank = false;
                 while (i < lines.Count)
                 {
                     var x = lines[i];
-                    if (Blank(x)) { item.Add(""); sawBlank = true; i++; continue; }
-                    if (Indent(x) >= contentIndent) { item.Add(x.Substring(contentIndent)); i++; continue; }
-                    if (sawBlank) break;
-                    if (Marker.IsMatch(x) || StartsBlock(x)) break;
+                    if (Blank(x))
+                    {
+                        item.Add("");
+                        sawBlank = true;
+                        i++;
+                        continue;
+                    }
+                    if (Indent(x) >= contentIndent)
+                    {
+                        item.Add(x.Substring(contentIndent));
+                        i++;
+                        continue;
+                    }
+                    if (sawBlank)
+                    {
+                        break;
+                    }
+                    if (Marker.IsMatch(x) || StartsBlock(x))
+                    {
+                        break;
+                    }
                     item.Add(x.TrimStart()); // suite paresseuse du paragraphe
                     i++;
                 }
                 var trailing = 0;
-                while (item.Count > 1 && Blank(item[item.Count - 1])) { item.RemoveAt(item.Count - 1); trailing++; }
-                if (item.Skip(1).Any(Blank) && !item.Any(x => Fence.IsMatch(x))) list.Loose = true;
+                while (item.Count > 1 && Blank(item[item.Count - 1]))
+                {
+                    item.RemoveAt(item.Count - 1);
+                    trailing++;
+                }
+                if (item.Skip(1).Any(Blank) && !item.Any(x => Fence.IsMatch(x)))
+                {
+                    list.Loose = true;
+                }
                 bool? task = null;
                 var tm = Task.Match(item[0]);
-                if (tm.Success) { task = tm.Groups[1].Value != " "; item[0] = item[0].Substring(tm.Length); }
+                if (tm.Success)
+                {
+                    task = tm.Groups[1].Value != " ";
+                    item[0] = item[0].Substring(tm.Length);
+                }
                 list.Items.Add(new ItemB { Task = task, Children = ParseBlocks(item, depth + 1) });
                 if (trailing > 0)
                 {
                     var n = i < lines.Count ? Marker.Match(lines[i]) : Match.Empty;
-                    if (n.Success && n.Groups[3].Success == ordered) list.Loose = true;
-                    else break;
+                    if (n.Success && n.Groups[3].Success == ordered)
+                    {
+                        list.Loose = true;
+                    }
+                    else
+                    {
+                        break;
+                    }
                 }
             }
             return list;
@@ -399,14 +582,30 @@ namespace Vigie.Views.Pages
         private static List<string> Cells(string line)
         {
             var t = line.Trim();
-            if (t.StartsWith("|")) t = t.Substring(1);
-            if (t.EndsWith("|") && !t.EndsWith("\\|")) t = t.Substring(0, t.Length - 1);
+            if (t.StartsWith("|", StringComparison.Ordinal))
+            {
+                t = t.Substring(1);
+            }
+            if (t.EndsWith("|", StringComparison.Ordinal) && !t.EndsWith("\\|", StringComparison.Ordinal))
+            {
+                t = t.Substring(0, t.Length - 1);
+            }
             var cells = new List<string>();
             var sb = new StringBuilder();
             for (var k = 0; k < t.Length; k++)
             {
-                if (t[k] == '\\' && k + 1 < t.Length && t[k + 1] == '|') { sb.Append('|'); k++; continue; }
-                if (t[k] == '|') { cells.Add(sb.ToString().Trim()); sb.Clear(); continue; }
+                if (t[k] == '\\' && k + 1 < t.Length && t[k + 1] == '|')
+                {
+                    sb.Append('|');
+                    k++;
+                    continue;
+                }
+                if (t[k] == '|')
+                {
+                    cells.Add(sb.ToString().Trim());
+                    sb.Clear();
+                    continue;
+                }
                 sb.Append(t[k]);
             }
             cells.Add(sb.ToString().Trim());
@@ -438,11 +637,25 @@ namespace Vigie.Views.Pages
                             p.Padding = new Thickness(0, 0, 0, 5);
                             p.SetResourceReference(Block.BorderBrushProperty, "B.Stroke");
                         }
-                        if (h.Level == 6) p.SetResourceReference(TextElement.ForegroundProperty, "B.Dim");
+                        if (h.Level == 6)
+                        {
+                            p.SetResourceReference(TextElement.ForegroundProperty, "B.Dim");
+                        }
                         AddInlines(p.Inlines, h.Text, 0);
                         var slug = Slug(h.Text);
-                        if (slugs.TryGetValue(slug, out var n)) { slugs[slug] = n + 1; slug += "-" + (n + 1); } else slugs[slug] = 0;
-                        if (!_anchors.ContainsKey(slug)) _anchors[slug] = p;
+                        if (slugs.TryGetValue(slug, out var n))
+                        {
+                            slugs[slug] = n + 1;
+                            slug += "-" + (n + 1);
+                        }
+                        else
+                        {
+                            slugs[slug] = 0;
+                        }
+                        if (!_anchors.ContainsKey(slug))
+                        {
+                            _anchors[slug] = p;
+                        }
                         return p;
                     }
                 case ParaB pa:
@@ -460,10 +673,19 @@ namespace Vigie.Views.Pages
                         var parts = c.Text.Split('\n');
                         for (var k = 0; k < parts.Length; k++)
                         {
-                            if (k > 0) p.Inlines.Add(new LineBreak());
-                            if (parts[k].Length > 0) p.Inlines.Add(new Run(parts[k]));
+                            if (k > 0)
+                            {
+                                p.Inlines.Add(new LineBreak());
+                            }
+                            if (parts[k].Length > 0)
+                            {
+                                p.Inlines.Add(new Run(parts[k]));
+                            }
                         }
-                        if (!string.IsNullOrEmpty(c.Lang)) p.ToolTip = c.Lang;
+                        if (!string.IsNullOrEmpty(c.Lang))
+                        {
+                            p.ToolTip = c.Lang;
+                        }
                         return p;
                     }
                 case HtmlB html:
@@ -484,7 +706,10 @@ namespace Vigie.Views.Pages
                         var s = new Section { BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(14, 2, 0, 2), Margin = new Thickness(0, 0, 0, 12) };
                         s.SetResourceReference(Block.BorderBrushProperty, "B.Accent");
                         s.SetResourceReference(TextElement.ForegroundProperty, "B.Dim");
-                        foreach (var c in q.Children) s.Blocks.Add(ToBlock(c, slugs, true));
+                        foreach (var c in q.Children)
+                        {
+                            s.Blocks.Add(ToBlock(c, slugs, true));
+                        }
                         TrimLastMargin(s.Blocks);
                         return s;
                     }
@@ -497,24 +722,47 @@ namespace Vigie.Views.Pages
                             Margin = new Thickness(0, 0, 0, 10),
                             Padding = new Thickness(allTasks ? 4 : 26, 0, 0, 0),
                         };
-                        if (l.Ordered) list.StartIndex = Math.Max(1, l.Start);
+                        if (l.Ordered)
+                        {
+                            list.StartIndex = Math.Max(1, l.Start);
+                        }
                         foreach (var it in l.Items)
                         {
                             var li = new ListItem();
                             foreach (var c in it.Children)
                             {
                                 var blk = ToBlock(c, slugs, !l.Loose);
-                                if (!l.Loose) blk.Margin = new Thickness(0, 0, 0, blk is List ? 0 : 2);
+                                if (!l.Loose)
+                                {
+                                    blk.Margin = new Thickness(0, 0, 0, blk is List ? 0 : 2);
+                                }
                                 li.Blocks.Add(blk);
                             }
-                            if (li.Blocks.Count == 0) li.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, 2) });
+                            if (li.Blocks.Count == 0)
+                            {
+                                li.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, 2) });
+                            }
                             if (it.Task != null)
                             {
                                 var p = li.Blocks.FirstBlock as Paragraph;
-                                if (p == null) { p = new Paragraph { Margin = new Thickness(0, 0, 0, 2) }; li.Blocks.InsertBefore(li.Blocks.FirstBlock, p); }
+                                if (p == null)
+                                {
+                                    p = new Paragraph { Margin = new Thickness(0, 0, 0, 2) };
+                                    li.Blocks.InsertBefore(li.Blocks.FirstBlock, p);
+                                }
                                 var box = new Run(it.Task == true ? "☑ " : "☐ ") { FontFamily = new FontFamily("Segoe UI Symbol") };
-                                if (it.Task == true) box.SetResourceReference(TextElement.ForegroundProperty, "B.Accent");
-                                if (p.Inlines.FirstInline != null) p.Inlines.InsertBefore(p.Inlines.FirstInline, box); else p.Inlines.Add(box);
+                                if (it.Task == true)
+                                {
+                                    box.SetResourceReference(TextElement.ForegroundProperty, "B.Accent");
+                                }
+                                if (p.Inlines.FirstInline != null)
+                                {
+                                    p.Inlines.InsertBefore(p.Inlines.FirstInline, box);
+                                }
+                                else
+                                {
+                                    p.Inlines.Add(box);
+                                }
                             }
                             list.ListItems.Add(li);
                         }
@@ -524,11 +772,17 @@ namespace Vigie.Views.Pages
                     {
                         var table = new Table { CellSpacing = 0, BorderThickness = new Thickness(1, 1, 0, 0), Margin = new Thickness(0, 2, 0, 12) };
                         table.SetResourceReference(Block.BorderBrushProperty, "B.Stroke");
-                        for (var k = 0; k < t.Head.Count; k++) table.Columns.Add(new TableColumn());
+                        for (var k = 0; k < t.Head.Count; k++)
+                        {
+                            table.Columns.Add(new TableColumn());
+                        }
                         var group = new TableRowGroup();
                         table.RowGroups.Add(group);
                         group.Rows.Add(Row(t.Head, t.Align, true));
-                        foreach (var r in t.Rows) group.Rows.Add(Row(r, t.Align, false));
+                        foreach (var r in t.Rows)
+                        {
+                            group.Rows.Add(Row(r, t.Align, false));
+                        }
                         return table;
                     }
             }
@@ -538,7 +792,11 @@ namespace Vigie.Views.Pages
         private TableRow Row(List<string> cells, char[] align, bool head)
         {
             var row = new TableRow();
-            if (head) { row.FontWeight = FontWeights.SemiBold; row.SetResourceReference(TextElement.BackgroundProperty, "B.PanelHi"); }
+            if (head)
+            {
+                row.FontWeight = FontWeights.SemiBold;
+                row.SetResourceReference(TextElement.BackgroundProperty, "B.PanelHi");
+            }
             for (var k = 0; k < cells.Count; k++)
             {
                 var p = new Paragraph { Margin = new Thickness(0), TextAlignment = align[k] == 'c' ? TextAlignment.Center : align[k] == 'r' ? TextAlignment.Right : TextAlignment.Left };
@@ -552,7 +810,11 @@ namespace Vigie.Views.Pages
 
         private static void TrimLastMargin(BlockCollection blocks)
         {
-            if (blocks.LastBlock != null) { var m = blocks.LastBlock.Margin; blocks.LastBlock.Margin = new Thickness(m.Left, m.Top, m.Right, 0); }
+            if (blocks.LastBlock != null)
+            {
+                var m = blocks.LastBlock.Margin;
+                blocks.LastBlock.Margin = new Thickness(m.Left, m.Top, m.Right, 0);
+            }
         }
 
         /// <summary>Ancre façon GitHub : minuscules, ponctuation ôtée, espaces en tirets.</summary>
@@ -562,8 +824,14 @@ namespace Vigie.Views.Pages
             var sb = new StringBuilder();
             foreach (var c in plain.ToLowerInvariant())
             {
-                if (char.IsLetterOrDigit(c) || c == '-' || c == '_') sb.Append(c);
-                else if (c == ' ') sb.Append('-');
+                if (char.IsLetterOrDigit(c) || c == '-' || c == '_')
+                {
+                    sb.Append(c);
+                }
+                else if (c == ' ')
+                {
+                    sb.Append('-');
+                }
             }
             return sb.ToString();
         }
@@ -576,35 +844,79 @@ namespace Vigie.Views.Pages
 
         private void AddInlines(InlineCollection into, string s, int depth)
         {
-            if (depth > 16) { into.Add(new Run(s)); return; }
+            if (depth > 16)
+            {
+                into.Add(new Run(s));
+                return;
+            }
             var sb = new StringBuilder();
-            void Flush() { if (sb.Length > 0) { into.Add(new Run(sb.ToString())); sb.Clear(); } }
+            void Flush()
+            {
+                if (sb.Length > 0)
+                {
+                    into.Add(new Run(sb.ToString()));
+                    sb.Clear();
+                }
+            }
             var i = 0;
             while (i < s.Length)
             {
                 var c = s[i];
                 if (c == '\\' && i + 1 < s.Length)
                 {
-                    if (s[i + 1] == '\n') { Flush(); into.Add(new LineBreak()); i += 2; continue; }
-                    if (IsPunct(s[i + 1])) { sb.Append(s[i + 1]); i += 2; continue; }
+                    if (s[i + 1] == '\n')
+                    {
+                        Flush();
+                        into.Add(new LineBreak());
+                        i += 2;
+                        continue;
+                    }
+                    if (IsPunct(s[i + 1]))
+                    {
+                        sb.Append(s[i + 1]);
+                        i += 2;
+                        continue;
+                    }
                 }
                 if (c == '\n')
                 {
                     var hard = sb.Length >= 2 && sb[sb.Length - 1] == ' ' && sb[sb.Length - 2] == ' ';
-                    while (sb.Length > 0 && sb[sb.Length - 1] == ' ') sb.Length--;
-                    if (hard) { Flush(); into.Add(new LineBreak()); } else sb.Append(' ');
+                    while (sb.Length > 0 && sb[sb.Length - 1] == ' ')
+                    {
+                        sb.Length--;
+                    }
+                    if (hard)
+                    {
+                        Flush();
+                        into.Add(new LineBreak());
+                    }
+                    else
+                    {
+                        sb.Append(' ');
+                    }
                     i++;
-                    while (i < s.Length && s[i] == ' ') i++;
+                    while (i < s.Length && s[i] == ' ')
+                    {
+                        i++;
+                    }
                     continue;
                 }
                 if (c == '`')
                 {
                     var k = RunLen(s, i, '`');
                     var close = FindRun(s, i + k, '`', k);
-                    if (close < 0) { sb.Append('`', k); i += k; continue; }
+                    if (close < 0)
+                    {
+                        sb.Append('`', k);
+                        i += k;
+                        continue;
+                    }
                     Flush();
                     var code = s.Substring(i + k, close - i - k).Replace('\n', ' ');
-                    if (code.Length >= 2 && code[0] == ' ' && code[code.Length - 1] == ' ' && code.Trim().Length > 0) code = code.Substring(1, code.Length - 2);
+                    if (code.Length >= 2 && code[0] == ' ' && code[code.Length - 1] == ' ' && code.Trim().Length > 0)
+                    {
+                        code = code.Substring(1, code.Length - 2);
+                    }
                     into.Add(CodeRun(code));
                     i = close + k;
                     continue;
@@ -645,11 +957,14 @@ namespace Vigie.Views.Pages
                     if (m.Success)
                     {
                         var u = m.Value.TrimEnd('.', ',', ':', ';', '!', '?', '"', '\'', '*', '_', '~');
-                        if (u.EndsWith(")") && u.Count(x => x == ')') > u.Count(x => x == '(')) u = u.Substring(0, u.Length - 1);
+                        if (u.EndsWith(")", StringComparison.Ordinal) && u.Count(x => x == ')') > u.Count(x => x == '('))
+                        {
+                            u = u.Substring(0, u.Length - 1);
+                        }
                         if (u.Length > 8)
                         {
                             Flush();
-                            var link = MakeLink(u.StartsWith("www.") ? "https://" + u : u, null);
+                            var link = MakeLink(u.StartsWith("www.", StringComparison.Ordinal) ? "https://" + u : u, null);
                             link.Inlines.Add(new Run(u));
                             into.Add(link);
                             i += u.Length;
@@ -669,19 +984,37 @@ namespace Vigie.Views.Pages
                         for (var n = Math.Min(3, k); n >= 1 && !done; n--)
                         {
                             var close = FindEmphClose(s, i + n, c, n);
-                            if (close < 0) continue;
+                            if (close < 0)
+                            {
+                                continue;
+                            }
                             Flush();
-                            if (k > n) sb.Append(c, k - n); // délimiteurs en trop : texte
+                            if (k > n)
+                            {
+                                sb.Append(c, k - n); // délimiteurs en trop : texte
+                            }
                             Flush();
                             Span span = n == 1 ? (Span)new Italic() : new Bold();
-                            if (n == 3) { var it = new Italic(); AddInlines(it.Inlines, s.Substring(i + k, close - i - k), depth + 1); span.Inlines.Add(it); }
-                            else AddInlines(span.Inlines, s.Substring(i + k, close - i - k), depth + 1);
+                            if (n == 3)
+                            {
+                                var it = new Italic();
+                                AddInlines(it.Inlines, s.Substring(i + k, close - i - k), depth + 1);
+                                span.Inlines.Add(it);
+                            }
+                            else
+                            {
+                                AddInlines(span.Inlines, s.Substring(i + k, close - i - k), depth + 1);
+                            }
                             into.Add(span);
                             i = close + n;
                             done = true;
                         }
                     }
-                    if (!done) { sb.Append(c, k); i += k; }
+                    if (!done)
+                    {
+                        sb.Append(c, k);
+                        i += k;
+                    }
                     continue;
                 }
                 if (c == '~' && i + 1 < s.Length && s[i + 1] == '~')
@@ -703,16 +1036,30 @@ namespace Vigie.Views.Pages
             Flush();
         }
 
-        private static int RunLen(string s, int i, char c) { var k = 0; while (i + k < s.Length && s[i + k] == c) k++; return k; }
+        private static int RunLen(string s, int i, char c)
+        {
+            var k = 0;
+            while (i + k < s.Length && s[i + k] == c)
+            {
+                k++;
+            }
+            return k;
+        }
 
         /// <summary>Séquence de exactement <paramref name="k"/> caractères <paramref name="c"/> à partir de <paramref name="from"/>.</summary>
         private static int FindRun(string s, int from, char c, int k)
         {
             for (var j = from; j < s.Length; j++)
             {
-                if (s[j] != c) continue;
+                if (s[j] != c)
+                {
+                    continue;
+                }
                 var n = RunLen(s, j, c);
-                if (n == k) return j;
+                if (n == k)
+                {
+                    return j;
+                }
                 j += n - 1;
             }
             return -1;
@@ -722,13 +1069,29 @@ namespace Vigie.Views.Pages
         {
             for (var j = from; j + n <= s.Length; j++)
             {
-                if (s[j] == '`') { var k = RunLen(s, j, '`'); var e = FindRun(s, j + k, '`', k); if (e > 0) { j = e + k - 1; continue; } }
-                if (s[j] != c) continue;
+                if (s[j] == '`')
+                {
+                    var k = RunLen(s, j, '`');
+                    var e = FindRun(s, j + k, '`', k);
+                    if (e > 0)
+                    {
+                        j = e + k - 1;
+                        continue;
+                    }
+                }
+                if (s[j] != c)
+                {
+                    continue;
+                }
                 var run = RunLen(s, j, c);
                 if (j > from && run >= n && !char.IsWhiteSpace(s[j - 1]))
                 {
                     var after = j + run < s.Length ? s[j + run] : ' ';
-                    if (c == '_' && char.IsLetterOrDigit(after)) { j += run - 1; continue; }
+                    if (c == '_' && char.IsLetterOrDigit(after))
+                    {
+                        j += run - 1;
+                        continue;
+                    }
                     return j + run - n;
                 }
                 j += run - 1;
@@ -745,23 +1108,53 @@ namespace Vigie.Views.Pages
             var j = i;
             for (; j < s.Length; j++)
             {
-                if (s[j] == '\\') { j++; continue; }
-                if (s[j] == '`') { var k = RunLen(s, j, '`'); var e = FindRun(s, j + k, '`', k); if (e > 0) { j = e + k - 1; continue; } j += k - 1; continue; }
-                if (s[j] == '[') depth++;
-                else if (s[j] == ']' && --depth == 0) break;
+                if (s[j] == '\\')
+                {
+                    j++;
+                    continue;
+                }
+                if (s[j] == '`')
+                {
+                    var k = RunLen(s, j, '`');
+                    var e = FindRun(s, j + k, '`', k);
+                    if (e > 0)
+                    {
+                        j = e + k - 1;
+                        continue;
+                    }
+                    j += k - 1;
+                    continue;
+                }
+                if (s[j] == '[')
+                {
+                    depth++;
+                }
+                else if (s[j] == ']' && --depth == 0)
+                {
+                    break;
+                }
             }
-            if (j >= s.Length) return false;
+            if (j >= s.Length)
+            {
+                return false;
+            }
             text = s.Substring(i + 1, j - i - 1);
             var p = j + 1;
             if (p < s.Length && s[p] == '(')
             {
                 p++;
-                while (p < s.Length && s[p] == ' ') p++;
+                while (p < s.Length && s[p] == ' ')
+                {
+                    p++;
+                }
                 var sb = new StringBuilder();
                 if (p < s.Length && s[p] == '<')
                 {
                     var close = s.IndexOf('>', p);
-                    if (close < 0) return false;
+                    if (close < 0)
+                    {
+                        return false;
+                    }
                     sb.Append(s, p + 1, close - p - 1);
                     p = close + 1;
                 }
@@ -771,24 +1164,53 @@ namespace Vigie.Views.Pages
                     for (; p < s.Length; p++)
                     {
                         var c = s[p];
-                        if (c == '\\' && p + 1 < s.Length && IsPunct(s[p + 1])) { sb.Append(s[++p]); continue; }
-                        if (char.IsWhiteSpace(c)) break;
-                        if (c == '(') paren++;
-                        else if (c == ')') { if (paren == 0) break; paren--; }
+                        if (c == '\\' && p + 1 < s.Length && IsPunct(s[p + 1]))
+                        {
+                            sb.Append(s[++p]);
+                            continue;
+                        }
+                        if (char.IsWhiteSpace(c))
+                        {
+                            break;
+                        }
+                        if (c == '(')
+                        {
+                            paren++;
+                        }
+                        else if (c == ')')
+                        {
+                            if (paren == 0)
+                            {
+                                break;
+                            }
+                            paren--;
+                        }
                         sb.Append(c);
                     }
                 }
-                while (p < s.Length && char.IsWhiteSpace(s[p])) p++;
+                while (p < s.Length && char.IsWhiteSpace(s[p]))
+                {
+                    p++;
+                }
                 if (p < s.Length && (s[p] == '"' || s[p] == '\'' || s[p] == '('))
                 {
                     var q = s[p] == '(' ? ')' : s[p];
                     var close = s.IndexOf(q, p + 1);
-                    if (close < 0) return false;
+                    if (close < 0)
+                    {
+                        return false;
+                    }
                     title = s.Substring(p + 1, close - p - 1);
                     p = close + 1;
-                    while (p < s.Length && char.IsWhiteSpace(s[p])) p++;
+                    while (p < s.Length && char.IsWhiteSpace(s[p]))
+                    {
+                        p++;
+                    }
                 }
-                if (p >= s.Length || s[p] != ')') return false;
+                if (p >= s.Length || s[p] != ')')
+                {
+                    return false;
+                }
                 url = sb.ToString();
                 end = p + 1;
                 return true;
@@ -797,10 +1219,22 @@ namespace Vigie.Views.Pages
             if (p < s.Length && s[p] == '[')
             {
                 var close = s.IndexOf(']', p + 1);
-                if (close > p + 1) key = s.Substring(p + 1, close - p - 1);
-                if (close > 0) p = close + 1;
+                if (close > p + 1)
+                {
+                    key = s.Substring(p + 1, close - p - 1);
+                }
+                if (close > 0)
+                {
+                    p = close + 1;
+                }
             }
-            if (_refs.TryGetValue(Norm(key), out var r)) { url = r.Url; title = r.Title; end = p; return true; }
+            if (_refs.TryGetValue(Norm(key), out var r))
+            {
+                url = r.Url;
+                title = r.Title;
+                end = p;
+                return true;
+            }
             return false;
         }
 
@@ -822,25 +1256,43 @@ namespace Vigie.Views.Pages
             h.ToolTip = (string.IsNullOrEmpty(title) ? "" : title + "\n") + url + (ok ? "" : "\n" + what);
             h.MouseEnter += (s, e) => h.TextDecorations = TextDecorations.Underline;
             h.MouseLeave += (s, e) => h.TextDecorations = null;
-            h.Click += (s, e) => { e.Handled = true; Follow(url); };
+            h.Click += (s, e) =>
+            {
+                e.Handled = true;
+                Follow(url);
+            };
             return h;
         }
 
         private (bool Ok, string Why) Describe(string url)
         {
-            if (string.IsNullOrEmpty(url)) return (false, "Lien vide.");
-            if (url.StartsWith("#")) return (true, null);
+            if (string.IsNullOrEmpty(url))
+            {
+                return (false, "Lien vide.");
+            }
+            if (url.StartsWith("#", StringComparison.Ordinal))
+            {
+                return (true, null);
+            }
             if (Uri.TryCreate(url, UriKind.Absolute, out var u))
+            {
                 return u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps ? (true, null) : (false, "Lien « " + u.Scheme + ": » non ouvert : seuls http et https s'ouvrent depuis l'aperçu.");
+            }
             return (true, null);
         }
 
         private void Follow(string url)
         {
-            if (string.IsNullOrEmpty(url)) return;
-            if (url.StartsWith("#"))
+            if (string.IsNullOrEmpty(url))
             {
-                if (_anchors.TryGetValue(Uri.UnescapeDataString(url.Substring(1)), out var target)) target.BringIntoView();
+                return;
+            }
+            if (url.StartsWith("#", StringComparison.Ordinal))
+            {
+                if (_anchors.TryGetValue(Uri.UnescapeDataString(url.Substring(1)), out var target))
+                {
+                    target.BringIntoView();
+                }
                 return;
             }
             if (Uri.TryCreate(url, UriKind.Absolute, out var u))
@@ -850,35 +1302,71 @@ namespace Vigie.Views.Pages
                     Toast.Show("Lien non ouvert : seuls les liens http et https s'ouvrent depuis l'aperçu.", ToastKind.Warn);
                     return;
                 }
-                try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
-                catch (Exception ex) { Toast.Show("Lien impossible à ouvrir : " + ex.Message, ToastKind.Error); }
+                try
+                {
+                    Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    Toast.Show("Lien impossible à ouvrir : " + ex.Message, ToastKind.Error);
+                }
                 return;
             }
             // Relatif : un fichier du dossier, confié à l'hôte (ouvert dans l'éditeur, jamais exécuté).
             var rel = url;
             var cut = rel.IndexOfAny(new[] { '#', '?' });
-            if (cut >= 0) rel = rel.Substring(0, cut);
+            if (cut >= 0)
+            {
+                rel = rel.Substring(0, cut);
+            }
             string full = null;
-            try { full = Inside(Uri.UnescapeDataString(rel)); } catch (UriFormatException) { }
-            if (full == null) { Toast.Show("Lien hors du dossier autorisé : non ouvert.", ToastKind.Warn); return; }
-            if (!File.Exists(full)) { Toast.Show("Fichier introuvable : " + rel, ToastKind.Warn); return; }
-            if (LocalLinkRequested != null) LocalLinkRequested(full);
-            else Toast.Show("Lien local : " + rel, ToastKind.Info);
+            try
+            {
+                full = Inside(Uri.UnescapeDataString(rel));
+            }
+            catch (UriFormatException) { }
+            if (full == null)
+            {
+                Toast.Show("Lien hors du dossier autorisé : non ouvert.", ToastKind.Warn);
+                return;
+            }
+            if (!File.Exists(full))
+            {
+                Toast.Show("Fichier introuvable : " + rel, ToastKind.Warn);
+                return;
+            }
+            if (LocalLinkRequested != null)
+            {
+                LocalLinkRequested(full);
+            }
+            else
+            {
+                Toast.Show("Lien local : " + rel, ToastKind.Info);
+            }
         }
 
         /// <summary>Chemin relatif résolu depuis le dossier du fichier, seulement s'il reste sous le dossier autorisé (pas d'UNC, pas de lecteur, pas de flux NTFS).</summary>
         private string Inside(string rel)
         {
-            if (string.IsNullOrEmpty(_base) || string.IsNullOrEmpty(rel)) return null;
+            if (string.IsNullOrEmpty(_base) || string.IsNullOrEmpty(rel))
+            {
+                return null;
+            }
             rel = rel.Replace('/', '\\');
-            if (rel.IndexOf(':') >= 0 || rel.StartsWith("\\") || rel.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return null;
+            if (rel.IndexOf(':') >= 0 || rel.StartsWith("\\", StringComparison.Ordinal) || rel.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+            {
+                return null;
+            }
             try
             {
                 var full = Path.GetFullPath(Path.Combine(_base, rel));
                 var root = Path.GetFullPath(string.IsNullOrEmpty(_root) ? _base : _root).TrimEnd('\\') + "\\";
                 return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : null;
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException || ex is System.Security.SecurityException) { return null; }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException || ex is System.Security.SecurityException)
+            {
+                return null;
+            }
         }
 
         // ---------- Images ----------
@@ -886,13 +1374,24 @@ namespace Vigie.Views.Pages
         private Inline ImageInline(string alt, string src, string title)
         {
             alt = string.IsNullOrWhiteSpace(alt) ? "image" : alt;
-            if (string.IsNullOrWhiteSpace(src)) return Placeholder("Image sans source : " + alt, null);
+            if (string.IsNullOrWhiteSpace(src))
+            {
+                return Placeholder("Image sans source : " + alt, null);
+            }
             if (Uri.TryCreate(src, UriKind.Absolute, out var u))
             {
                 if (u.Scheme != Uri.UriSchemeHttps)
+                {
                     return Placeholder("Image non chargée (" + alt + ") : seules les images locales ou https s'affichent.", null);
+                }
                 if (!_remoteAllowed.Contains(u.AbsoluteUri))
-                    return Placeholder("Image distante sur " + u.Host + " (" + alt + ") : cliquer pour la charger.", () => { _remoteAllowed.Add(u.AbsoluteUri); Rerender(); });
+                {
+                    return Placeholder("Image distante sur " + u.Host + " (" + alt + ") : cliquer pour la charger.", () =>
+                    {
+                        _remoteAllowed.Add(u.AbsoluteUri);
+                        Rerender();
+                    });
+                }
                 try
                 {
                     var bi = new BitmapImage();
@@ -903,16 +1402,38 @@ namespace Vigie.Views.Pages
                     bi.EndInit();
                     return Picture(bi, alt, title ?? u.AbsoluteUri);
                 }
-                catch (Exception) { return Placeholder("Image distante illisible : " + alt, null); }
+                catch (Exception)
+                {
+                    return Placeholder("Image distante illisible : " + alt, null);
+                }
             }
             var rel = src;
             var cut = rel.IndexOfAny(new[] { '#', '?' });
-            if (cut >= 0) rel = rel.Substring(0, cut);
+            if (cut >= 0)
+            {
+                rel = rel.Substring(0, cut);
+            }
             string full;
-            try { full = Inside(Uri.UnescapeDataString(rel)); } catch (UriFormatException) { full = null; }
-            if (full == null) return Placeholder("Image hors du dossier autorisé, non affichée : " + alt, null);
-            if (Path.GetExtension(full).Equals(".svg", StringComparison.OrdinalIgnoreCase)) return Placeholder("Image SVG (" + alt + ") : non affichée par l'aperçu.", null);
-            if (!ImageExt.Contains(Path.GetExtension(full))) return Placeholder("Format d'image non pris en charge : " + alt, null);
+            try
+            {
+                full = Inside(Uri.UnescapeDataString(rel));
+            }
+            catch (UriFormatException)
+            {
+                full = null;
+            }
+            if (full == null)
+            {
+                return Placeholder("Image hors du dossier autorisé, non affichée : " + alt, null);
+            }
+            if (Path.GetExtension(full).Equals(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                return Placeholder("Image SVG (" + alt + ") : non affichée par l'aperçu.", null);
+            }
+            if (!ImageExt.Contains(Path.GetExtension(full)))
+            {
+                return Placeholder("Format d'image non pris en charge : " + alt, null);
+            }
             var img = LoadLocal(full);
             return img == null ? Placeholder("Image introuvable ou illisible : " + rel, null) : Picture(img, alt, title ?? rel);
         }
@@ -922,8 +1443,14 @@ namespace Vigie.Views.Pages
             try
             {
                 var fi = new FileInfo(full);
-                if (!fi.Exists || fi.Length > MaxImageBytes) return null;
-                if (ImageCache.TryGetValue(full, out var hit) && hit.Stamp == fi.LastWriteTimeUtc && hit.Len == fi.Length) return hit.Img;
+                if (!fi.Exists || fi.Length > MaxImageBytes)
+                {
+                    return null;
+                }
+                if (ImageCache.TryGetValue(full, out var hit) && hit.Stamp == fi.LastWriteTimeUtc && hit.Len == fi.Length)
+                {
+                    return hit.Img;
+                }
                 var bytes = File.ReadAllBytes(full);
                 var bi = new BitmapImage();
                 bi.BeginInit();
@@ -932,17 +1459,26 @@ namespace Vigie.Views.Pages
                 bi.StreamSource = new MemoryStream(bytes);
                 bi.EndInit();
                 bi.Freeze();
-                if (ImageCache.Count > 64) ImageCache.Clear();
+                if (ImageCache.Count > 64)
+                {
+                    ImageCache.Clear();
+                }
                 ImageCache[full] = (fi.LastWriteTimeUtc, fi.Length, bi);
                 return bi;
             }
-            catch (Exception) { return null; } // fichier verrouillé, image corrompue, codec absent : l'emplacement le dit
+            catch (Exception)
+            {
+                return null;
+            } // fichier verrouillé, image corrompue, codec absent : l'emplacement le dit
         }
 
         private Inline Picture(BitmapSource src, string alt, string tip)
         {
             var img = new Image { Source = src, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, ToolTip = alt + (string.IsNullOrEmpty(tip) ? "" : "\n" + tip), Margin = new Thickness(0, 2, 0, 2) };
-            if (!src.IsDownloading && src.PixelWidth > 0) img.Width = src.Width;
+            if (!src.IsDownloading && src.PixelWidth > 0)
+            {
+                img.Width = src.Width;
+            }
             else if (src is BitmapImage bi)
             {
                 bi.DownloadCompleted += (s, e) => img.Width = bi.Width;
@@ -967,7 +1503,11 @@ namespace Vigie.Views.Pages
             {
                 b.Cursor = Cursors.Hand;
                 b.ToolTip = "Rien n'est téléchargé sans ce clic.";
-                b.MouseLeftButtonUp += (s, e) => { e.Handled = true; click(); };
+                b.MouseLeftButtonUp += (s, e) =>
+                {
+                    e.Handled = true;
+                    click();
+                };
             }
             return new InlineUIContainer(b) { BaselineAlignment = BaselineAlignment.Bottom };
         }
@@ -1008,7 +1548,13 @@ namespace Vigie.Views.Pages
             Children.Add(editorArea);
             _split = new GridSplitter { Width = 5, HorizontalAlignment = HorizontalAlignment.Stretch, ResizeBehavior = GridResizeBehavior.PreviousAndNext, ResizeDirection = GridResizeDirection.Columns, Visibility = Visibility.Collapsed, Focusable = false, ToolTip = "Glisser pour répartir l'éditeur et l'aperçu" };
             _split.SetResourceReference(BackgroundProperty, "B.Stroke");
-            _split.DragCompleted += (s, e) => { if (_pvCol.ActualWidth > 0) _ratio = Math.Max(.1, Math.Min(10, _edCol.ActualWidth / _pvCol.ActualWidth)); };
+            _split.DragCompleted += (s, e) =>
+            {
+                if (_pvCol.ActualWidth > 0)
+                {
+                    _ratio = Math.Max(.1, Math.Min(10, _edCol.ActualWidth / _pvCol.ActualWidth));
+                }
+            };
             SetColumn(_split, 1);
             Children.Add(_split);
             Preview = new MarkdownPreview { Visibility = Visibility.Collapsed };
@@ -1019,7 +1565,17 @@ namespace Vigie.Views.Pages
         public PreviewMode Mode
         {
             get => _mode;
-            set { if (_mode == value) return; _mode = value; Apply(); RenderNow(); ModeChanged?.Invoke(); }
+            set
+            {
+                if (_mode == value)
+                {
+                    return;
+                }
+                _mode = value;
+                Apply();
+                RenderNow();
+                ModeChanged?.Invoke();
+            }
         }
 
         /// <summary>Le document attaché est du Markdown : le bouton œil a un sens.</summary>
@@ -1063,24 +1619,51 @@ namespace Vigie.Views.Pages
             get
             {
                 var f = Folder;
-                if (string.IsNullOrEmpty(_root) || f == null) return f;
+                if (string.IsNullOrEmpty(_root) || f == null)
+                {
+                    return f;
+                }
                 var r = _root.TrimEnd('\\') + "\\";
                 return (f.TrimEnd('\\') + "\\").StartsWith(r, StringComparison.OrdinalIgnoreCase) ? _root : f;
             }
         }
 
-        private void RenderNow() { if (Showing) Preview.Render(_ed.Text, Folder, Root); }
+        private void RenderNow()
+        {
+            if (Showing)
+            {
+                Preview.Render(_ed.Text, Folder, Root);
+            }
+        }
 
-        private void OnText(object sender, TextChangedEventArgs e) { if (Showing) Preview.Schedule(_ed.Text, Folder, Root); }
+        private void OnText(object sender, TextChangedEventArgs e)
+        {
+            if (Showing)
+            {
+                Preview.Schedule(_ed.Text, Folder, Root);
+            }
+        }
 
         private void OnScroll(object sender, ScrollChangedEventArgs e)
         {
-            if (!SyncScroll || _syncing || _mode != PreviewMode.Split || !Showing || e.VerticalChange == 0) return;
+            if (!SyncScroll || _syncing || _mode != PreviewMode.Split || !Showing || e.VerticalChange == 0)
+            {
+                return;
+            }
             var max = e.ExtentHeight - e.ViewportHeight;
-            if (max <= 0) return;
+            if (max <= 0)
+            {
+                return;
+            }
             _syncing = true;
-            try { Preview.ScrollToRatio(e.VerticalOffset / max); }
-            finally { _syncing = false; }
+            try
+            {
+                Preview.ScrollToRatio(e.VerticalOffset / max);
+            }
+            finally
+            {
+                _syncing = false;
+            }
         }
 
         private void Apply()

@@ -12,7 +12,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Visual;
 
 namespace Vigie.Views.Pages
@@ -30,9 +29,25 @@ namespace Vigie.Views.Pages
         public int DiskNumber { get; set; } = -1;
 
         private string _bench;
-        public string Bench { get => _bench; set { _bench = value; Raise(nameof(Bench)); } }
+        public string Bench
+        {
+            get => _bench;
+            set
+            {
+                _bench = value;
+                Raise(nameof(Bench));
+            }
+        }
         private bool _idle = true;
-        public bool BenchIdle { get => _idle; set { _idle = value; Raise(nameof(BenchIdle)); } }
+        public bool BenchIdle
+        {
+            get => _idle;
+            set
+            {
+                _idle = value;
+                Raise(nameof(BenchIdle));
+            }
+        }
 
         public override string ToString() => Title;
 
@@ -105,7 +120,10 @@ namespace Vigie.Views.Pages
 
         public void OnEnter()
         {
-            if (_loaded) return;
+            if (_loaded)
+            {
+                return;
+            }
             _loaded = true;
             _ = LoadHealth();
             _ = LoadManage();
@@ -114,11 +132,18 @@ namespace Vigie.Views.Pages
         // Le scan continue hors page : il est borné, annulable, en basse priorité, et c'est son résultat qui est attendu.
         public void OnLeave() { _bench?.Cancel(); }
 
-        private void OnRefresh(object s, RoutedEventArgs e) { _ = LoadHealth(); _ = LoadManage(); }
+        private void OnRefresh(object s, RoutedEventArgs e)
+        {
+            _ = LoadHealth();
+            _ = LoadManage();
+        }
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch(Nav.CurrentId))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         // ---------- Santé ----------
@@ -143,7 +168,12 @@ namespace Vigie.Views.Pages
                 DisksEmpty.Text = "Get-PhysicalDisk n'a rien renvoyé : stockage non interrogeable sur cette machine.";
                 DisksEmpty.Visibility = disks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 foreach (var v in volumes)
-                    if (_letterToDisk.TryGetValue(v.Root.Substring(0, 1), out var n)) v.DiskNumber = n;
+                {
+                    if (_letterToDisk.TryGetValue(v.Root.Substring(0, 1), out var n))
+                    {
+                        v.DiskNumber = n;
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -160,8 +190,12 @@ namespace Vigie.Views.Pages
             {
                 try
                 {
-                    if ((d.DriveType != DriveType.Fixed && d.DriveType != DriveType.Removable) || !d.IsReady) continue;
-                    var total = d.TotalSize; var free = d.TotalFreeSpace;
+                    if ((d.DriveType != DriveType.Fixed && d.DriveType != DriveType.Removable) || !d.IsReady)
+                    {
+                        continue;
+                    }
+                    var total = d.TotalSize;
+                    var free = d.TotalFreeSpace;
                     var used = total > 0 ? (double)(total - free) / total : 0;
                     var letter = d.Name.TrimEnd('\\');
                     l.Add(new VolumeVm
@@ -197,8 +231,13 @@ namespace Vigie.Views.Pages
             foreach (var r in rows.OrderBy(x => x.L("Id")))
             {
                 foreach (var letter in r.S("Letters").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
                     _letterToDisk[letter] = (int)r.L("Id");
-                if (r.S("Media") == "HDD") _rotational.Add((int)r.L("Id"));
+                }
+                if (r.S("Media") == "HDD")
+                {
+                    _rotational.Add((int)r.L("Id"));
+                }
                 list.Add(ToVm(r));
             }
             return list;
@@ -208,33 +247,66 @@ namespace Vigie.Views.Pages
 
         private static DiskVm ToVm(Row r)
         {
-            var media = r.S("Media"); var bus = r.S("Bus");
+            var media = r.S("Media");
+            var bus = r.S("Bus");
             var type = bus.Equals("NVMe", StringComparison.OrdinalIgnoreCase) ? "NVMe" : media == "SSD" ? "SSD" : media == "HDD" ? "HDD" : "Type inconnu";
             var letters = r.S("Letters");
             var facts = new List<string> { type };
-            if (bus.Length > 0 && !bus.Equals(type, StringComparison.OrdinalIgnoreCase)) facts.Add(bus);
+            if (bus.Length > 0 && !bus.Equals(type, StringComparison.OrdinalIgnoreCase))
+            {
+                facts.Add(bus);
+            }
             facts.Add(Fmt.Size(r.N("Size")));
-            if (r.S("Fw").Length > 0) facts.Add("firmware " + r.S("Fw"));
-            if (letters.Length > 0) facts.Add(string.Join(" ", letters.Split(',').Select(x => x + ":")));
+            if (r.S("Fw").Length > 0)
+            {
+                facts.Add("firmware " + r.S("Fw"));
+            }
+            if (letters.Length > 0)
+            {
+                facts.Add(string.Join(" ", letters.Split(',').Select(x => x + ":")));
+            }
 
             double? temp = Num(r, "Temp"), wear = Num(r, "Wear"), hours = Num(r, "Hours"), re = Num(r, "RE"), we = Num(r, "WE"),
                 ru = Num(r, "RU"), wu = Num(r, "WU"), cycles = Num(r, "Cycles");
 
             var vm = new DiskVm { Name = r.S("Name"), Facts = string.Join(" · ", facts) };
             var has = temp.HasValue || wear.HasValue || hours.HasValue || re.HasValue || we.HasValue;
-            if (temp.HasValue && temp > 0) vm.Counters.Add(new KeyValuePair<string, string>("TEMPÉRATURE", temp + " °C"));
-            if (wear.HasValue) vm.Counters.Add(new KeyValuePair<string, string>("USURE", wear + " %"));
-            if (hours.HasValue) vm.Counters.Add(new KeyValuePair<string, string>("ALLUMÉ", Math.Round(hours.Value).ToString("N0") + " h"));
-            if (re.HasValue) vm.Counters.Add(new KeyValuePair<string, string>("ERREURS LECTURE", re.Value.ToString("N0")));
-            if (we.HasValue) vm.Counters.Add(new KeyValuePair<string, string>("ERREURS ÉCRITURE", we.Value.ToString("N0")));
-            if (cycles.HasValue) vm.Counters.Add(new KeyValuePair<string, string>("CYCLES", cycles.Value.ToString("N0")));
+            if (temp.HasValue && temp > 0)
+            {
+                vm.Counters.Add(new KeyValuePair<string, string>("TEMPÉRATURE", temp + " °C"));
+            }
+            if (wear.HasValue)
+            {
+                vm.Counters.Add(new KeyValuePair<string, string>("USURE", wear + " %"));
+            }
+            if (hours.HasValue)
+            {
+                vm.Counters.Add(new KeyValuePair<string, string>("ALLUMÉ", Math.Round(hours.Value).ToString("N0") + " h"));
+            }
+            if (re.HasValue)
+            {
+                vm.Counters.Add(new KeyValuePair<string, string>("ERREURS LECTURE", re.Value.ToString("N0")));
+            }
+            if (we.HasValue)
+            {
+                vm.Counters.Add(new KeyValuePair<string, string>("ERREURS ÉCRITURE", we.Value.ToString("N0")));
+            }
+            if (cycles.HasValue)
+            {
+                vm.Counters.Add(new KeyValuePair<string, string>("CYCLES", cycles.Value.ToString("N0")));
+            }
 
             var verdict = Judge(r.S("Health"), r.S("Op"), type, temp, wear, ru, wu, re, we, has);
-            vm.Verdict = verdict.Item1; vm.Level = verdict.Item2; vm.Why = verdict.Item3;
+            vm.Verdict = verdict.Item1;
+            vm.Level = verdict.Item2;
+            vm.Why = verdict.Item3;
 
             if (!has)
             {
-                if (Elevation.IsAdmin) vm.SmartText = "Ce disque n'expose pas ses compteurs de fiabilité (fréquent en USB).";
+                if (Elevation.IsAdmin)
+                {
+                    vm.SmartText = "Ce disque n'expose pas ses compteurs de fiabilité (fréquent en USB).";
+                }
                 else
                 {
                     vm.SmartText = "Compteurs réservés aux administrateurs.";
@@ -250,23 +322,49 @@ namespace Vigie.Views.Pages
         {
             Tuple<string, string, string> V(string v, string l, string w) => Tuple.Create(v, l, w);
             const string Sain = "Sain", Watch = "À surveiller", Replace = "Remplacer";
-            if (health == "Unhealthy") return V(Replace, "Bad", "Windows déclare ce disque défaillant (état Unhealthy).");
-            if ((ru ?? 0) > 0 || (wu ?? 0) > 0) return V(Replace, "Bad", ((ru ?? 0) + (wu ?? 0)) + " erreurs non corrigées : des données ont déjà été perdues ou le seront.");
-            if ((wear ?? 0) >= 90) return V(Replace, "Bad", "Usure à " + wear + " %, la réserve du SSD est presque épuisée.");
-            if (health == "Warning") return V(Watch, "Warn", "Windows signale un avertissement (état Warning" + (op.Length > 0 ? ", " + op : "") + ").");
-            if ((wear ?? 0) >= 70) return V(Watch, "Warn", "Usure à " + wear + " %.");
+            if (health == "Unhealthy")
+            {
+                return V(Replace, "Bad", "Windows déclare ce disque défaillant (état Unhealthy).");
+            }
+            if ((ru ?? 0) > 0 || (wu ?? 0) > 0)
+            {
+                return V(Replace, "Bad", ((ru ?? 0) + (wu ?? 0)) + " erreurs non corrigées : des données ont déjà été perdues ou le seront.");
+            }
+            if ((wear ?? 0) >= 90)
+            {
+                return V(Replace, "Bad", "Usure à " + wear + " %, la réserve du SSD est presque épuisée.");
+            }
+            if (health == "Warning")
+            {
+                return V(Watch, "Warn", "Windows signale un avertissement (état Warning" + (op.Length > 0 ? ", " + op : "") + ").");
+            }
+            if ((wear ?? 0) >= 70)
+            {
+                return V(Watch, "Warn", "Usure à " + wear + " %.");
+            }
             var hot = type == "HDD" ? 55 : 70;
-            if ((temp ?? 0) >= hot) return V(Watch, "Warn", "Température élevée : " + temp + " °C (repère " + hot + " °C pour ce type de disque).");
-            if ((re ?? 0) + (we ?? 0) > 0) return V(Watch, "Warn", ((re ?? 0) + (we ?? 0)) + " erreurs signalées, toutes corrigées par le disque. À suivre.");
+            if ((temp ?? 0) >= hot)
+            {
+                return V(Watch, "Warn", "Température élevée : " + temp + " °C (repère " + hot + " °C pour ce type de disque).");
+            }
+            if ((re ?? 0) + (we ?? 0) > 0)
+            {
+                return V(Watch, "Warn", ((re ?? 0) + (we ?? 0)) + " erreurs signalées, toutes corrigées par le disque. À suivre.");
+            }
             if (health == "Healthy")
+            {
                 return V(Sain, "Good", has ? "État sain, compteurs de fiabilité sans anomalie."
                     : "État sain selon le contrôleur. Compteurs détaillés non lus, le verdict repose sur ce seul état.");
+            }
             return V("Indéterminé", "Unknown", "Le disque ne rapporte aucun état exploitable" + (health.Length > 0 ? " (" + health + ")" : "") + ".");
         }
 
         private async void OnBench(object s, RoutedEventArgs e)
         {
-            if (!(((FrameworkElement)s).Tag is VolumeVm v)) return;
+            if (!(((FrameworkElement)s).Tag is VolumeVm v))
+            {
+                return;
+            }
             _bench?.Cancel();
             _bench = new CancellationTokenSource();
             var ct = _bench.Token;
@@ -275,8 +373,14 @@ namespace Vigie.Views.Pages
             try
             {
                 string target;
-                if (Elevation.IsAdmin) target = @"\\.\" + v.Root.Substring(0, 2);
-                else target = await DiskScanner.FindBenchTarget(v.Root, 256L * 1024 * 1024, ct);
+                if (Elevation.IsAdmin)
+                {
+                    target = @"\\.\" + v.Root.Substring(0, 2);
+                }
+                else
+                {
+                    target = await DiskScanner.FindBenchTarget(v.Root, 256L * 1024 * 1024, ct);
+                }
                 if (target == null)
                 {
                     v.Bench = "Pas de fichier de 256 Mo lisible trouvé en 3 s. L'élévation permet de lire le volume brut.";
@@ -286,16 +390,28 @@ namespace Vigie.Views.Pages
                 var ui = Dispatcher;
                 var rate = await DiskScanner.ReadBench(target, r =>
                 {
-                    if (tick.ElapsedMilliseconds < 250) return;
+                    if (tick.ElapsedMilliseconds < 250)
+                    {
+                        return;
+                    }
                     tick.Restart();
                     ui.BeginInvoke(new Action(() => v.Bench = "Lecture… " + Fmt.Rate(r)));
                 }, ct);
                 v.Bench = "Lecture séquentielle : " + Fmt.Rate(rate);
                 Journal.Note("Débit mesuré sur " + v.Root, Fmt.Rate(rate) + " (" + target + ", sans écriture)");
             }
-            catch (OperationCanceledException) { v.Bench = "Mesure interrompue."; }
-            catch (Exception ex) { v.Bench = "Mesure impossible : " + ex.Message; }
-            finally { v.BenchIdle = true; }
+            catch (OperationCanceledException)
+            {
+                v.Bench = "Mesure interrompue.";
+            }
+            catch (Exception ex)
+            {
+                v.Bench = "Mesure impossible : " + ex.Message;
+            }
+            finally
+            {
+                v.BenchIdle = true;
+            }
         }
 
         // ---------- Carte ----------
@@ -304,23 +420,35 @@ namespace Vigie.Views.Pages
         {
             var kinds = new[] { ContentKind.Folder, ContentKind.Video, ContentKind.Image, ContentKind.Audio, ContentKind.Archive, ContentKind.Executable, ContentKind.Document, ContentKind.System, ContentKind.Other };
             Legend.ItemsSource = kinds.Select(k => new KindRow { Label = DiskScanner.KindLabel(k), Swatch = ThemeManager.Brush(Treemap.KindColor(k)) }).ToList();
-            if (Map.View != null) _ = UpdateStats(Map.View);
+            if (Map.View != null)
+            {
+                _ = UpdateStats(Map.View);
+            }
         }
 
         private void OnScan(object s, RoutedEventArgs e)
         {
-            if (VolumePick.SelectedItem is VolumeVm v) Analyze(v.Root);
+            if (VolumePick.SelectedItem is VolumeVm v)
+            {
+                Analyze(v.Root);
+            }
         }
 
         private async void OnScanFolder(object s, RoutedEventArgs e)
         {
             string path = null;
-            try { path = FolderPicker.Pick("Dossier à cartographier", Hwnd()); }
+            try
+            {
+                path = FolderPicker.Pick("Dossier à cartographier", Hwnd());
+            }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException || ex is InvalidCastException)
             {
                 path = await Dlg.Prompt("Dossier à cartographier", "Chemin complet", @"C:\");
             }
-            if (!string.IsNullOrWhiteSpace(path)) Analyze(path.Trim());
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                Analyze(path.Trim());
+            }
         }
 
         private void OnAnalyzeVolume(object s, RoutedEventArgs e)
@@ -337,8 +465,15 @@ namespace Vigie.Views.Pages
         /// <summary>Ouvre la carte et lance l'analyse de ce chemin.</summary>
         public async void Analyze(string root)
         {
-            if (_scan != null) return;
-            if (!Directory.Exists(root)) { Toast.Show("Dossier introuvable : " + root, ToastKind.Warn); return; }
+            if (_scan != null)
+            {
+                return;
+            }
+            if (!Directory.Exists(root))
+            {
+                Toast.Show("Dossier introuvable : " + root, ToastKind.Warn);
+                return;
+            }
 
             Tabs.SelectedIndex = 1;
             var vol = (VolumesList.ItemsSource as IEnumerable<VolumeVm>)?.FirstOrDefault(v => v.Root.Equals(root, StringComparison.OrdinalIgnoreCase));
@@ -373,7 +508,10 @@ namespace Vigie.Views.Pages
                 Journal.Note("Carte d'occupation : " + root,
                     r.Files.ToString("N0") + " fichiers, " + r.Dirs.ToString("N0") + " dossiers, " + Fmt.Size(r.Root.Size) + " en " + Fmt.Span(r.Elapsed) + " (" + r.Elapsed.TotalSeconds.ToString("0.0") + " s), "
                     + threads + " fils" + (r.Canceled ? ", interrompue" : ""), r.Canceled ? JournalLevel.Warning : JournalLevel.Success);
-                if (r.Canceled) Toast.Show("Analyse interrompue : carte partielle.", ToastKind.Warn);
+                if (r.Canceled)
+                {
+                    Toast.Show("Analyse interrompue : carte partielle.", ToastKind.Warn);
+                }
             }
             catch (Exception ex)
             {
@@ -392,16 +530,29 @@ namespace Vigie.Views.Pages
 
         private void ShowProgress(ScanProgress p)
         {
-            if (_scan == null) return;
+            if (_scan == null)
+            {
+                return;
+            }
             BusyTitle.Text = Fmt.Size(p.Bytes);
             BusySub.Text = p.Files.ToString("N0") + " fichiers · " + p.Dirs.ToString("N0") + " dossiers" + (p.Denied > 0 ? " · " + p.Denied.ToString("N0") + " refusés" : "");
-            if (_knownUsed > 0) BusyBar.Value = Math.Min(1, (double)p.Bytes / _knownUsed);
-            if (!string.IsNullOrEmpty(p.Current)) BusyPath.Text = p.Current;
+            if (_knownUsed > 0)
+            {
+                BusyBar.Value = Math.Min(1, (double)p.Bytes / _knownUsed);
+            }
+            if (!string.IsNullOrEmpty(p.Current))
+            {
+                BusyPath.Text = p.Current;
+            }
         }
 
         private void ShowDenied(ScanResult r)
         {
-            if (r.DeniedDirs == 0) { DeniedChip.Visibility = Visibility.Collapsed; return; }
+            if (r.DeniedDirs == 0)
+            {
+                DeniedChip.Visibility = Visibility.Collapsed;
+                return;
+            }
             var unseen = _knownUsed > r.Root.Size ? _knownUsed - r.Root.Size : 0;
             DeniedText.Text = r.DeniedDirs.ToString("N0") + " dossiers refusés" + (unseen > 0 ? ", environ " + Fmt.Size(unseen) + " non lus" : "");
             DeniedChip.ToolTip = "Ces dossiers n'ont pas été comptés." + (unseen > 0 ? " L'écart est calculé avec l'espace occupé du volume ; il inclut aussi les métadonnées NTFS et le cliché instantané." : "");
@@ -418,7 +569,10 @@ namespace Vigie.Views.Pages
         private void BuildCrumbs(DiskNode n)
         {
             var chain = new List<DiskNode>();
-            for (var x = n; x != null; x = x.Parent) chain.Add(x);
+            for (var x = n; x != null; x = x.Parent)
+            {
+                chain.Add(x);
+            }
             chain.Reverse();
             Crumbs.Children.Clear();
             for (var i = 0; i < chain.Count; i++)
@@ -436,7 +590,10 @@ namespace Vigie.Views.Pages
                 b.SetResourceReference(StyleProperty, "Btn.Ghost");
                 b.Padding = new Thickness(7, 3, 7, 3);
                 b.FontSize = 12;
-                if (i < chain.Count - 1) b.SetResourceReference(ForegroundProperty, "B.Dim");
+                if (i < chain.Count - 1)
+                {
+                    b.SetResourceReference(ForegroundProperty, "B.Dim");
+                }
                 b.Click += (s, e) => Map.Show(c);
                 Crumbs.Children.Add(b);
             }
@@ -448,9 +605,13 @@ namespace Vigie.Views.Pages
             var total = Math.Max(1.0, n.Size);
             var rows = new List<KindRow>();
             if (n.Kinds != null)
+            {
                 foreach (var k in Enumerable.Range(1, DiskScanner.KindCount - 1).OrderByDescending(k => n.Kinds[k]))
                 {
-                    if (n.Kinds[k] <= 0) continue;
+                    if (n.Kinds[k] <= 0)
+                    {
+                        continue;
+                    }
                     var share = n.Kinds[k] / total;
                     rows.Add(new KindRow
                     {
@@ -461,16 +622,23 @@ namespace Vigie.Views.Pages
                         Rest = new GridLength(Math.Max(.001, 1 - share), GridUnitType.Star)
                     });
                 }
+            }
             TypeRows.ItemsSource = rows;
 
             var top = await Task.Run(() => DiskScanner.TopFiles(n, 30));
-            if (ticket != _statsTicket) return;
+            if (ticket != _statsTicket)
+            {
+                return;
+            }
             TopList.ItemsSource = top.Select(x => new TopRow { Node = x, Name = x.Name, Size = Fmt.Size(x.Size), Path = x.FullPath }).ToList();
         }
 
         private void OnTopPick(object s, SelectionChangedEventArgs e)
         {
-            if (TopList.SelectedItem is TopRow r) { Map.Select(r.Node); }
+            if (TopList.SelectedItem is TopRow r)
+            {
+                Map.Select(r.Node);
+            }
         }
 
         private void SetSelection(DiskNode n)
@@ -486,46 +654,80 @@ namespace Vigie.Views.Pages
         private void OnMapMenu(DiskNode n)
         {
             var menu = new ContextMenu { PlacementTarget = Map };
-            MenuItem Item(string h, RoutedEventHandler a) { var m = new MenuItem { Header = h }; m.Click += a; menu.Items.Add(m); return m; }
-            if (n.IsDir && n.Children != null && n.Children.Count > 0) Item("Plonger dans ce dossier", (s, e) => Map.Show(n));
+            MenuItem Item(string h, RoutedEventHandler a)
+            {
+                var m = new MenuItem { Header = h };
+                m.Click += a;
+                menu.Items.Add(m);
+                return m;
+            }
+            if (n.IsDir && n.Children != null && n.Children.Count > 0)
+            {
+                Item("Plonger dans ce dossier", (s, e) => Map.Show(n));
+            }
             Item("Ouvrir dans l'Explorateur", OnExplore);
             Item("Copier le chemin", OnCopyPath);
-            if (!n.IsDir) Item("Autopsier ce fichier", OnAutopsy);
+            if (!n.IsDir)
+            {
+                Item("Autopsier ce fichier", OnAutopsy);
+            }
             Item("Mettre à la Corbeille", OnRecycle);
             menu.IsOpen = true;
         }
 
         private DiskNode Target()
         {
-            if (TopList.IsKeyboardFocusWithin && TopList.SelectedItem is TopRow r) return r.Node;
+            if (TopList.IsKeyboardFocusWithin && TopList.SelectedItem is TopRow r)
+            {
+                return r.Node;
+            }
             return _sel;
         }
 
         private void OnExplore(object s, RoutedEventArgs e)
         {
             var n = Target() ?? Map.View;
-            if (n == null) return;
+            if (n == null)
+            {
+                return;
+            }
             try
             {
                 var p = n.FullPath;
                 var args = n.IsDir && !n.IsRest ? "\"" + p + "\"" : "/select,\"" + p + "\"";
                 Process.Start(new ProcessStartInfo(Sh.Explorer, args) { UseShellExecute = true });
             }
-            catch (Exception ex) { Toast.Show("Ouverture impossible : " + ex.Message, ToastKind.Warn); }
+            catch (Exception ex)
+            {
+                Toast.Show("Ouverture impossible : " + ex.Message, ToastKind.Warn);
+            }
         }
 
         private void OnCopyPath(object s, RoutedEventArgs e)
         {
             var n = Target() ?? Map.View;
-            if (n == null) return;
-            try { Clipboard.SetText(n.FullPath); Toast.Show("Chemin copié.", ToastKind.Success); }
-            catch (System.Runtime.InteropServices.COMException) { Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn); }
+            if (n == null)
+            {
+                return;
+            }
+            try
+            {
+                Clipboard.SetText(n.FullPath);
+                Toast.Show("Chemin copié.", ToastKind.Success);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn);
+            }
         }
 
         private void OnAutopsy(object s, RoutedEventArgs e)
         {
             var n = Target();
-            if (n == null || n.IsDir || n.IsRest) return;
+            if (n == null || n.IsDir || n.IsRest)
+            {
+                return;
+            }
             FilesPage.PendingFile = n.FullPath;
             Nav.Go("files");
         }
@@ -533,16 +735,30 @@ namespace Vigie.Views.Pages
         private async void OnRecycle(object s, RoutedEventArgs e)
         {
             var n = Target();
-            if (n == null || n.Parent == null || n.IsRest) return;
+            if (n == null || n.Parent == null || n.IsRest)
+            {
+                return;
+            }
             var path = n.FullPath;
             var no = DiskScanner.Forbidden(path);
-            if (no != null) { Toast.Show("Refusé : " + no, ToastKind.Warn); return; }
-            if (path.Length >= 260) { Toast.Show("Chemin trop long pour la Corbeille de Windows.", ToastKind.Warn); return; }
+            if (no != null)
+            {
+                Toast.Show("Refusé : " + no, ToastKind.Warn);
+                return;
+            }
+            if (path.Length >= 260)
+            {
+                Toast.Show("Chemin trop long pour la Corbeille de Windows.", ToastKind.Warn);
+                return;
+            }
 
             var what = n.IsDir ? "ce dossier et ses " + n.FileCount.ToString("N0") + " fichiers" : "ce fichier";
             var ok = await Dlg.Confirm("Mettre à la Corbeille", "Envoyer " + what + " (" + Fmt.Size(n.Size) + ") à la Corbeille ?\n\n" + path +
                 "\n\nSi Windows ne peut pas le recycler, il demandera avant de le détruire.", "Mettre à la Corbeille", Risk.Danger);
-            if (!ok) return;
+            if (!ok)
+            {
+                return;
+            }
 
             try
             {
@@ -558,7 +774,13 @@ namespace Vigie.Views.Pages
                 var view = Map.View;
                 var up = n.Parent;
                 var viewInside = false;
-                for (var x = view; x != null; x = x.Parent) if (x == n) viewInside = true;
+                for (var x = view; x != null; x = x.Parent)
+                {
+                    if (x == n)
+                    {
+                        viewInside = true;
+                    }
+                }
                 DiskScanner.Detach(n);
                 Map.Select(null);
                 Map.Show(viewInside ? up : view, false);
@@ -584,7 +806,10 @@ namespace Vigie.Views.Pages
 
         private async Task LoadManage()
         {
-            try { ShowDisks(await DiskManager.Read()); }
+            try
+            {
+                ShowDisks(await DiskManager.Read());
+            }
             catch (Exception ex)
             {
                 DmEmpty.Text = "Lecture des disques impossible.";
@@ -607,7 +832,10 @@ namespace Vigie.Views.Pages
         private void RenderDisks()
         {
             DmList.Children.Clear();
-            foreach (var d in _dm) DmList.Children.Add(DiskCard(d));
+            foreach (var d in _dm)
+            {
+                DmList.Children.Add(DiskCard(d));
+            }
             UpdateActions();
         }
 
@@ -623,7 +851,10 @@ namespace Vigie.Views.Pages
             var t = new TextBlock { Text = text ?? "", TextTrimming = TextTrimming.CharacterEllipsis };
             t.SetResourceReference(StyleProperty, style);
             t.TextWrapping = TextWrapping.NoWrap;
-            if (size > 0) t.FontSize = size;
+            if (size > 0)
+            {
+                t.FontSize = size;
+            }
             return t;
         }
 
@@ -640,21 +871,47 @@ namespace Vigie.Views.Pages
             var names = new StackPanel();
             names.Children.Add(Text("Disque " + d.Number + " · " + d.Model, "T.H2"));
             var facts = new List<string> { Fmt.Size(d.Size), d.Raw ? "non initialisé" : d.Style };
-            if (d.Bus.Length > 0) facts.Add(d.Bus);
-            if (d.Health.Length > 0 && !d.Health.Equals("Healthy", StringComparison.OrdinalIgnoreCase)) facts.Add("santé : " + d.Health);
-            if (d.Serial.Trim().Length > 0) facts.Add("série " + d.Serial.Trim());
+            if (d.Bus.Length > 0)
+            {
+                facts.Add(d.Bus);
+            }
+            if (d.Health.Length > 0 && !d.Health.Equals("Healthy", StringComparison.OrdinalIgnoreCase))
+            {
+                facts.Add("santé : " + d.Health);
+            }
+            if (d.Serial.Trim().Length > 0)
+            {
+                facts.Add("série " + d.Serial.Trim());
+            }
             names.Children.Add(Text(string.Join(" · ", facts), "T.Sub", 12));
             head.Children.Add(names);
 
             var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
             Grid.SetColumn(chips, 1);
-            if (DiskPolicy.DiskProtection(d) != null) chips.Children.Add(Chip("Protégé", "B.Warn", DiskPolicy.DiskProtection(d)));
-            if (d.Offline) chips.Children.Add(Chip("Hors ligne", "B.Warn", null));
-            if (d.ReadOnly) chips.Children.Add(Chip("Lecture seule", "B.Warn", null));
-            if (_dmDisk == d && _dmSlot == null) chips.Children.Add(Chip("Sélectionné", "B.Accent", null));
+            if (DiskPolicy.DiskProtection(d) != null)
+            {
+                chips.Children.Add(Chip("Protégé", "B.Warn", DiskPolicy.DiskProtection(d)));
+            }
+            if (d.Offline)
+            {
+                chips.Children.Add(Chip("Hors ligne", "B.Warn", null));
+            }
+            if (d.ReadOnly)
+            {
+                chips.Children.Add(Chip("Lecture seule", "B.Warn", null));
+            }
+            if (_dmDisk == d && _dmSlot == null)
+            {
+                chips.Children.Add(Chip("Sélectionné", "B.Accent", null));
+            }
             head.Children.Add(chips);
             head.MouseLeftButtonUp += (s, e) => Select(d, null);
-            head.MouseRightButtonUp += (s, e) => { Select(d, null); Menu(d, null); e.Handled = true; };
+            head.MouseRightButtonUp += (s, e) =>
+            {
+                Select(d, null);
+                Menu(d, null);
+                e.Handled = true;
+            };
             body.Children.Add(head);
 
             var bar = new Grid { Height = 56, Margin = new Thickness(0, 10, 0, 8) };
@@ -667,7 +924,10 @@ namespace Vigie.Views.Pages
                 Grid.SetColumn(v, bar.ColumnDefinitions.Count - 1);
                 bar.Children.Add(v);
             }
-            if (d.Slots.Count > 0) body.Children.Add(bar);
+            if (d.Slots.Count > 0)
+            {
+                body.Children.Add(bar);
+            }
 
             var table = new StackPanel();
             table.Children.Add(TableRow(new[] { "VOLUME", "NOM", "TYPE", "TAILLE", "LIBRE", "ÉTAT" }, "T.Label", 0));
@@ -675,10 +935,18 @@ namespace Vigie.Views.Pages
             {
                 var cur = slot;
                 var row = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(5), Padding = new Thickness(0, 3, 0, 3), Cursor = Cursors.Hand };
-                if (_dmSlot == slot) row.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+                if (_dmSlot == slot)
+                {
+                    row.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+                }
                 row.Child = TableRow(Cells(slot), "T.Body", 12.5);
                 row.MouseLeftButtonUp += (s, e) => Select(d, cur);
-                row.MouseRightButtonUp += (s, e) => { Select(d, cur); Menu(d, cur); e.Handled = true; };
+                row.MouseRightButtonUp += (s, e) =>
+                {
+                    Select(d, cur);
+                    Menu(d, cur);
+                    e.Handled = true;
+                };
                 table.Children.Add(row);
             }
             body.Children.Add(table);
@@ -697,7 +965,10 @@ namespace Vigie.Views.Pages
 
         private static string[] Cells(DmSlot s)
         {
-            if (s.IsFree) return new[] { "—", "Espace non alloué", "Libre", Fmt.Size(s.Size), "", "" };
+            if (s.IsFree)
+            {
+                return new[] { "—", "Espace non alloué", "Libre", Fmt.Size(s.Size), "", "" };
+            }
             var p = s.Part;
             return new[]
             {
@@ -709,15 +980,42 @@ namespace Vigie.Views.Pages
         private static string PartState(DmPart p)
         {
             var l = new List<string>();
-            if (p.IsSystem) l.Add("Système");
-            if (p.IsBoot) l.Add("Démarrage");
-            if (p.HasPagefile) l.Add("Fichier d'échange");
-            if (p.HasVigie) l.Add("Vigie");
-            if (p.Active) l.Add("Active");
-            if (p.Hidden) l.Add("Masquée");
-            if (p.Locked) l.Add("BitLocker verrouillé");
-            else if (p.BitLocker.StartsWith("Unlocked", StringComparison.OrdinalIgnoreCase)) l.Add("BitLocker");
-            if (p.Health.Length > 0 && !p.Health.Equals("Healthy", StringComparison.OrdinalIgnoreCase)) l.Add(p.Health);
+            if (p.IsSystem)
+            {
+                l.Add("Système");
+            }
+            if (p.IsBoot)
+            {
+                l.Add("Démarrage");
+            }
+            if (p.HasPagefile)
+            {
+                l.Add("Fichier d'échange");
+            }
+            if (p.HasVigie)
+            {
+                l.Add("Vigie");
+            }
+            if (p.Active)
+            {
+                l.Add("Active");
+            }
+            if (p.Hidden)
+            {
+                l.Add("Masquée");
+            }
+            if (p.Locked)
+            {
+                l.Add("BitLocker verrouillé");
+            }
+            else if (p.BitLocker.StartsWith("Unlocked", StringComparison.OrdinalIgnoreCase))
+            {
+                l.Add("BitLocker");
+            }
+            if (p.Health.Length > 0 && !p.Health.Equals("Healthy", StringComparison.OrdinalIgnoreCase))
+            {
+                l.Add(p.Health);
+            }
             return string.Join(" · ", l);
         }
 
@@ -739,9 +1037,18 @@ namespace Vigie.Views.Pages
 
         private static string SlotBrush(DmPart p)
         {
-            if (DiskPolicy.Reserved(p) != null) return "B.Dim";
-            if (p.Fs.Equals("NTFS", StringComparison.OrdinalIgnoreCase)) return "B.Accent2";
-            if (p.Fs.Equals("ReFS", StringComparison.OrdinalIgnoreCase)) return "B.Good";
+            if (DiskPolicy.Reserved(p) != null)
+            {
+                return "B.Dim";
+            }
+            if (p.Fs.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
+            {
+                return "B.Accent2";
+            }
+            if (p.Fs.Equals("ReFS", StringComparison.OrdinalIgnoreCase))
+            {
+                return "B.Good";
+            }
             return p.Fs.Length > 0 ? "B.Accent" : "B.Warn";
         }
 
@@ -789,7 +1096,12 @@ namespace Vigie.Views.Pages
 
             host.ToolTip = name + " · " + Fmt.Size(slot.Size) + (slot.IsFree ? "" : " · " + DiskManager.TypeLabel(slot.Part) + (slot.Part.Label.Length > 0 ? " · " + slot.Part.Label : ""));
             host.MouseLeftButtonUp += (s, e) => Select(d, slot);
-            host.MouseRightButtonUp += (s, e) => { Select(d, slot); Menu(d, slot); e.Handled = true; };
+            host.MouseRightButtonUp += (s, e) =>
+            {
+                Select(d, slot);
+                Menu(d, slot);
+                e.Handled = true;
+            };
             return host;
         }
 
@@ -798,13 +1110,13 @@ namespace Vigie.Views.Pages
             public DmOp Op;
             public string Label;
             public bool Danger;
-            public object Caption => Op == DmOp.Open ? (object)Label : LockMark.With(Label, Feature.DiskManagement);
         }
 
         private static List<DmItem> OpsFor(DmDisk d, DmSlot slot)
         {
             DmItem I(DmOp op, string label, bool danger = false) => new DmItem { Op = op, Label = label, Danger = danger };
             if (slot == null)
+            {
                 return new List<DmItem>
                 {
                     I(DmOp.Initialize, "Initialiser…", true),
@@ -813,13 +1125,20 @@ namespace Vigie.Views.Pages
                     d.ReadOnly ? I(DmOp.ClearReadOnly, "Retirer la lecture seule") : I(DmOp.SetReadOnly, "Lecture seule"),
                     I(DmOp.ClearDisk, "Effacer le disque", true)
                 };
-            if (slot.IsFree) return new List<DmItem> { I(DmOp.NewPartition, "Nouvelle partition…") };
+            }
+            if (slot.IsFree)
+            {
+                return new List<DmItem> { I(DmOp.NewPartition, "Nouvelle partition…") };
+            }
             var l = new List<DmItem>
             {
                 I(DmOp.Open, "Ouvrir"), I(DmOp.Label, "Renommer…"), I(DmOp.ChangeLetter, "Changer la lettre…"), I(DmOp.RemoveLetter, "Retirer la lettre"),
                 I(DmOp.Extend, "Étendre…"), I(DmOp.Shrink, "Réduire…")
             };
-            if (d.Mbr) l.Add(I(DmOp.SetActive, "Marquer active"));
+            if (d.Mbr)
+            {
+                l.Add(I(DmOp.SetActive, "Marquer active"));
+            }
             l.Add(I(DmOp.Check, "Vérifier"));
             l.Add(I(DmOp.Optimize, "Optimiser"));
             l.Add(I(DmOp.Format, "Formater…", true));
@@ -853,7 +1172,7 @@ namespace Vigie.Views.Pages
             foreach (var item in OpsFor(d, _dmSlot))
             {
                 var v = DiskPolicy.Check(item.Op, d, p, _admin);
-                var b = new Button { Content = !_admin && !v.Allowed ? (object)Vigie.Visual.AdminMark.With(item.Label) : item.Caption, IsEnabled = v.Allowed && !_dmBusy, ToolTip = v.Reason ?? v.Warning };
+                var b = new Button { Content = !_admin && !v.Allowed ? (object)Vigie.Visual.AdminMark.With(item.Label) : item.Label, IsEnabled = v.Allowed && !_dmBusy, ToolTip = v.Reason ?? v.Warning };
                 b.SetResourceReference(StyleProperty, item.Danger ? "Btn.Danger" : "Btn");
                 b.Padding = new Thickness(10, 4, 10, 4);
                 b.FontSize = 12;
@@ -872,7 +1191,7 @@ namespace Vigie.Views.Pages
             foreach (var item in OpsFor(d, slot))
             {
                 var v = DiskPolicy.Check(item.Op, d, slot?.Part, _admin);
-                var mi = new MenuItem { Header = item.Caption, IsEnabled = v.Allowed && !_dmBusy, ToolTip = v.Reason ?? v.Warning };
+                var mi = new MenuItem { Header = item.Label, IsEnabled = v.Allowed && !_dmBusy, ToolTip = v.Reason ?? v.Warning };
                 ToolTipService.SetShowOnDisabled(mi, true);
                 var op = item.Op;
                 mi.Click += (s, e) => _ = Act(op, d, slot);
@@ -883,10 +1202,13 @@ namespace Vigie.Views.Pages
 
         private async Task Act(DmOp op, DmDisk d, DmSlot slot)
         {
-            if (op != DmOp.Open && !await Gate.Pass(Feature.DiskManagement)) return;
             var p = slot?.Part;
             var v = DiskPolicy.Check(op, d, p, _admin);
-            if (!v.Allowed) { Toast.Show(v.Reason, ToastKind.Warn); return; }
+            if (!v.Allowed)
+            {
+                Toast.Show(v.Reason, ToastKind.Warn);
+                return;
+            }
             CloseForm();
             try
             {
@@ -895,7 +1217,9 @@ namespace Vigie.Views.Pages
                     case DmOp.Open:
                         Process.Start(new ProcessStartInfo(Sh.Explorer, DiskScripts.Letter(p.Letter) + ":\\") { UseShellExecute = true });
                         break;
-                    case DmOp.Initialize: FormInitialize(d); break;
+                    case DmOp.Initialize:
+                        FormInitialize(d);
+                        break;
                     case DmOp.ConvertStyle:
                         var to = d.Mbr ? "GPT" : "MBR";
                         await Exec(op, d, null, "Convertir le disque " + d.Number + " en " + to, "Le disque passe en " + to + ".", (x, _) => DiskScripts.ConvertStyle(x, to));
@@ -915,10 +1239,18 @@ namespace Vigie.Views.Pages
                     case DmOp.ClearReadOnly:
                         await Exec(op, d, null, "Retirer la lecture seule du disque " + d.Number, null, (x, _) => DiskScripts.ReadOnly(x, false));
                         break;
-                    case DmOp.NewPartition: FormNew(d, slot); break;
-                    case DmOp.Format: FormFormat(d, p); break;
-                    case DmOp.Label: FormRename(d, p); break;
-                    case DmOp.ChangeLetter: FormLetterChange(d, p); break;
+                    case DmOp.NewPartition:
+                        FormNew(d, slot);
+                        break;
+                    case DmOp.Format:
+                        FormFormat(d, p);
+                        break;
+                    case DmOp.Label:
+                        FormRename(d, p);
+                        break;
+                    case DmOp.ChangeLetter:
+                        FormLetterChange(d, p);
+                        break;
                     case DmOp.RemoveLetter:
                         await Exec(op, d, p, "Retirer la lettre " + p.Letter + ":", "Le contenu reste intact mais le volume n'est plus accessible par une lettre.", (x, y) => DiskScripts.RemoveLetter(x, y));
                         break;
@@ -940,8 +1272,14 @@ namespace Vigie.Views.Pages
                         break;
                 }
             }
-            catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException) { Toast.Show("Échec : " + ex.Message, ToastKind.Error); }
+            catch (ArgumentException ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
+            {
+                Toast.Show("Échec : " + ex.Message, ToastKind.Error);
+            }
         }
 
         private static void Refused(string title, string reason)
@@ -956,7 +1294,10 @@ namespace Vigie.Views.Pages
         /// </summary>
         private async Task Exec(DmOp op, DmDisk d, DmPart p, string title, string effect, Func<DmDisk, DmPart, string> build, Func<DmDisk, string> precheck = null)
         {
-            if (_dmBusy) return;
+            if (_dmBusy)
+            {
+                return;
+            }
             _dmBusy = true;
             UpdateActions();
             DmSelNote.Text = "Contrôle de la cible…";
@@ -965,36 +1306,60 @@ namespace Vigie.Views.Pages
             {
                 var v = DiskPolicy.Revalidate(op, d, p, await DiskManager.Read(), _admin, out var disk, out var part);
                 var problem = v.Allowed ? precheck?.Invoke(disk) : v.Reason;
-                if (problem != null) { Refused(title, problem); return; }
+                if (problem != null)
+                {
+                    Refused(title, problem);
+                    return;
+                }
 
                 if (DiskPolicy.IsDestructive(op))
                 {
                     var users = part != null && part.Letter.Length == 1 ? await DiskManager.VolumeUsers(part.Letter) : new List<string>();
                     var msg = DiskManager.Describe(disk) + "\n\n" + effect + "\n\nSera perdu :\n" + DiskManager.LossOf(disk, part) +
                               (users.Count > 0 ? "\n\nVolume en cours d'usage par : " + string.Join(", ", users.Take(6)) + (users.Count > 6 ? "…" : "") : "");
-                    if (!await Dlg.Confirm(title, msg, "Continuer", Risk.Danger)) return;
+                    if (!await Dlg.Confirm(title, msg, "Continuer", Risk.Danger))
+                    {
+                        return;
+                    }
 
                     var expected = part != null && part.Letter.Length == 1 ? part.Letter : disk.Number.ToString();
                     var typed = await Dlg.Prompt(title, part != null && part.Letter.Length == 1
                         ? "Pour confirmer, saisissez la lettre du volume (" + expected + ")."
                         : "Pour confirmer, saisissez le numéro du disque (" + expected + ").");
-                    if (typed == null) return;
-                    if (!DiskPolicy.TypedOk(typed, expected)) { Refused(title, "Saisie différente de « " + expected + " » : rien n'a été fait."); return; }
+                    if (typed == null)
+                    {
+                        return;
+                    }
+                    if (!DiskPolicy.TypedOk(typed, expected))
+                    {
+                        Refused(title, "Saisie différente de « " + expected + " » : rien n'a été fait.");
+                        return;
+                    }
                 }
                 else if (effect != null || v.Warning != null)
                 {
                     var msg = DiskManager.Describe(disk) + "\n\n" + (effect ?? "") + (v.Warning != null ? "\n\n" + v.Warning : "");
-                    if (!await Dlg.Confirm(title, msg.TrimEnd(), "Exécuter", Risk.Caution)) return;
+                    if (!await Dlg.Confirm(title, msg.TrimEnd(), "Exécuter", Risk.Caution))
+                    {
+                        return;
+                    }
                 }
 
                 // Le dialogue a pu rester ouvert longtemps : on revérifie juste avant d'agir.
                 v = DiskPolicy.Revalidate(op, d, p, await DiskManager.Read(), _admin, out disk, out part);
                 problem = v.Allowed ? precheck?.Invoke(disk) : v.Reason;
-                if (problem != null) { Refused(title, problem); return; }
+                if (problem != null)
+                {
+                    Refused(title, problem);
+                    return;
+                }
 
                 await ActionRunner.Stream(title, ActKind.Ps, build(disk, part));
             }
-            catch (ArgumentException ex) { Refused(title, ex.Message); }
+            catch (ArgumentException ex)
+            {
+                Refused(title, ex.Message);
+            }
             finally
             {
                 _dmBusy = false;
@@ -1034,9 +1399,19 @@ namespace Vigie.Views.Pages
         private void OnFormOk(object s, RoutedEventArgs e)
         {
             string err;
-            try { err = _submit?.Invoke(); }
-            catch (ArgumentException ex) { err = ex.Message; }
-            if (err == null) { CloseForm(); return; }
+            try
+            {
+                err = _submit?.Invoke();
+            }
+            catch (ArgumentException ex)
+            {
+                err = ex.Message;
+            }
+            if (err == null)
+            {
+                CloseForm();
+                return;
+            }
             FormError.Text = err;
             FormError.Visibility = Visibility.Visible;
         }
@@ -1060,7 +1435,9 @@ namespace Vigie.Views.Pages
             var refs = FormFs.SelectedItem as string == "ReFS";
             var list = new List<DmChoice> { new DmChoice { Label = "Par défaut", Value = 0 } };
             foreach (var u in refs ? new long[] { 4096, 65536 } : new long[] { 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536 })
+            {
                 list.Add(new DmChoice { Label = u < 1024 ? u + " octets" : u / 1024 + " Ko", Value = u });
+            }
             FormUnit.ItemsSource = list;
             FormUnit.SelectedIndex = 0;
         }
@@ -1082,7 +1459,10 @@ namespace Vigie.Views.Pages
         private void FillLetters(bool allowNone)
         {
             var l = DiskManager.FreeLetters(_dm).Select(x => new DmChoice { Label = x + ":", Value = x[0] }).ToList();
-            if (allowNone) l.Insert(0, new DmChoice { Label = "Aucune", Value = 0 });
+            if (allowNone)
+            {
+                l.Insert(0, new DmChoice { Label = "Aucune", Value = 0 });
+            }
             FormLetter.ItemsSource = l;
             FormLetter.SelectedIndex = allowNone && l.Count > 1 ? 1 : 0;
         }
@@ -1092,7 +1472,11 @@ namespace Vigie.Views.Pages
         private void FormNew(DmDisk d, DmSlot slot)
         {
             DiskManager.FreeBounds(slot, out var offset, out var max);
-            if (max < 8 * Mo) { Toast.Show("Espace trop petit pour une partition.", ToastKind.Warn); return; }
+            if (max < 8 * Mo)
+            {
+                Toast.Show("Espace trop petit pour une partition.", ToastKind.Warn);
+                return;
+            }
             FormSize.Text = (max / Mo).ToString();
             FormBounds.Text = "De 8 à " + max / Mo + " Mo, soit au plus " + Fmt.Size(max) + ".";
             FormLabel.Text = "";
@@ -1100,11 +1484,17 @@ namespace Vigie.Views.Pages
             FillFs("NTFS");
             OpenForm("Nouvelle partition sur le disque " + d.Number, null, "Créer", () =>
             {
-                if (!long.TryParse(FormSize.Text.Trim(), out var mo) || mo < 8 || mo > max / Mo) return "Taille hors bornes.";
+                if (!long.TryParse(FormSize.Text.Trim(), out var mo) || mo < 8 || mo > max / Mo)
+                {
+                    return "Taille hors bornes.";
+                }
                 var fs = FormFs.SelectedItem as string;
                 var size = mo * Mo;
                 var problem = DiskScripts.FsProblem(fs, size);
-                if (problem != null) return problem;
+                if (problem != null)
+                {
+                    return problem;
+                }
                 var label = DiskScripts.LabelOf(FormLabel.Text.Trim(), fs);
                 var letter = LetterChoice;
                 var unit = UnitChoice;
@@ -1126,7 +1516,10 @@ namespace Vigie.Views.Pages
             {
                 var fs = FormFs.SelectedItem as string;
                 var problem = DiskScripts.FsProblem(fs, p.Size);
-                if (problem != null) return problem;
+                if (problem != null)
+                {
+                    return problem;
+                }
                 var label = DiskScripts.LabelOf(FormLabel.Text.Trim(), fs);
                 var unit = UnitChoice;
                 var quick = FormQuick.IsChecked == true;
@@ -1153,7 +1546,10 @@ namespace Vigie.Views.Pages
             OpenForm(p.Letter.Length == 1 ? "Changer la lettre " + p.Letter + ":" : "Attribuer une lettre", null, "Appliquer", () =>
             {
                 var letter = LetterChoice;
-                if (letter.Length == 0) return "Choisissez une lettre.";
+                if (letter.Length == 0)
+                {
+                    return "Choisissez une lettre.";
+                }
                 _ = Exec(DmOp.ChangeLetter, d, p, "Lettre " + letter + ": pour la partition " + p.Number, "Le volume devient " + letter + ":.", (x, y) => DiskScripts.ChangeLetter(x, y, letter));
                 return null;
             }, letter: true);
@@ -1163,15 +1559,26 @@ namespace Vigie.Views.Pages
         {
             var extend = op == DmOp.Extend;
             var bounds = await DiskManager.SupportedSize(d, p);
-            if (bounds == null) { Toast.Show("Windows n'a pas donné les bornes de cette partition.", ToastKind.Warn); return; }
+            if (bounds == null)
+            {
+                Toast.Show("Windows n'a pas donné les bornes de cette partition.", ToastKind.Warn);
+                return;
+            }
             var low = extend ? p.Size / Mo + 1 : (bounds.Value.min + Mo - 1) / Mo;
             var high = extend ? bounds.Value.max / Mo : (p.Size - 1) / Mo;
-            if (low > high) { Toast.Show(extend ? "Aucun espace libre contigu après cette partition." : "Cette partition ne peut pas être réduite davantage.", ToastKind.Warn); return; }
+            if (low > high)
+            {
+                Toast.Show(extend ? "Aucun espace libre contigu après cette partition." : "Cette partition ne peut pas être réduite davantage.", ToastKind.Warn);
+                return;
+            }
             FormSize.Text = (extend ? high : low).ToString();
             FormBounds.Text = "Actuellement " + p.Size / Mo + " Mo. Nouvelle taille : de " + low + " à " + high + " Mo.";
             OpenForm((extend ? "Étendre " : "Réduire ") + (p.Letter.Length == 1 ? p.Letter + ":" : "la partition " + p.Number), warning, extend ? "Étendre" : "Réduire", () =>
             {
-                if (!long.TryParse(FormSize.Text.Trim(), out var mo) || mo < low || mo > high) return "Taille hors bornes.";
+                if (!long.TryParse(FormSize.Text.Trim(), out var mo) || mo < low || mo > high)
+                {
+                    return "Taille hors bornes.";
+                }
                 var size = mo * Mo;
                 _ = Exec(op, d, p, (extend ? "Étendre" : "Réduire") + " la partition " + p.Number, "Nouvelle taille : " + Fmt.Size(size) + ".", (x, y) => DiskScripts.Resize(x, y, size));
                 return null;

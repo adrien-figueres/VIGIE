@@ -55,7 +55,13 @@ namespace Vigie.Views.Pages
             MinHeight = 320;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             var owner = Application.Current?.MainWindow;
-            if (owner != null && owner.IsVisible) { Icon = owner.Icon; Left = owner.Left + 60; Top = owner.Top + 60; WindowStartupLocation = WindowStartupLocation.Manual; }
+            if (owner != null && owner.IsVisible)
+            {
+                Icon = owner.Icon;
+                Left = owner.Left + 60;
+                Top = owner.Top + 60;
+                WindowStartupLocation = WindowStartupLocation.Manual;
+            }
             SetResourceReference(BackgroundProperty, "B.Bg");
             SetResourceReference(ForegroundProperty, "B.Text");
 
@@ -95,7 +101,11 @@ namespace Vigie.Views.Pages
             body.Children.Add(frame);
 
             var foot = new DockPanel { Margin = new Thickness(2, 8, 2, 0) };
-            foreach (var t in new[] { _where, _info, _say }) { t.Style = Style("T.Label"); t.VerticalAlignment = VerticalAlignment.Center; }
+            foreach (var t in new[] { _where, _info, _say })
+            {
+                t.Style = Style("T.Label");
+                t.VerticalAlignment = VerticalAlignment.Center;
+            }
             _info.Margin = new Thickness(16, 0, 16, 0);
             DockPanel.SetDock(_where, Dock.Left);
             DockPanel.SetDock(_info, Dock.Left);
@@ -112,23 +122,52 @@ namespace Vigie.Views.Pages
             _ed.Text = text;
             _saved = text;
             _lang.SelectedItem = lang;
-            _lang.SelectionChanged += (s, e) => { if (_lang.SelectedItem is SyntaxLang l) { _ed.Lang = l; _ed.IndentUnit = IndentOf(_ed.Text, l); ShowInfo(); } };
+            _lang.SelectionChanged += (s, e) =>
+            {
+                if (_lang.SelectedItem is SyntaxLang l)
+                {
+                    _ed.Lang = l;
+                    _ed.IndentUnit = IndentOf(_ed.Text, l);
+                    ShowInfo();
+                }
+            };
             _ed.Box.TextChanged += (s, e) => SetDirty(_ed.Text != _saved);
             _ed.CaretMoved += ShowCaret;
             _find.KeyDown += (s, e) =>
             {
-                if (e.Key == Key.Enter) { FindNext(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); e.Handled = true; }
-                else if (e.Key == Key.Escape) { _ed.Box.Focus(); e.Handled = true; }
+                if (e.Key == Key.Enter)
+                {
+                    FindNext(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Escape)
+                {
+                    _ed.Box.Focus();
+                    e.Handled = true;
+                }
             };
-            _find.TextChanged += (s, e) => { if (_find.Text.Length > 0) _ = _ed.Find(_find.Text) ? Say(_ed.Count(_find.Text) + " occurrence(s)") : Say("Introuvable", true); };
+            _find.TextChanged += (s, e) =>
+            {
+                if (_find.Text.Length > 0)
+                {
+                    _ = _ed.Find(_find.Text) ? Say(_ed.Count(_find.Text) + " occurrence(s)") : Say("Introuvable", true);
+                }
+            };
             PreviewKeyDown += OnKeys;
             Closing += OnClosing;
             Closed += (s, e) =>
             {
-                lock (Open) Open.Remove(_key);
+                lock (Open)
+                {
+                    Open.Remove(_key);
+                }
                 Scratch.Remove(_scratch);
             };
-            Loaded += (s, e) => { _ed.Box.Focus(); ShowCaret(); };
+            Loaded += (s, e) =>
+            {
+                _ed.Box.Focus();
+                ShowCaret();
+            };
             ShowCaret();
             ShowInfo();
             Say(item.Link ? "Lien symbolique : l'enregistrement modifie le fichier qu'il désigne." : "Ctrl+S pour enregistrer sur le serveur.");
@@ -144,19 +183,31 @@ namespace Vigie.Views.Pages
         /// <summary>Ouvre l'éditeur sur un fichier distant, ou ramène au premier plan celui déjà ouvert. Retourne un message d'erreur, ou null.</summary>
         public static async Task<string> Edit(IRemoteFs fs, RemoteItem item)
         {
-            if (fs == null || item == null || item.Dir) return "Seul un fichier se modifie.";
+            if (fs == null || item == null || item.Dir)
+            {
+                return "Seul un fichier se modifie.";
+            }
             var key = fs.Title + "\n" + item.Path;
             lock (Open)
             {
                 if (Open.TryGetValue(key, out var existing))
                 {
-                    if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
+                    if (existing.WindowState == WindowState.Minimized)
+                    {
+                        existing.WindowState = WindowState.Normal;
+                    }
                     existing.Activate();
                     return null;
                 }
             }
-            if (item.Size > MaxSize) return "Fichier trop lourd pour l'éditeur (" + Fmt.Size(item.Size) + ", " + Fmt.Size(MaxSize) + " au plus) : téléchargez-le.";
-            if (RemoteNames.LocalName(item.Name) != item.Name) return "Ce nom de fichier n'est pas utilisable sous Windows : téléchargez-le sous un autre nom.";
+            if (item.Size > MaxSize)
+            {
+                return "Fichier trop lourd pour l'éditeur (" + Fmt.Size(item.Size) + ", " + Fmt.Size(MaxSize) + " au plus) : téléchargez-le.";
+            }
+            if (RemoteNames.LocalName(item.Name) != item.Name)
+            {
+                return "Ce nom de fichier n'est pas utilisable sous Windows : téléchargez-le sous un autre nom.";
+            }
 
             var scratch = Scratch.Create();
             var local = Path.Combine(scratch, item.Name);
@@ -165,13 +216,22 @@ namespace Vigie.Views.Pages
                 using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
                 await fs.Download(item, local, null, cts.Token);
                 var bytes = File.ReadAllBytes(local);
-                if (bytes.Length > MaxSize) throw new IOException("Fichier trop lourd pour l'éditeur.");
-                if (IsBinary(bytes)) throw new IOException("Fichier binaire : il ne s'ouvre pas dans l'éditeur de texte. Téléchargez-le.");
+                if (bytes.Length > MaxSize)
+                {
+                    throw new IOException("Fichier trop lourd pour l'éditeur.");
+                }
+                if (IsBinary(bytes))
+                {
+                    throw new IOException("Fichier binaire : il ne s'ouvre pas dans l'éditeur de texte. Téléchargez-le.");
+                }
                 var (text, enc, bom) = Decode(bytes);
                 var crlf = CountCrlf(text);
                 text = text.Replace("\r\n", "\n").Replace('\r', '\n');
                 var w = new RemoteEditor(fs, item, key, scratch, text, enc, bom, crlf);
-                lock (Open) Open[key] = w;
+                lock (Open)
+                {
+                    Open[key] = w;
+                }
                 Last = w;
                 w.Show();
                 Journal.Note("Ouverture de " + item.Name + " dans l'éditeur", fs.Title + " : " + item.Path);
@@ -187,18 +247,39 @@ namespace Vigie.Views.Pages
         internal static bool IsBinary(byte[] b)
         {
             // UTF-16 annoncé par sa marque : des octets nuls sont alors normaux.
-            if (b.Length >= 2 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF))) return false;
+            if (b.Length >= 2 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF)))
+            {
+                return false;
+            }
             var n = Math.Min(b.Length, 16000);
-            for (var i = 0; i < n; i++) if (b[i] == 0) return true;
+            for (var i = 0; i < n; i++)
+            {
+                if (b[i] == 0)
+                {
+                    return true;
+                }
+            }
             return false;
         }
 
         internal static (string, Encoding, bool) Decode(byte[] b)
         {
-            if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return (new UTF8Encoding(false).GetString(b, 3, b.Length - 3), new UTF8Encoding(false), true);
-            if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE) return (Encoding.Unicode.GetString(b, 2, b.Length - 2), new UnicodeEncoding(false, false), true);
-            if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF) return (Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2), new UnicodeEncoding(true, false), true);
-            try { return (new UTF8Encoding(false, true).GetString(b), new UTF8Encoding(false), false); }
+            if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF)
+            {
+                return (new UTF8Encoding(false).GetString(b, 3, b.Length - 3), new UTF8Encoding(false), true);
+            }
+            if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE)
+            {
+                return (Encoding.Unicode.GetString(b, 2, b.Length - 2), new UnicodeEncoding(false, false), true);
+            }
+            if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF)
+            {
+                return (Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2), new UnicodeEncoding(true, false), true);
+            }
+            try
+            {
+                return (new UTF8Encoding(false, true).GetString(b), new UTF8Encoding(false), false);
+            }
             catch (DecoderFallbackException)
             {
                 // Pas de l'UTF-8 : Latin-1 relit et réécrit chaque octet à l'identique.
@@ -212,8 +293,18 @@ namespace Vigie.Views.Pages
             int crlf = 0, lf = 0;
             for (var i = 0; i < text.Length; i++)
             {
-                if (text[i] != '\n') continue;
-                if (i > 0 && text[i - 1] == '\r') crlf++; else lf++;
+                if (text[i] != '\n')
+                {
+                    continue;
+                }
+                if (i > 0 && text[i - 1] == '\r')
+                {
+                    crlf++;
+                }
+                else
+                {
+                    lf++;
+                }
             }
             return crlf > lf;
         }
@@ -222,11 +313,17 @@ namespace Vigie.Views.Pages
         internal static string IndentOf(string text, SyntaxLang lang)
         {
             var lines = text.Split('\n').Take(2000).ToList();
-            var tabs = lines.Count(x => x.StartsWith("\t"));
-            var spaces = lines.Count(x => x.StartsWith("  "));
-            if (lang.Indent == null || (tabs > 0 && tabs >= spaces)) return "\t";
+            var tabs = lines.Count(x => x.StartsWith("\t", StringComparison.Ordinal));
+            var spaces = lines.Count(x => x.StartsWith("  ", StringComparison.Ordinal));
+            if (lang.Indent == null || (tabs > 0 && tabs >= spaces))
+            {
+                return "\t";
+            }
             var widths = lines.Select(x => x.Length - x.TrimStart(' ').Length).Where(n => n > 0 && n <= 16).ToList();
-            if (widths.Count == 0) return lang.Indent;
+            if (widths.Count == 0)
+            {
+                return lang.Indent;
+            }
             var unit = widths.Aggregate(Gcd);
             return unit >= 2 && unit <= 8 ? new string(' ', unit) : lang.Indent;
         }
@@ -237,7 +334,10 @@ namespace Vigie.Views.Pages
 
         private void SetDirty(bool dirty)
         {
-            if (_dirty == dirty) return;
+            if (_dirty == dirty)
+            {
+                return;
+            }
             _dirty = dirty;
             Title = (dirty ? "● " : "") + _item.Name + " · " + _fs.Title + " · Vigie";
         }
@@ -260,32 +360,62 @@ namespace Vigie.Views.Pages
 
         private void FindNext(bool back)
         {
-            if (!_ed.Find(_find.Text, back)) Say("Introuvable : " + _find.Text, true);
+            if (!_ed.Find(_find.Text, back))
+            {
+                Say("Introuvable : " + _find.Text, true);
+            }
         }
 
         private void OnKeys(object sender, KeyEventArgs e)
         {
             var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-            if (ctrl && e.Key == Key.S) { e.Handled = true; _ = Save(); }
-            else if (ctrl && e.Key == Key.F) { e.Handled = true; _find.Text = _ed.Box.SelectedText.IndexOf('\n') < 0 && _ed.Box.SelectionLength > 0 ? _ed.Box.SelectedText : _find.Text; _find.Focus(); _find.SelectAll(); }
-            else if (e.Key == Key.F3) { e.Handled = true; FindNext(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); }
-            else if (ctrl && e.Key == Key.G) { e.Handled = true; GoTo(); }
+            if (ctrl && e.Key == Key.S)
+            {
+                e.Handled = true;
+                _ = Save();
+            }
+            else if (ctrl && e.Key == Key.F)
+            {
+                e.Handled = true;
+                _find.Text = _ed.Box.SelectedText.IndexOf('\n') < 0 && _ed.Box.SelectionLength > 0 ? _ed.Box.SelectedText : _find.Text;
+                _find.Focus();
+                _find.SelectAll();
+            }
+            else if (e.Key == Key.F3)
+            {
+                e.Handled = true;
+                FindNext(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            }
+            else if (ctrl && e.Key == Key.G)
+            {
+                e.Handled = true;
+                GoTo();
+            }
         }
 
         private void GoTo()
         {
             var answer = Ask.Line(this, _ed.CaretLine + 1);
-            if (answer > 0) _ed.GoToLine(answer);
+            if (answer > 0)
+            {
+                _ed.GoToLine(answer);
+            }
         }
 
         // ---------- Enregistrement ----------
 
         private async Task<bool> Save()
         {
-            if (_saving) return false;
+            if (_saving)
+            {
+                return false;
+            }
             var text = _ed.Text.Replace("\r\n", "\n").Replace('\r', '\n');
             var problem = Check(text);
-            if (problem != null && !Confirm("Enregistrer malgré tout ?", problem)) return false;
+            if (problem != null && !Confirm("Enregistrer malgré tout ?", problem))
+            {
+                return false;
+            }
 
             _saving = true;
             _save.IsEnabled = false;
@@ -304,11 +434,16 @@ namespace Vigie.Views.Pages
 
                 var body = _crlf ? text.Replace("\n", "\r\n") : text;
                 var bytes = _encoding.GetBytes(body);
-                if (_bom) bytes = Bom(_encoding).Concat(bytes).ToArray();
+                if (_bom)
+                {
+                    bytes = Bom(_encoding).Concat(bytes).ToArray();
+                }
                 if (_encoding.CodePage == 28591 && _encoding.GetString(bytes) != body)
                 {
                     if (!Confirm("Caractères hors Latin-1", "Le fichier n'est pas en UTF-8 : certains caractères saisis deviendront « ? ». Enregistrer en UTF-8 à la place ?"))
+                    {
                         return false;
+                    }
                     _encoding = new UTF8Encoding(false);
                     bytes = _encoding.GetBytes(body);
                     ShowInfo();
@@ -348,17 +483,27 @@ namespace Vigie.Views.Pages
                 {
                     var lead = lines[i].Length - lines[i].TrimStart(' ', '\t').Length;
                     if (lines[i].Substring(0, lead).IndexOf('\t') >= 0)
+                    {
                         return "Ligne " + (i + 1) + " : YAML refuse les tabulations dans l'indentation.";
+                    }
                 }
             }
             if (lang == Syntax.Json && _item.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && text.Trim().Length > 0)
             {
-                try { new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 512 }.DeserializeObject(text); }
-                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { return "JSON invalide : " + ex.Message; }
+                try
+                {
+                    new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 512 }.DeserializeObject(text);
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
+                {
+                    return "JSON invalide : " + ex.Message;
+                }
             }
             var name = _item.Name.ToLowerInvariant();
             if (name == "sshd_config" || name == "sudoers" || name == "fstab" || _item.Path.StartsWith("/etc/sudoers.d/", StringComparison.Ordinal))
+            {
                 return "« " + _item.Name + " » : une erreur peut fermer l'accès à la machine. Gardez ce terminal ouvert et vérifiez ensuite (sshd -t, visudo -c, findmnt --verify).";
+            }
             return null;
         }
 
@@ -367,17 +512,28 @@ namespace Vigie.Views.Pages
 
         private async Task Reload()
         {
-            if (_dirty && !Confirm("Recharger", "Vos modifications non enregistrées seront perdues.")) return;
+            if (_dirty && !Confirm("Recharger", "Vos modifications non enregistrées seront perdues."))
+            {
+                return;
+            }
             Say("Lecture…");
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
                 _item = (await _fs.List(_dir, cts.Token)).FirstOrDefault(i => i.Name == _item.Name) ?? _item;
-                if (_item.Size > MaxSize) { Say("Fichier devenu trop lourd pour l'éditeur.", true); return; }
+                if (_item.Size > MaxSize)
+                {
+                    Say("Fichier devenu trop lourd pour l'éditeur.", true);
+                    return;
+                }
                 var local = Path.Combine(_scratch, _item.Name);
                 await _fs.Download(_item, local, null, cts.Token);
                 var bytes = File.ReadAllBytes(local);
-                if (IsBinary(bytes)) { Say("Le fichier est devenu binaire.", true); return; }
+                if (IsBinary(bytes))
+                {
+                    Say("Le fichier est devenu binaire.", true);
+                    return;
+                }
                 var (text, enc, bom) = Decode(bytes);
                 _encoding = enc;
                 _bom = bom;
@@ -397,11 +553,20 @@ namespace Vigie.Views.Pages
 
         private async void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            if (!_dirty || _closing) return;
+            if (!_dirty || _closing)
+            {
+                return;
+            }
             e.Cancel = true;
             var r = MessageBox.Show(this, "Enregistrer les modifications de « " + _item.Name + " » sur le serveur ?", "Fermer l'éditeur", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
-            if (r == MessageBoxResult.Cancel) return;
-            if (r == MessageBoxResult.Yes && !await Save()) return;
+            if (r == MessageBoxResult.Cancel)
+            {
+                return;
+            }
+            if (r == MessageBoxResult.Yes && !await Save())
+            {
+                return;
+            }
             _closing = true;
             Close();
         }
@@ -420,7 +585,11 @@ namespace Vigie.Views.Pages
                 var w = new Window { Title = "Aller à la ligne", Owner = owner, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false };
                 w.SetResourceReference(BackgroundProperty, "B.Bg");
                 ok.Click += (s, e) => w.DialogResult = true;
-                w.Loaded += (s, e) => { box.Focus(); box.SelectAll(); };
+                w.Loaded += (s, e) =>
+                {
+                    box.Focus();
+                    box.SelectAll();
+                };
                 return w.ShowDialog() == true && int.TryParse(box.Text.Trim(), out var n) ? n : 0;
             }
         }
@@ -449,8 +618,14 @@ namespace Vigie.Views.Pages
         {
             try
             {
-                if (dir == null || !Directory.Exists(dir)) return;
-                foreach (var f in Directory.GetFiles(dir)) { SshLaunch.Shred(f); }
+                if (dir == null || !Directory.Exists(dir))
+                {
+                    return;
+                }
+                foreach (var f in Directory.GetFiles(dir))
+                {
+                    SshLaunch.Shred(f);
+                }
                 Directory.Delete(dir, true);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
@@ -460,8 +635,14 @@ namespace Vigie.Views.Pages
         {
             try
             {
-                if (!Directory.Exists(Root)) return;
-                foreach (var d in Directory.GetDirectories(Root)) Remove(d);
+                if (!Directory.Exists(Root))
+                {
+                    return;
+                }
+                foreach (var d in Directory.GetDirectories(Root))
+                {
+                    Remove(d);
+                }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }

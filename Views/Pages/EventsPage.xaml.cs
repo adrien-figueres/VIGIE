@@ -26,7 +26,7 @@ namespace Vigie.Views.Pages
 
             public string Title => Info?.Title ?? "Événement sans fiche";
             public string Source => Short + " · ID " + Id + (Info != null ? " · " + Info.GravityLabel : "");
-            private string Short => Provider.StartsWith("Microsoft-Windows-") ? Provider.Substring(18) : Provider;
+            private string Short => Provider.StartsWith("Microsoft-Windows-", StringComparison.Ordinal) ? Provider.Substring(18) : Provider;
             public int Count => Items.Count;
             public string CountText => Count.ToString();
             public DateTime Last => Items.Max(i => i.Time);
@@ -36,7 +36,10 @@ namespace Vigie.Views.Pages
             {
                 get
                 {
-                    if (Info != null) return Info.Gravity >= EvGravity.High ? "Bad" : Info.Gravity == EvGravity.Medium ? "Warn" : Info.Gravity == EvGravity.Noise ? "Good" : "None";
+                    if (Info != null)
+                    {
+                        return Info.Gravity >= EvGravity.High ? "Bad" : Info.Gravity == EvGravity.Medium ? "Warn" : Info.Gravity == EvGravity.Noise ? "Good" : "None";
+                    }
                     return Items.Any(i => i.Level == 1) ? "Bad" : Items.Any(i => i.Level == 2) ? "Warn" : "None";
                 }
             }
@@ -70,9 +73,15 @@ namespace Vigie.Views.Pages
 
         public void OnEnter()
         {
-            if (NextTab == "crash") Tabs.SelectedItem = CrashTab;
+            if (NextTab == "crash")
+            {
+                Tabs.SelectedItem = CrashTab;
+            }
             NextTab = null;
-            if (_started) return;
+            if (_started)
+            {
+                return;
+            }
             _started = true;
             _ = Load();
             _ = LoadCrashes();
@@ -83,15 +92,29 @@ namespace Vigie.Views.Pages
 
         private int Days => P1.IsChecked == true ? 1 : P30.IsChecked == true ? 30 : 7;
 
-        private void OnPeriod(object s, RoutedEventArgs e) { if (_started) _ = Load(); }
-        private void OnRefresh(object s, RoutedEventArgs e) { _ = Load(); _ = LoadCrashes(); _ = LoadBoots(); }
+        private void OnPeriod(object s, RoutedEventArgs e)
+        {
+            if (_started)
+            {
+                _ = Load();
+            }
+        }
+        private void OnRefresh(object s, RoutedEventArgs e)
+        {
+            _ = Load();
+            _ = LoadCrashes();
+            _ = LoadBoots();
+        }
         private void OnNoise(object s, RoutedEventArgs e) => Regroup();
         private void OnClearBucket(object s, RoutedEventArgs e) => Timeline.Selected = -1;
         private void OnPicked() => Regroup();
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (!Elevation.Relaunch("events")) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch("events"))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         // ---------- Effacement ----------
@@ -102,14 +125,18 @@ namespace Vigie.Views.Pages
             {
                 if (await Dlg.Confirm("Vider les journaux", "Effacer les journaux d'événements exige les droits administrateur. Relancer Vigie avec élévation ?", "Relancer", Risk.Caution)
                     && !Elevation.Relaunch("events"))
+                {
                     Toast.Show("Élévation refusée.", ToastKind.Warn);
+                }
                 return;
             }
             if (!await Dlg.Confirm("Vider tous les journaux ?",
                     "Tous les journaux d'événements Windows seront effacés : Système, Application, Sécurité, Installation et chaque journal d'application ou de service.\n\n"
                     + "L'historique des erreurs, des plantages et des démarrages sera perdu, et l'analyse de Vigie repartira de zéro. Windows note l'effacement du journal Sécurité (événement 1102).\n\nCette action est irréversible.",
                     "Tout effacer", Risk.Danger))
+            {
                 return;
+            }
 
             ClearAllBtn.IsEnabled = false;
             Sub.Text = "Effacement des journaux…";
@@ -121,8 +148,15 @@ namespace Vigie.Views.Pages
                 {
                     foreach (var name in session.GetLogNames())
                     {
-                        try { session.ClearLog(name); n++; }
-                        catch (Exception ex) { ko.Add(name + " : " + ex.Message); }
+                        try
+                        {
+                            session.ClearLog(name);
+                            n++;
+                        }
+                        catch (Exception ex)
+                        {
+                            ko.Add(name + " : " + ex.Message);
+                        }
                     }
                 }
                 return (n, ko);
@@ -160,12 +194,21 @@ namespace Vigie.Views.Pages
                 var l = new List<EvLite>();
                 foreach (var log in new[] { "System", "Application" })
                 {
-                    try { l.AddRange(EventRead.Query(log, EventRead.XPath(since, levels), Cap)); }
-                    catch (Exception ex) { err = log + " : " + ex.Message; }
+                    try
+                    {
+                        l.AddRange(EventRead.Query(log, EventRead.XPath(since, levels), Cap));
+                    }
+                    catch (Exception ex)
+                    {
+                        err = log + " : " + ex.Message;
+                    }
                 }
                 return l.OrderByDescending(x => x.Time).ToList();
             });
-            if (gen != _gen) return;
+            if (gen != _gen)
+            {
+                return;
+            }
 
             _capped = list.Count > Cap;
             _all = _capped ? list.Take(Cap).ToList() : list;
@@ -181,14 +224,29 @@ namespace Vigie.Views.Pages
             var step = hourly ? TimeSpan.FromHours(1) : TimeSpan.FromDays(1);
             var n = (int)Math.Ceiling((DateTime.Now - start).TotalMilliseconds / step.TotalMilliseconds);
             var b = new List<EventTimeline.Bucket>();
-            for (var i = 0; i < n; i++) b.Add(new EventTimeline.Bucket { Start = start + TimeSpan.FromTicks(step.Ticks * i), End = start + TimeSpan.FromTicks(step.Ticks * (i + 1)), Hourly = hourly });
+            for (var i = 0; i < n; i++)
+            {
+                b.Add(new EventTimeline.Bucket { Start = start + TimeSpan.FromTicks(step.Ticks * i), End = start + TimeSpan.FromTicks(step.Ticks * (i + 1)), Hourly = hourly });
+            }
             foreach (var e in _all)
             {
                 var i = (int)((e.Time - start).Ticks / step.Ticks);
-                if (i < 0 || i >= n) continue;
-                if (e.Level == 1) b[i].Critical++;
-                else if (e.Level == 2) b[i].Error++;
-                else b[i].Warning++;
+                if (i < 0 || i >= n)
+                {
+                    continue;
+                }
+                if (e.Level == 1)
+                {
+                    b[i].Critical++;
+                }
+                else if (e.Level == 2)
+                {
+                    b[i].Error++;
+                }
+                else
+                {
+                    b[i].Warning++;
+                }
             }
             Timeline.SetBuckets(b);
         }
@@ -197,7 +255,10 @@ namespace Vigie.Views.Pages
         {
             IEnumerable<EvLite> src = _all;
             var bucket = Timeline.Current;
-            if (bucket != null) src = src.Where(e => e.Time >= bucket.Start && e.Time < bucket.End);
+            if (bucket != null)
+            {
+                src = src.Where(e => e.Time >= bucket.Start && e.Time < bucket.End);
+            }
 
             var groups = src.GroupBy(e => e.Provider + "|" + e.Id).Select(g =>
             {
@@ -265,14 +326,20 @@ namespace Vigie.Views.Pages
             DMessage.Text = "Lecture du message…";
             var last = g.Items.OrderByDescending(x => x.Time).First();
             var msg = await Task.Run(() => EventRead.Message(last.Log, last.RecordId));
-            if (_sel != g) return;
+            if (_sel != g)
+            {
+                return;
+            }
             _selMessage = msg.Length > 0 ? msg : "Windows ne fournit pas de texte pour cet événement : le fournisseur n'est plus installé, ou l'entrée a été recyclée.";
             DMessage.Text = _selMessage;
         }
 
         private void OnCopy(object s, RoutedEventArgs e)
         {
-            if (_sel == null) return;
+            if (_sel == null)
+            {
+                return;
+            }
             var g = _sel;
             var b = new StringBuilder();
             b.AppendLine(g.Title);
@@ -285,8 +352,15 @@ namespace Vigie.Views.Pages
             }
             b.AppendLine();
             b.AppendLine(_selMessage);
-            try { Clipboard.SetText(b.ToString()); Toast.Show("Copié dans le presse-papiers.", ToastKind.Success); }
-            catch { Toast.Show("Presse-papiers indisponible.", ToastKind.Warn); }
+            try
+            {
+                Clipboard.SetText(b.ToString());
+                Toast.Show("Copié dans le presse-papiers.", ToastKind.Success);
+            }
+            catch
+            {
+                Toast.Show("Presse-papiers indisponible.", ToastKind.Warn);
+            }
         }
 
         // ---------- Plantages ----------
@@ -310,7 +384,10 @@ namespace Vigie.Views.Pages
                 CrashList.SelectedIndex = 0;
                 var notes = CrashLog.Analyze(crashes);
                 var hidden = crashes.Count(c => c.DumpExists && c.CodeSource.Length == 0);
-                if (hidden > 0) notes.Add(hidden + " fichier(s) sans code lisible : leur contenu exige les droits administrateur et l'événement 1001 est absent.");
+                if (hidden > 0)
+                {
+                    notes.Add(hidden + " fichier(s) sans code lisible : leur contenu exige les droits administrateur et l'événement 1001 est absent.");
+                }
                 CrashNotes.ItemsSource = notes;
             }
 
@@ -326,7 +403,10 @@ namespace Vigie.Views.Pages
 
         private void OnCrash(object s, SelectionChangedEventArgs e)
         {
-            if (!(CrashList.SelectedItem is CrashRecord c)) return;
+            if (!(CrashList.SelectedItem is CrashRecord c))
+            {
+                return;
+            }
             CName.Text = (c.Code != 0 ? c.CodeText + " · " : "") + c.NameText;
             CMeaning.Text = c.MeaningText;
             CLead.Text = c.LeadText.Length > 0 ? "Piste : " + c.LeadText : "";
@@ -340,7 +420,10 @@ namespace Vigie.Views.Pages
             var (rows, times, hint, needAdmin) = await Task.Run(() =>
             {
                 var l = new List<EvLite>();
-                try { l.AddRange(EventRead.Query("System", EventRead.XPath(DateTime.Now.AddDays(-90), null, new[] { "EventLog", "User32", "Microsoft-Windows-Kernel-Power" }, new[] { 1074, 6005, 6006, 6008, 41 }), 400, true, true)); }
+                try
+                {
+                    l.AddRange(EventRead.Query("System", EventRead.XPath(DateTime.Now.AddDays(-90), null, new[] { "EventLog", "User32", "Microsoft-Windows-Kernel-Power" }, new[] { 1074, 6005, 6006, 6008, 41 }), 400, true, true));
+                }
                 catch { }
                 var r = l.OrderByDescending(e => e.Time).Select(ToLine).ToList();
 
@@ -351,14 +434,28 @@ namespace Vigie.Views.Pages
                 {
                     var perf = EventRead.Query("Microsoft-Windows-Diagnostics-Performance/Operational", EventRead.XPath(null, null, null, new[] { 100 }), 15, false, true);
                     foreach (var e in perf)
+                    {
                         if (long.TryParse(e.D("BootTime"), out var ms) && ms > 0)
+                        {
                             t.Add(new Line { When = e.Time.ToString("dd/MM/yyyy HH:mm"), What = Math.Round(ms / 1000.0) + " s" });
+                        }
+                    }
                     admin = t.Count == 0 && !Elevation.IsAdmin;
                     h = t.Count > 0 ? "Mesurées par Windows, de l'allumage au bureau utilisable." : admin ? "Aucune durée lisible : ce journal est réservé aux administrateurs." : "Windows n'a enregistré aucune durée.";
                 }
-                catch (System.Diagnostics.Eventing.Reader.EventLogNotFoundException) { h = "Le journal de performance du démarrage est absent de ce poste."; }
-                catch (UnauthorizedAccessException) { h = "Ce journal est réservé aux administrateurs."; admin = true; }
-                catch { h = "Durées indisponibles."; }
+                catch (System.Diagnostics.Eventing.Reader.EventLogNotFoundException)
+                {
+                    h = "Le journal de performance du démarrage est absent de ce poste.";
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    h = "Ce journal est réservé aux administrateurs.";
+                    admin = true;
+                }
+                catch
+                {
+                    h = "Durées indisponibles.";
+                }
                 return (r, t, h, admin);
             });
 
@@ -377,10 +474,25 @@ namespace Vigie.Views.Pages
             var l = new Line { When = e.Time.ToString("dd/MM/yyyy HH:mm"), Mark = "None" };
             switch (e.Id)
             {
-                case 6005: l.Label = "Démarrage de Windows"; l.What = "Le journal des événements a démarré."; l.Mark = "Good"; break;
-                case 6006: l.Label = "Arrêt propre"; l.What = "Le journal des événements s'est arrêté normalement."; break;
-                case 6008: l.Label = "Arrêt inattendu"; l.What = "L'arrêt précédent n'a pas été propre."; l.Mark = "Bad"; break;
-                case 41: l.Label = "Redémarrage sans arrêt propre"; l.What = CrashLog.Explain41(e); l.Mark = "Bad"; break;
+                case 6005:
+                    l.Label = "Démarrage de Windows";
+                    l.What = "Le journal des événements a démarré.";
+                    l.Mark = "Good";
+                    break;
+                case 6006:
+                    l.Label = "Arrêt propre";
+                    l.What = "Le journal des événements s'est arrêté normalement.";
+                    break;
+                case 6008:
+                    l.Label = "Arrêt inattendu";
+                    l.What = "L'arrêt précédent n'a pas été propre.";
+                    l.Mark = "Bad";
+                    break;
+                case 41:
+                    l.Label = "Redémarrage sans arrêt propre";
+                    l.What = CrashLog.Explain41(e);
+                    l.Mark = "Bad";
+                    break;
                 default:
                     l.Label = "Arrêt ou redémarrage demandé";
                     var first = (e.Message ?? "").Split('\n')[0].Trim();
@@ -415,7 +527,10 @@ namespace Vigie.Views.Pages
             get => _selected;
             set
             {
-                if (_selected == value) return;
+                if (_selected == value)
+                {
+                    return;
+                }
                 _selected = value;
                 InvalidateVisual();
                 Picked?.Invoke();
@@ -440,7 +555,10 @@ namespace Vigie.Views.Pages
             var w = ActualWidth;
             var h = ActualHeight;
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
-            if (_b.Count == 0 || w <= 0 || h <= 16) return;
+            if (_b.Count == 0 || w <= 0 || h <= 16)
+            {
+                return;
+            }
 
             var t = ThemeManager.Current;
             const double labels = 13;
@@ -460,12 +578,18 @@ namespace Vigie.Views.Pages
                 var x = i * slot + (slot - bar) / 2;
                 var active = _selected < 0 || _selected == i;
                 var op = active ? 1 : .35;
-                if (i == _hover || i == _selected) dc.DrawRoundedRectangle(ThemeManager.Brush(t.Text, .07), null, new Rect(i * slot, 0, slot, plot), 3, 3);
+                if (i == _hover || i == _selected)
+                {
+                    dc.DrawRoundedRectangle(ThemeManager.Brush(t.Text, .07), null, new Rect(i * slot, 0, slot, plot), 3, 3);
+                }
 
                 var y = plot;
                 void Seg(int n, Color c)
                 {
-                    if (n == 0) return;
+                    if (n == 0)
+                    {
+                        return;
+                    }
                     var hh = Math.Max(2, n / (double)max * (plot - 4));
                     y -= hh;
                     dc.DrawRectangle(ThemeManager.Brush(c, op), null, new Rect(x, y, bar, hh));
@@ -496,7 +620,11 @@ namespace Vigie.Views.Pages
         protected override void OnMouseMove(MouseEventArgs e)
         {
             var i = At(e.GetPosition(this));
-            if (i != _hover) { _hover = i; InvalidateVisual(); }
+            if (i != _hover)
+            {
+                _hover = i;
+                InvalidateVisual();
+            }
         }
 
         protected override void OnMouseLeave(MouseEventArgs e)
@@ -508,7 +636,10 @@ namespace Vigie.Views.Pages
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             var i = At(e.GetPosition(this));
-            if (i < 0) return;
+            if (i < 0)
+            {
+                return;
+            }
             Selected = _selected == i ? -1 : i;
         }
     }

@@ -131,7 +131,10 @@ Get-NetIPsecRule -PolicyStore ActiveStore -ErrorAction SilentlyContinue|ForEach-
             var rows = await Sh.PsRows(StateScript, 4).ConfigureAwait(false);
             var state = new FwState();
             var r = rows.FirstOrDefault();
-            if (r == null) return state;
+            if (r == null)
+            {
+                return state;
+            }
 
             state.ServiceRunning = r.S("Svc") == "Running";
             state.Networks = r.Rows("N").Select(n => new FwNetwork
@@ -166,7 +169,9 @@ Get-NetIPsecRule -PolicyStore ActiveStore -ErrorAction SilentlyContinue|ForEach-
                 Excluded = Json.Strings(r["Excluded"]).Where(a => a.Length > 0 && a != "NotConfigured").ToArray()
             };
             foreach (var t in FwPlan.Toggles)
+            {
                 p.Toggles.Add(new FwToggle { Profile = p, Def = t, On = r.S(t.Param) == t.IfOn, Locked = policy.Contains(t.Policy) });
+            }
             return p;
         }
 
@@ -233,8 +238,8 @@ Get-NetIPsecRule -PolicyStore ActiveStore -ErrorAction SilentlyContinue|ForEach-
             {
                 using var f = new FileStream(Environment.ExpandEnvironmentVariables(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 var head = new byte[Math.Min(f.Length, 1024)];
-                f.Read(head, 0, head.Length);
-                var fields = Encoding.ASCII.GetString(head).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("#Fields:"));
+                var headRead = f.Read(head, 0, head.Length);
+                var fields = Encoding.ASCII.GetString(head, 0, headRead).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("#Fields:", StringComparison.Ordinal));
 
                 var from = Math.Max(0, f.Length - TailBytes);
                 f.Seek(from, SeekOrigin.Begin);
@@ -243,10 +248,22 @@ Get-NetIPsecRule -PolicyStore ActiveStore -ErrorAction SilentlyContinue|ForEach-
                 var lines = Encoding.ASCII.GetString(tail, 0, got).Split('\n').Select(l => l.TrimEnd('\r'));
                 read.Lines = FwPlan.ParseLog(from > 0 ? lines.Skip(1) : lines, fields);
             }
-            catch (FileNotFoundException) { read.Problem = "Aucun journal pour l'instant : activez la consignation, Windows crée le fichier au premier événement."; }
-            catch (DirectoryNotFoundException) { read.Problem = "Aucun journal pour l'instant : activez la consignation, Windows crée le fichier au premier événement."; }
-            catch (UnauthorizedAccessException) { read.Problem = "Le journal n'est lisible qu'en administrateur."; }
-            catch (Exception ex) { read.Problem = "Journal illisible : " + ex.Message; }
+            catch (FileNotFoundException)
+            {
+                read.Problem = "Aucun journal pour l'instant : activez la consignation, Windows crée le fichier au premier événement.";
+            }
+            catch (DirectoryNotFoundException)
+            {
+                read.Problem = "Aucun journal pour l'instant : activez la consignation, Windows crée le fichier au premier événement.";
+            }
+            catch (UnauthorizedAccessException)
+            {
+                read.Problem = "Le journal n'est lisible qu'en administrateur.";
+            }
+            catch (Exception ex)
+            {
+                read.Problem = "Journal illisible : " + ex.Message;
+            }
             return read;
         });
 

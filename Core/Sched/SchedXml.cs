@@ -22,12 +22,23 @@ namespace Vigie.Core.Sched
 
         private static SecurityIdentifier _me;
         private static string _meName;
-        public static SecurityIdentifier Me { get { Load(); return _me; } }
-        public static string MeName { get { Load(); return _meName; } }
+        public static SecurityIdentifier Me { get
+        {
+            Load();
+            return _me;
+        } }
+        public static string MeName { get
+        {
+            Load();
+            return _meName;
+        } }
 
         private static void Load()
         {
-            if (_me != null) return;
+            if (_me != null)
+            {
+                return;
+            }
             using var id = WindowsIdentity.GetCurrent();
             _meName = id.Name;
             _me = id.User;
@@ -35,13 +46,22 @@ namespace Vigie.Core.Sched
 
         private static SecurityIdentifier Sid(string account)
         {
-            if (string.IsNullOrWhiteSpace(account)) return null;
+            if (string.IsNullOrWhiteSpace(account))
+            {
+                return null;
+            }
             try
             {
-                if (account.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase)) return new SecurityIdentifier(account);
+                if (account.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new SecurityIdentifier(account);
+                }
                 return (SecurityIdentifier)new NTAccount(account).Translate(typeof(SecurityIdentifier));
             }
-            catch (Exception ex) when (ex is IdentityNotMappedException || ex is SystemException) { return null; }
+            catch (Exception ex) when (ex is IdentityNotMappedException || ex is SystemException)
+            {
+                return null;
+            }
         }
 
         private static bool IsMe(string account) => string.IsNullOrEmpty(account) || Sid(account) == Me;
@@ -49,11 +69,30 @@ namespace Vigie.Core.Sched
         private static string AccountName(string account)
         {
             var sid = Sid(account);
-            if (sid == null) return account;
-            if (sid.IsWellKnown(WellKnownSidType.LocalSystemSid)) return "SYSTEM";
-            if (sid.IsWellKnown(WellKnownSidType.LocalServiceSid)) return "Service local";
-            if (sid.IsWellKnown(WellKnownSidType.NetworkServiceSid)) return "Service réseau";
-            try { return sid.Translate(typeof(NTAccount)).Value; } catch (SystemException) { return account; }
+            if (sid == null)
+            {
+                return account;
+            }
+            if (sid.IsWellKnown(WellKnownSidType.LocalSystemSid))
+            {
+                return "SYSTEM";
+            }
+            if (sid.IsWellKnown(WellKnownSidType.LocalServiceSid))
+            {
+                return "Service local";
+            }
+            if (sid.IsWellKnown(WellKnownSidType.NetworkServiceSid))
+            {
+                return "Service réseau";
+            }
+            try
+            {
+                return sid.Translate(typeof(NTAccount)).Value;
+            }
+            catch (SystemException)
+            {
+                return account;
+            }
         }
 
         // ---------- Lecture ----------
@@ -65,7 +104,10 @@ namespace Vigie.Core.Sched
             t.Folder = i <= 0 ? "\\" : path.Substring(0, i + 1);
             t.Name = path.Substring(i + 1);
             XDocument doc;
-            try { doc = XDocument.Parse(xml); }
+            try
+            {
+                doc = XDocument.Parse(xml);
+            }
             catch (XmlException)
             {
                 t.TriggersLocked = t.ActionsLocked = t.RunAsLocked = true;
@@ -93,19 +135,39 @@ namespace Vigie.Core.Sched
             foreach (var e in root.Element(Ns + "Triggers")?.Elements() ?? Enumerable.Empty<XElement>())
             {
                 var tr = ParseTrigger(e);
-                if (tr != null) t.Triggers.Add(tr);
-                else { t.TriggersLocked = true; notes.Add("déclencheur « " + TriggerLabel(e) + " »"); }
+                if (tr != null)
+                {
+                    t.Triggers.Add(tr);
+                }
+                else
+                {
+                    t.TriggersLocked = true;
+                    notes.Add("déclencheur « " + TriggerLabel(e) + " »");
+                }
             }
 
             foreach (var e in root.Element(Ns + "Actions")?.Elements() ?? Enumerable.Empty<XElement>())
             {
-                if (e.Name == Ns + "Exec") t.Actions.Add(new ActSpec { Program = Text(e, "Command"), Args = Text(e, "Arguments"), WorkDir = Text(e, "WorkingDirectory") });
-                else { t.ActionsLocked = true; notes.Add("action « " + e.Name.LocalName + " »"); }
+                if (e.Name == Ns + "Exec")
+                {
+                    t.Actions.Add(new ActSpec { Program = Text(e, "Command"), Args = Text(e, "Arguments"), WorkDir = Text(e, "WorkingDirectory") });
+                }
+                else
+                {
+                    t.ActionsLocked = true;
+                    notes.Add("action « " + e.Name.LocalName + " »");
+                }
             }
 
             ParsePrincipal(root, t);
-            if (t.RunAsLocked) notes.Add("compte « " + t.RunAsText + " »");
-            if (notes.Count > 0) t.LockedNote = "Conservé tel quel, modifiable dans la console Windows : " + string.Join(", ", notes) + ".";
+            if (t.RunAsLocked)
+            {
+                notes.Add("compte « " + t.RunAsText + " »");
+            }
+            if (notes.Count > 0)
+            {
+                t.LockedNote = "Conservé tel quel, modifiable dans la console Windows : " + string.Join(", ", notes) + ".";
+            }
             return t;
         }
 
@@ -126,7 +188,10 @@ namespace Vigie.Core.Sched
         private static TrigSpec ParseTrigger(XElement e)
         {
             var t = new TrigSpec { Enabled = Bool(e, "Enabled", true) };
-            if (Date(Text(e, "StartBoundary")) is DateTime start) t.Start = start;
+            if (Date(Text(e, "StartBoundary")) is DateTime start)
+            {
+                t.Start = start;
+            }
             t.End = Date(Text(e, "EndBoundary"));
             t.RandomDelay = Dur(Text(e, "RandomDelay"));
             t.Delay = Dur(Text(e, "Delay"));
@@ -135,24 +200,48 @@ namespace Vigie.Core.Sched
             {
                 t.Repeat = Dur(Text(rep, "Interval"));
                 t.RepeatFor = Dur(Text(rep, "Duration"));
-                if (t.RepeatFor == TimeSpan.Zero) t.RepeatFor = null;
+                if (t.RepeatFor == TimeSpan.Zero)
+                {
+                    t.RepeatFor = null;
+                }
             }
             switch (e.Name.LocalName)
             {
-                case "TimeTrigger": t.Kind = TrigKind.Once; return t;
-                case "BootTrigger": t.Kind = TrigKind.Boot; return t;
-                case "IdleTrigger": t.Kind = TrigKind.Idle; return t;
+                case "TimeTrigger":
+                    t.Kind = TrigKind.Once;
+                    return t;
+                case "BootTrigger":
+                    t.Kind = TrigKind.Boot;
+                    return t;
+                case "IdleTrigger":
+                    t.Kind = TrigKind.Idle;
+                    return t;
                 case "LogonTrigger":
                     var who = Text(e, "UserId");
-                    if (who.Length == 0 || !IsMe(who)) return null;
+                    if (who.Length == 0 || !IsMe(who))
+                    {
+                        return null;
+                    }
                     t.Kind = TrigKind.Logon;
                     return t;
                 case "SessionStateChangeTrigger":
                     var state = Text(e, "StateChange");
-                    if (!IsMe(Text(e, "UserId")) || Text(e, "UserId").Length == 0) return null;
-                    if (state == "SessionLock") t.Kind = TrigKind.Lock;
-                    else if (state == "SessionUnlock") t.Kind = TrigKind.Unlock;
-                    else return null;
+                    if (!IsMe(Text(e, "UserId")) || Text(e, "UserId").Length == 0)
+                    {
+                        return null;
+                    }
+                    if (state == "SessionLock")
+                    {
+                        t.Kind = TrigKind.Lock;
+                    }
+                    else if (state == "SessionUnlock")
+                    {
+                        t.Kind = TrigKind.Unlock;
+                    }
+                    else
+                    {
+                        return null;
+                    }
                     return t;
                 case "CalendarTrigger":
                     if (e.Element(Ns + "ScheduleByDay") is XElement d)
@@ -167,19 +256,34 @@ namespace Vigie.Core.Sched
                         t.Every = Int(w, "WeeksInterval", 1);
                         t.Days = 0;
                         var dow = w.Element(Ns + "DaysOfWeek");
-                        for (var i = 0; i < 7; i++) if (dow?.Element(Ns + DayEls[i]) != null) t.Days |= 1 << i;
+                        for (var i = 0; i < 7; i++)
+                        {
+                            if (dow?.Element(Ns + DayEls[i]) != null)
+                            {
+                                t.Days |= 1 << i;
+                            }
+                        }
                         return t;
                     }
                     if (e.Element(Ns + "ScheduleByMonth") is XElement m)
                     {
                         var months = m.Element(Ns + "Months");
-                        if (months != null && MonthEls.Any(x => months.Element(Ns + x) == null)) return null;
+                        if (months != null && MonthEls.Any(x => months.Element(Ns + x) == null))
+                        {
+                            return null;
+                        }
                         t.Kind = TrigKind.Monthly;
                         t.MonthDays = 0;
                         foreach (var day in m.Element(Ns + "DaysOfMonth")?.Elements(Ns + "Day") ?? Enumerable.Empty<XElement>())
                         {
-                            if (day.Value.Trim() == "Last") t.LastDay = true;
-                            else if (int.TryParse(day.Value, out var n) && n >= 1 && n <= 31) t.MonthDays |= 1 << (n - 1);
+                            if (day.Value.Trim() == "Last")
+                            {
+                                t.LastDay = true;
+                            }
+                            else if (int.TryParse(day.Value, out var n) && n >= 1 && n <= 31)
+                            {
+                                t.MonthDays |= 1 << (n - 1);
+                            }
                         }
                         return t;
                     }
@@ -195,9 +299,19 @@ namespace Vigie.Core.Sched
             var group = Text(p, "GroupId");
             var logon = Text(p, "LogonType");
             var high = Text(p, "RunLevel") == "HighestAvailable";
-            if (group.Length > 0) { t.RunAsLocked = true; t.RunAsText = "groupe " + AccountName(group); return; }
+            if (group.Length > 0)
+            {
+                t.RunAsLocked = true;
+                t.RunAsText = "groupe " + AccountName(group);
+                return;
+            }
             var sid = Sid(user);
-            if (sid != null && sid.IsWellKnown(WellKnownSidType.LocalSystemSid)) { t.RunAs = RunAs.System; t.RunAsText = "SYSTEM"; return; }
+            if (sid != null && sid.IsWellKnown(WellKnownSidType.LocalSystemSid))
+            {
+                t.RunAs = RunAs.System;
+                t.RunAsText = "SYSTEM";
+                return;
+            }
             if (logon == "Password" || logon == "InteractiveTokenOrPassword")
             {
                 t.NeedsPassword = t.RunAsLocked = true;
@@ -243,7 +357,9 @@ namespace Vigie.Core.Sched
         {
             var root = doc.Root;
             if (!decimal.TryParse((string)root.Attribute("version") ?? "", NumberStyles.Number, CultureInfo.InvariantCulture, out var v) || v < 1.2m)
+            {
                 root.SetAttributeValue("version", "1.2");
+            }
 
             var reg = Child(root, "RegistrationInfo", true);
             Put(reg, "Description", t.Description.Trim().Length > 0 ? t.Description.Trim() : null);
@@ -257,7 +373,10 @@ namespace Vigie.Core.Sched
             {
                 var trs = Child(root, "Triggers", false);
                 trs.RemoveNodes();
-                foreach (var tr in t.Triggers) trs.Add(Trigger(tr));
+                foreach (var tr in t.Triggers)
+                {
+                    trs.Add(Trigger(tr));
+                }
             }
 
             var principal = Child(Child(root, "Principals", false), "Principal", false);
@@ -297,8 +416,14 @@ namespace Vigie.Core.Sched
                 foreach (var a in t.Actions)
                 {
                     var x = new XElement(Ns + "Exec", new XElement(Ns + "Command", a.Program.Trim()));
-                    if (a.Args.Trim().Length > 0) x.Add(new XElement(Ns + "Arguments", a.Args.Trim()));
-                    if (a.WorkDir.Trim().Length > 0) x.Add(new XElement(Ns + "WorkingDirectory", a.WorkDir.Trim()));
+                    if (a.Args.Trim().Length > 0)
+                    {
+                        x.Add(new XElement(Ns + "Arguments", a.Args.Trim()));
+                    }
+                    if (a.WorkDir.Trim().Length > 0)
+                    {
+                        x.Add(new XElement(Ns + "WorkingDirectory", a.WorkDir.Trim()));
+                    }
                     acts.Add(x);
                 }
             }
@@ -310,26 +435,46 @@ namespace Vigie.Core.Sched
             XElement x;
             switch (t.Kind)
             {
-                case TrigKind.Once: x = new XElement(Ns + "TimeTrigger"); break;
-                case TrigKind.Boot: x = new XElement(Ns + "BootTrigger"); break;
-                case TrigKind.Idle: x = new XElement(Ns + "IdleTrigger"); break;
-                case TrigKind.Logon: x = new XElement(Ns + "LogonTrigger"); break;
+                case TrigKind.Once:
+                    x = new XElement(Ns + "TimeTrigger");
+                    break;
+                case TrigKind.Boot:
+                    x = new XElement(Ns + "BootTrigger");
+                    break;
+                case TrigKind.Idle:
+                    x = new XElement(Ns + "IdleTrigger");
+                    break;
+                case TrigKind.Logon:
+                    x = new XElement(Ns + "LogonTrigger");
+                    break;
                 case TrigKind.Lock:
-                case TrigKind.Unlock: x = new XElement(Ns + "SessionStateChangeTrigger"); break;
-                default: x = new XElement(Ns + "CalendarTrigger"); break;
+                case TrigKind.Unlock:
+                    x = new XElement(Ns + "SessionStateChangeTrigger");
+                    break;
+                default:
+                    x = new XElement(Ns + "CalendarTrigger");
+                    break;
             }
             if (t.Repeat.HasValue)
+            {
                 x.Add(new XElement(Ns + "Repetition",
                     new XElement(Ns + "Interval", XmlConvert.ToString(t.Repeat.Value)),
                     t.RepeatFor.HasValue ? new XElement(Ns + "Duration", XmlConvert.ToString(t.RepeatFor.Value)) : null,
                     new XElement(Ns + "StopAtDurationEnd", "false")));
+            }
             if (t.Timed)
             {
                 x.Add(new XElement(Ns + "StartBoundary", t.Start.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)));
-                if (t.End.HasValue) x.Add(new XElement(Ns + "EndBoundary", t.End.Value.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)));
+                if (t.End.HasValue)
+                {
+                    x.Add(new XElement(Ns + "EndBoundary", t.End.Value.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)));
+                }
             }
             x.Add(new XElement(Ns + "Enabled", B(t.Enabled)));
-            if (t.Timed && t.RandomDelay.HasValue) x.Add(new XElement(Ns + "RandomDelay", XmlConvert.ToString(t.RandomDelay.Value)));
+            if (t.Timed && t.RandomDelay.HasValue)
+            {
+                x.Add(new XElement(Ns + "RandomDelay", XmlConvert.ToString(t.RandomDelay.Value)));
+            }
             switch (t.Kind)
             {
                 case TrigKind.Daily:
@@ -342,7 +487,10 @@ namespace Vigie.Core.Sched
                     break;
                 case TrigKind.Monthly:
                     var days = Enumerable.Range(0, 31).Where(i => (t.MonthDays & (1 << i)) != 0).Select(i => new XElement(Ns + "Day", i + 1)).ToList();
-                    if (t.LastDay) days.Add(new XElement(Ns + "Day", "Last"));
+                    if (t.LastDay)
+                    {
+                        days.Add(new XElement(Ns + "Day", "Last"));
+                    }
                     x.Add(new XElement(Ns + "ScheduleByMonth", new XElement(Ns + "DaysOfMonth", days), new XElement(Ns + "Months", MonthEls.Select(m => new XElement(Ns + m)))));
                     break;
                 case TrigKind.Logon:
@@ -354,7 +502,9 @@ namespace Vigie.Core.Sched
                     break;
             }
             if ((t.Kind == TrigKind.Logon || t.Kind == TrigKind.Boot || t.Kind == TrigKind.Lock || t.Kind == TrigKind.Unlock) && t.Delay.HasValue)
+            {
                 x.Add(new XElement(Ns + "Delay", XmlConvert.ToString(t.Delay.Value)));
+            }
             return x;
         }
 
@@ -364,10 +514,15 @@ namespace Vigie.Core.Sched
             var p = XDocument.Parse(xml).Root.Element(Ns + "Principals")?.Element(Ns + "Principal");
             var user = Text(p, "UserId");
             var group = Text(p, "GroupId");
-            if (group.Length > 0) return (group, 4);
+            if (group.Length > 0)
+            {
+                return (group, 4);
+            }
             var sid = Sid(user);
             if (sid != null && (sid.IsWellKnown(WellKnownSidType.LocalSystemSid) || sid.IsWellKnown(WellKnownSidType.LocalServiceSid) || sid.IsWellKnown(WellKnownSidType.NetworkServiceSid)))
+            {
                 return (user, 5);
+            }
             switch (Text(p, "LogonType"))
             {
                 case "S4U": return (user.Length > 0 ? user : null, 2);
@@ -381,35 +536,75 @@ namespace Vigie.Core.Sched
         private static XElement Child(XElement parent, string name, bool first)
         {
             var e = parent.Element(Ns + name);
-            if (e != null) return e;
+            if (e != null)
+            {
+                return e;
+            }
             e = new XElement(Ns + name);
-            if (first) parent.AddFirst(e); else parent.Add(e);
+            if (first)
+            {
+                parent.AddFirst(e);
+            }
+            else
+            {
+                parent.Add(e);
+            }
             return e;
         }
 
         private static void Put(XElement parent, string name, string value)
         {
             var e = parent.Element(Ns + name);
-            if (value == null) { e?.Remove(); return; }
-            if (e == null) parent.Add(new XElement(Ns + name, value));
-            else e.Value = value;
+            if (value == null)
+            {
+                e?.Remove();
+                return;
+            }
+            if (e == null)
+            {
+                parent.Add(new XElement(Ns + name, value));
+            }
+            else
+            {
+                e.Value = value;
+            }
         }
 
         private static string B(bool b) => b ? "true" : "false";
         private static string Text(XElement e, string name) => e?.Element(Ns + name)?.Value.Trim() ?? "";
-        private static bool Bool(XElement e, string name, bool def) { var s = Text(e, name); return s.Length == 0 ? def : s == "true" || s == "1"; }
+        private static bool Bool(XElement e, string name, bool def)
+        {
+            var s = Text(e, name);
+            return s.Length == 0 ? def : s == "true" || s == "1";
+        }
         private static int Int(XElement e, string name, int def) => int.TryParse(Text(e, name), out var n) && n > 0 ? n : def;
 
         private static TimeSpan? Dur(string s)
         {
-            if (string.IsNullOrEmpty(s)) return null;
-            try { return XmlConvert.ToTimeSpan(s); } catch (FormatException) { return null; }
+            if (string.IsNullOrEmpty(s))
+            {
+                return null;
+            }
+            try
+            {
+                return XmlConvert.ToTimeSpan(s);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
         }
 
         private static DateTime? Date(string s)
         {
-            if (string.IsNullOrEmpty(s)) return null;
-            if (!DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var d)) return null;
+            if (string.IsNullOrEmpty(s))
+            {
+                return null;
+            }
+            if (!DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var d))
+            {
+                return null;
+            }
             return d.Kind == DateTimeKind.Utc ? d.ToLocalTime() : d;
         }
     }

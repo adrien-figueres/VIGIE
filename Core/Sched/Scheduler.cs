@@ -40,14 +40,26 @@ namespace Vigie.Core.Sched
                     var n = (int)Get(tasks, "Count");
                     for (var i = 1; i <= n; i++)
                     {
-                        try { rows.Add(Row(Index(tasks, i), folder)); }
-                        catch (Exception ex) when (Denied(ex)) { denied++; }
+                        try
+                        {
+                            rows.Add(Row(Index(tasks, i), folder));
+                        }
+                        catch (Exception ex) when (Denied(ex))
+                        {
+                            denied++;
+                        }
                     }
                     var subs = Call(f, "GetFolders", 0);
                     var m = (int)Get(subs, "Count");
-                    for (var i = 1; i <= m; i++) stack.Push(Index(subs, i));
+                    for (var i = 1; i <= m; i++)
+                    {
+                        stack.Push(Index(subs, i));
+                    }
                 }
-                catch (Exception ex) when (Denied(ex)) { denied++; }
+                catch (Exception ex) when (Denied(ex))
+                {
+                    denied++;
+                }
             }
             return (rows, denied);
         });
@@ -66,9 +78,19 @@ namespace Vigie.Core.Sched
                 LastRun = When(Get(t, "LastRunTime")),
                 NextRun = When(Get(t, "NextRunTime")),
             };
-            try { r.Xml = (string)Get(t, "Xml"); } catch (Exception ex) when (Denied(ex)) { r.Xml = null; }
+            try
+            {
+                r.Xml = (string)Get(t, "Xml");
+            }
+            catch (Exception ex) when (Denied(ex))
+            {
+                r.Xml = null;
+            }
             r.Spec = r.Xml != null ? SchedXml.Parse(r.Xml, path) : new TaskSpec { Folder = folder, Name = r.Name, TriggersLocked = true, ActionsLocked = true, RunAsLocked = true, LockedNote = "Définition illisible avec ces droits." };
-            if (r.Xml == null) r.Spec.SourceXml = "";
+            if (r.Xml == null)
+            {
+                r.Spec.SourceXml = "";
+            }
             return r;
         }
 
@@ -86,7 +108,10 @@ namespace Vigie.Core.Sched
         {
             var xml = SchedXml.Render(spec);
             var (user, logon) = SchedXml.Logon(xml);
-            if (logon == 1) throw new InvalidOperationException("Cette tâche garde un mot de passe : modifiez-la dans la console Windows.");
+            if (logon == 1)
+            {
+                throw new InvalidOperationException("Cette tâche garde un mot de passe : modifiez-la dans la console Windows.");
+            }
             var s = Connect();
             var folder = EnsureFolder(s, spec.Folder);
             var t = Call(folder, "RegisterTask", spec.Name, xml, CreateOrUpdate, user, null, logon, null);
@@ -98,8 +123,14 @@ namespace Vigie.Core.Sched
             var f = Call(s, "GetFolder", "\\");
             foreach (var part in path.Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                try { f = Call(f, "GetFolder", part); }
-                catch (Exception ex) when (Code(ex) == unchecked((int)0x80070002) || Code(ex) == unchecked((int)0x80070003)) { f = Call(f, "CreateFolder", part, null); }
+                try
+                {
+                    f = Call(f, "GetFolder", part);
+                }
+                catch (Exception ex) when (Code(ex) == unchecked((int)0x80070002) || Code(ex) == unchecked((int)0x80070003))
+                {
+                    f = Call(f, "CreateFolder", part, null);
+                }
             }
             return f;
         }
@@ -122,7 +153,11 @@ namespace Vigie.Core.Sched
             return Call(Call(s, "GetFolder", Parent(path)), "GetTask", Leaf(path));
         }
 
-        private static string Parent(string path) { var i = path.LastIndexOf('\\'); return i <= 0 ? "\\" : path.Substring(0, i); }
+        private static string Parent(string path)
+        {
+            var i = path.LastIndexOf('\\');
+            return i <= 0 ? "\\" : path.Substring(0, i);
+        }
         private static string Leaf(string path) => path.Substring(path.LastIndexOf('\\') + 1);
 
         /// <summary>Message lisible pour une erreur du Planificateur.</summary>

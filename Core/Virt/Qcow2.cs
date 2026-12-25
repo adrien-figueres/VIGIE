@@ -22,7 +22,11 @@ namespace Vigie.Core.Virt
         private static ulong Be64(byte[] b, int at) => ((ulong)Be32(b, at) << 32) | Be32(b, at + 4);
         private static uint Be32(byte[] b, int at) => (uint)(b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]);
 
-        private static void Put(byte[] b, int at, ulong v) { Put(b, at, (uint)(v >> 32)); Put(b, at + 4, (uint)v); }
+        private static void Put(byte[] b, int at, ulong v)
+        {
+            Put(b, at, (uint)(v >> 32));
+            Put(b, at + 4, (uint)v);
+        }
         private static void Put(byte[] b, int at, uint v)
         {
             b[at] = (byte)(v >> 24);
@@ -42,13 +46,19 @@ namespace Vigie.Core.Virt
 
             public void Read(long at, byte[] into, int count)
             {
-                if (at < 0 || at + count > File.Length) throw new InvalidDataException("Image qcow2 tronquée.");
+                if (at < 0 || at + count > File.Length)
+                {
+                    throw new InvalidDataException("Image qcow2 tronquée.");
+                }
                 File.Position = at;
                 var got = 0;
                 while (got < count)
                 {
                     var n = File.Read(into, got, count - got);
-                    if (n <= 0) throw new InvalidDataException("Image qcow2 tronquée.");
+                    if (n <= 0)
+                    {
+                        throw new InvalidDataException("Image qcow2 tronquée.");
+                    }
                     got += n;
                 }
             }
@@ -57,26 +67,53 @@ namespace Vigie.Core.Virt
         private static Image Open(Stream file)
         {
             var h = new byte[112];
-            if (file.Length < h.Length) throw new InvalidDataException("Fichier qcow2 trop court.");
+            if (file.Length < h.Length)
+            {
+                throw new InvalidDataException("Fichier qcow2 trop court.");
+            }
             var img = new Image { File = file };
             img.Read(0, h, h.Length);
-            if (Be32(h, 0) != Magic) throw new InvalidDataException("Ce fichier n'est pas une image qcow2.");
+            if (Be32(h, 0) != Magic)
+            {
+                throw new InvalidDataException("Ce fichier n'est pas une image qcow2.");
+            }
             var version = Be32(h, 4);
-            if (version != 2 && version != 3) throw new InvalidDataException("Version de qcow2 non prise en charge.");
-            if (Be64(h, 8) != 0) throw new InvalidDataException("Image qcow2 liée à un fichier de base : refusée.");
-            if (Be32(h, 32) != 0) throw new InvalidDataException("Image qcow2 chiffrée : refusée.");
+            if (version != 2 && version != 3)
+            {
+                throw new InvalidDataException("Version de qcow2 non prise en charge.");
+            }
+            if (Be64(h, 8) != 0)
+            {
+                throw new InvalidDataException("Image qcow2 liée à un fichier de base : refusée.");
+            }
+            if (Be32(h, 32) != 0)
+            {
+                throw new InvalidDataException("Image qcow2 chiffrée : refusée.");
+            }
             img.ClusterBits = (int)Be32(h, 20);
-            if (img.ClusterBits < 9 || img.ClusterBits > 21) throw new InvalidDataException("Taille de bloc qcow2 refusée.");
+            if (img.ClusterBits < 9 || img.ClusterBits > 21)
+            {
+                throw new InvalidDataException("Taille de bloc qcow2 refusée.");
+            }
             img.ClusterSize = 1 << img.ClusterBits;
             var size = Be64(h, 24);
-            if (size == 0 || size > MaxDiskBytes) throw new InvalidDataException("Taille de disque qcow2 refusée.");
+            if (size == 0 || size > MaxDiskBytes)
+            {
+                throw new InvalidDataException("Taille de disque qcow2 refusée.");
+            }
             img.Size = (long)size;
             // Bits d'incompatibilité : disque externe, compression zstd, L2 étendus, ou image marquée corrompue.
-            if (version == 3 && Be64(h, 72) != 0) throw new InvalidDataException("Variante de qcow2 non prise en charge.");
+            if (version == 3 && Be64(h, 72) != 0)
+            {
+                throw new InvalidDataException("Variante de qcow2 non prise en charge.");
+            }
 
             var l1Count = Be32(h, 36);
             var needed = (img.Size + (1L << (2 * img.ClusterBits - 3)) - 1) >> (2 * img.ClusterBits - 3);
-            if (l1Count < needed || l1Count > 1 << 24) throw new InvalidDataException("Table qcow2 incohérente.");
+            if (l1Count < needed || l1Count > 1 << 24)
+            {
+                throw new InvalidDataException("Table qcow2 incohérente.");
+            }
             img.L1 = new byte[l1Count * 8];
             img.Read((long)Be64(h, 40), img.L1, img.L1.Length);
             img.L2 = new byte[img.ClusterSize];
@@ -89,7 +126,10 @@ namespace Vigie.Core.Virt
             var perL2 = img.ClusterSize / 8;
             var l1 = index / perL2;
             var entry = Be64(img.L1, (int)l1 * 8) & OffsetMask;
-            if (entry == 0) return false;
+            if (entry == 0)
+            {
+                return false;
+            }
             if ((long)entry != img.L2At)
             {
                 img.Read((long)entry, img.L2, img.ClusterSize);
@@ -110,15 +150,24 @@ namespace Vigie.Core.Virt
                 while (got < img.ClusterSize)
                 {
                     var n = z.Read(into, at + got, img.ClusterSize - got);
-                    if (n <= 0) throw new InvalidDataException("Bloc compressé incomplet.");
+                    if (n <= 0)
+                    {
+                        throw new InvalidDataException("Bloc compressé incomplet.");
+                    }
                     got += n;
                 }
                 return true;
             }
 
-            if ((e & 1) != 0) return false; // bloc marqué tout à zéro
+            if ((e & 1) != 0)
+            {
+                return false; // bloc marqué tout à zéro
+            }
             var offset = e & OffsetMask;
-            if (offset == 0) return false;
+            if (offset == 0)
+            {
+                return false;
+            }
             var data = new byte[img.ClusterSize];
             img.Read((long)offset, data, data.Length);
             Buffer.BlockCopy(data, 0, into, at, data.Length);
@@ -134,7 +183,10 @@ namespace Vigie.Core.Virt
             var diskBytes = blocks * BlockBytes; // Hyper-V redimensionne ensuite : l'alignement simplifie le format
             var tableBytes = (blocks * 4 + 511) / 512 * 512;
             var perBlock = BlockBytes / img.ClusterSize;
-            if (img.ClusterSize > BlockBytes) throw new InvalidDataException("Taille de bloc qcow2 refusée.");
+            if (img.ClusterSize > BlockBytes)
+            {
+                throw new InvalidDataException("Taille de bloc qcow2 refusée.");
+            }
 
             var bat = Enumerable.Repeat((byte)0xFF, (int)tableBytes).ToArray();
             var id = Guid.NewGuid().ToByteArray();
@@ -157,7 +209,10 @@ namespace Vigie.Core.Virt
                 for (var c = 0; c < perBlock; c++)
                 {
                     var cluster = b * perBlock + c;
-                    if (cluster << img.ClusterBits >= img.Size) break;
+                    if (cluster << img.ClusterBits >= img.Size)
+                    {
+                        break;
+                    }
                     used |= ReadCluster(img, cluster, block, c * img.ClusterSize, packed);
                 }
                 if (used && block.Any(x => x != 0))
@@ -168,7 +223,10 @@ namespace Vigie.Core.Virt
                     output.Write(block, 0, BlockBytes);
                     next += 512 + BlockBytes;
                 }
-                if ((b & 63) == 0) progress?.Invoke((double)(b + 1) / blocks);
+                if ((b & 63) == 0)
+                {
+                    progress?.Invoke((double)(b + 1) / blocks);
+                }
             }
 
             output.Position = next;
@@ -181,7 +239,12 @@ namespace Vigie.Core.Virt
         {
             uint sum = 0;
             for (var i = 0; i < b.Length; i++)
-                if (i < skipAt || i >= skipAt + 4) sum += b[i];
+            {
+                if (i < skipAt || i >= skipAt + 4)
+                {
+                    sum += b[i];
+                }
+            }
             return ~sum;
         }
 
@@ -223,14 +286,29 @@ namespace Vigie.Core.Virt
             var total = Math.Min(size / 512, 65535L * 16 * 255);
             int spt, heads;
             long cth;
-            if (total >= 65535L * 16 * 63) { spt = 255; heads = 16; cth = total / spt; }
+            if (total >= 65535L * 16 * 63)
+            {
+                spt = 255;
+                heads = 16;
+                cth = total / spt;
+            }
             else
             {
                 spt = 17;
                 cth = total / spt;
                 heads = (int)Math.Max((cth + 1023) / 1024, 4);
-                if (cth >= heads * 1024 || heads > 16) { spt = 31; heads = 16; cth = total / spt; }
-                if (cth >= heads * 1024) { spt = 63; heads = 16; cth = total / spt; }
+                if (cth >= heads * 1024 || heads > 16)
+                {
+                    spt = 31;
+                    heads = 16;
+                    cth = total / spt;
+                }
+                if (cth >= heads * 1024)
+                {
+                    spt = 63;
+                    heads = 16;
+                    cth = total / spt;
+                }
             }
             return (uint)((cth / heads) << 16 | (long)heads << 8 | (long)spt);
         }

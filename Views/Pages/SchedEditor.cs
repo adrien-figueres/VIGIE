@@ -49,8 +49,14 @@ namespace Vigie.Views.Pages
             _save = save;
             _cancel = cancel;
             // Plusieurs actions : affichées, conservées, mais pas modifiables ici.
-            if (!_t.ActionsLocked && _t.Actions.Count > 1) _t.ActionsLocked = true;
-            if (!_t.ActionsLocked && _t.Actions.Count == 0 && tpl == null) _t.Actions.Add(new ActSpec());
+            if (!_t.ActionsLocked && _t.Actions.Count > 1)
+            {
+                _t.ActionsLocked = true;
+            }
+            if (!_t.ActionsLocked && _t.Actions.Count == 0 && tpl == null)
+            {
+                _t.Actions.Add(new ActSpec());
+            }
             _raw = tpl == null && _t.VigieJob == null;
 
             RowDefinitions.Add(new RowDefinition());
@@ -78,9 +84,18 @@ namespace Vigie.Views.Pages
         private void Build(string heading)
         {
             _body.Children.Add(Head(heading));
-            if (_tpl != null) _body.Children.Add(Note(_tpl.Desc));
-            if (_tpl?.Warning != null) _body.Children.Add(Spaced(Card("Attention", _tpl.Warning, "B.WarnSoft")));
-            if (_t.LockedNote.Length > 0) _body.Children.Add(Spaced(Card("Parties conservées telles quelles", _t.LockedNote)));
+            if (_tpl != null)
+            {
+                _body.Children.Add(Note(_tpl.Desc));
+            }
+            if (_tpl?.Warning != null)
+            {
+                _body.Children.Add(Spaced(Card("Attention", _tpl.Warning, "B.WarnSoft")));
+            }
+            if (_t.LockedNote.Length > 0)
+            {
+                _body.Children.Add(Spaced(Card("Parties conservées telles quelles", _t.LockedNote)));
+            }
 
             Section("NOM");
             _name = new TextBox { Text = _t.Name, Padding = new Thickness(6, 4, 6, 4), IsReadOnly = !_t.IsNew && !_t.Duplicate, ToolTip = _t.IsNew || _t.Duplicate ? null : "Pour renommer : Dupliquer, puis supprimer l'ancienne." };
@@ -103,7 +118,10 @@ namespace Vigie.Views.Pages
             Actions();
 
             Section("COMPTE");
-            if (_t.RunAsLocked) _body.Children.Add(Note(_t.RunAsText + " : conservé tel quel.", "T.Body", 0));
+            if (_t.RunAsLocked)
+            {
+                _body.Children.Add(Note(_t.RunAsText + " : conservé tel quel.", "T.Body", 0));
+            }
             else
             {
                 _runAs = new ComboBox { DisplayMemberPath = "Label", SelectedValuePath = "Key" };
@@ -118,7 +136,9 @@ namespace Vigie.Views.Pages
             _enabled = Toggle("Tâche active", _t.Enabled);
             _catchUp = Toggle("Rattraper une exécution manquée (PC éteint ou en veille à l'heure prévue)", _t.StartWhenAvailable);
             if (_tpl?.Group == "Alimentation")
+            {
                 _body.Children.Add(Note("Déconseillé pour une action d'alimentation : le PC s'arrêterait aussitôt rallumé.", "T.Label", 0));
+            }
             _wake = Toggle("Sortir le PC de veille pour l'exécuter", _t.WakeToRun);
             _ac = Toggle("Seulement sur secteur", _t.AcOnly);
             _stopBattery = Toggle("Arrêter si le PC passe sur batterie", _t.StopOnBattery);
@@ -134,7 +154,11 @@ namespace Vigie.Views.Pages
             _body.Children.Add(g);
         }
 
-        private static FrameworkElement Spaced(FrameworkElement e) { e.Margin = new Thickness(0, 8, 0, 0); return e; }
+        private static FrameworkElement Spaced(FrameworkElement e)
+        {
+            e.Margin = new Thickness(0, 8, 0, 0);
+            return e;
+        }
 
         private void Section(string title) => _body.Children.Add(new TextBlock { Text = title, Style = Style("T.Label"), Margin = new Thickness(0, 12, 0, 4) });
 
@@ -152,7 +176,9 @@ namespace Vigie.Views.Pages
             _trigList.Children.Clear();
             _addTrig.Visibility = _t.TriggersLocked ? Visibility.Collapsed : Visibility.Visible;
             if (_t.Triggers.Count == 0)
+            {
                 _trigList.Children.Add(Note(_t.TriggersLocked ? "Déclencheurs particuliers, conservés." : "Aucun déclencheur : la tâche ne partira qu'à la demande (bouton Exécuter).", "T.Body", 0));
+            }
             for (var i = 0; i < _t.Triggers.Count; i++)
             {
                 var index = i;
@@ -166,7 +192,12 @@ namespace Vigie.Views.Pages
                     var edit = new Button { Content = "Modifier", Style = Style("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0) };
                     edit.Click += (s, e) => TrigForm(_t.Triggers[index].Clone(), index);
                     var del = new Button { Content = "", Style = Style("Btn.Icon"), FontSize = 11, ToolTip = "Retirer ce déclencheur" };
-                    del.Click += (s, e) => { _t.Triggers.RemoveAt(index); _trigForm.Children.Clear(); ShowTriggers(); };
+                    del.Click += (s, e) =>
+                    {
+                        _t.Triggers.RemoveAt(index);
+                        _trigForm.Children.Clear();
+                        ShowTriggers();
+                    };
                     SetColumn(edit, 1);
                     SetColumn(del, 2);
                     row.Children.Add(edit);
@@ -203,8 +234,14 @@ namespace Vigie.Views.Pages
                     var time = Small(fields, "À", tr.Start.ToString("HH:mm", CultureInfo.InvariantCulture), "hh:mm", 70);
                     readers.Add(() =>
                     {
-                        if (!DateTime.TryParseExact(date.Text.Trim(), "d/M/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return "Date attendue au format jj/mm/aaaa.";
-                        if (!DateTime.TryParseExact(time.Text.Trim(), new[] { "H:mm", "H\\hmm", "H\\h" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var h)) return "Heure attendue au format hh:mm.";
+                        if (!DateTime.TryParseExact(date.Text.Trim(), "d/M/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+                        {
+                            return "Date attendue au format jj/mm/aaaa.";
+                        }
+                        if (!DateTime.TryParseExact(time.Text.Trim(), new[] { "H:mm", "H\\hmm", "H\\h" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var h))
+                        {
+                            return "Heure attendue au format hh:mm.";
+                        }
                         tr.Start = d.Date + h.TimeOfDay;
                         return null;
                     });
@@ -225,7 +262,11 @@ namespace Vigie.Views.Pages
                         days.Children.Add(boxes[i]);
                     }
                     fields.Children.Add(days);
-                    readers.Add(() => { tr.Days = boxes.Where(b => b.IsChecked == true).Aggregate(0, (a, b) => a | 1 << (int)b.Tag); return null; });
+                    readers.Add(() =>
+                    {
+                        tr.Days = boxes.Where(b => b.IsChecked == true).Aggregate(0, (a, b) => a | 1 << (int)b.Tag);
+                        return null;
+                    });
                 }
                 if (tr.Kind == TrigKind.Monthly)
                 {
@@ -240,7 +281,12 @@ namespace Vigie.Views.Pages
                     var last = new CheckBox { Content = "Dernier jour du mois", IsChecked = tr.LastDay, Margin = new Thickness(0, 4, 0, 0) };
                     fields.Children.Add(last);
                     fields.Children.Add(Note("Un 31 coché ne part pas les mois qui n'en ont pas : préférez « dernier jour ».", "T.Label", 2));
-                    readers.Add(() => { tr.MonthDays = Enumerable.Range(0, 31).Where(i => boxes[i].IsChecked == true).Aggregate(0, (a, i) => a | 1 << i); tr.LastDay = last.IsChecked == true; return null; });
+                    readers.Add(() =>
+                    {
+                        tr.MonthDays = Enumerable.Range(0, 31).Where(i => boxes[i].IsChecked == true).Aggregate(0, (a, i) => a | 1 << i);
+                        tr.LastDay = last.IsChecked == true;
+                        return null;
+                    });
                 }
                 if (tr.Kind == TrigKind.Logon || tr.Kind == TrigKind.Boot || tr.Kind == TrigKind.Lock || tr.Kind == TrigKind.Unlock)
                 {
@@ -248,7 +294,9 @@ namespace Vigie.Views.Pages
                     readers.Add(() => Span(delay.Text, v => tr.Delay = v));
                 }
                 if (tr.Kind == TrigKind.Idle)
+                {
                     fields.Children.Add(Note("Windows juge le PC inactif après quelques minutes sans clavier ni souris, et arrête la tâche à leur retour.", "T.Label", 4));
+                }
                 if (tr.Kind != TrigKind.Idle)
                 {
                     var rep = Small(fields, "Répéter toutes les", tr.Repeat.HasValue ? SchedText.Span(tr.Repeat.Value) : "", "15 min, 1 h… Vide : pas de répétition.", 80);
@@ -262,17 +310,35 @@ namespace Vigie.Views.Pages
                     readers.Add(() => Span(rnd.Text, v => tr.RandomDelay = v));
                     readers.Add(() =>
                     {
-                        if (end.Text.Trim().Length == 0) { tr.End = null; return null; }
-                        if (!DateTime.TryParseExact(end.Text.Trim(), "d/M/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return "Fin attendue au format jj/mm/aaaa.";
+                        if (end.Text.Trim().Length == 0)
+                        {
+                            tr.End = null;
+                            return null;
+                        }
+                        if (!DateTime.TryParseExact(end.Text.Trim(), "d/M/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+                        {
+                            return "Fin attendue au format jj/mm/aaaa.";
+                        }
                         tr.End = d.Date.AddDays(1).AddSeconds(-1);
                         return null;
                     });
                 }
                 var on = new CheckBox { Content = "Déclencheur actif", IsChecked = tr.Enabled, Margin = new Thickness(0, 8, 0, 0) };
                 fields.Children.Add(on);
-                readers.Add(() => { tr.Enabled = on.IsChecked == true; return null; });
-                if (!tr.Timed) { tr.RandomDelay = null; tr.End = null; }
-                if (tr.Kind == TrigKind.Idle) { tr.Repeat = tr.RepeatFor = null; }
+                readers.Add(() =>
+                {
+                    tr.Enabled = on.IsChecked == true;
+                    return null;
+                });
+                if (!tr.Timed)
+                {
+                    tr.RandomDelay = null;
+                    tr.End = null;
+                }
+                if (tr.Kind == TrigKind.Idle)
+                {
+                    tr.Repeat = tr.RepeatFor = null;
+                }
                 read = () => readers.Select(r => r()).FirstOrDefault(x => x != null);
             }
             kind.SelectionChanged += (s, e) => Fields();
@@ -290,8 +356,19 @@ namespace Vigie.Views.Pages
                     probe.Triggers.Add(tr);
                     problem = SchedText.Check(probe);
                 }
-                if (problem != null) { err.Text = problem; return; }
-                if (index < 0) _t.Triggers.Add(tr); else _t.Triggers[index] = tr;
+                if (problem != null)
+                {
+                    err.Text = problem;
+                    return;
+                }
+                if (index < 0)
+                {
+                    _t.Triggers.Add(tr);
+                }
+                else
+                {
+                    _t.Triggers[index] = tr;
+                }
                 _trigForm.Children.Clear();
                 ShowTriggers();
             };
@@ -299,13 +376,24 @@ namespace Vigie.Views.Pages
             p.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { ok, cancel } });
         }
 
-        private static string Set(Action a) { a(); return null; }
+        private static string Set(Action a)
+        {
+            a();
+            return null;
+        }
 
         private static string Span(string text, Action<TimeSpan?> set)
         {
-            if (text.Trim().Length == 0) { set(null); return null; }
+            if (text.Trim().Length == 0)
+            {
+                set(null);
+                return null;
+            }
             var v = SchedText.ParseSpan(text);
-            if (v == null) return "Durée non comprise : « " + text.Trim() + " ». Exemples : 30 s, 15 min, 2 h, 1 j.";
+            if (v == null)
+            {
+                return "Durée non comprise : « " + text.Trim() + " ». Exemples : 30 s, 15 min, 2 h, 1 j.";
+            }
             set(v);
             return null;
         }
@@ -335,12 +423,23 @@ namespace Vigie.Views.Pages
             _actReaders.Clear();
             if (_t.ActionsLocked)
             {
-                foreach (var a in _t.Actions) _actBox.Children.Add(Code(a.Describe()));
+                foreach (var a in _t.Actions)
+                {
+                    _actBox.Children.Add(Code(a.Describe()));
+                }
                 _actBox.Children.Add(Note(_t.Actions.Count > 1 ? "Plusieurs actions : conservées telles quelles." : "Action particulière : conservée telle quelle.", "T.Label", 2));
                 return;
             }
-            if (!_raw && _tpl != null && _tpl.Job == null) { TemplateFields(); return; }
-            if (!_raw && (_tpl?.Job ?? _t.VigieJob) is string job) { JobFields(job); return; }
+            if (!_raw && _tpl != null && _tpl.Job == null)
+            {
+                TemplateFields();
+                return;
+            }
+            if (!_raw && (_tpl?.Job ?? _t.VigieJob) is string job)
+            {
+                JobFields(job);
+                return;
+            }
             RawFields();
         }
 
@@ -354,7 +453,11 @@ namespace Vigie.Views.Pages
                 {
                     case TplFieldKind.Choice:
                         var combo = new ComboBox { ItemsSource = f.Choices, SelectedIndex = Math.Max(0, Array.IndexOf(f.Values, _vals[key])) };
-                        combo.SelectionChanged += (s, e) => { _vals[key] = f.Values[combo.SelectedIndex]; Preview(); };
+                        combo.SelectionChanged += (s, e) =>
+                        {
+                            _vals[key] = f.Values[combo.SelectedIndex];
+                            Preview();
+                        };
                         _actBox.Children.Add(combo);
                         break;
                     case TplFieldKind.Folder:
@@ -363,9 +466,20 @@ namespace Vigie.Views.Pages
                         g.ColumnDefinitions.Add(new ColumnDefinition());
                         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                         var path = new TextBox { Text = _vals[key], Padding = new Thickness(6, 4, 6, 4) };
-                        path.TextChanged += (s, e) => { _vals[key] = path.Text; Preview(); };
+                        path.TextChanged += (s, e) =>
+                        {
+                            _vals[key] = path.Text;
+                            Preview();
+                        };
                         var pick = new Button { Content = "Choisir…", Style = Style("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6, 0, 0, 0) };
-                        pick.Click += (s, e) => { var chosen = f.Kind == TplFieldKind.Folder ? PickFolder(path.Text) : PickFile(f.Filter); if (chosen != null) path.Text = chosen; };
+                        pick.Click += (s, e) =>
+                        {
+                            var chosen = f.Kind == TplFieldKind.Folder ? PickFolder(path.Text) : PickFile(f.Filter);
+                            if (chosen != null)
+                            {
+                                path.Text = chosen;
+                            }
+                        };
                         SetColumn(pick, 1);
                         g.Children.Add(path);
                         g.Children.Add(pick);
@@ -373,11 +487,18 @@ namespace Vigie.Views.Pages
                         break;
                     default:
                         var box = new TextBox { Text = _vals[key], Padding = new Thickness(6, 4, 6, 4), TextWrapping = TextWrapping.Wrap };
-                        box.TextChanged += (s, e) => { _vals[key] = box.Text; Preview(); };
+                        box.TextChanged += (s, e) =>
+                        {
+                            _vals[key] = box.Text;
+                            Preview();
+                        };
                         _actBox.Children.Add(box);
                         break;
                 }
-                if (f.Help != null) _actBox.Children.Add(Note(f.Help, "T.Label", 2));
+                if (f.Help != null)
+                {
+                    _actBox.Children.Add(Note(f.Help, "T.Label", 2));
+                }
             }
             _actBox.Children.Add(new TextBlock { Text = "Commande lancée", Style = Style("T.Label"), Margin = new Thickness(0, 8, 0, 0) });
             _actBox.Children.Add(_preview);
@@ -385,7 +506,11 @@ namespace Vigie.Views.Pages
             manual.Click += (s, e) =>
             {
                 var r = _tpl.Build(_vals);
-                if (r.Error != null) { ShowError(r.Error); return; }
+                if (r.Error != null)
+                {
+                    ShowError(r.Error);
+                    return;
+                }
                 _t.Actions = new List<ActSpec> { r.Action };
                 _payload = r.Payload;
                 _raw = true;
@@ -414,12 +539,23 @@ namespace Vigie.Views.Pages
             var notify = new CheckBox { Content = "Bulle de notification à la fin", IsChecked = _tpl != null ? _vals.TryGetValue("notify", out var n) && n != "0" : current?.Args.Contains(VigieJobs.NotifyArg) == true, Margin = new Thickness(0, 6, 0, 0) };
             _actBox.Children.Add(notify);
             if (current != null && _tpl == null && VigieJobs.Elsewhere(current))
+            {
                 _actBox.Children.Add(Spaced(Card("Autre Vigie.exe", "La tâche vise " + current.Program + ". Enregistrer la repointe vers ce Vigie : " + VigieJobs.ExePath, "B.WarnSoft")));
+            }
             _actBox.Children.Add(Note("Lancé : " + VigieJobs.ExePath + " " + VigieJobs.Arg + "…", "T.Label", 6));
-            combo.SelectionChanged += (s, e) => { if (combo.SelectedValue is string id) desc.Text = VigieJobs.Find(id).Desc; };
+            combo.SelectionChanged += (s, e) =>
+            {
+                if (combo.SelectedValue is string id)
+                {
+                    desc.Text = VigieJobs.Find(id).Desc;
+                }
+            };
             _actReaders.Add(() =>
             {
-                if (!(combo.SelectedValue is string id)) return "Choisissez le travail de Vigie.";
+                if (!(combo.SelectedValue is string id))
+                {
+                    return "Choisissez le travail de Vigie.";
+                }
                 _t.Actions = new List<ActSpec> { VigieJobs.Action(id, notify.IsChecked == true) };
                 return null;
             });
@@ -434,7 +570,13 @@ namespace Vigie.Views.Pages
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var prog = new TextBox { Text = a.Program, Padding = new Thickness(6, 4, 6, 4), ToolTip = "Chemin complet. Les variables comme %SystemRoot% sont développées par Windows." };
             var pick = new Button { Content = "Choisir…", Style = Style("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6, 0, 0, 0) };
-            pick.Click += (s, e) => { if (PickFile("Programmes (*.exe;*.bat;*.cmd)|*.exe;*.bat;*.cmd|Tous les fichiers (*.*)|*.*") is string f) prog.Text = f; };
+            pick.Click += (s, e) =>
+            {
+                if (PickFile("Programmes (*.exe;*.bat;*.cmd)|*.exe;*.bat;*.cmd|Tous les fichiers (*.*)|*.*") is string f)
+                {
+                    prog.Text = f;
+                }
+            };
             SetColumn(pick, 1);
             g.Children.Add(prog);
             g.Children.Add(pick);
@@ -495,7 +637,7 @@ namespace Vigie.Views.Pages
         private void RunAsChoices()
         {
             var job = (_tpl?.Job ?? _t.VigieJob) != null;
-            // Un travail Vigie lit la licence et ses réglages dans le profil de l'utilisateur : ni SYSTEM ni S4U n'y ont accès.
+            // Un travail Vigie lit ses réglages dans le profil de l'utilisateur : ni SYSTEM ni S4U n'y ont accès.
             var all = job ? new[] { RunAs.User, RunAs.UserElevated } : new[] { RunAs.User, RunAs.UserElevated, RunAs.UserNoSession, RunAs.System };
             _runAs.ItemsSource = all.Select(r => new Choice(r, SchedXml.RunAsLabel(r) + (r == RunAs.User || Elevation.IsAdmin ? "" : " · administrateur"))).ToList();
             _runAs.SelectedValue = all.Contains(_t.RunAs) ? _t.RunAs : RunAs.User;
@@ -503,7 +645,10 @@ namespace Vigie.Views.Pages
 
         private void RunAsNote()
         {
-            if (!(_runAs.SelectedValue is RunAs r)) return;
+            if (!(_runAs.SelectedValue is RunAs r))
+            {
+                return;
+            }
             _runAsNote.Text = r switch
             {
                 RunAs.User => "La tâche ne part que si votre session est ouverte, et s'y affiche. Aucun droit particulier requis.",
@@ -530,13 +675,25 @@ namespace Vigie.Views.Pages
                 if (!_raw && _tpl != null && _tpl.Job == null)
                 {
                     var r = _tpl.Build(_vals);
-                    if (r.Error != null) return r.Error;
+                    if (r.Error != null)
+                    {
+                        return r.Error;
+                    }
                     _t.Actions = new List<ActSpec> { r.Action };
                     _payload = r.Payload;
                 }
-                foreach (var read in _actReaders) if (read() is string e) return e;
+                foreach (var read in _actReaders)
+                {
+                    if (read() is string e)
+                    {
+                        return e;
+                    }
+                }
             }
-            if (_runAs != null && _runAs.SelectedValue is RunAs ra) _t.RunAs = ra;
+            if (_runAs != null && _runAs.SelectedValue is RunAs ra)
+            {
+                _t.RunAs = ra;
+            }
             _t.Enabled = _enabled.IsChecked == true;
             _t.StartWhenAvailable = _catchUp.IsChecked == true;
             _t.WakeToRun = _wake.IsChecked == true;
@@ -544,24 +701,52 @@ namespace Vigie.Views.Pages
             _t.StopOnBattery = _stopBattery.IsChecked == true;
             _t.NetworkOnly = _network.IsChecked == true;
             _t.IdleOnly = _idle.IsChecked == true;
-            if (_limit.Text.Trim().Length == 0) _t.TimeLimit = null;
-            else if (SchedText.ParseSpan(_limit.Text) is TimeSpan l) _t.TimeLimit = l;
-            else return "Durée maximale non comprise. Exemples : 30 min, 2 h, 3 j.";
-            if (_trigForm.Children.Count > 0) return "Validez ou annulez le déclencheur en cours de saisie.";
+            if (_limit.Text.Trim().Length == 0)
+            {
+                _t.TimeLimit = null;
+            }
+            else if (SchedText.ParseSpan(_limit.Text) is TimeSpan l)
+            {
+                _t.TimeLimit = l;
+            }
+            else
+            {
+                return "Durée maximale non comprise. Exemples : 30 min, 2 h, 3 j.";
+            }
+            if (_trigForm.Children.Count > 0)
+            {
+                return "Validez ou annulez le déclencheur en cours de saisie.";
+            }
             return SchedText.Check(_t);
         }
 
         private async Task OnSave()
         {
-            if (_saving) return;
+            if (_saving)
+            {
+                return;
+            }
             var e = Collect();
             ShowError(e);
-            if (e != null) return;
-            if (!_raw && _tpl?.Confirm?.Invoke(_vals) is string risk && !await Dlg.Confirm("Attention", risk, "Enregistrer quand même", Risk.Danger)) return;
+            if (e != null)
+            {
+                return;
+            }
+            if (!_raw && _tpl?.Confirm?.Invoke(_vals) is string risk && !await Dlg.Confirm("Attention", risk, "Enregistrer quand même", Risk.Danger))
+            {
+                return;
+            }
             _saving = true;
             _saveBtn.IsEnabled = false;
-            try { await _save(_t, _payload); }
-            finally { _saving = false; _saveBtn.IsEnabled = true; }
+            try
+            {
+                await _save(_t, _payload);
+            }
+            finally
+            {
+                _saving = false;
+                _saveBtn.IsEnabled = true;
+            }
         }
     }
 }

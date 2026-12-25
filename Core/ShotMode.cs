@@ -24,13 +24,19 @@ namespace Vigie.Core
         /// <summary>Capture nommée à la demande, en mode capture seulement.</summary>
         public static void Capture(string name)
         {
-            if (_dir != null && _win != null) Save(_win, Path.Combine(_dir, ThemeManager.Current.Id + "-" + name + ".png"));
+            if (_dir != null && _win != null)
+            {
+                Save(_win, Path.Combine(_dir, ThemeManager.Current.Id + "-" + name + ".png"));
+            }
         }
 
         public static void RunIfAsked(string[] args, MainWindow win)
         {
             var arg = args.FirstOrDefault(a => a.StartsWith("--shots=", StringComparison.OrdinalIgnoreCase));
-            if (arg == null) return;
+            if (arg == null)
+            {
+                return;
+            }
             _ = Run(arg.Substring(8), args, win);
         }
 
@@ -40,7 +46,10 @@ namespace Vigie.Core
             _dir = dir;
             _win = win;
             var theme = args.FirstOrDefault(a => a.StartsWith("--theme=", StringComparison.OrdinalIgnoreCase));
-            if (theme != null) ThemeManager.Apply(theme.Substring(8));
+            if (theme != null)
+            {
+                ThemeManager.Apply(theme.Substring(8));
+            }
             var only = args.FirstOrDefault(a => a.StartsWith("--only=", StringComparison.OrdinalIgnoreCase))?.Substring(7).Split(',');
             // --wait=<secondes> : pour une page qui lit des machines lentes à répondre (Docker, SSH).
             var wait = int.TryParse(args.FirstOrDefault(a => a.StartsWith("--wait=", StringComparison.OrdinalIgnoreCase))?.Substring(7), out var w) ? Math.Max(1, Math.Min(60, w)) * 1000 : 3500;
@@ -66,12 +75,21 @@ namespace Vigie.Core
                 return;
             }
 #endif
+            // --update : la notification de mise à jour, en Dock, dans les Réglages puis en Bureau.
+#if VIGIE_TEST
+            if (args.Any(a => a.Equals("--update", StringComparison.OrdinalIgnoreCase)))
+            {
+                await UpdateBench(dir, win);
+                Application.Current.Shutdown();
+                return;
+            }
+#endif
             // --welcome : chaque page de l'assistant de bienvenue, puis on quitte.
             if (args.Any(a => a.Equals("--welcome", StringComparison.OrdinalIgnoreCase)))
             {
                 win.ShowWelcome(true);
                 var wiz = win.Root.Children.OfType<WelcomeWizard>().First();
-                for (var i = 0; i < 6; i++)
+                for (var i = 0; i < 5; i++)
                 {
                     wiz.Goto(i);
                     await Task.Delay(i == 0 ? 2600 : 900);
@@ -105,8 +123,14 @@ namespace Vigie.Core
             // --fond : choix du fond d'écran du Bureau, dégradé, fond de Windows, image adoptée, voile et ajustement, puis retour au fond animé.
             if (args.Any(a => a.Equals("--fond", StringComparison.OrdinalIgnoreCase)))
             {
-                try { await WallpaperBench(dir, win); }
-                catch (Exception ex) { Journal.Note("Banc du fond d'écran interrompu", ex.ToString(), JournalLevel.Error); }
+                try
+                {
+                    await WallpaperBench(dir, win);
+                }
+                catch (Exception ex)
+                {
+                    Journal.Note("Banc du fond d'écran interrompu", ex.ToString(), JournalLevel.Error);
+                }
                 File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
                 Application.Current.Shutdown();
                 return;
@@ -114,8 +138,14 @@ namespace Vigie.Core
             // --bureau : disposition Bureau, menu Démarrer, dossier, fenêtres superposées, réduites, agrandies, puis retour au dock.
             if (args.Any(a => a.Equals("--bureau", StringComparison.OrdinalIgnoreCase)))
             {
-                try { await DesktopBench(dir, win); }
-                catch (Exception ex) { Journal.Note("Banc du bureau interrompu", ex.ToString(), JournalLevel.Error); }
+                try
+                {
+                    await DesktopBench(dir, win);
+                }
+                catch (Exception ex)
+                {
+                    Journal.Note("Banc du bureau interrompu", ex.ToString(), JournalLevel.Error);
+                }
                 File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
                 Application.Current.Shutdown();
                 return;
@@ -126,19 +156,58 @@ namespace Vigie.Core
                 await Task.Delay(wait);
                 Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-" + m.Id + ".png"));
             }
-            while (Holds > 0) await Task.Delay(500);
+            while (Holds > 0)
+            {
+                await Task.Delay(500);
+            }
             if (args.Any(a => a.Equals("--smoke", StringComparison.OrdinalIgnoreCase)))
+            {
                 await Smoke(dir, win);
+            }
             File.WriteAllText(Path.Combine(dir, "journal.txt"), Journal.ExportText());
             Application.Current.Shutdown();
         }
+
+#if VIGIE_TEST
+        private static async Task UpdateBench(string dir, MainWindow win)
+        {
+            string prefix = Path.Combine(dir, ThemeManager.Current.Id + "-update-");
+            string address = "https://github.com/" + Updates.UpdateRelease.Repository + "/releases/download/v9.999.99/Vigie.exe";
+            string json = "{\"tag_name\":\"v9.999.99\",\"assets\":[{\"name\":\"Vigie.exe\",\"size\":1,\"digest\":\"sha256:" + new string('0', 64)
+                + "\",\"browser_download_url\":\"" + address + "\"}]}";
+
+            foreach (WelcomeWizard wizard in win.Root.Children.OfType<WelcomeWizard>().ToList())
+            {
+                win.Root.Children.Remove(wizard);
+            }
+            win.SetLayout("dock");
+            Updates.UpdateService.ShowForBench(Updates.UpdateRelease.Parse(json));
+            // Plusieurs instants : l'opacité doit varier d'une image à l'autre.
+            for (int index = 1; index <= 3; index++)
+            {
+                await Task.Delay(700);
+                Save(win, prefix + "dock-" + index + ".png");
+            }
+            Nav.Go("settings");
+            await Task.Delay(1500);
+            ((System.Windows.Controls.ScrollViewer)win.Stage.Children.OfType<Views.Pages.SettingsPage>().First().Content).ScrollToEnd();
+            await Task.Delay(700);
+            Save(win, prefix + "reglages.png");
+            win.SetLayout("bureau");
+            await Task.Delay(1500);
+            Save(win, prefix + "bureau.png");
+        }
+#endif
 
         private static async Task DesktopBench(string dir, MainWindow win)
         {
             void Shot(string name) => Save(win, Path.Combine(dir, ThemeManager.Current.Id + "-bureau-" + name + ".png"));
             var desk = win.Desk;
             // L'assistant de bienvenue du premier lancement (mode Fantôme) masquerait les fenêtres.
-            foreach (var w in win.Root.Children.OfType<WelcomeWizard>().ToList()) win.Root.Children.Remove(w);
+            foreach (var w in win.Root.Children.OfType<WelcomeWizard>().ToList())
+            {
+                win.Root.Children.Remove(w);
+            }
             win.SetLayout("bureau");
             await Task.Delay(1500);
             Shot("1-vide");
@@ -251,7 +320,7 @@ namespace Vigie.Core
             folder = Path.GetFullPath(folder);
             Nav.Go("code");
             await Task.Delay(1500);
-            // Banc de test seulement (absent de la version publique) : sans offre Pro, la page est montée hors du dock.
+            // Banc de test seulement (absent de la version publique) : si le module masqué ne s'ouvre pas, la page est montée hors du dock.
             var page = win.Stage.Children.OfType<Views.Pages.CodePage>().FirstOrDefault();
             Window host = win;
             if (page == null)
@@ -268,10 +337,16 @@ namespace Vigie.Core
             Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-accueil.png"));
             page.BenchOpen(folder);
             var first = Directory.EnumerateFiles(folder).FirstOrDefault();
-            if (first != null) page.BenchFile(first);
+            if (first != null)
+            {
+                page.BenchFile(first);
+            }
             await Task.Delay(1200);
             // Un « assistant » modifie le fichier ouvert et en crée un autre : l'onglet se recharge, l'arbre se relit.
-            if (first != null) File.AppendAllText(first, "\n# ligne ajoutée hors de l'éditeur\n");
+            if (first != null)
+            {
+                File.AppendAllText(first, "\n# ligne ajoutée hors de l'éditeur\n");
+            }
             File.WriteAllText(Path.Combine(folder, "cree-par-assistant.txt"), "nouveau");
             await Task.Delay(1500);
             Save(host, Path.Combine(dir, ThemeManager.Current.Id + "-atelier-editeur.png"));
@@ -323,14 +398,18 @@ namespace Vigie.Core
             foreach (var item in (await fs.List(fs.Title)).Where(i => !i.Dir))
             {
                 var error = await Views.Pages.RemoteEditor.Edit(fs, item);
-                if (error != null) { report.AppendLine(item.Name + " : " + error); continue; }
+                if (error != null)
+                {
+                    report.AppendLine(item.Name + " : " + error);
+                    continue;
+                }
                 var w = Views.Pages.RemoteEditor.Last;
                 w.Width = 900;
                 w.Height = 560;
                 await Task.Delay(1200);
                 Save(w, Path.Combine(dir, ThemeManager.Current.Id + "-editor-" + item.Name + ".png"));
                 report.AppendLine(item.Name + " : " + w.Editor.Lang.Name + ", tab = « " + w.Editor.IndentUnit.Replace("\t", "\\t") + " »");
-                if (item.Name.EndsWith(".yml"))
+                if (item.Name.EndsWith(".yml", StringComparison.Ordinal))
                 {
                     var box = w.Editor.Box;
                     box.Focus();
@@ -374,7 +453,11 @@ namespace Vigie.Core
         {
             public event Action<byte[], int> Output;
             public event Action Exited;
-            public void Emit(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); Output?.Invoke(b, b.Length); }
+            public void Emit(string s)
+            {
+                var b = System.Text.Encoding.UTF8.GetBytes(s);
+                Output?.Invoke(b, b.Length);
+            }
             public void Write(byte[] data) { }
             public void Resize(int cols, int rows) { }
             public void Dispose() => Exited?.Invoke();

@@ -68,8 +68,16 @@ namespace Vigie.Visual
             Focusable = true;
             Cursor = Cursors.Arrow;
             _resize = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(140) };
-            _resize.Tick += (s, e) => { _resize.Stop(); Rebuild(); };
-            ThemeManager.Changed += () => { _palette = null; Rebuild(); };
+            _resize.Tick += (s, e) =>
+            {
+                _resize.Stop();
+                Rebuild();
+            };
+            ThemeManager.Changed += () =>
+            {
+                _palette = null;
+                Rebuild();
+            };
         }
 
         protected override int VisualChildrenCount => _kids.Count;
@@ -81,7 +89,10 @@ namespace Vigie.Visual
         protected override void OnRenderSizeChanged(SizeChangedInfo info)
         {
             base.OnRenderSizeChanged(info);
-            if (_layer == null) return;
+            if (_layer == null)
+            {
+                return;
+            }
             _resize.Stop();
             _resize.Start();
         }
@@ -93,15 +104,22 @@ namespace Vigie.Visual
         public void Clear()
         {
             EndAnimation();
-            _layer = null; _hover = null; _selected = null; _tipFor = null;
-            _kids.Clear(); _kids.Add(_over);
+            _layer = null;
+            _hover = null;
+            _selected = null;
+            _tipFor = null;
+            _kids.Clear();
+            _kids.Add(_over);
             using (_over.RenderOpen()) { }
         }
 
         /// <summary>Affiche un nœud. Calcule tout de suite la direction du zoom d'après sa place par rapport à la vue courante.</summary>
         public void Show(DiskNode node, bool animate = true)
         {
-            if (node == null) return;
+            if (node == null)
+            {
+                return;
+            }
             EndAnimation();
             var old = _layer;
             var fresh = Build(node);
@@ -131,12 +149,18 @@ namespace Vigie.Visual
 
         public void Up()
         {
-            if (_layer?.Node?.Parent != null) Show(_layer.Node.Parent);
+            if (_layer?.Node?.Parent != null)
+            {
+                Show(_layer.Node.Parent);
+            }
         }
 
         public void Rebuild()
         {
-            if (_layer == null || ActualWidth < 4 || ActualHeight < 4) return;
+            if (_layer == null || ActualWidth < 4 || ActualHeight < 4)
+            {
+                return;
+            }
             EndAnimation();
             Swap(Build(_layer.Node));
             _hover = null;
@@ -209,7 +233,9 @@ namespace Vigie.Visual
                 p.LabelDim[k] = ThemeManager.Brush(light ? ThemeManager.Mix(t.Bg.R < 128 ? t.Bg : Colors.Black, Colors.Black, .4) : Colors.White, .72);
             }
             for (var i = 0; i < p.Frame.Length; i++)
+            {
                 p.Frame[i] = ThemeManager.Brush(ThemeManager.Mix(t.Bg, p.Base[(int)ContentKind.Folder], (t.Light ? .16 : .13) + i * .055));
+            }
             p.Sheen = ThemeManager.Brush(Colors.White, t.Light ? .22 : .10);
             p.HeaderText = ThemeManager.Brush(t.Text);
             p.HeaderDim = ThemeManager.Brush(t.Dim);
@@ -237,10 +263,22 @@ namespace Vigie.Visual
             double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
             l = (max + min) / 2;
             s = d == 0 ? 0 : d / (1 - Math.Abs(2 * l - 1));
-            if (d == 0) h = 0;
-            else if (max == r) h = (((g - b) / d) % 6 + 6) % 6 / 6;
-            else if (max == g) h = ((b - r) / d + 2) / 6;
-            else h = ((r - g) / d + 4) / 6;
+            if (d == 0)
+            {
+                h = 0;
+            }
+            else if (max == r)
+            {
+                h = (((g - b) / d) % 6 + 6) % 6 / 6;
+            }
+            else if (max == g)
+            {
+                h = ((b - r) / d + 2) / 6;
+            }
+            else
+            {
+                h = ((r - g) / d + 4) / 6;
+            }
         }
 
         private static Color HslToRgb(double h, double s, double l)
@@ -251,12 +289,36 @@ namespace Vigie.Visual
             double r, g, b;
             switch ((int)(h * 6) % 6)
             {
-                case 0: r = c; g = x; b = 0; break;
-                case 1: r = x; g = c; b = 0; break;
-                case 2: r = 0; g = c; b = x; break;
-                case 3: r = 0; g = x; b = c; break;
-                case 4: r = x; g = 0; b = c; break;
-                default: r = c; g = 0; b = x; break;
+                case 0:
+                    r = c;
+                    g = x;
+                    b = 0;
+                    break;
+                case 1:
+                    r = x;
+                    g = c;
+                    b = 0;
+                    break;
+                case 2:
+                    r = 0;
+                    g = c;
+                    b = x;
+                    break;
+                case 3:
+                    r = 0;
+                    g = x;
+                    b = c;
+                    break;
+                case 4:
+                    r = x;
+                    g = 0;
+                    b = c;
+                    break;
+                default:
+                    r = c;
+                    g = 0;
+                    b = x;
+                    break;
             }
             return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
         }
@@ -277,7 +339,8 @@ namespace Vigie.Visual
         private Layer Build(DiskNode node)
         {
             var dpi = VisualTreeHelper.GetDpi(this);
-            _sx = dpi.DpiScaleX; _sy = dpi.DpiScaleY;
+            _sx = dpi.DpiScaleX;
+            _sy = dpi.DpiScaleY;
             var layer = new Layer { Node = node };
             var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
             var tiles = layer.Tiles;
@@ -288,13 +351,22 @@ namespace Vigie.Visual
             while (queue.Count > 0)
             {
                 var (n, r, parent, depth) = queue.Dequeue();
-                if (n.Children == null || n.Children.Count == 0 || n.Size <= 0) continue;
+                if (n.Children == null || n.Children.Count == 0 || n.Size <= 0)
+                {
+                    continue;
+                }
                 foreach (var (child, rect) in Place(n, r))
                 {
                     var t = new Tile { Node = child, R = rect, Parent = parent, Depth = depth };
                     tiles.Add(t);
-                    if (!child.IsDir || child.Children == null || child.Children.Count == 0) continue;
-                    if (tiles.Count > MaxTiles || depth >= 7 || rect.Width < 42 || rect.Height < 34) continue;
+                    if (!child.IsDir || child.Children == null || child.Children.Count == 0)
+                    {
+                        continue;
+                    }
+                    if (tiles.Count > MaxTiles || depth >= 7 || rect.Width < 42 || rect.Height < 34)
+                    {
+                        continue;
+                    }
                     t.Expanded = true;
                     var head = rect.Width >= 56 ? HeaderH : 2;
                     t.Header = new Rect(rect.X, rect.Y, rect.Width, head);
@@ -308,23 +380,38 @@ namespace Vigie.Visual
         private List<(DiskNode, Rect)> Place(DiskNode n, Rect r)
         {
             var result = new List<(DiskNode, Rect)>();
-            if (r.Width < 2 || r.Height < 2) return result;
+            if (r.Width < 2 || r.Height < 2)
+            {
+                return result;
+            }
             var scale = r.Width * r.Height / n.Size;
             var items = new List<Item>(n.Children.Count);
             long dust = 0, dustFiles = 0;
             foreach (var c in n.Children)
             {
-                if (c.Size <= 0) continue;
+                if (c.Size <= 0)
+                {
+                    continue;
+                }
                 var a = c.Size * scale;
-                if (a < MinArea) { dust += c.Size; dustFiles += Math.Max(1, c.FileCount); }
-                else items.Add(new Item { Node = c, Area = a });
+                if (a < MinArea)
+                {
+                    dust += c.Size;
+                    dustFiles += Math.Max(1, c.FileCount);
+                }
+                else
+                {
+                    items.Add(new Item { Node = c, Area = a });
+                }
             }
             if (dust > 0)
+            {
                 items.Add(new Item
                 {
                     Node = new DiskNode { Name = dustFiles.ToString("N0") + " éléments trop petits pour être tracés", Parent = n, IsRest = true, Size = dust, FileCount = dustFiles, Kind = ContentKind.Other },
                     Area = dust * scale
                 });
+            }
 
             Squarify(items, r, result);
             return result;
@@ -346,8 +433,14 @@ namespace Vigie.Visual
                     var nmin = Math.Min(min, a);
                     var nmax = Math.Max(max, a);
                     var worst = Math.Max(side * side * nmax / (ns * ns), ns * ns / (side * side * nmin));
-                    if (worst > best) break;
-                    best = worst; sum = ns; min = nmin; max = nmax;
+                    if (worst > best)
+                    {
+                        break;
+                    }
+                    best = worst;
+                    sum = ns;
+                    min = nmin;
+                    max = nmax;
                 }
 
                 if (w >= h)
@@ -360,7 +453,8 @@ namespace Vigie.Visual
                         Emit(output, items[k].Node, x, yy, x + cw, yy + ch);
                         yy += ch;
                     }
-                    x += cw; w -= cw;
+                    x += cw;
+                    w -= cw;
                 }
                 else
                 {
@@ -372,7 +466,8 @@ namespace Vigie.Visual
                         Emit(output, items[k].Node, xx, y, xx + cw, y + ch);
                         xx += cw;
                     }
-                    y += ch; h -= ch;
+                    y += ch;
+                    h -= ch;
                 }
                 i = j;
             }
@@ -381,8 +476,14 @@ namespace Vigie.Visual
         private void Emit(List<(DiskNode, Rect)> output, DiskNode n, double x0, double y0, double x1, double y1)
         {
             // Bords calés sur le pixel physique, avec une ligne de séparation d'un pixel.
-            x0 = SnapX(x0); y0 = SnapY(y0); x1 = SnapX(x1) - 1 / _sx; y1 = SnapY(y1) - 1 / _sy;
-            if (x1 <= x0 || y1 <= y0) return;
+            x0 = SnapX(x0);
+            y0 = SnapY(y0);
+            x1 = SnapX(x1) - 1 / _sx;
+            y1 = SnapY(y1) - 1 / _sy;
+            if (x1 <= x0 || y1 <= y0)
+            {
+                return;
+            }
             output.Add((n, new Rect(x0, y0, x1 - x0, y1 - y0)));
         }
 
@@ -411,7 +512,10 @@ namespace Vigie.Visual
                         var room = r.Width - 10 - (showSize ? sz.Width + 8 : 0);
                         var name = Text(t.Node.Name, 10.5, UiFontBold, p.HeaderText, ppd, culture, room);
                         dc.DrawText(name, new Point(r.X + 5, r.Y + 1.5));
-                        if (showSize) dc.DrawText(sz, new Point(r.Right - 5 - sz.Width, r.Y + 2));
+                        if (showSize)
+                        {
+                            dc.DrawText(sz, new Point(r.Right - 5 - sz.Width, r.Y + 2));
+                        }
                     }
                     continue;
                 }
@@ -421,11 +525,19 @@ namespace Vigie.Visual
                 var share = t.Node.Size / total;
                 var shade = share > .08 ? 3 : share > .015 ? 2 : share > .002 ? 1 : 0;
                 var brush = isDust ? p.Dust : p.Fill[kind, shade];
-                if (r.Width >= 12 && r.Height >= 12) Round(dc, brush, r, 2.5);
-                else dc.DrawRectangle(brush, null, r);
+                if (r.Width >= 12 && r.Height >= 12)
+                {
+                    Round(dc, brush, r, 2.5);
+                }
+                else
+                {
+                    dc.DrawRectangle(brush, null, r);
+                }
 
                 if (r.Width >= 26 && r.Height >= 26)
+                {
                     dc.DrawRectangle(p.Sheen, null, new Rect(r.X + 1, r.Y + 1, r.Width - 2, 1));
+                }
 
                 if (r.Width >= 44 && r.Height >= 15 && labels < MaxLabels)
                 {
@@ -433,7 +545,9 @@ namespace Vigie.Visual
                     var name = Text(t.Node.Name, r.Width > 140 && r.Height > 44 ? 12.5 : 11, UiFont, p.Label[kind], ppd, culture, r.Width - 8);
                     dc.DrawText(name, new Point(r.X + 4, r.Y + 2));
                     if (r.Height >= 32)
+                    {
                         dc.DrawText(Text(Fmt.Size(t.Node.Size), 10.5, UiFont, p.LabelDim[kind], ppd, culture, r.Width - 8), new Point(r.X + 4, r.Y + 3 + name.Height));
+                    }
                 }
             }
         }
@@ -452,7 +566,10 @@ namespace Vigie.Visual
                 MaxLineCount = 1,
                 Trimming = TextTrimming.CharacterEllipsis
             };
-            if (width > 1) f.MaxTextWidth = width;
+            if (width > 1)
+            {
+                f.MaxTextWidth = width;
+            }
             return f;
         }
 
@@ -460,13 +577,19 @@ namespace Vigie.Visual
 
         private Tile HitTile(Point pt)
         {
-            if (_layer == null || _animating) return null;
+            if (_layer == null || _animating)
+            {
+                return null;
+            }
             var list = _layer.Tiles;
             // Parcours à rebours : les tuiles profondes sont ajoutées après leurs dossiers.
             for (var i = list.Count - 1; i >= 0; i--)
             {
                 var t = list[i];
-                if (!t.R.Contains(pt)) continue;
+                if (!t.R.Contains(pt))
+                {
+                    continue;
+                }
                 
                 return t;
             }
@@ -478,15 +601,27 @@ namespace Vigie.Visual
         private void DrawOver()
         {
             using var dc = _over.RenderOpen();
-            if (_layer == null) return;
+            if (_layer == null)
+            {
+                return;
+            }
             var p = P;
             if (_selected != null)
             {
                 var sel = _layer.Tiles.FirstOrDefault(t => t.Node == _selected);
-                if (sel != null) dc.DrawRectangle(null, p.Select, sel.R);
+                if (sel != null)
+                {
+                    dc.DrawRectangle(null, p.Select, sel.R);
+                }
             }
-            if (_hover == null) return;
-            for (var a = _hover.Parent; a != null; a = a.Parent) dc.DrawRoundedRectangle(null, p.ParentLine, a.R, 3, 3);
+            if (_hover == null)
+            {
+                return;
+            }
+            for (var a = _hover.Parent; a != null; a = a.Parent)
+            {
+                dc.DrawRoundedRectangle(null, p.ParentLine, a.R, 3, 3);
+            }
             dc.DrawRoundedRectangle(null, p.Hover, _hover.R, 2.5, 2.5);
             DrawTip(dc, p);
         }
@@ -502,9 +637,18 @@ namespace Vigie.Visual
                 var view = Math.Max(1, _layer.Node.Size);
                 var path = n.IsRest ? n.Name + "\n" + n.FullPath : n.FullPath;
                 var line = Fmt.Size(n.Size) + "  ·  " + Pct((double)n.Size / view) + " de cette vue";
-                if (n.Parent != null && n.Parent != _layer.Node) line += "  ·  " + Pct((double)n.Size / Math.Max(1, n.Parent.Size)) + " du dossier";
-                if (n.IsDir) line += "\n" + n.FileCount.ToString("N0") + " fichiers" + (n.Denied ? ", accès refusé à ce dossier" : "");
-                else if (!n.IsRest) line += "\n" + DiskScanner.KindLabel(n.Kind);
+                if (n.Parent != null && n.Parent != _layer.Node)
+                {
+                    line += "  ·  " + Pct((double)n.Size / Math.Max(1, n.Parent.Size)) + " du dossier";
+                }
+                if (n.IsDir)
+                {
+                    line += "\n" + n.FileCount.ToString("N0") + " fichiers" + (n.Denied ? ", accès refusé à ce dossier" : "");
+                }
+                else if (!n.IsRest)
+                {
+                    line += "\n" + DiskScanner.KindLabel(n.Kind);
+                }
 #pragma warning disable CS0618
                 _tipTitle = new FormattedText(path, culture, FlowDirection.LeftToRight, UiFontBold, 12, p.HeaderText, null, TextFormattingMode.Display, ppd) { MaxTextWidth = 380, MaxLineCount = 3, Trimming = TextTrimming.CharacterEllipsis };
                 _tipLine = new FormattedText(line, culture, FlowDirection.LeftToRight, UiFont, 11.5, p.HeaderDim, null, TextFormattingMode.Display, ppd) { MaxTextWidth = 380 };
@@ -512,9 +656,16 @@ namespace Vigie.Visual
             }
             var w = Math.Max(_tipTitle.Width, _tipLine.Width) + 22;
             var h = _tipTitle.Height + _tipLine.Height + 18;
-            var x = _mouse.X + 16; var y = _mouse.Y + 18;
-            if (x + w > ActualWidth - 4) x = Math.Max(4, _mouse.X - w - 12);
-            if (y + h > ActualHeight - 4) y = Math.Max(4, _mouse.Y - h - 12);
+            var x = _mouse.X + 16;
+            var y = _mouse.Y + 18;
+            if (x + w > ActualWidth - 4)
+            {
+                x = Math.Max(4, _mouse.X - w - 12);
+            }
+            if (y + h > ActualHeight - 4)
+            {
+                y = Math.Max(4, _mouse.Y - h - 12);
+            }
             dc.DrawRoundedRectangle(p.TipBack, p.TipLine, new Rect(x, y, w, h), 8, 8);
             dc.DrawText(_tipTitle, new Point(x + 11, y + 7));
             dc.DrawText(_tipLine, new Point(x + 11, y + 10 + _tipTitle.Height));
@@ -527,7 +678,10 @@ namespace Vigie.Visual
             base.OnMouseMove(e);
             _mouse = e.GetPosition(this);
             var t = HitTile(_mouse);
-            if (t == null && _hover == null) return;
+            if (t == null && _hover == null)
+            {
+                return;
+            }
             _hover = t;
             Cursor = t != null && (t.Node.IsDir || t.Parent != null) ? Cursors.Hand : Cursors.Arrow;
             DrawOver();
@@ -545,18 +699,30 @@ namespace Vigie.Visual
             base.OnMouseLeftButtonUp(e);
             Focus();
             var t = HitTile(e.GetPosition(this));
-            if (t == null) return;
+            if (t == null)
+            {
+                return;
+            }
             var n = t.Node;
             Select(n.IsRest ? n.Parent : n);
-            if (n.IsDir && n.Children != null && n.Children.Count > 0) Show(n);
-            else if (n.Parent != null && n.Parent != _layer.Node) Show(n.Parent);
+            if (n.IsDir && n.Children != null && n.Children.Count > 0)
+            {
+                Show(n);
+            }
+            else if (n.Parent != null && n.Parent != _layer.Node)
+            {
+                Show(n.Parent);
+            }
         }
 
         protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseRightButtonUp(e);
             var t = HitTile(e.GetPosition(this));
-            if (t == null) return;
+            if (t == null)
+            {
+                return;
+            }
             var n = t.Node.IsRest ? t.Node.Parent : t.Node;
             Select(n);
             ContextRequested?.Invoke(n);
@@ -566,20 +732,34 @@ namespace Vigie.Visual
         protected override void OnMouseDown(MouseButtonEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.ChangedButton == MouseButton.XButton1) { Up(); e.Handled = true; }
+            if (e.ChangedButton == MouseButton.XButton1)
+            {
+                Up();
+                e.Handled = true;
+            }
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.Key == Key.Back || e.Key == Key.Escape) { Up(); e.Handled = true; }
+            if (e.Key == Key.Back || e.Key == Key.Escape)
+            {
+                Up();
+                e.Handled = true;
+            }
         }
 
         // ---------- Animation ----------
 
         private static bool IsAncestor(DiskNode a, DiskNode b)
         {
-            for (var n = b; n != null; n = n.Parent) if (n == a) return true;
+            for (var n = b; n != null; n = n.Parent)
+            {
+                if (n == a)
+                {
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -588,7 +768,13 @@ namespace Vigie.Visual
         {
             for (var n = target; n != null && n != l.Node; n = n.Parent)
             {
-                foreach (var t in l.Tiles) if (t.Node == n) return t;
+                foreach (var t in l.Tiles)
+                {
+                    if (t.Node == n)
+                    {
+                        return t;
+                    }
+                }
             }
             return null;
         }
@@ -610,7 +796,12 @@ namespace Vigie.Visual
 
         private void Start(Layer outer, Layer inner, Rect focus, double from, double to, Layer end)
         {
-            _outer = outer; _inner = inner; _focus = focus; _from = from; _to = to; _pendingEnd = end;
+            _outer = outer;
+            _inner = inner;
+            _focus = focus;
+            _from = from;
+            _to = to;
+            _pendingEnd = end;
             _kids.Clear();
             _kids.Add(outer.Visual);
             _kids.Add(inner.Visual);
@@ -630,20 +821,27 @@ namespace Vigie.Visual
             var t = Math.Min(1, _clock.Elapsed.TotalMilliseconds / ZoomMs);
             var eased = 1 - Math.Pow(1 - t, 3);
             ApplyFrame(_from + (_to - _from) * eased);
-            if (t >= 1) EndAnimation();
+            if (t >= 1)
+            {
+                EndAnimation();
+            }
         }
 
         private void ApplyFrame(double t)
         {
             double W = ActualWidth, H = ActualHeight;
             // Fenêtre de vue : du calque entier jusqu'à la tuile ciblée.
-            var vx = _focus.X * t; var vy = _focus.Y * t;
-            var vw = W + (_focus.Width - W) * t; var vh = H + (_focus.Height - H) * t;
+            var vx = _focus.X * t;
+            var vy = _focus.Y * t;
+            var vw = W + (_focus.Width - W) * t;
+            var vh = H + (_focus.Height - H) * t;
             double sx = W / vw, sy = H / vh;
             _outer.Visual.Transform = new MatrixTransform(sx, 0, 0, sy, -vx * sx, -vy * sy);
 
-            var ix = (_focus.X - vx) * sx; var iy = (_focus.Y - vy) * sy;
-            var iw = _focus.Width * sx; var ih = _focus.Height * sy;
+            var ix = (_focus.X - vx) * sx;
+            var iy = (_focus.Y - vy) * sy;
+            var iw = _focus.Width * sx;
+            var ih = _focus.Height * sy;
             _inner.Visual.Transform = new MatrixTransform(iw / W, 0, 0, ih / H, ix, iy);
 
             _inner.Visual.Opacity = Math.Min(1, t * 1.6);
@@ -652,7 +850,10 @@ namespace Vigie.Visual
 
         private void EndAnimation()
         {
-            if (!_animating) return;
+            if (!_animating)
+            {
+                return;
+            }
             _animating = false;
             CompositionTarget.Rendering -= OnFrame;
             _clock.Stop();

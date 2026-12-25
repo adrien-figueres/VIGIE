@@ -61,15 +61,25 @@ namespace Vigie.Visual
 
             _bar.Scroll += (s, e) =>
             {
-                if (_updatingBar) return;
+                if (_updatingBar)
+                {
+                    return;
+                }
                 _scroll = (int)Math.Round(_bar.Maximum - _bar.Value);
                 Focus();
             };
             _timer.Tick += (s, e) => Frame();
             IsVisibleChanged += (s, e) =>
             {
-                if (IsVisible) { _timer.Start(); _surface.Invalidate(); }
-                else _timer.Stop();
+                if (IsVisible)
+                {
+                    _timer.Start();
+                    _surface.Invalidate();
+                }
+                else
+                {
+                    _timer.Stop();
+                }
             };
             ThemeManager.Changed += _surface.Invalidate;
             ContextMenu = BuildMenu();
@@ -86,16 +96,25 @@ namespace Vigie.Visual
 
         private void Frame()
         {
-            if (_surface.ActualWidth < 1 || _surface.ActualHeight < 1) return;
+            if (_surface.ActualWidth < 1 || _surface.ActualHeight < 1)
+            {
+                return;
+            }
             var cols = Math.Max(2, (int)(_surface.ActualWidth / _surface.CellWidth));
             var rows = Math.Max(2, (int)(_surface.ActualHeight / _surface.CellHeight));
-            if (cols != _session.Grid.Cols || rows != _session.Grid.Rows) _session.Resize(cols, rows);
+            if (cols != _session.Grid.Cols || rows != _session.Grid.Rows)
+            {
+                _session.Resize(cols, rows);
+            }
 
             var grid = _session.Grid;
             lock (grid.Sync)
             {
                 _scroll = Math.Min(_scroll, grid.OnAltScreen ? 0 : grid.HistoryCount);
-                if (grid.Revision == _lastRevision && _scroll == _lastScroll && !_surface.Stale) return;
+                if (grid.Revision == _lastRevision && _scroll == _lastScroll && !_surface.Stale)
+                {
+                    return;
+                }
                 _lastRevision = grid.Revision;
                 _lastScroll = _scroll;
                 _surface.Render(grid, _scroll, HasFocus(), Normalized());
@@ -139,7 +158,10 @@ namespace Vigie.Visual
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (HandleKey(key, Keyboard.Modifiers)) e.Handled = true;
+            if (HandleKey(key, Keyboard.Modifiers))
+            {
+                e.Handled = true;
+            }
             base.OnPreviewKeyDown(e);
         }
 
@@ -151,16 +173,44 @@ namespace Vigie.Visual
             var alt = mods.HasFlag(ModifierKeys.Alt);
 
             // AltGr se présente comme Ctrl+Alt : c'est du texte (@, #, €...).
-            if (ctrl && alt) return false;
+            if (ctrl && alt)
+            {
+                return false;
+            }
 
-            if (ctrl && key == Key.C && (shift || _hasSelection)) { Copy(); return true; }
-            if (ctrl && key == Key.V || shift && key == Key.Insert) { _ = Paste(); return true; }
-            if (shift && key == Key.PageUp) { ScrollBy(_session.Grid.Rows - 1); return true; }
-            if (shift && key == Key.PageDown) { ScrollBy(-(_session.Grid.Rows - 1)); return true; }
+            if (ctrl && key == Key.C && (shift || _hasSelection))
+            {
+                Copy();
+                return true;
+            }
+            if (ctrl && key == Key.V || shift && key == Key.Insert)
+            {
+                _ = Paste();
+                return true;
+            }
+            if (shift && key == Key.PageUp)
+            {
+                ScrollBy(_session.Grid.Rows - 1);
+                return true;
+            }
+            if (shift && key == Key.PageDown)
+            {
+                ScrollBy(-(_session.Grid.Rows - 1));
+                return true;
+            }
 
-            if (ctrl && !shift && key >= Key.A && key <= Key.Z) return Type(((char)(key - Key.A + 1)).ToString());
-            if (ctrl && key == Key.Space) return Type("\0");
-            if (alt && !ctrl && key >= Key.A && key <= Key.Z) return Type("\x1b" + (char)('a' + (key - Key.A)));
+            if (ctrl && !shift && key >= Key.A && key <= Key.Z)
+            {
+                return Type(((char)(key - Key.A + 1)).ToString());
+            }
+            if (ctrl && key == Key.Space)
+            {
+                return Type("\0");
+            }
+            if (alt && !ctrl && key >= Key.A && key <= Key.Z)
+            {
+                return Type("\x1b" + (char)('a' + (key - Key.A)));
+            }
 
             var seq = Encode(key, mods, _session.Grid.AppCursorKeys);
             return seq != null && Type(seq);
@@ -210,7 +260,11 @@ namespace Vigie.Visual
         {
             base.OnTextInput(e);
             var text = new string((e.Text ?? "").Where(c => c >= 0x20 && c != 0x7F).ToArray());
-            if (text.Length > 0) { Type(text); e.Handled = true; }
+            if (text.Length > 0)
+            {
+                Type(text);
+                e.Handled = true;
+            }
         }
 
         private bool Type(string seq)
@@ -223,7 +277,10 @@ namespace Vigie.Visual
 
         private void ScrollBy(int lines)
         {
-            lock (_session.Grid.Sync) _scroll = Math.Max(0, Math.Min(_session.Grid.HistoryCount, _scroll + lines));
+            lock (_session.Grid.Sync)
+            {
+                _scroll = Math.Max(0, Math.Min(_session.Grid.HistoryCount, _scroll + lines));
+            }
         }
 
         // ---------- Presse-papiers ----------
@@ -231,30 +288,52 @@ namespace Vigie.Visual
         public void Copy()
         {
             var text = SelectedText();
-            if (string.IsNullOrEmpty(text)) return;
-            try { Clipboard.SetDataObject(text, true); }
-            catch (System.Runtime.InteropServices.ExternalException) { Toast.Show("Presse-papiers occupé par une autre application.", ToastKind.Warn); return; }
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+            try
+            {
+                Clipboard.SetDataObject(text, true);
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                Toast.Show("Presse-papiers occupé par une autre application.", ToastKind.Warn);
+                return;
+            }
             ClearSelection();
         }
 
         public async System.Threading.Tasks.Task Paste()
         {
             string text;
-            try { text = Clipboard.GetText(); }
-            catch (System.Runtime.InteropServices.ExternalException) { return; }
+            try
+            {
+                text = Clipboard.GetText();
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                return;
+            }
             await PasteText(text);
         }
 
         /// <summary>Hors collage encadré, chaque saut de ligne exécuterait une commande : on prévient avant.</summary>
         internal async System.Threading.Tasks.Task PasteText(string text)
         {
-            if (string.IsNullOrEmpty(text)) return;
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
             if (!_session.Grid.BracketedPaste && PasteFilter.IsMultiline(text))
             {
                 var preview = text.Length > 400 ? text.Substring(0, 400) + "…" : text;
                 var ok = await Dlg.Confirm("Coller plusieurs lignes ?", "Chaque ligne sera exécutée immédiatement :\n\n" + preview, "Coller", Risk.Caution);
                 Focus();
-                if (!ok) return;
+                if (!ok)
+                {
+                    return;
+                }
             }
             _scroll = 0;
             _session.Paste(text);
@@ -271,7 +350,11 @@ namespace Vigie.Visual
             all.Click += (s, e) => SelectAll();
             marks.Click += (s, e) => Highlight = marks.IsChecked;
             var menu = new ContextMenu { Items = { copy, paste, all, new Separator(), marks } };
-            menu.Opened += (s, e) => { copy.IsEnabled = _hasSelection; marks.IsChecked = Highlight; };
+            menu.Opened += (s, e) =>
+            {
+                copy.IsEnabled = _hasSelection;
+                marks.IsChecked = Highlight;
+            };
             return menu;
         }
 
@@ -279,7 +362,10 @@ namespace Vigie.Visual
 
         private (long fromLine, int fromCol, long toLine, int toCol)? Normalized()
         {
-            if (!_hasSelection) return null;
+            if (!_hasSelection)
+            {
+                return null;
+            }
             var forward = _anchorLine < _caretLine || (_anchorLine == _caretLine && _anchorCol <= _caretCol);
             return forward ? (_anchorLine, _anchorCol, _caretLine, _caretCol) : (_caretLine, _caretCol, _anchorLine, _anchorCol);
         }
@@ -287,13 +373,22 @@ namespace Vigie.Visual
         internal string SelectedText()
         {
             var r = Normalized();
-            if (r == null) return "";
-            lock (_session.Grid.Sync) return _session.Grid.TextBetween(r.Value.fromLine, r.Value.fromCol, r.Value.toLine, r.Value.toCol);
+            if (r == null)
+            {
+                return "";
+            }
+            lock (_session.Grid.Sync)
+            {
+                return _session.Grid.TextBetween(r.Value.fromLine, r.Value.fromCol, r.Value.toLine, r.Value.toCol);
+            }
         }
 
         private void ClearSelection()
         {
-            if (!_hasSelection) return;
+            if (!_hasSelection)
+            {
+                return;
+            }
             _hasSelection = false;
             _surface.Invalidate();
         }
@@ -317,7 +412,10 @@ namespace Vigie.Visual
             var g = _session.Grid;
             var row = Math.Max(0, Math.Min(g.Rows - 1, (int)(p.Y / _surface.CellHeight)));
             var col = Math.Max(0, Math.Min(g.Cols - 1, (int)(p.X / _surface.CellWidth)));
-            lock (g.Sync) return (g.AbsoluteOf(row, _scroll), col);
+            lock (g.Sync)
+            {
+                return (g.AbsoluteOf(row, _scroll), col);
+            }
         }
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -325,7 +423,11 @@ namespace Vigie.Visual
             base.OnMouseLeftButtonDown(e);
             Focus();
             var (line, col) = Hit(e.GetPosition(_surface));
-            if (e.ClickCount == 2) { SelectWord(line, col); return; }
+            if (e.ClickCount == 2)
+            {
+                SelectWord(line, col);
+                return;
+            }
             _anchorLine = _caretLine = line;
             _anchorCol = _caretCol = col;
             _hasSelection = false;
@@ -337,10 +439,19 @@ namespace Vigie.Visual
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (!_selecting) return;
+            if (!_selecting)
+            {
+                return;
+            }
             var p = e.GetPosition(_surface);
-            if (p.Y < 0) ScrollBy(1);
-            else if (p.Y > _surface.ActualHeight) ScrollBy(-1);
+            if (p.Y < 0)
+            {
+                ScrollBy(1);
+            }
+            else if (p.Y > _surface.ActualHeight)
+            {
+                ScrollBy(-1);
+            }
             (_caretLine, _caretCol) = Hit(p);
             _hasSelection = _caretLine != _anchorLine || _caretCol != _anchorCol;
             _surface.Invalidate();
@@ -349,7 +460,10 @@ namespace Vigie.Visual
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
-            if (!_selecting) return;
+            if (!_selecting)
+            {
+                return;
+            }
             _selecting = false;
             ReleaseMouseCapture();
         }
@@ -359,14 +473,29 @@ namespace Vigie.Visual
             var g = _session.Grid;
             var row = line - g.AbsoluteOf(0, _scroll);
             VtLine l;
-            lock (g.Sync) l = row >= 0 && row < g.Rows ? g.ViewLine((int)row, _scroll) : null;
-            if (l == null || col >= l.Cells.Length) return;
+            lock (g.Sync)
+            {
+                l = row >= 0 && row < g.Rows ? g.ViewLine((int)row, _scroll) : null;
+            }
+            if (l == null || col >= l.Cells.Length)
+            {
+                return;
+            }
             bool Word(int i) => i >= 0 && i < l.Cells.Length && l.Cells[i].Code != 0 && l.Cells[i].Code != ' ';
-            if (!Word(col)) return;
+            if (!Word(col))
+            {
+                return;
+            }
             var from = col;
             var to = col;
-            while (Word(from - 1)) from--;
-            while (Word(to + 1)) to++;
+            while (Word(from - 1))
+            {
+                from--;
+            }
+            while (Word(to + 1))
+            {
+                to++;
+            }
             _anchorLine = _caretLine = line;
             _anchorCol = from;
             _caretCol = to;
@@ -384,7 +513,10 @@ namespace Vigie.Visual
                 var arrow = Encode(e.Delta > 0 ? Key.Up : Key.Down, ModifierKeys.None, _session.Grid.AppCursorKeys);
                 _session.Send(string.Concat(Enumerable.Repeat(arrow, WheelLines)));
             }
-            else ScrollBy(e.Delta > 0 ? WheelLines : -WheelLines);
+            else
+            {
+                ScrollBy(e.Delta > 0 ? WheelLines : -WheelLines);
+            }
         }
     }
 
@@ -408,7 +540,15 @@ namespace Vigie.Visual
         public bool Highlight
         {
             get => _highlight;
-            set { if (_highlight == value) return; _highlight = value; Stale = true; }
+            set
+            {
+                if (_highlight == value)
+                {
+                    return;
+                }
+                _highlight = value;
+                Stale = true;
+            }
         }
 
         public double CellWidth { get; private set; } = 8;
@@ -434,13 +574,19 @@ namespace Vigie.Visual
             _bold = Load(family, FontStyles.Normal, FontWeights.Bold) ?? _regular;
             _italic = Load(family, FontStyles.Italic, FontWeights.Normal) ?? _regular;
             _extra = Fallbacks.Select(f => Load(f, FontStyles.Normal, FontWeights.Normal)).Where(f => f != null).ToList();
-            if (_regular == null) return;
+            if (_regular == null)
+            {
+                return;
+            }
 
             // Calées sur le pixel physique : un cumul de fractions floute le texte et décale les colonnes.
             var glyph = _regular.CharacterToGlyphMap['M'];
             CellWidth = Math.Max(1, Math.Round(_regular.AdvanceWidths[glyph] * FontSize * _dip)) / _dip;
             CellHeight = Math.Ceiling(_regular.Height * FontSize * _dip) / _dip;
-            for (var i = 0; i < _rows.Count; i++) _rows[i].Offset = new Vector(0, i * CellHeight);
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                _rows[i].Offset = new Vector(0, i * CellHeight);
+            }
             Stale = true;
             _hashes.Clear();
         }
@@ -451,7 +597,10 @@ namespace Vigie.Visual
         /// <summary>Appelé sous le verrou de la grille.</summary>
         public void Render(VtGrid grid, int scroll, bool focused, (long fromLine, int fromCol, long toLine, int toCol)? sel)
         {
-            if (_regular == null) return;
+            if (_regular == null)
+            {
+                return;
+            }
             var theme = ThemeManager.Current;
             if (_light != theme.Light || Stale || _alt != grid.OnAltScreen)
             {
@@ -469,13 +618,20 @@ namespace Vigie.Visual
                 _kids.Insert(_rows.Count, v);
                 _rows.Add(v);
             }
-            while (_hashes.Count < _rows.Count) _hashes.Add(0);
+            while (_hashes.Count < _rows.Count)
+            {
+                _hashes.Add(0);
+            }
 
             for (var r = 0; r < _rows.Count; r++)
             {
                 if (r >= grid.Rows)
                 {
-                    if (_hashes[r] != 1) { using (_rows[r].RenderOpen()) { } _hashes[r] = 1; }
+                    if (_hashes[r] != 1)
+                    {
+                        using (_rows[r].RenderOpen()) { }
+                        _hashes[r] = 1;
+                    }
                     continue;
                 }
                 var line = grid.ViewLine(r, scroll);
@@ -487,7 +643,10 @@ namespace Vigie.Visual
                     to = abs == sel.Value.toLine ? sel.Value.toCol : grid.Cols - 1;
                 }
                 var h = Hash(line, from, to);
-                if (h == _hashes[r]) continue;
+                if (h == _hashes[r])
+                {
+                    continue;
+                }
                 _hashes[r] = h;
                 DrawRow(_rows[r], line, from, to, grid.Cols);
             }
@@ -500,7 +659,10 @@ namespace Vigie.Visual
             void Mix(int v) { h = (h ^ (uint)v) * 1099511628211UL; }
             Mix(from);
             Mix(to);
-            if (line == null) return h | 2;
+            if (line == null)
+            {
+                return h | 2;
+            }
             foreach (var c in line.Cells)
             {
                 Mix(c.Code);
@@ -514,7 +676,10 @@ namespace Vigie.Visual
         private void DrawRow(DrawingVisual visual, VtLine line, int selFrom, int selTo, int cols)
         {
             using var dc = visual.RenderOpen();
-            if (line == null) return;
+            if (line == null)
+            {
+                return;
+            }
             var theme = ThemeManager.Current;
             var cells = line.Cells;
             var n = Math.Min(cells.Length, cols);
@@ -535,8 +700,14 @@ namespace Vigie.Visual
             {
                 var bg = BackOf(cells[i], i >= selFrom && i <= selTo && selFrom >= 0, theme);
                 var j = i + 1;
-                while (j < n && BackOf(cells[j], j >= selFrom && j <= selTo && selFrom >= 0, theme) == bg) j++;
-                if (bg != int.MinValue) dc.DrawRectangle(BrushOf(bg), null, new Rect(i * CellWidth, 0, (j - i) * CellWidth, CellHeight));
+                while (j < n && BackOf(cells[j], j >= selFrom && j <= selTo && selFrom >= 0, theme) == bg)
+                {
+                    j++;
+                }
+                if (bg != int.MinValue)
+                {
+                    dc.DrawRectangle(BrushOf(bg), null, new Rect(i * CellWidth, 0, (j - i) * CellWidth, CellHeight));
+                }
                 i = j;
             }
 
@@ -546,10 +717,19 @@ namespace Vigie.Visual
             for (var i = 0; i < n;)
             {
                 var c = cells[i];
-                if (c.Code == 0 || c.Code == ' ' || c.Code == -1) { Decorate(dc, c, i, 1, theme); i++; continue; }
+                if (c.Code == 0 || c.Code == ' ' || c.Code == -1)
+                {
+                    Decorate(dc, c, i, 1, theme);
+                    i++;
+                    continue;
+                }
                 var fg = Fore(i);
                 var face = FaceFor(c.Code, c.Attr);
-                if (face == null) { i++; continue; }
+                if (face == null)
+                {
+                    i++;
+                    continue;
+                }
 
                 glyphs.Clear();
                 advances.Clear();
@@ -557,8 +737,14 @@ namespace Vigie.Visual
                 while (i < n)
                 {
                     var d = cells[i];
-                    if (d.Code == 0 || d.Code == ' ' || d.Code == -1 || d.Attr != c.Attr || Fore(i) != fg) break;
-                    if (FaceFor(d.Code, d.Attr) != face) break;
+                    if (d.Code == 0 || d.Code == ' ' || d.Code == -1 || d.Attr != c.Attr || Fore(i) != fg)
+                    {
+                        break;
+                    }
+                    if (FaceFor(d.Code, d.Attr) != face)
+                    {
+                        break;
+                    }
                     var width = i + 1 < n && cells[i + 1].Code == -1 ? 2 : 1;
                     glyphs.Add(face.CharacterToGlyphMap[d.Code]);
                     advances.Add(width * CellWidth);
@@ -573,29 +759,53 @@ namespace Vigie.Visual
 
         private void Decorate(DrawingContext dc, Cell c, int col, int width, ThemeDef theme)
         {
-            if ((c.Attr & (CellAttr.Underline | CellAttr.Strike)) == 0) return;
+            if ((c.Attr & (CellAttr.Underline | CellAttr.Strike)) == 0)
+            {
+                return;
+            }
             var brush = BrushOf(ForeOf(c, theme));
             var x = col * CellWidth;
             var w = width * CellWidth;
-            if (c.Attr.HasFlag(CellAttr.Underline)) dc.DrawRectangle(brush, null, new Rect(x, CellHeight - 2, w, 1));
-            if (c.Attr.HasFlag(CellAttr.Strike)) dc.DrawRectangle(brush, null, new Rect(x, CellHeight / 2, w, 1));
+            if (c.Attr.HasFlag(CellAttr.Underline))
+            {
+                dc.DrawRectangle(brush, null, new Rect(x, CellHeight - 2, w, 1));
+            }
+            if (c.Attr.HasFlag(CellAttr.Strike))
+            {
+                dc.DrawRectangle(brush, null, new Rect(x, CellHeight / 2, w, 1));
+            }
         }
 
         private void DrawCaret(VtGrid grid, int scroll, bool focused)
         {
             using var dc = _caret.RenderOpen();
-            if (!grid.CursorVisible || scroll > 0) return;
+            if (!grid.CursorVisible || scroll > 0)
+            {
+                return;
+            }
             var rect = new Rect(grid.CursorCol * CellWidth, grid.CursorRow * CellHeight, CellWidth, CellHeight);
             var accent = ThemeManager.Current.Accent;
-            if (focused) dc.DrawRectangle(ThemeManager.Brush(accent, .55), null, rect);
-            else dc.DrawRectangle(null, new Pen(ThemeManager.Brush(accent, .7), 1), rect);
+            if (focused)
+            {
+                dc.DrawRectangle(ThemeManager.Brush(accent, .55), null, rect);
+            }
+            else
+            {
+                dc.DrawRectangle(null, new Pen(ThemeManager.Brush(accent, .7), 1), rect);
+            }
         }
 
         private GlyphTypeface FaceFor(int code, CellAttr attr)
         {
             var main = attr.HasFlag(CellAttr.Bold) ? _bold : attr.HasFlag(CellAttr.Italic) ? _italic : _regular;
-            if (main.CharacterToGlyphMap.ContainsKey(code)) return main;
-            if (_regular.CharacterToGlyphMap.ContainsKey(code)) return _regular;
+            if (main.CharacterToGlyphMap.ContainsKey(code))
+            {
+                return main;
+            }
+            if (_regular.CharacterToGlyphMap.ContainsKey(code))
+            {
+                return _regular;
+            }
             return _extra.FirstOrDefault(f => f.CharacterToGlyphMap.ContainsKey(code));
         }
 
@@ -604,15 +814,24 @@ namespace Vigie.Visual
         private int ForeOf(Cell c, ThemeDef theme)
         {
             var fg = c.Attr.HasFlag(CellAttr.Inverse) ? Bg(c.Bg, theme) : Fg(c.Fg, theme);
-            if (c.Attr.HasFlag(CellAttr.Hidden)) fg = Bg(c.Bg, theme);
+            if (c.Attr.HasFlag(CellAttr.Hidden))
+            {
+                fg = Bg(c.Bg, theme);
+            }
             return c.Attr.HasFlag(CellAttr.Dim) ? fg | unchecked((int)0x80000000) : fg;
         }
 
         /// <summary>int.MinValue : fond du terminal, donc rien à peindre.</summary>
         private int BackOf(Cell c, bool selected, ThemeDef theme)
         {
-            if (selected) return Pack(ThemeManager.Mix(theme.Bg, theme.Accent, .45));
-            if (c.Attr.HasFlag(CellAttr.Inverse)) return Fg(c.Fg, theme);
+            if (selected)
+            {
+                return Pack(ThemeManager.Mix(theme.Bg, theme.Accent, .45));
+            }
+            if (c.Attr.HasFlag(CellAttr.Inverse))
+            {
+                return Fg(c.Fg, theme);
+            }
             return c.Bg == VtColor.Default ? int.MinValue : Bg(c.Bg, theme);
         }
 
@@ -623,7 +842,10 @@ namespace Vigie.Visual
 
         private Brush BrushOf(int packed)
         {
-            if (_brushes.TryGetValue(packed, out var b)) return b;
+            if (_brushes.TryGetValue(packed, out var b))
+            {
+                return b;
+            }
             var dim = packed < 0;
             var c = Color.FromRgb((byte)(packed >> 16), (byte)(packed >> 8), (byte)packed);
             b = ThemeManager.Brush(c, dim ? .6 : 1);
@@ -649,7 +871,10 @@ namespace Vigie.Visual
 
         public static int At(int i, bool light)
         {
-            if (i < 16) return (light ? Light : Dark)[Math.Max(0, i)];
+            if (i < 16)
+            {
+                return (light ? Light : Dark)[Math.Max(0, i)];
+            }
             if (i >= 232)
             {
                 var g = 8 + (i - 232) * 10;

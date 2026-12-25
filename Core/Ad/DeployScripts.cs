@@ -102,16 +102,31 @@ namespace Vigie.Core.Ad
         public static string Build(DeployTemplate t, string param, IEnumerable<string> computers, DeployMethod method)
         {
             var error = t.Check(param);
-            if (error != null) throw new ArgumentException(error);
+            if (error != null)
+            {
+                throw new ArgumentException(error);
+            }
             var hosts = computers.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (hosts.Count == 0) throw new ArgumentException("Choisissez au moins un poste.");
+            if (hosts.Count == 0)
+            {
+                throw new ArgumentException("Choisissez au moins un poste.");
+            }
             var bad = hosts.FirstOrDefault(h => !AdNames.IsDnsName(h));
-            if (bad != null) throw new ArgumentException("Nom de poste refusé : " + bad);
+            if (bad != null)
+            {
+                throw new ArgumentException("Nom de poste refusé : " + bad);
+            }
 
             var payload = t.Payload(param);
-            if (payload.Length > MaxPayload) throw new ArgumentException("Script trop long pour un déploiement (8 000 caractères au plus).");
+            if (payload.Length > MaxPayload)
+            {
+                throw new ArgumentException("Script trop long pour un déploiement (8 000 caractères au plus).");
+            }
             // La seule séquence qui fermerait l'ici-document : une ligne qui commence par '@.
-            if (Regex.IsMatch(payload, @"(^|\n)'@", RegexOptions.Multiline)) throw new ArgumentException("Une ligne du script commence par '@ : elle fermerait le bloc du script.");
+            if (Regex.IsMatch(payload, @"(^|\n)'@", RegexOptions.Multiline))
+            {
+                throw new ArgumentException("Une ligne du script commence par '@ : elle fermerait le bloc du script.");
+            }
 
             var sb = new StringBuilder();
             sb.Append("# Vigie · ").Append(t.Title).Append(" · ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm")).Append('\n');
@@ -119,7 +134,10 @@ namespace Vigie.Core.Ad
             sb.Append("# Compte : celui qui lance ce script. Postes : ").Append(hosts.Count).Append('\n');
             sb.Append("$ErrorActionPreference = 'Continue'\n");
             sb.Append("$postes = @(\n");
-            foreach (var h in hosts) sb.Append("    ").Append(Quote(h)).Append('\n');
+            foreach (var h in hosts)
+            {
+                sb.Append("    ").Append(Quote(h)).Append('\n');
+            }
             sb.Append(")\n");
             sb.Append("$charge = @'\n").Append(payload).Append("\n'@\n\n");
 

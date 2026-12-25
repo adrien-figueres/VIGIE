@@ -47,9 +47,13 @@ namespace Vigie.Core.Connect
             lock (Used)
             {
                 if (prompt.StartsWith(key, StringComparison.OrdinalIgnoreCase) && (name = Between(prompt, key.Length, '\'')) != null)
+                {
                     _typedPassphrases[KeyIds.TryGetValue(name, out var id) ? id : name] = answer;
+                }
                 else if ((name = Account(prompt)) != null)
+                {
                     _typedPasswords[name] = answer;
+                }
             }
         }
 
@@ -59,15 +63,24 @@ namespace Vigie.Core.Connect
         /// </summary>
         public void Inherit(AskContext from)
         {
-            if (from == null) return;
+            if (from == null)
+            {
+                return;
+            }
             lock (from.Used)
             {
                 foreach (var kv in from._typedPassphrases)
                 {
                     Passphrases[kv.Key] = kv.Value;
-                    foreach (var k in KeyIds.Where(k => k.Value == kv.Key)) Passphrases[k.Key] = kv.Value;
+                    foreach (var k in KeyIds.Where(k => k.Value == kv.Key))
+                    {
+                        Passphrases[k.Key] = kv.Value;
+                    }
                 }
-                foreach (var kv in from._typedPasswords) Passwords[kv.Key] = kv.Value;
+                foreach (var kv in from._typedPasswords)
+                {
+                    Passwords[kv.Key] = kv.Value;
+                }
             }
         }
 
@@ -87,10 +100,19 @@ namespace Vigie.Core.Connect
         private static string Account(string prompt)
         {
             var at = prompt.IndexOf("'s password", StringComparison.OrdinalIgnoreCase);
-            if (at > 0) return IsAccount(prompt.Substring(0, at)) ? prompt.Substring(0, at) : null;
-            if (!prompt.StartsWith("(")) return null;
+            if (at > 0)
+            {
+                return IsAccount(prompt.Substring(0, at)) ? prompt.Substring(0, at) : null;
+            }
+            if (!prompt.StartsWith("(", StringComparison.Ordinal))
+            {
+                return null;
+            }
             var name = Between(prompt, 1, ')');
-            if (!IsAccount(name)) return null;
+            if (!IsAccount(name))
+            {
+                return null;
+            }
             var rest = prompt.Substring(name.Length + 2).TrimStart();
             return rest.StartsWith("password", StringComparison.OrdinalIgnoreCase) ? name : null;
         }
@@ -106,7 +128,10 @@ namespace Vigie.Core.Connect
         private static string Hex(int bytes)
         {
             var b = new byte[bytes];
-            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(b);
+            }
             return string.Concat(b.Select(x => x.ToString("x2")));
         }
     }
@@ -146,12 +171,18 @@ namespace Vigie.Core.Connect
         /// <summary>À la fin de la session : un ssh.exe retardataire, ou qui aurait copié le jeton, ne reçoit plus rien.</summary>
         public static void Revoke(AskContext ctx)
         {
-            if (ctx != null) Contexts.TryRemove(ctx.Token, out _);
+            if (ctx != null)
+            {
+                Contexts.TryRemove(ctx.Token, out _);
+            }
         }
 
         private static void Start()
         {
-            if (Interlocked.Exchange(ref _started, 1) != 0) return;
+            if (Interlocked.Exchange(ref _started, 1) != 0)
+            {
+                return;
+            }
             var t = new Thread(Serve) { IsBackground = true, Name = "askpass" };
             t.Start();
         }
@@ -196,7 +227,11 @@ namespace Vigie.Core.Connect
                 {
                     var token = ReadString(pipe, 128);
                     var prompt = ReadString(pipe, MaxPrompt);
-                    if (token == null || prompt == null || !Contexts.TryGetValue(token, out var ctx)) { WriteAnswer(pipe, null); return; }
+                    if (token == null || prompt == null || !Contexts.TryGetValue(token, out var ctx))
+                    {
+                        WriteAnswer(pipe, null);
+                        return;
+                    }
                     WriteAnswer(pipe, await Answer(ctx, prompt).ConfigureAwait(false));
                 }
                 catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException) { }
@@ -210,23 +245,41 @@ namespace Vigie.Core.Connect
             if (kind == AskKind.Secret)
             {
                 var stored = Stored(ctx, clean);
-                if (stored != null) return stored;
+                if (stored != null)
+                {
+                    return stored;
+                }
             }
             var sink = UserSink;
-            if (sink == null) return null;
+            if (sink == null)
+            {
+                return null;
+            }
             var d = System.Windows.Application.Current?.Dispatcher;
-            if (d == null) return null;
+            if (d == null)
+            {
+                return null;
+            }
             var task = await d.InvokeAsync(() => sink(ctx, kind, clean));
             var answer = await task.ConfigureAwait(false);
-            if (kind == AskKind.Secret && !string.IsNullOrEmpty(answer)) ctx.Typed(clean, answer);
+            if (kind == AskKind.Secret && !string.IsNullOrEmpty(answer))
+            {
+                ctx.Typed(clean, answer);
+            }
             return answer;
         }
 
         internal static AskKind Classify(string prompt)
         {
             var p = prompt.ToLowerInvariant();
-            if (p.Contains("(yes/no") || p.Contains("continue connecting")) return AskKind.Confirm;
-            if (p.Contains("password") || p.Contains("passphrase") || p.Contains("pin for") || p.Contains("verification code") || p.Contains("mot de passe")) return AskKind.Secret;
+            if (p.Contains("(yes/no") || p.Contains("continue connecting"))
+            {
+                return AskKind.Confirm;
+            }
+            if (p.Contains("password") || p.Contains("passphrase") || p.Contains("pin for") || p.Contains("verification code") || p.Contains("mot de passe"))
+            {
+                return AskKind.Secret;
+            }
             return AskKind.Text;
         }
 
@@ -242,7 +295,10 @@ namespace Vigie.Core.Connect
                 foreach (var kv in ctx.Passphrases)
                 {
                     // Question locale de ssh, jamais précédée d'un « (compte@hôte) » de serveur : sinon un serveur pourrait l'imiter.
-                    if (!prompt.StartsWith("Enter passphrase for key '" + kv.Key + "'", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!prompt.StartsWith("Enter passphrase for key '" + kv.Key + "'", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     return ctx.Used.Add("k:" + kv.Key) ? kv.Value : null;
                 }
                 // Ancré au début : ssh écrit « compte@hôte » en tête, le serveur ne contrôle que la suite. Un rebond hostile qui
@@ -250,7 +306,10 @@ namespace Vigie.Core.Connect
                 foreach (var kv in ctx.Passwords)
                 {
                     if (!prompt.StartsWith(kv.Key + "'s password", StringComparison.OrdinalIgnoreCase)
-                        && !prompt.StartsWith("(" + kv.Key + ")", StringComparison.OrdinalIgnoreCase)) continue;
+                        && !prompt.StartsWith("(" + kv.Key + ")", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     return ctx.Used.Add("p:" + kv.Key) ? kv.Value : null;
                 }
             }
@@ -262,9 +321,15 @@ namespace Vigie.Core.Connect
         private static string ReadString(Stream s, int max)
         {
             var len = new byte[4];
-            if (!ReadAll(s, len)) return null;
+            if (!ReadAll(s, len))
+            {
+                return null;
+            }
             var n = BitConverter.ToInt32(len, 0);
-            if (n < 0 || n > max * 4) return null;
+            if (n < 0 || n > max * 4)
+            {
+                return null;
+            }
             var b = new byte[n];
             return ReadAll(s, b) ? Encoding.UTF8.GetString(b) : null;
         }
@@ -275,7 +340,10 @@ namespace Vigie.Core.Connect
             while (at < b.Length)
             {
                 var n = s.Read(b, at, b.Length - at);
-                if (n <= 0) return false;
+                if (n <= 0)
+                {
+                    return false;
+                }
                 at += n;
             }
             return true;
@@ -292,7 +360,10 @@ namespace Vigie.Core.Connect
         private static void WriteAnswer(Stream s, string answer)
         {
             s.WriteByte((byte)(answer == null ? 0 : 1));
-            if (answer != null) WriteString(s, answer);
+            if (answer != null)
+            {
+                WriteString(s, answer);
+            }
             s.Flush();
         }
 
@@ -306,12 +377,21 @@ namespace Vigie.Core.Connect
         {
             var spec = System.Environment.GetEnvironmentVariable(EnvPipe) ?? "";
             var bar = spec.IndexOf('|');
-            if (bar <= 0) return 1;
+            if (bar <= 0)
+            {
+                return 1;
+            }
             var name = spec.Substring(0, bar);
             var token = spec.Substring(bar + 1);
-            if (!name.StartsWith("vigie-askpass-", StringComparison.Ordinal) || name.Length > 64 || token.Length != 64) return 1;
+            if (!name.StartsWith("vigie-askpass-", StringComparison.Ordinal) || name.Length > 64 || token.Length != 64)
+            {
+                return 1;
+            }
             var prompt = string.Join(" ", args ?? new string[0]);
-            if (prompt.Length > MaxPrompt) prompt = prompt.Substring(0, MaxPrompt);
+            if (prompt.Length > MaxPrompt)
+            {
+                prompt = prompt.Substring(0, MaxPrompt);
+            }
             try
             {
                 using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.None, TokenImpersonationLevel.Identification);
@@ -321,9 +401,15 @@ namespace Vigie.Core.Connect
                 WriteString(pipe, prompt);
                 pipe.Flush();
                 var ok = pipe.ReadByte();
-                if (ok != 1) return 1;
+                if (ok != 1)
+                {
+                    return 1;
+                }
                 var answer = ReadString(pipe, MaxAnswer);
-                if (answer == null) return 1;
+                if (answer == null)
+                {
+                    return 1;
+                }
                 using var stdout = Console.OpenStandardOutput();
                 var bytes = Encoding.UTF8.GetBytes(answer + "\n");
                 stdout.Write(bytes, 0, bytes.Length);
@@ -331,7 +417,10 @@ namespace Vigie.Core.Connect
                 Array.Clear(bytes, 0, bytes.Length);
                 return 0;
             }
-            catch (Exception ex) when (ex is IOException || ex is TimeoutException || ex is UnauthorizedAccessException) { return 1; }
+            catch (Exception ex) when (ex is IOException || ex is TimeoutException || ex is UnauthorizedAccessException)
+            {
+                return 1;
+            }
         }
     }
 }

@@ -24,7 +24,7 @@ namespace Vigie.Core
 
     /// <summary>
     /// Les deux façons d'utiliser Vigie : le poste de travail, ou un serveur Active Directory. Le mode ne choisit que
-    /// les modules montrés et la page d'accueil ; le code, la licence et l'exécutable restent communs.
+    /// les modules montrés et la page d'accueil ; le code et l'exécutable restent communs.
     /// </summary>
     [Flags]
     public enum AppMode { Poste = 1, Domaine = 2, Both = Poste | Domaine }
@@ -37,7 +37,7 @@ namespace Vigie.Core
         public string Group;
         public AppMode Modes;
 
-        /// <summary>Module masqué : absent du dock, du bureau, de la palette et des offres ; Nav.Go et les bancs l'ouvrent encore.</summary>
+        /// <summary>Module masqué : absent du dock, du bureau et de la palette ; Nav.Go et les bancs l'ouvrent encore.</summary>
         public bool Hidden;
         public Func<UserControl> Create;
     }
@@ -65,7 +65,6 @@ namespace Vigie.Core
             M("security", "Sécurité",    "", "Audit de durcissement et analyses antivirus",            () => new SecurityPage(), AppMode.Poste, "securite"),
             M("firewall", "Pare-feu",   "", "Profils, règles, journal et sauvegarde du pare-feu Windows", () => new FirewallPage(), AppMode.Both, "securite"),
             M("events",   "Journal d'événement",   "", "Journaux Windows expliqués, écrans bleus",         () => new EventsPage(), AppMode.Both, "diagnostic"),
-            M("account",  "Compte",     "\uE77B", "Connexion, offres et appareils",                  () => new AccountPage(), AppMode.Both, "vigie"),
             M("settings", "Réglages",    "", "Thèmes, animations, mode Fantôme",                 () => new SettingsPage(), AppMode.Both, "vigie"),
         };
 
@@ -81,14 +80,20 @@ namespace Vigie.Core
             new ModuleGroup("securite",   "Sécurité",         "", "Durcissement, antivirus et pare-feu"),
             new ModuleGroup("virt",       "Virtualisation",   "", "VM, WSL, Docker et logiciels embarqués"),
             new ModuleGroup("outils",     "Outils",           "", "Commandes utiles, classées et expliquées"),
-            new ModuleGroup("vigie",      "Vigie",            "", "Vue d'ensemble, compte et réglages"),
+            new ModuleGroup("vigie",      "Vigie",            "", "Vue d'ensemble et réglages"),
         };
 
         /// <summary>Disposition Bureau : fenêtres, barre des tâches et menu Démarrer. Réservée au mode Poste.</summary>
         public static bool Desktop => Mode == AppMode.Poste && Settings.Current.Layout == "bureau";
 
         /// <summary>La fenêtre au premier plan change sans navigation : la relance élevée rouvrira celle-là.</summary>
-        public static void SetCurrent(string id) { if (Modules.Any(m => m.Id == id)) CurrentId = id; }
+        public static void SetCurrent(string id)
+        {
+            if (Modules.Any(m => m.Id == id))
+            {
+                CurrentId = id;
+            }
+        }
 
         public static string CurrentId { get; private set; } = "home";
 
@@ -111,16 +116,25 @@ namespace Vigie.Core
         /// <summary>Le choix est gardé dans les réglages, à côté de l'exe, et reste réversible à tout moment.</summary>
         public static void SetMode(AppMode mode)
         {
-            if (mode != AppMode.Poste && mode != AppMode.Domaine) return;
+            if (mode != AppMode.Poste && mode != AppMode.Domaine)
+            {
+                return;
+            }
             var changed = !ModeChosen || mode != Mode;
             Settings.Current.Mode = mode == AppMode.Domaine ? "domaine" : "poste";
             Settings.Save();
-            if (changed) ModeChanged?.Invoke();
+            if (changed)
+            {
+                ModeChanged?.Invoke();
+            }
         }
 
         public static void Go(string id, Point? origin = null)
         {
-            if (Modules.All(m => m.Id != id)) return;
+            if (Modules.All(m => m.Id != id))
+            {
+                return;
+            }
             CurrentId = id;
             Navigated?.Invoke(id, origin);
         }
@@ -129,7 +143,13 @@ namespace Vigie.Core
     public sealed class ModuleGroup
     {
         public readonly string Id, Title, Glyph, Tagline;
-        public ModuleGroup(string id, string title, string glyph, string tagline) { Id = id; Title = title; Glyph = glyph; Tagline = tagline; }
+        public ModuleGroup(string id, string title, string glyph, string tagline)
+        {
+            Id = id;
+            Title = title;
+            Glyph = glyph;
+            Tagline = tagline;
+        }
     }
 
     public enum ToastKind { Info, Success, Warn, Error }
@@ -140,9 +160,18 @@ namespace Vigie.Core
         public static void Show(string msg, ToastKind kind = ToastKind.Info)
         {
             var d = Application.Current?.Dispatcher;
-            if (d == null) return;
-            if (d.CheckAccess()) Sink?.Invoke(msg, kind);
-            else d.BeginInvoke(new Action(() => Sink?.Invoke(msg, kind)));
+            if (d == null)
+            {
+                return;
+            }
+            if (d.CheckAccess())
+            {
+                Sink?.Invoke(msg, kind);
+            }
+            else
+            {
+                d.BeginInvoke(new Action(() => Sink?.Invoke(msg, kind)));
+            }
         }
     }
 

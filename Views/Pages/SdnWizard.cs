@@ -33,7 +33,10 @@ namespace Vigie.Views.Pages
         {
             _snap = snap;
             var id = "lab";
-            for (var i = 2; Sdn.Store.Zones.Any(z => z.Id == id); i++) id = "lab" + i.ToString(CultureInfo.InvariantCulture);
+            for (var i = 2; Sdn.Store.Zones.Any(z => z.Id == id); i++)
+            {
+                id = "lab" + i.ToString(CultureInfo.InvariantCulture);
+            }
             _z = Sdn.Template(id, Taken());
             _z.Uplink = (snap.Nets.FirstOrDefault(n => n.Kind == NetKind.Nat && n.Name == "Default Switch") ?? snap.Nets.FirstOrDefault(n => n.Kind == NetKind.Nat)
                 ?? snap.Nets.FirstOrDefault(n => n.Kind == NetKind.External))?.Id.ToString();
@@ -82,9 +85,17 @@ namespace Vigie.Views.Pages
             p.Children.Add(Line("Identifiant", Text(_z.Id, v =>
             {
                 _z.Id = v.ToLowerInvariant();
-                if (!_domainTouched && domain != null && Sdn.IsValidId(_z.Id)) { domain.Text = _z.Id + ".lab"; _domainTouched = false; }
+                if (!_domainTouched && domain != null && Sdn.IsValidId(_z.Id))
+                {
+                    domain.Text = _z.Id + ".lab";
+                    _domainTouched = false;
+                }
             }, "Une lettre minuscule puis lettres et chiffres, 2 à 8 signes : la règle de Proxmox.")));
-            domain = Text(_z.Domain, v => { _z.Domain = v.ToLowerInvariant(); _domainTouched = true; }, "Les VM sont jointes sous nom.domaine. Évitez un vrai domaine public, il masquerait ses sites.");
+            domain = Text(_z.Domain, v =>
+            {
+                _z.Domain = v.ToLowerInvariant();
+                _domainTouched = true;
+            }, "Les VM sont jointes sous nom.domaine. Évitez un vrai domaine public, il masquerait ses sites.");
             p.Children.Add(Line("Domaine", domain));
             var type = new ComboBox
             {
@@ -99,16 +110,32 @@ namespace Vigie.Views.Pages
 
         private string CheckZone()
         {
-            if (!Sdn.IsValidId(_z.Id)) return "Identifiant refusé : une lettre minuscule puis lettres et chiffres, 2 à 8 signes.";
-            if (Sdn.Store.Zones.Any(z => z.Id == _z.Id)) return "Une zone porte déjà l'identifiant " + _z.Id + ".";
-            if (!Sdn.IsValidDomain(_z.Domain)) return "Domaine refusé : minuscules, chiffres et tirets, au moins deux parties, par exemple lab.local.";
-            if (_snap.Nets.Any(n => string.Equals(n.Name, _z.SwitchName, StringComparison.OrdinalIgnoreCase))) return "Un commutateur Hyper-V s'appelle déjà « " + _z.SwitchName + " » : choisissez un autre identifiant.";
+            if (!Sdn.IsValidId(_z.Id))
+            {
+                return "Identifiant refusé : une lettre minuscule puis lettres et chiffres, 2 à 8 signes.";
+            }
+            if (Sdn.Store.Zones.Any(z => z.Id == _z.Id))
+            {
+                return "Une zone porte déjà l'identifiant " + _z.Id + ".";
+            }
+            if (!Sdn.IsValidDomain(_z.Domain))
+            {
+                return "Domaine refusé : minuscules, chiffres et tirets, au moins deux parties, par exemple lab.local.";
+            }
+            if (_snap.Nets.Any(n => string.Equals(n.Name, _z.SwitchName, StringComparison.OrdinalIgnoreCase)))
+            {
+                return "Un commutateur Hyper-V s'appelle déjà « " + _z.SwitchName + " » : choisissez un autre identifiant.";
+            }
             // Les réseaux proposés portent le préfixe de la zone : tant qu'ils n'ont pas été vus, ils suivent l'identifiant.
             if (!_vnetsSeen)
             {
                 var keep = _z.Vnets.ToList();
                 _z.Vnets.Clear();
-                foreach (var v in keep) { v.Id = Sdn.FreeVnetId(_z); _z.Vnets.Add(v); }
+                foreach (var v in keep)
+                {
+                    v.Id = Sdn.FreeVnetId(_z);
+                    _z.Vnets.Add(v);
+                }
             }
             return null;
         }
@@ -130,7 +157,10 @@ namespace Vigie.Views.Pages
             foreach (var v in _z.Vnets.ToList())
             {
                 var sub = v.Subnets.FirstOrDefault() ?? new SdnSubnet { Cidr = Sdn.FreeSubnet(Sdn.Ranges(_z).Concat(Taken())).ToString() };
-                if (v.Subnets.Count == 0) v.Subnets.Add(sub);
+                if (v.Subnets.Count == 0)
+                {
+                    v.Subnets.Add(sub);
+                }
                 var g = Cols();
                 g.Margin = new Thickness(0, 6, 0, 0);
                 Put(g, Text(v.Id, x => v.Id = x.ToLowerInvariant(), "Identifiant Proxmox du VNet : une lettre puis lettres et chiffres, 8 signes au plus."), 0);
@@ -144,7 +174,15 @@ namespace Vigie.Views.Pages
                 snat.Unchecked += (s, e) => sub.Snat = false;
                 Put(g, snat, 4);
                 var del = Put(g, new Button { Content = "", Style = S("Btn.Icon"), ToolTip = "Retirer ce réseau", IsEnabled = _z.Vnets.Count > 1 }, 5);
-                del.Click += (s, e) => { _z.Vnets.Remove(v); foreach (var k in _attach.Where(a => a.Value == v.Id).Select(a => a.Key).ToList()) _attach.Remove(k); View.Redraw(); };
+                del.Click += (s, e) =>
+                {
+                    _z.Vnets.Remove(v);
+                    foreach (var k in _attach.Where(a => a.Value == v.Id).Select(a => a.Key).ToList())
+                    {
+                        _attach.Remove(k);
+                    }
+                    View.Redraw();
+                };
                 p.Children.Add(g);
             }
             var add = Knob("Ajouter un réseau", (s, e) =>
@@ -169,13 +207,18 @@ namespace Vigie.Views.Pages
         {
             var g = new Grid();
             foreach (var w in new double[] { 100, 64, 0, 140, 64, 36 })
+            {
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = w <= 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
+            }
             return g;
         }
 
         private static T Put<T>(Grid g, T el, int col) where T : FrameworkElement
         {
-            if (col < 4) el.Margin = new Thickness(0, 0, 6, 0);
+            if (col < 4)
+            {
+                el.Margin = new Thickness(0, 0, 6, 0);
+            }
             Grid.SetColumn(el, col);
             g.Children.Add(el);
             return el;
@@ -185,7 +228,10 @@ namespace Vigie.Views.Pages
 
         private string CheckNets()
         {
-            if (_z.Vnets.Count == 0) return "Gardez au moins un réseau.";
+            if (_z.Vnets.Count == 0)
+            {
+                return "Gardez au moins un réseau.";
+            }
             var copy = Sdn.Clone(_z);
             copy.Switch = copy.Router = null;
             return Sdn.Check(copy, Sdn.Store.Zones);
@@ -197,8 +243,16 @@ namespace Vigie.Views.Pages
         {
             var p = new StackPanel();
             var make = new CheckBox { Content = "Créer la VM DNS maintenant (recommandé)", IsChecked = _router, FontWeight = FontWeights.SemiBold };
-            make.Checked += (s, e) => { _router = true; View.Redraw(); };
-            make.Unchecked += (s, e) => { _router = false; View.Redraw(); };
+            make.Checked += (s, e) =>
+            {
+                _router = true;
+                View.Redraw();
+            };
+            make.Unchecked += (s, e) =>
+            {
+                _router = false;
+                View.Redraw();
+            };
             p.Children.Add(make);
             p.Children.Add(Note(_router
                 ? "Debian 13 officielle, 1 vCPU, 1 Go de mémoire, 8 Go de disque, sans mot de passe : Vigie la pilote par une clé SSH propre. Téléchargement d'environ 350 Mo la première fois, empreinte contrôlée."
@@ -206,7 +260,13 @@ namespace Vigie.Views.Pages
 
             var outs = _snap.Nets.Where(n => n.Kind != NetKind.Private).ToList();
             var up = new ComboBox { ItemsSource = outs.Select(n => n.Name + " · " + n.KindText).ToList(), SelectedIndex = outs.FindIndex(n => n.Id == _z.UplinkId), IsEnabled = _router };
-            up.SelectionChanged += (s, e) => { if (up.SelectedIndex >= 0) _z.Uplink = outs[up.SelectedIndex].Id.ToString(); };
+            up.SelectionChanged += (s, e) =>
+            {
+                if (up.SelectedIndex >= 0)
+                {
+                    _z.Uplink = outs[up.SelectedIndex].Id.ToString();
+                }
+            };
             up.ToolTip = "Réseau par lequel la VM DNS rejoint Internet et par lequel Vigie la pilote. Le Default Switch convient presque toujours.";
             p.Children.Add(Line("Sortie vers Internet", up));
 
@@ -220,7 +280,10 @@ namespace Vigie.Views.Pages
             browse.Click += (s, e) =>
             {
                 using var d = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = _folder };
-                if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK) box.Text = d.SelectedPath;
+                if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
+                    box.Text = d.SelectedPath;
+                }
             };
             Grid.SetColumn(browse, 1);
             folder.Children.Add(browse);
@@ -234,15 +297,33 @@ namespace Vigie.Views.Pages
         private string CheckRouter()
         {
             var check = Sdn.Check(Sdn.Clone(_z), Sdn.Store.Zones);
-            if (check != null) return check;
-            if (!_router) return null;
-            if (!(_z.UplinkId is Guid up) || _snap.Nets.All(n => n.Id != up)) return "Choisissez la sortie vers Internet de la VM DNS (le Default Switch en général).";
+            if (check != null)
+            {
+                return check;
+            }
+            if (!_router)
+            {
+                return null;
+            }
+            if (!(_z.UplinkId is Guid up) || _snap.Nets.All(n => n.Id != up))
+            {
+                return "Choisissez la sortie vers Internet de la VM DNS (le Default Switch en général).";
+            }
             _folder = (_folder ?? "").Trim().TrimEnd('\\');
             var bad = HyperV.CheckFolder(_folder);
-            if (bad != null) return bad;
+            if (bad != null)
+            {
+                return bad;
+            }
             var name = SdnRun.RouterName(_z);
-            if (_snap.Vms.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase))) return "Une VM s'appelle déjà « " + name + " ».";
-            if (HyperV.DiskExists(_folder, name)) return "Ce dossier contient déjà le disque d'une VM « " + name + " ».";
+            if (_snap.Vms.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return "Une VM s'appelle déjà « " + name + " ».";
+            }
+            if (HyperV.DiskExists(_folder, name))
+            {
+                return "Ce dossier contient déjà le disque d'une VM « " + name + " ».";
+            }
             return null;
         }
 
@@ -256,8 +337,15 @@ namespace Vigie.Views.Pages
             var p = new StackPanel();
             var vms = _snap.Vms.OrderBy(v => v.Name).ToList();
             var nets = _z.Vnets.Select(v => v.Id).ToList();
-            foreach (var k in _attach.Where(a => !nets.Contains(a.Value)).Select(a => a.Key).ToList()) _attach.Remove(k);
-            if (vms.Count == 0) { p.Children.Add(Note("Aucune VM sur ce poste pour l'instant. Rattachez-les plus tard depuis la zone.", "T.Body", 0)); return p; }
+            foreach (var k in _attach.Where(a => !nets.Contains(a.Value)).Select(a => a.Key).ToList())
+            {
+                _attach.Remove(k);
+            }
+            if (vms.Count == 0)
+            {
+                p.Children.Add(Note("Aucune VM sur ce poste pour l'instant. Rattachez-les plus tard depuis la zone.", "T.Body", 0));
+                return p;
+            }
             foreach (var vm in vms)
             {
                 var why = Blocked(vm);
@@ -271,9 +359,23 @@ namespace Vigie.Views.Pages
                 check.Content = label;
                 g.Children.Add(check);
                 var net = new ComboBox { ItemsSource = nets, SelectedItem = _attach.TryGetValue(vm.Id, out var cur) ? cur : nets.FirstOrDefault(), IsEnabled = _attach.ContainsKey(vm.Id), VerticalAlignment = VerticalAlignment.Center };
-                net.SelectionChanged += (s, e) => { if (_attach.ContainsKey(vm.Id) && net.SelectedItem is string id) _attach[vm.Id] = id; };
-                check.Checked += (s, e) => { _attach[vm.Id] = net.SelectedItem as string ?? nets[0]; net.IsEnabled = true; };
-                check.Unchecked += (s, e) => { _attach.Remove(vm.Id); net.IsEnabled = false; };
+                net.SelectionChanged += (s, e) =>
+                {
+                    if (_attach.ContainsKey(vm.Id) && net.SelectedItem is string id)
+                    {
+                        _attach[vm.Id] = id;
+                    }
+                };
+                check.Checked += (s, e) =>
+                {
+                    _attach[vm.Id] = net.SelectedItem as string ?? nets[0];
+                    net.IsEnabled = true;
+                };
+                check.Unchecked += (s, e) =>
+                {
+                    _attach.Remove(vm.Id);
+                    net.IsEnabled = false;
+                };
                 Grid.SetColumn(net, 1);
                 g.Children.Add(net);
                 p.Children.Add(Tile(g));
@@ -287,9 +389,18 @@ namespace Vigie.Views.Pages
             foreach (var a in _attach)
             {
                 var vm = _snap.Vms.FirstOrDefault(v => v.Id == a.Key);
-                if (vm == null) return "Une VM cochée n'existe plus : relisez Hyper-V.";
-                if (Blocked(vm) is string why) return vm.Name + " : " + why + ".";
-                if (_z.Vnets.All(v => v.Id != a.Value)) return vm.Name + " : choisissez son réseau.";
+                if (vm == null)
+                {
+                    return "Une VM cochée n'existe plus : relisez Hyper-V.";
+                }
+                if (Blocked(vm) is string why)
+                {
+                    return vm.Name + " : " + why + ".";
+                }
+                if (_z.Vnets.All(v => v.Id != a.Value))
+                {
+                    return vm.Name + " : choisissez son réseau.";
+                }
             }
             return null;
         }
@@ -310,7 +421,10 @@ namespace Vigie.Views.Pages
                 zone.Children.Add(Row("Réseau " + v.Id, c + " · passerelle " + Cidr.Format(Sdn.GatewayOf(s, c)) + " · DHCP " + Cidr.Format(a) + "–" + Cidr.Format(b) + (s.Snat ? " · Internet" : " · sans Internet")
                     + (_z.Kind == SdnZoneType.Vlan ? " · VLAN " + v.Tag : ""), 130));
             }
-            if (_z.Isolate) zone.Children.Add(Row("Isolement", "les réseaux ne se joignent pas entre eux", 130));
+            if (_z.Isolate)
+            {
+                zone.Children.Add(Row("Isolement", "les réseaux ne se joignent pas entre eux", 130));
+            }
             p.Children.Add(Tile(zone));
 
             var router = new StackPanel();
@@ -321,15 +435,24 @@ namespace Vigie.Views.Pages
                 router.Children.Add(Row("Sortie", up?.Name ?? "?", 130));
                 router.Children.Add(Row("DNS", "dns." + _z.Domain + (Sdn.UpstreamIps(_z).Count > 0 ? ", relaie vers " + string.Join(", ", Sdn.UpstreamIps(_z).Select(Cidr.Format)) : ", relaie vers la passerelle de sortie"), 130));
             }
-            else router.Children.Add(Row("VM DNS", "pas maintenant", 130));
+            else
+            {
+                router.Children.Add(Row("VM DNS", "pas maintenant", 130));
+            }
             p.Children.Add(Tile(router));
 
             var vms = new StackPanel();
-            if (_attach.Count == 0) vms.Children.Add(Row("Machines", "aucune pour l'instant", 130));
+            if (_attach.Count == 0)
+            {
+                vms.Children.Add(Row("Machines", "aucune pour l'instant", 130));
+            }
             foreach (var a in _attach)
             {
                 var vm = _snap.Vms.FirstOrDefault(v => v.Id == a.Key);
-                if (vm == null) continue;
+                if (vm == null)
+                {
+                    continue;
+                }
                 var host = CloudSeed.HostName(vm.Name);
                 vms.Children.Add(Row(vm.Name, "sur " + a.Value + (Sdn.IsValidLabel(host) ? ", jointe sous " + host + "." + _z.Domain : ""), 130));
             }
@@ -354,7 +477,10 @@ namespace Vigie.Views.Pages
                     {
                         var copy = Sdn.Clone(_z);
                         var bad = Sdn.Check(copy, Sdn.Store.Zones);
-                        if (bad != null) return System.Threading.Tasks.Task.FromResult(bad);
+                        if (bad != null)
+                        {
+                            return System.Threading.Tasks.Task.FromResult(bad);
+                        }
                         Sdn.Store.Zones.Add(copy);
                         Sdn.Save();
                         ZoneId = copy.Id;
@@ -373,14 +499,21 @@ namespace Vigie.Views.Pages
                     Run = async r =>
                     {
                         // Reprise : une VM DNS déjà créée par une tentative précédente est gardée.
-                        if (Stored.RouterId is Guid g && (await HyperV.List()).Any(v => v.Id == g)) { r.Log("VM DNS déjà créée."); return null; }
+                        if (Stored.RouterId is Guid g && (await HyperV.List()).Any(v => v.Id == g))
+                        {
+                            r.Log("VM DNS déjà créée.");
+                            return null;
+                        }
                         return await SdnRun.CreateRouterVm(Stored, _folder, r.Log, r.Progress, r.Ct);
                     }
                 });
                 tasks.Add(new WizardTask { Title = "Premier démarrage de la VM DNS", Hint = "La VM se configure seule et ouvre SSH à la clé de Vigie : une à deux minutes.", Run = r => SdnRun.BootRouter(Stored, r.Log, r.Ct) });
                 tasks.Add(new WizardTask { Title = "Configurer DHCP, DNS, routage et pare-feu", Hint = "Carte sur la zone, puis dnsmasq et nftables envoyés par SSH : environ une minute.", Run = r => SdnRun.Apply(Stored, r.Log, r.Ct) });
             }
-            else tasks.Add(new WizardTask { Title = "Créer le commutateur privé", Hint = "Commutateur Hyper-V « " + _z.SwitchName + " », quelques secondes.", Run = r => SdnRun.Apply(Stored, r.Log, r.Ct) });
+            else
+            {
+                tasks.Add(new WizardTask { Title = "Créer le commutateur privé", Hint = "Commutateur Hyper-V « " + _z.SwitchName + " », quelques secondes.", Run = r => SdnRun.Apply(Stored, r.Log, r.Ct) });
+            }
 
             foreach (var a in _attach.ToList())
             {
@@ -393,18 +526,29 @@ namespace Vigie.Views.Pages
                     {
                         var s = await VmNet.Read();
                         var vm = s.Vms.FirstOrDefault(v => v.Id == a.Key);
-                        if (vm == null) return name + " n'existe plus.";
+                        if (vm == null)
+                        {
+                            return name + " n'existe plus.";
+                        }
                         var z = Stored;
                         var vnet = z.Vnets.FirstOrDefault(v => v.Id == a.Value);
-                        if (vnet == null) return "Le réseau " + a.Value + " n'existe plus.";
+                        if (vnet == null)
+                        {
+                            return "Le réseau " + a.Value + " n'existe plus.";
+                        }
                         // Reprise après un échec : une carte déjà posée sur la zone n'est pas doublée.
-                        if (Sdn.Members(z, s).Any(m => m.Vm.Id == vm.Id && !m.Router)) { r.Log(name + " est déjà sur la zone."); return null; }
+                        if (Sdn.Members(z, s).Any(m => m.Vm.Id == vm.Id && !m.Router))
+                        {
+                            r.Log(name + " est déjà sur la zone.");
+                            return null;
+                        }
                         return await SdnRun.Attach(z, vm, vnet, null, r.Log, r.Ct);
                     }
                 });
             }
 
             if (_router)
+            {
                 tasks.Add(new WizardTask
                 {
                     Title = "Vérifier le DHCP et le DNS",
@@ -412,13 +556,17 @@ namespace Vigie.Views.Pages
                     Run = async r =>
                     {
                         var (leases, error) = await SdnRun.Leases(Stored);
-                        if (error != null) return "VM DNS injoignable pour la vérification : " + error;
+                        if (error != null)
+                        {
+                            return "VM DNS injoignable pour la vérification : " + error;
+                        }
                         r.Log(leases.Count == 0
                             ? "Le DHCP répond. Aucun bail pour l'instant : les VM en recevront un à leur prochaine demande."
                             : leases.Count + (leases.Count > 1 ? " baux : " : " bail : ") + string.Join(", ", leases.Take(6).Select(l => (l.Name ?? "?") + " " + l.Ip)));
                         return null;
                     }
                 });
+            }
             return tasks;
         }
     }

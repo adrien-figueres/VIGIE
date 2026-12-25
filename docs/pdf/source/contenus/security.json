@@ -2,7 +2,6 @@
   "id": "security",
   "title": "Sécurité",
   "tagline": "Audit de durcissement et analyses antivirus",
-  "plan": "Pro",
   "summary": "Le module Sécurité évalue l'exposition du poste et lance des analyses antivirus. L'onglet Audit passe en revue une cinquantaine de réglages de protection, de comptes, de réseau, de chiffrement et de durcissement, en tire une note sur 100 et propose pour certains un correctif confirmé un par un. L'onglet Analyses pilote Microsoft Defender et, à la demande, des outils externes vérifiés (Safety Scanner, ClamAV, Autoruns, Sigcheck), puis montre les traces qu'ils laissent. Il s'adresse au technicien qui doit établir un état des lieux de sécurité ou obtenir un second avis sur une infection.",
   "fundamentals": [
     {
@@ -61,8 +60,7 @@
     {"path": "Views/Pages/SecurityPage.xaml.cs", "role": "Lancement de l'audit, application des correctifs, téléchargements, analyses, analyse hors ligne et suppression des traces."},
     {"path": "Core/SecurityAudit.cs", "role": "Script de collecte, évaluation des contrôles, calcul du score et correctifs."},
     {"path": "Core/ScanEngine.cs", "role": "Moteurs Defender, Safety Scanner, ClamAV, Autoruns et Sigcheck, lecture de leurs résultats et mesure des traces."},
-    {"path": "Core/ToolFetcher.cs", "role": "Liste blanche des hôtes, téléchargement, extraction, vérification Authenticode et verrouillage des outils avant lancement."},
-    {"path": "Core/Licensing/Gate.cs", "role": "Contrôle de l'offre avant un correctif réservé (Feature.SecurityFixes)."}
+    {"path": "Core/ToolFetcher.cs", "role": "Liste blanche des hôtes, téléchargement, extraction, vérification Authenticode et verrouillage des outils avant lancement."}
   ],
   "system_calls": [
     {"what": "Get-MpComputerStatus, Get-MpPreference, Get-MpThreatDetection", "why": "État de Defender, préférences, exclusions et détections des 30 derniers jours."},
@@ -86,7 +84,6 @@
     "Les contrôles non mesurables (élévation manquante, API absente) sont exclus du score au lieu de le fausser.",
     "Les clés BitLocker ne sont jamais lues : seuls les types de protecteurs le sont.",
     "Un correctif qui touche au système sans élévation propose la relance plutôt qu'un échec.",
-    "Le correctif d'activation du pare-feu reste libre, le même geste étant gratuit dans le module Pare-feu.",
     "Téléchargements limités à une liste blanche d'hôtes exacts en HTTPS sur le port standard, chaque redirection recontrôlée, six au plus.",
     "Le dossier de travail est créé sans hériter de l'ACL de %TEMP% ; si un autre compte peut y écrire, téléchargement et lancement sont refusés.",
     "Tout échec d'installation efface ce qui a été récupéré : rien de douteux ne reste prêt à lancer.",

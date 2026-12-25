@@ -115,7 +115,10 @@ namespace Vigie.Core.Virt
         private static string Names(IEnumerable<string> names)
         {
             var list = names.ToList();
-            if (list.Count == 0 || !list.All(IsValidName)) throw new ArgumentException("Nom de paquet refusé.");
+            if (list.Count == 0 || !list.All(IsValidName))
+            {
+                throw new ArgumentException("Nom de paquet refusé.");
+            }
             return string.Join(" ", list);
         }
 
@@ -134,20 +137,38 @@ namespace Vigie.Core.Virt
             var p = new PkgProbe();
             foreach (var line in Lines(output))
             {
-                if (line.StartsWith("OS=", StringComparison.Ordinal)) p.Os = Trim(line.Substring(3));
-                else if (line.StartsWith("ID=", StringComparison.Ordinal)) p.OsId = line.Substring(3);
-                else if (line == "UID=0") p.Root = true;
-                else if (line == "SUDO=free") p.SudoFree = true;
-                else if (line == "INDEX=none") p.NoIndex = true;
-                else if (line.StartsWith("PM=", StringComparison.Ordinal)) p.Family = line.Substring(3) switch
+                if (line.StartsWith("OS=", StringComparison.Ordinal))
                 {
-                    "apt-get" => PkgFamily.Apt,
-                    "dnf" => PkgFamily.Dnf,
-                    "zypper" => PkgFamily.Zypper,
-                    "pacman" => PkgFamily.Pacman,
-                    "apk" => PkgFamily.Apk,
-                    _ => PkgFamily.Unknown
-                };
+                    p.Os = Trim(line.Substring(3));
+                }
+                else if (line.StartsWith("ID=", StringComparison.Ordinal))
+                {
+                    p.OsId = line.Substring(3);
+                }
+                else if (line == "UID=0")
+                {
+                    p.Root = true;
+                }
+                else if (line == "SUDO=free")
+                {
+                    p.SudoFree = true;
+                }
+                else if (line == "INDEX=none")
+                {
+                    p.NoIndex = true;
+                }
+                else if (line.StartsWith("PM=", StringComparison.Ordinal))
+                {
+                    p.Family = line.Substring(3) switch
+                    {
+                        "apt-get" => PkgFamily.Apt,
+                        "dnf" => PkgFamily.Dnf,
+                        "zypper" => PkgFamily.Zypper,
+                        "pacman" => PkgFamily.Pacman,
+                        "apk" => PkgFamily.Apk,
+                        _ => PkgFamily.Unknown
+                    };
+                }
             }
             return p;
         }
@@ -166,7 +187,10 @@ namespace Vigie.Core.Virt
 
         public static string Search(PkgFamily f, string term)
         {
-            if (!IsValidTerm(term)) throw new ArgumentException("Recherche refusée : lettres, chiffres, point, tiret et plus uniquement.");
+            if (!IsValidTerm(term))
+            {
+                throw new ArgumentException("Recherche refusée : lettres, chiffres, point, tiret et plus uniquement.");
+            }
             switch (f)
             {
                 case PkgFamily.Apt: return "LC_ALL=C apt-cache search " + term + " | head -n 300";
@@ -272,9 +296,18 @@ namespace Vigie.Core.Virt
             var sb = new StringBuilder(Math.Min((text ?? "").Length, MaxLine));
             foreach (var c in text ?? "")
             {
-                if (sb.Length >= MaxLine) break;
-                if (c == '\t') sb.Append(' ');
-                else if (c >= 0x20 && c != 0x7F && (c < 0x80 || c >= 0xA0) && (c < 0x2028 || c > 0x202E) && (c < 0x2066 || c > 0x2069)) sb.Append(c);
+                if (sb.Length >= MaxLine)
+                {
+                    break;
+                }
+                if (c == '\t')
+                {
+                    sb.Append(' ');
+                }
+                else if (c >= 0x20 && c != 0x7F && (c < 0x80 || c >= 0xA0) && (c < 0x2028 || c > 0x202E) && (c < 0x2066 || c > 0x2069))
+                {
+                    sb.Append(c);
+                }
             }
             return sb.ToString().Trim();
         }
@@ -318,7 +351,10 @@ namespace Vigie.Core.Virt
             for (var i = 0; i < rows.Count; i++)
             {
                 var m = PacmanRx.Match(rows[i]);
-                if (!m.Success) continue;
+                if (!m.Success)
+                {
+                    continue;
+                }
                 var next = i + 1 < rows.Count && char.IsWhiteSpace(rows[i + 1][0]) ? rows[i + 1] : "";
                 yield return Item(m.Groups[1].Value, m.Groups[2].Value, next);
             }

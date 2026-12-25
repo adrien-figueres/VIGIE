@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using Vigie.Visual;
 using static Vigie.Views.Pages.PanelKit;
@@ -45,7 +44,11 @@ namespace Vigie.Views.Pages
             _poll.Start();
             _ = Refresh(true);
 #if DEBUG
-            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=docker")) { _auto = true; _ = AutoWizard(); }
+            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=docker"))
+            {
+                _auto = true;
+                _ = AutoWizard();
+            }
 #endif
         }
 
@@ -58,11 +61,20 @@ namespace Vigie.Views.Pages
             ShotMode.Holds++;
             try
             {
-                for (var i = 0; i < 60 && (_reading || _engines.Count == 0); i++) await Task.Delay(500);
+                for (var i = 0; i < 60 && (_reading || _engines.Count == 0); i++)
+                {
+                    await Task.Delay(500);
+                }
                 OpenNetWizard(null);
-                if (Content is StepWizard w) await w.Autopilot("docker");
+                if (Content is StepWizard w)
+                {
+                    await w.Autopilot("docker");
+                }
             }
-            finally { ShotMode.Holds--; }
+            finally
+            {
+                ShotMode.Holds--;
+            }
         }
 #endif
 
@@ -76,7 +88,11 @@ namespace Vigie.Views.Pages
         public void OpenNetWizard(string engineKey)
         {
             var engines = _machines.Where(m => _engines.ContainsKey(m.Key)).Select(m => _engines[m.Key]).ToList();
-            if (!engines.Any(e => e.Read && e.SameAs == null)) { Toast.Show("Aucun moteur Docker lu : démarrez Docker, puis actualisez la carte.", ToastKind.Warn); return; }
+            if (!engines.Any(e => e.Read && e.SameAs == null))
+            {
+                Toast.Show("Aucun moteur Docker lu : démarrez Docker, puis actualisez la carte.", ToastKind.Warn);
+                return;
+            }
             var w = new DockerNetWizard(engines, engineKey, _net);
             var main = Content;
             _poll.Stop();
@@ -94,11 +110,15 @@ namespace Vigie.Views.Pages
         {
             var list = new List<EngineRef> { new EngineRef { Kind = EngineKind.Host, Name = "Hôte Windows" } };
             if (Wsl.Available)
+            {
                 foreach (var d in (await Wsl.List()).Where(d => d.Running && !d.Managed && d.Version == 2))
+                {
                     list.Add(new EngineRef { Kind = EngineKind.Wsl, Name = d.Name });
+                }
+            }
 
             NetSnapshot net = null;
-            if (Entitlements.Allows(Feature.HyperV) && await HyperV.Ready() == HvState.Ready)
+            if (await HyperV.Ready() == HvState.Ready)
             {
                 net = await VmNet.Read();
                 foreach (var vm in net.Vms.Where(v => v.Running && net.Choice(v.Id) != DockerChoice.No))
@@ -106,7 +126,9 @@ namespace Vigie.Views.Pages
                     var ip = net.Nics.Where(n => n.Vm == vm.Id).Select(n => n.Ip).FirstOrDefault(x => x != null);
                     var user = VmNet.SshUser(vm.Id);
                     if (ip != null && DockerProbe.IsValidUser(user))
+                    {
                         list.Add(new EngineRef { Kind = EngineKind.Vm, Name = vm.Name, Vm = vm.Id, Ip = ip, User = user });
+                    }
                 }
             }
             return (list, net);
@@ -114,7 +136,10 @@ namespace Vigie.Views.Pages
 
         public async Task Refresh(bool discover)
         {
-            if (_reading) return;
+            if (_reading)
+            {
+                return;
+            }
             _reading = true;
             try
             {
@@ -132,7 +157,10 @@ namespace Vigie.Views.Pages
                 _engines = list.ToDictionary(e => e.Ref.Key);
                 Rebuild();
             }
-            finally { _reading = false; }
+            finally
+            {
+                _reading = false;
+            }
         }
 
         private void ShowMachines()
@@ -144,8 +172,14 @@ namespace Vigie.Views.Pages
                 var key = m.Key;
                 box.Click += (s, e) =>
                 {
-                    if (box.IsChecked == true) _hidden.Remove(key);
-                    else _hidden.Add(key);
+                    if (box.IsChecked == true)
+                    {
+                        _hidden.Remove(key);
+                    }
+                    else
+                    {
+                        _hidden.Add(key);
+                    }
                     _fitted = false;
                     _ = Refresh(false);
                 };
@@ -159,8 +193,14 @@ namespace Vigie.Views.Pages
             var live = engines.Where(e => e.Read && e.SameAs == null).ToList();
             // Sans aucun moteur lu, les colonnes ne diraient que leur panne, au milieu du message qui l'explique : seul le message reste.
             var waiting = engines.Any(e => !e.Read && e.Problem == null);
-            if (live.Count == 0 && !waiting) Map.Show(new List<DEngine>(), new List<SharedLink>());
-            else Map.Show(engines, SharedLinks(engines));
+            if (live.Count == 0 && !waiting)
+            {
+                Map.Show(new List<DEngine>(), new List<SharedLink>());
+            }
+            else
+            {
+                Map.Show(engines, SharedLinks(engines));
+            }
             Empty.Visibility = live.Any(e => e.Boxes.Count > 0) || (live.Count == 0 && waiting) ? Visibility.Collapsed : Visibility.Visible;
             EmptyTitle.Text = live.Count == 0 ? "Aucun moteur Docker lu" : "Aucun conteneur";
             var down = engines.Where(e => !e.Read && e.Problem != null).ToList();
@@ -190,14 +230,27 @@ namespace Vigie.Views.Pages
             var links = new List<SharedLink>();
             var vms = engines.Where(e => e.Ref.Kind == EngineKind.Vm).ToList();
             if (_net != null)
+            {
                 foreach (var net in _net.Nets)
                 {
                     var lanes = vms.Where(e => _net.Nics.Any(n => n.Vm == e.Ref.Vm && n.Switch == net.Id)).Select(e => e.Ref.Key).ToList();
-                    if (net.HostOnIt && engines.Any(e => e.Ref.Kind == EngineKind.Host)) lanes.Insert(0, "host");
-                    if (lanes.Count >= 2) links.Add(new SharedLink { Name = net.Name, Label = net.Subnet?.ToString(), Lanes = lanes });
+                    if (net.HostOnIt && engines.Any(e => e.Ref.Kind == EngineKind.Host))
+                    {
+                        lanes.Insert(0, "host");
+                    }
+                    if (lanes.Count >= 2)
+                    {
+                        links.Add(new SharedLink { Name = net.Name, Label = net.Subnet?.ToString(), Lanes = lanes });
+                    }
                 }
+            }
             foreach (var g in engines.Where(e => e.Read).SelectMany(e => e.Nets.Where(n => n.Driver == "overlay").Select(n => new { e, n })).GroupBy(x => x.n.Name))
-                if (g.Count() >= 2) links.Add(new SharedLink { Name = g.Key, Overlay = true, Label = string.Join(", ", g.First().n.Subnets), Lanes = g.Select(x => x.e.Ref.Key).ToList() });
+            {
+                if (g.Count() >= 2)
+                {
+                    links.Add(new SharedLink { Name = g.Key, Overlay = true, Label = string.Join(", ", g.First().n.Subnets), Lanes = g.Select(x => x.e.Ref.Key).ToList() });
+                }
+            }
             return links;
         }
 
@@ -207,7 +260,10 @@ namespace Vigie.Views.Pages
 
         private void ShowDetail()
         {
-            if (Detail.IsKeyboardFocusWithin) return;
+            if (Detail.IsKeyboardFocusWithin)
+            {
+                return;
+            }
             Detail.Children.Clear();
             var key = Map.Selected;
             var parts = key?.Split(new[] { ':' }, 2) ?? new string[0];
@@ -221,17 +277,28 @@ namespace Vigie.Views.Pages
                 {
                     switch (parts[0])
                     {
-                        case "eng": ShowEngine(engine); return;
-                        case "box" when engine.Boxes.FirstOrDefault(b => b.Id == tail) is DContainer box: ShowBox(engine, box); return;
-                        case "net" when engine.Nets.FirstOrDefault(n => n.Name == tail) is DNetwork net: ShowNet(engine, net); return;
-                        case "proj" when tail != null: ShowProject(engine, tail); return;
+                        case "eng":
+                            ShowEngine(engine);
+                            return;
+                        case "box" when engine.Boxes.FirstOrDefault(b => b.Id == tail) is DContainer box:
+                            ShowBox(engine, box);
+                            return;
+                        case "net" when engine.Nets.FirstOrDefault(n => n.Name == tail) is DNetwork net:
+                            ShowNet(engine, net);
+                            return;
+                        case "proj" when tail != null:
+                            ShowProject(engine, tail);
+                            return;
                     }
                 }
                 if (parts[0] == "link" && SharedLinks(_engines.Values.ToList()).FirstOrDefault(l => l.Name == rest) is SharedLink link)
                 {
                     Detail.Children.Add(Head(link.Name));
                     Detail.Children.Add(Row("Type", link.Overlay ? "Overlay Docker Swarm" : "Réseau Hyper-V"));
-                    if (link.Label != null) Detail.Children.Add(Row("Plage", link.Label));
+                    if (link.Label != null)
+                    {
+                        Detail.Children.Add(Row("Plage", link.Label));
+                    }
                     Detail.Children.Add(Row("Machines", string.Join(", ", link.Lanes.Select(k => _machines.FirstOrDefault(m => m.Key == k)?.Name ?? k))));
                     Detail.Children.Add(Note(link.Overlay
                         ? "Les conteneurs de ce réseau se parlent d'une machine à l'autre. Swarm demande 2377/tcp, 7946/tcp+udp et 4789/udp ouverts entre les nœuds."
@@ -249,7 +316,10 @@ namespace Vigie.Views.Pages
         {
             var open = _engines.Values.Where(e => e.Read && e.SameAs == null)
                 .SelectMany(e => e.Boxes.Where(b => b.Running && DockerCanvas.PortChips(b.Ports).Any(p => p.Lan)).Select(b => new { e, b })).ToList();
-            if (open.Count == 0) return;
+            if (open.Count == 0)
+            {
+                return;
+            }
             Detail.Children.Add(Note("Vigilance", "T.Label", 14));
             Detail.Children.Add(Card(open.Count + (open.Count > 1 ? " conteneurs ouverts au réseau" : " conteneur ouvert au réseau"),
                 string.Join(", ", open.Take(6).Select(x => (x.b.Service ?? x.b.Name) + " (" + string.Join(" ", DockerCanvas.PortChips(x.b.Ports).Where(p => p.Lan).Select(p => p.Text)) + ")"))
@@ -261,16 +331,30 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Head(e.Ref.Name));
             Detail.Children.Add(Row("Machine", e.Ref.KindText + (e.Ref.Ip != null ? " · " + e.Ref.Ip : "")));
             Detail.Children.Add(Row("Docker", e.Summary));
-            if (e.SameAs != null) Detail.Children.Add(Note("Ce moteur est celui de " + e.SameAs + " : Docker Desktop partage le même avec ses distributions WSL."));
-            if (!e.Read) return;
+            if (e.SameAs != null)
+            {
+                Detail.Children.Add(Note("Ce moteur est celui de " + e.SameAs + " : Docker Desktop partage le même avec ses distributions WSL."));
+            }
+            if (!e.Read)
+            {
+                return;
+            }
             Detail.Children.Add(Row("Système", e.Os));
-            if (e.Cpus > 0) Detail.Children.Add(Row("Ressources", e.Cpus + " CPU · " + Fmt.Size(e.MemTotal)));
+            if (e.Cpus > 0)
+            {
+                Detail.Children.Add(Row("Ressources", e.Cpus + " CPU · " + Fmt.Size(e.MemTotal)));
+            }
             Detail.Children.Add(Row("Réseaux", e.Nets.Count(n => !n.Builtin) + " créés, " + e.Nets.Count(n => n.Builtin) + " par défaut"));
             Detail.Children.Add(Row("Swarm", e.Swarm ? "Actif" : "Inactif"));
-            if (e.SameAs == null) Detail.Children.Add(Knob("Créer un réseau sur cette machine", (s, a) => OpenNetWizard(e.Ref.Key)));
+            if (e.SameAs == null)
+            {
+                Detail.Children.Add(Knob("Créer un réseau sur cette machine", (s, a) => OpenNetWizard(e.Ref.Key)));
+            }
             var noLimit = e.Boxes.Where(b => b.Running).ToList();
             if (noLimit.Count > 0)
+            {
                 Detail.Children.Add(Note("Les limites de CPU et de mémoire par conteneur se règlent dans les projets : l'onglet Ressources montre ce que consomment les moteurs sur l'hôte.", "T.Label", 10));
+            }
         }
 
         private void ShowNet(DEngine e, DNetwork n)
@@ -278,12 +362,23 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Head(n.Name));
             Detail.Children.Add(Row("Machine", e.Ref.Name));
             Detail.Children.Add(Row("Pilote", n.Driver + (n.Internal ? " · interne, sans sortie" : "")));
-            if (n.Subnets.Count > 0) Detail.Children.Add(Row("Plage", string.Join(", ", n.Subnets)));
+            if (n.Subnets.Count > 0)
+            {
+                Detail.Children.Add(Row("Plage", string.Join(", ", n.Subnets)));
+            }
             Detail.Children.Add(Note("Membres", "T.Label", 10));
-            if (n.Members.Count == 0) Detail.Children.Add(Note("Aucun conteneur en marche."));
-            foreach (var m in n.Members.OrderBy(x => x.Key)) Detail.Children.Add(Row(m.Key, m.Value.Length > 0 ? m.Value : "sans adresse", 150));
+            if (n.Members.Count == 0)
+            {
+                Detail.Children.Add(Note("Aucun conteneur en marche."));
+            }
+            foreach (var m in n.Members.OrderBy(x => x.Key))
+            {
+                Detail.Children.Add(Row(m.Key, m.Value.Length > 0 ? m.Value : "sans adresse", 150));
+            }
             if (n.Name == "bridge")
+            {
                 Detail.Children.Add(Note("Réseau par défaut : ses conteneurs ne se trouvent pas par leur nom. Un réseau créé par Compose le permet, et isole chaque projet.", "T.Label", 10));
+            }
         }
 
         private void ShowProject(DEngine e, string project)
@@ -292,8 +387,15 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Head("Projet " + project));
             Detail.Children.Add(Row("Machine", e.Ref.Name));
             Detail.Children.Add(Row("Services", boxes.Count(b => b.Running) + "/" + boxes.Count + " en marche"));
-            foreach (var b in boxes) Detail.Children.Add(Row(b.Service ?? b.Name, b.Status, 120));
-            if (!DockerMap.IsValidProject(project)) { Detail.Children.Add(Note("Nom de projet inhabituel : gestes désactivés.")); return; }
+            foreach (var b in boxes)
+            {
+                Detail.Children.Add(Row(b.Service ?? b.Name, b.Status, 120));
+            }
+            if (!DockerMap.IsValidProject(project))
+            {
+                Detail.Children.Add(Note("Nom de projet inhabituel : gestes désactivés."));
+                return;
+            }
             Detail.Children.Add(Buttons(
                 Knob("Démarrer", (s, a) => _ = ProjectAct(e, "start", project), "Btn", 0),
                 Knob("Arrêter", (s, a) => _ = ProjectAct(e, "stop", project), "Btn", 0),
@@ -308,11 +410,23 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Row("Conteneur", b.Name));
             Detail.Children.Add(Row("Image", b.Image));
             Detail.Children.Add(Row("État", b.Status));
-            if (b.Project != null) Detail.Children.Add(Row("Projet", b.Project));
-            if (b.Running && b.Cpu >= 0) Detail.Children.Add(Row("Charge", b.Cpu.ToString("0.#") + " % CPU · " + b.Mem));
-            foreach (var ip in b.Ips) Detail.Children.Add(Row(ip.Key, ip.Value.Length > 0 ? ip.Value : "—"));
+            if (b.Project != null)
+            {
+                Detail.Children.Add(Row("Projet", b.Project));
+            }
+            if (b.Running && b.Cpu >= 0)
+            {
+                Detail.Children.Add(Row("Charge", b.Cpu.ToString("0.#") + " % CPU · " + b.Mem));
+            }
+            foreach (var ip in b.Ips)
+            {
+                Detail.Children.Add(Row(ip.Key, ip.Value.Length > 0 ? ip.Value : "—"));
+            }
             var chips = DockerCanvas.PortChips(b.Ports).ToList();
-            if (chips.Count > 0) Detail.Children.Add(Row("Ports", string.Join(", ", chips.Select(p => p.Text + (p.Lan ? " (réseau)" : " (local)")))));
+            if (chips.Count > 0)
+            {
+                Detail.Children.Add(Row("Ports", string.Join(", ", chips.Select(p => p.Text + (p.Lan ? " (réseau)" : " (local)")))));
+            }
 
             Detail.Children.Add(b.Running
                 ? Buttons(Knob("Arrêter", (s, a) => _ = Act(e, "stop", b), "Btn", 0), Knob("Redémarrer", (s, a) => _ = Act(e, "restart", b), "Btn", 0), Knob("Pause", (s, a) => _ = Act(e, "pause", b), "Btn", 0))
@@ -329,10 +443,14 @@ namespace Vigie.Views.Pages
                     _logsFor = b.Id;
                     _logs = Trim(r.Out + r.Err);
                 }
-                catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); }
+                catch (ArgumentException ex)
+                {
+                    Toast.Show(ex.Message, ToastKind.Error);
+                }
                 ShowDetail();
             }));
             if (_logsFor == b.Id && _logs != null)
+            {
                 Detail.Children.Add(new TextBox
                 {
                     Text = _logs,
@@ -345,6 +463,7 @@ namespace Vigie.Views.Pages
                     MaxHeight = 360,
                     Margin = new Thickness(0, 8, 0, 0)
                 });
+            }
         }
 
         /// <summary>Sortie d'un conteneur : on retire les séquences de contrôle, qu'une zone de texte afficherait en vrac.</summary>
@@ -352,30 +471,61 @@ namespace Vigie.Views.Pages
         {
             var clean = new System.Text.StringBuilder(Math.Min(text?.Length ?? 0, 200000));
             foreach (var c in (text ?? "").Take(200000))
-                if (c == '\n' || c == '\t' || c >= ' ' && c != '\u007f' && (c < '\u0080' || c > '\u009f')) clean.Append(c);
+            {
+                if (c == '\n' || c == '\t' || c >= ' ' && c != '\u007f' && (c < '\u0080' || c > '\u009f'))
+                {
+                    clean.Append(c);
+                }
+            }
             return clean.ToString();
         }
 
         private async Task Act(DEngine e, string verb, DContainer b)
         {
-            if (verb == "rm" && !await Dlg.Confirm("Supprimer le conteneur", "Le conteneur " + b.Name + " sera supprimé. Ses volumes nommés restent, ce qui n'était que dans le conteneur est perdu.", "Supprimer", Risk.Danger)) return;
+            if (verb == "rm" && !await Dlg.Confirm("Supprimer le conteneur", "Le conteneur " + b.Name + " sera supprimé. Ses volumes nommés restent, ce qui n'était que dans le conteneur est perdu.", "Supprimer", Risk.Danger))
+            {
+                return;
+            }
             ShResult r;
-            try { r = await DockerMap.Act(e.Ref, verb, b); }
-            catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); return; }
+            try
+            {
+                r = await DockerMap.Act(e.Ref, verb, b);
+            }
+            catch (ArgumentException ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+                return;
+            }
             Journal.Note("Docker " + verb + " " + b.Name + " sur " + e.Ref.Name, Trim(r.Out + r.Err), r.Ok ? JournalLevel.Success : JournalLevel.Error);
-            if (!r.Ok) Toast.Show("Échec, voir la Boîte noire.", ToastKind.Error);
+            if (!r.Ok)
+            {
+                Toast.Show("Échec, voir la Boîte noire.", ToastKind.Error);
+            }
             await Refresh(false);
         }
 
         private async Task ProjectAct(DEngine e, string verb, string project)
         {
-            if (verb == "down" && !await Dlg.Confirm("Retirer le projet", "Les conteneurs et réseaux du projet " + project + " seront retirés de " + e.Ref.Name + ". Les volumes restent.", "Retirer", Risk.Danger)) return;
+            if (verb == "down" && !await Dlg.Confirm("Retirer le projet", "Les conteneurs et réseaux du projet " + project + " seront retirés de " + e.Ref.Name + ". Les volumes restent.", "Retirer", Risk.Danger))
+            {
+                return;
+            }
             Toast.Show("Projet " + project + " : " + verb + " en cours…", ToastKind.Info);
             ShResult r;
-            try { r = await DockerMap.Project(e.Ref, verb, project); }
-            catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); return; }
+            try
+            {
+                r = await DockerMap.Project(e.Ref, verb, project);
+            }
+            catch (ArgumentException ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+                return;
+            }
             Journal.Note("Docker compose " + verb + " " + project + " sur " + e.Ref.Name, Trim(r.Out + r.Err), r.Ok ? JournalLevel.Success : JournalLevel.Error);
-            if (!r.Ok) Toast.Show("Échec, voir la Boîte noire.", ToastKind.Error);
+            if (!r.Ok)
+            {
+                Toast.Show("Échec, voir la Boîte noire.", ToastKind.Error);
+            }
             await Refresh(false);
         }
     }

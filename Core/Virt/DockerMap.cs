@@ -98,20 +98,37 @@ namespace Vigie.Core.Virt
             var e = new DEngine { Ref = r };
             try
             {
-                if (r.Kind == EngineKind.Host) await ReadHost(e, ct).ConfigureAwait(false);
-                else Parse(e, (await Shell(r, ReadScript, 30, ct).ConfigureAwait(false)).Out);
+                if (r.Kind == EngineKind.Host)
+                {
+                    await ReadHost(e, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    Parse(e, (await Shell(r, ReadScript, 30, ct).ConfigureAwait(false)).Out);
+                }
             }
-            catch (ArgumentException ex) { e.Problem = ex.Message; }
+            catch (ArgumentException ex)
+            {
+                e.Problem = ex.Message;
+            }
             return e;
         }
 
         private static async Task ReadHost(DEngine e, CancellationToken ct)
         {
             var exe = DockerProbe.HostExe();
-            if (exe == null) { e.Problem = "Docker n'est pas installé sur l'hôte"; return; }
+            if (exe == null)
+            {
+                e.Problem = "Docker n'est pas installé sur l'hôte";
+                return;
+            }
             e.Present = true;
             var info = await Timed(exe, "info --format \"" + InfoFormat + "\"", 10, ct).ConfigureAwait(false);
-            if (!info.Ok || !ParseInfo(e, info.Out)) { e.Problem = "Docker installé, moteur arrêté"; return; }
+            if (!info.Ok || !ParseInfo(e, info.Out))
+            {
+                e.Problem = "Docker installé, moteur arrêté";
+                return;
+            }
             var ids = await Timed(exe, "network ls -q", 10, ct).ConfigureAwait(false);
             var list = string.Join(" ", ids.Out.Split('\n').Select(l => l.Trim()).Where(IsValidId).Take(MaxItems));
             var nets = list.Length == 0 ? new ShResult() : await Timed(exe, "network inspect --format \"" + NetFormat + "\" " + list, 10, ct).ConfigureAwait(false);
@@ -134,19 +151,35 @@ namespace Vigie.Core.Virt
         internal static async Task<ShResult> Shell(EngineRef r, string script, int seconds, CancellationToken ct, Action<string> onLine = null)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            if (seconds > 0) cts.CancelAfter(TimeSpan.FromSeconds(seconds));
+            if (seconds > 0)
+            {
+                cts.CancelAfter(TimeSpan.FromSeconds(seconds));
+            }
             if (r.Kind == EngineKind.Wsl)
+            {
                 return await new WslTarget(r.Name).Write(script, onLine, cts.Token).ConfigureAwait(false);
-            if (!DockerProbe.IsValidUser(r.User) || r.Ip == null) throw new ArgumentException("Compte SSH ou adresse de la VM inconnus.");
+            }
+            if (!DockerProbe.IsValidUser(r.User) || r.Ip == null)
+            {
+                throw new ArgumentException("Compte SSH ou adresse de la VM inconnus.");
+            }
             return await DockerProbe.Stream(r.Ip, r.User, GuestNet.Remote(script, false), VmKeys.Options(r.Vm), onLine, cts.Token).ConfigureAwait(false);
         }
 
         internal static void Parse(DEngine e, string output)
         {
             var parts = (output ?? "").Split(new[] { Sep }, StringSplitOptions.None);
-            if (parts[0].Contains("NO_DOCKER")) { e.Problem = "Pas de Docker"; return; }
+            if (parts[0].Contains("NO_DOCKER"))
+            {
+                e.Problem = "Pas de Docker";
+                return;
+            }
             e.Present = true;
-            if (parts.Length < 4 || !ParseInfo(e, parts[0])) { e.Problem = "Moteur arrêté, ou compte sans accès à Docker"; return; }
+            if (parts.Length < 4 || !ParseInfo(e, parts[0]))
+            {
+                e.Problem = "Moteur arrêté, ou compte sans accès à Docker";
+                return;
+            }
             ParseNets(e, parts[1]);
             ParseBoxes(e, parts[2]);
             ParseStats(e, parts[3]);
@@ -160,7 +193,10 @@ namespace Vigie.Core.Virt
         private static bool ParseInfo(DEngine e, string text)
         {
             var f = Fields(text, 6).FirstOrDefault();
-            if (f == null || f[1].Length == 0 || f[1].Length > 32) return false;
+            if (f == null || f[1].Length == 0 || f[1].Length > 32)
+            {
+                return false;
+            }
             e.EngineId = f[0];
             e.Version = f[1];
             e.Os = f[2];
@@ -176,7 +212,12 @@ namespace Vigie.Core.Virt
             {
                 var n = new DNetwork { Id = f[0], Name = f[1], Driver = f[2], Scope = f[3], Internal = f[4] == "true" };
                 foreach (var part in f[5].Split(' '))
-                    if (Cidr.TryParse(part, out var c)) n.Subnets.Add(c);
+                {
+                    if (Cidr.TryParse(part, out var c))
+                    {
+                        n.Subnets.Add(c);
+                    }
+                }
                 foreach (var m in f[6].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Take(MaxItems))
                 {
                     var kv = m.Split('=');
@@ -190,7 +231,10 @@ namespace Vigie.Core.Virt
         {
             foreach (var f in Fields(text, 9))
             {
-                if (!IsValidId(f[0])) continue;
+                if (!IsValidId(f[0]))
+                {
+                    continue;
+                }
                 var box = new DContainer
                 {
                     Id = f[0], Name = f[1], Image = f[2], State = f[3], Status = f[4],
@@ -203,8 +247,15 @@ namespace Vigie.Core.Virt
             }
             // Les réseaux sont lus avant les conteneurs : les adresses se rattachent maintenant.
             foreach (var n in e.Nets)
+            {
                 foreach (var b in e.Boxes)
-                    if (n.Members.TryGetValue(b.Name, out var ip)) b.Ips[n.Name] = ip;
+                {
+                    if (n.Members.TryGetValue(b.Name, out var ip))
+                    {
+                        b.Ips[n.Name] = ip;
+                    }
+                }
+            }
         }
 
         private static void ParseStats(DEngine e, string text)
@@ -212,8 +263,14 @@ namespace Vigie.Core.Virt
             foreach (var f in Fields(text, 3))
             {
                 var box = e.Boxes.FirstOrDefault(b => f[0].Length >= 12 && b.Id.StartsWith(f[0], StringComparison.Ordinal));
-                if (box == null) continue;
-                if (double.TryParse(f[1].TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out var cpu)) box.Cpu = cpu;
+                if (box == null)
+                {
+                    continue;
+                }
+                if (double.TryParse(f[1].TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out var cpu))
+                {
+                    box.Cpu = cpu;
+                }
                 box.Mem = f[2].Split('/')[0].Trim();
             }
         }
@@ -224,7 +281,10 @@ namespace Vigie.Core.Virt
 
         public static async Task<ShResult> Act(EngineRef r, string verb, DContainer c)
         {
-            if (!Verbs.Contains(verb) || !IsValidId(c?.Id)) throw new ArgumentException("Action refusée.");
+            if (!Verbs.Contains(verb) || !IsValidId(c?.Id))
+            {
+                throw new ArgumentException("Action refusée.");
+            }
             var args = verb + (verb == "rm" ? " -f " : " ") + c.Id;
             return await Docker(r, args, 60).ConfigureAwait(false);
         }
@@ -232,13 +292,19 @@ namespace Vigie.Core.Virt
         /// <summary>Gestes sur un projet Compose entier, désigné par son nom : Compose retrouve ses conteneurs par leurs étiquettes.</summary>
         public static Task<ShResult> Project(EngineRef r, string verb, string project)
         {
-            if (!(verb == "start" || verb == "stop" || verb == "restart" || verb == "down") || !IsValidProject(project)) throw new ArgumentException("Action refusée.");
+            if (!(verb == "start" || verb == "stop" || verb == "restart" || verb == "down") || !IsValidProject(project))
+            {
+                throw new ArgumentException("Action refusée.");
+            }
             return Docker(r, "compose -p " + project + " " + verb, 180);
         }
 
         public static Task<ShResult> Logs(EngineRef r, DContainer c, int lines = 300)
         {
-            if (!IsValidId(c?.Id)) throw new ArgumentException("Conteneur refusé.");
+            if (!IsValidId(c?.Id))
+            {
+                throw new ArgumentException("Conteneur refusé.");
+            }
             return Docker(r, "logs --tail " + Math.Max(10, Math.Min(5000, lines)) + " --timestamps " + c.Id, 20);
         }
 
@@ -258,7 +324,10 @@ namespace Vigie.Core.Virt
             foreach (var g in engines.Where(e => e.Read && !string.IsNullOrEmpty(e.EngineId)).GroupBy(e => e.EngineId))
             {
                 var first = g.OrderBy(e => e.Ref.Kind).First();
-                foreach (var other in g.Where(e => e != first)) other.SameAs = first.Ref.Name;
+                foreach (var other in g.Where(e => e != first))
+                {
+                    other.SameAs = first.Ref.Name;
+                }
             }
         }
     }

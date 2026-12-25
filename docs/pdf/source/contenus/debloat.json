@@ -2,7 +2,6 @@
   "id": "debloat",
   "title": "Épuration",
   "tagline": "Retirer applis, télémétrie et pubs de Windows",
-  "plan": "Pro",
   "summary": "Épuration retire de Windows ce qui n'est pas indispensable : applications préinstallées, télémétrie, publicités et suggestions, fonctions d'IA, et quelques services rarement utiles. Le module travaille en trois onglets, Applications, Confidentialité et confort, Services, et propose trois préréglages (Sobre, Équilibré, Radical) qui cochent une sélection sans rien appliquer. Chaque réglage montre son effet, ce qu'il fait perdre et s'il demande un redémarrage, et se rétablit d'un clic. Il s'adresse à l'utilisateur qui veut un Windows plus sobre sans toucher aux composants qui le font fonctionner.",
   "fundamentals": [
     {

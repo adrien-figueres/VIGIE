@@ -18,7 +18,10 @@ namespace Vigie.Core
     {
         public AmdRelease(DriverVersion version, bool isRecommended, DateTime? date, string size)
         {
-            Version = version; IsRecommended = isRecommended; Date = date; Size = size;
+            Version = version;
+            IsRecommended = isRecommended;
+            Date = date;
+            Size = size;
         }
 
         public DriverVersion Version { get; }
@@ -48,7 +51,10 @@ namespace Vigie.Core
             {
                 var revision = RevisionPattern.Match(article);
                 var version = revision.Success ? DriverVersion.TryParse(revision.Groups["version"].Value) : null;
-                if (version == null || releases.ContainsKey(version.Text)) continue;
+                if (version == null || releases.ContainsKey(version.Text))
+                {
+                    continue;
+                }
 
                 releases[version.Text] = new AmdRelease(
                     version,
@@ -57,7 +63,10 @@ namespace Vigie.Core
                     SizePattern.Match(article).Groups["size"].Value);
             }
 
-            if (releases.Count == 0) throw new ManufacturerException("Page AMD non reconnue : aucune version d'Adrenalin trouvée.");
+            if (releases.Count == 0)
+            {
+                throw new ManufacturerException("Page AMD non reconnue : aucune version d'Adrenalin trouvée.");
+            }
             return releases.Values.OrderByDescending(r => r.Version).ToList();
         }
 
@@ -86,7 +95,10 @@ namespace Vigie.Core
         public static string ProductPage(DeviceInfo d)
         {
             var m = RadeonPattern.Match(d.Name);
-            if (!m.Success) return null;
+            if (!m.Success)
+            {
+                return null;
+            }
             var series = m.Groups["series"].Value;
             var model = series + m.Groups["model"].Value;
             var suffix = m.Groups["suffix"].Success ? "-" + m.Groups["suffix"].Value.ToLowerInvariant() : "";
@@ -95,7 +107,10 @@ namespace Vigie.Core
 
         public static DriverVersion InstalledVersion(DeviceInfo d)
         {
-            if (d.DriverKey.Length == 0) return null;
+            if (d.DriverKey.Length == 0)
+            {
+                return null;
+            }
             using var key = Registry.LocalMachine.OpenSubKey(ClassRoot + d.DriverKey);
             return DriverVersion.TryParse(key?.GetValue(SoftwareVersionValue) as string);
         }
@@ -119,14 +134,20 @@ namespace Vigie.Core
             }
 
             report.Evidence.Add("Adrenalin installé : " + installed + ".");
-            if (report.State == UpdateState.UpdateConfirmed) return report;
+            if (report.State == UpdateState.UpdateConfirmed)
+            {
+                return report;
+            }
 
             var target = releases.Where(r => r.IsRecommended && r.Version > installed).OrderByDescending(r => r.Version).FirstOrDefault()
                          ?? (newest.Version > installed ? newest : null);
 
             if (target == null)
             {
-                if (report.HasUpdate) return report;
+                if (report.HasUpdate)
+                {
+                    return report;
+                }
                 report.State = UpdateState.UpToDate;
                 report.Source = SourceName;
                 report.LatestKnownVersion = newest.Version;
@@ -161,8 +182,14 @@ namespace Vigie.Core
 
         public async Task<List<AmdRelease>> GetReleasesAsync(string pageUrl, CancellationToken ct)
         {
-            try { return AmdPageParser.ParseReleases(await _http.Get(pageUrl, ct).ConfigureAwait(false)); }
-            catch (DriverHttpException ex) { throw new ManufacturerException("Site AMD injoignable : " + ex.Message, ex); }
+            try
+            {
+                return AmdPageParser.ParseReleases(await _http.Get(pageUrl, ct).ConfigureAwait(false));
+            }
+            catch (DriverHttpException ex)
+            {
+                throw new ManufacturerException("Site AMD injoignable : " + ex.Message, ex);
+            }
         }
     }
 
@@ -187,8 +214,14 @@ namespace Vigie.Core
             limit.CancelAfter(timeout);
             var r = await Sh.Ps(Script(queries), null, limit.Token).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            if (r.Canceled) throw new TimeoutException();
-            if (!r.Ok) throw new InvalidOperationException(FirstLine(r.Err) ?? "L'agent Windows Update ne répond pas (code " + r.Code + ").");
+            if (r.Canceled)
+            {
+                throw new TimeoutException();
+            }
+            if (!r.Ok)
+            {
+                throw new InvalidOperationException(FirstLine(r.Err) ?? "L'agent Windows Update ne répond pas (code " + r.Code + ").");
+            }
             return Json.ToRows(r.Out).Select(Read).ToList();
         }
 

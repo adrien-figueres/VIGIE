@@ -23,7 +23,10 @@ namespace Vigie.Core
 
         private static string FileOf(string id)
         {
-            if (!IdRx.IsMatch(id ?? "")) throw new ArgumentException("Identifiant de service invalide.");
+            if (!IdRx.IsMatch(id ?? ""))
+            {
+                throw new ArgumentException("Identifiant de service invalide.");
+            }
             return Path.Combine(Settings.DataDir, "cle-" + id + ".dpapi");
         }
 
@@ -34,9 +37,18 @@ namespace Vigie.Core
 
         public static bool IsRemembered(string id)
         {
-            if (Settings.Current.Ghost) return false;
-            try { return File.Exists(FileOf(id)); }
-            catch (IOException) { return false; }
+            if (Settings.Current.Ghost)
+            {
+                return false;
+            }
+            try
+            {
+                return File.Exists(FileOf(id));
+            }
+            catch (IOException)
+            {
+                return false;
+            }
         }
 
         /// <summary>La clé en mémoire, sinon la clé mémorisée. Null si aucune, ou illisible depuis ce compte.</summary>
@@ -44,22 +56,43 @@ namespace Vigie.Core
         {
             lock (Gate)
             {
-                if (Keys.TryGetValue(id, out var k)) return k;
-                if (Settings.Current.Ghost) return null;
+                if (Keys.TryGetValue(id, out var k))
+                {
+                    return k;
+                }
+                if (Settings.Current.Ghost)
+                {
+                    return null;
+                }
                 try
                 {
                     var f = FileOf(id);
-                    if (!File.Exists(f)) return null;
+                    if (!File.Exists(f))
+                    {
+                        return null;
+                    }
                     var plain = ProtectedData.Unprotect(File.ReadAllBytes(f), Entropy, DataProtectionScope.CurrentUser);
                     k = Encoding.UTF8.GetString(plain);
                     Array.Clear(plain, 0, plain.Length);
-                    if (!IsValidKey(k)) return null;
+                    if (!IsValidKey(k))
+                    {
+                        return null;
+                    }
                     Keys[id] = k;
                     return k;
                 }
-                catch (CryptographicException) { return null; }
-                catch (IOException) { return null; }
-                catch (UnauthorizedAccessException) { return null; }
+                catch (CryptographicException)
+                {
+                    return null;
+                }
+                catch (IOException)
+                {
+                    return null;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return null;
+                }
             }
         }
 
@@ -72,12 +105,22 @@ namespace Vigie.Core
         public static string Set(string id, string key, bool remember)
         {
             key = key?.Trim();
-            if (!IsValidKey(key)) return "Format de clé inattendu.";
+            if (!IsValidKey(key))
+            {
+                return "Format de clé inattendu.";
+            }
             lock (Gate)
             {
                 Keys[id] = key;
-                if (!remember) { DeleteFile(id); return null; }
-                if (!CanRemember) return "Clé gardée pour cette session : mode Fantôme ou support en lecture seule.";
+                if (!remember)
+                {
+                    DeleteFile(id);
+                    return null;
+                }
+                if (!CanRemember)
+                {
+                    return "Clé gardée pour cette session : mode Fantôme ou support en lecture seule.";
+                }
                 byte[] plain = null;
                 try
                 {
@@ -91,7 +134,13 @@ namespace Vigie.Core
                 {
                     return "Clé gardée pour cette session : le chiffrement ou l'écriture a échoué.";
                 }
-                finally { if (plain != null) Array.Clear(plain, 0, plain.Length); }
+                finally
+                {
+                    if (plain != null)
+                    {
+                        Array.Clear(plain, 0, plain.Length);
+                    }
+                }
             }
         }
 
@@ -106,7 +155,10 @@ namespace Vigie.Core
 
         private static void DeleteFile(string id)
         {
-            try { File.Delete(FileOf(id)); }
+            try
+            {
+                File.Delete(FileOf(id));
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
@@ -114,10 +166,16 @@ namespace Vigie.Core
         /// <summary>Retire toute clé connue d'un texte destiné au Journal ou à un rapport.</summary>
         public static string Scrub(string text)
         {
-            if (string.IsNullOrEmpty(text)) return text;
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
             lock (Gate)
             {
-                foreach (var k in Keys.Values.Where(v => v.Length > 0)) text = text.Replace(k, "[clé masquée]");
+                foreach (var k in Keys.Values.Where(v => v.Length > 0))
+                {
+                    text = text.Replace(k, "[clé masquée]");
+                }
             }
             return text;
         }

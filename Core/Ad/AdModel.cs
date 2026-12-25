@@ -158,8 +158,14 @@ namespace Vigie.Core.Ad
 
         public static string TrustType(int type, int attributes)
         {
-            if ((attributes & 0x8) != 0) return "Forêt";
-            if ((attributes & 0x20) != 0) return "Intra-forêt";
+            if ((attributes & 0x8) != 0)
+            {
+                return "Forêt";
+            }
+            if ((attributes & 0x20) != 0)
+            {
+                return "Intra-forêt";
+            }
             return type == 3 ? "Kerberos (MIT)" : type == 2 ? "Domaine Active Directory" : "Domaine NT";
         }
     }
@@ -182,8 +188,17 @@ namespace Vigie.Core.Ad
         /// <summary>Nom d'objet saisi (CN ou OU) : imprimable, 64 caractères au plus, ni espace en tête ni en fin.</summary>
         public static bool IsObjectName(string s)
         {
-            if (string.IsNullOrEmpty(s) || s.Length > 64 || s.Trim() != s) return false;
-            foreach (var c in s) if (char.IsControl(c)) return false;
+            if (string.IsNullOrEmpty(s) || s.Length > 64 || s.Trim() != s)
+            {
+                return false;
+            }
+            foreach (var c in s)
+            {
+                if (char.IsControl(c))
+                {
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -193,8 +208,14 @@ namespace Vigie.Core.Ad
             var sb = new StringBuilder(value.Length + 8);
             foreach (var c in value)
             {
-                if (c == '\\' || c == '*' || c == '(' || c == ')' || c == '\0') sb.Append('\\').Append(((int)c).ToString("x2"));
-                else sb.Append(c);
+                if (c == '\\' || c == '*' || c == '(' || c == ')' || c == '\0')
+                {
+                    sb.Append('\\').Append(((int)c).ToString("x2"));
+                }
+                else
+                {
+                    sb.Append(c);
+                }
             }
             return sb.ToString();
         }
@@ -208,7 +229,9 @@ namespace Vigie.Core.Ad
                 var c = value[i];
                 if (c == ',' || c == '+' || c == '"' || c == '\\' || c == '<' || c == '>' || c == ';' || c == '='
                     || (i == 0 && (c == ' ' || c == '#')) || (i == value.Length - 1 && c == ' '))
+                {
                     sb.Append('\\');
+                }
                 sb.Append(c);
             }
             return sb.ToString();
@@ -218,12 +241,23 @@ namespace Vigie.Core.Ad
         public static List<string> Split(string dn)
         {
             var parts = new List<string>();
-            if (string.IsNullOrEmpty(dn)) return parts;
+            if (string.IsNullOrEmpty(dn))
+            {
+                return parts;
+            }
             var start = 0;
             for (var i = 0; i < dn.Length; i++)
             {
-                if (dn[i] == '\\') { i++; continue; }
-                if (dn[i] == ',') { parts.Add(dn.Substring(start, i - start)); start = i + 1; }
+                if (dn[i] == '\\')
+                {
+                    i++;
+                    continue;
+                }
+                if (dn[i] == ',')
+                {
+                    parts.Add(dn.Substring(start, i - start));
+                    start = i + 1;
+                }
             }
             parts.Add(dn.Substring(start));
             return parts;
@@ -239,13 +273,19 @@ namespace Vigie.Core.Ad
         public static string Leaf(string dn)
         {
             var parts = Split(dn);
-            if (parts.Count == 0) return "";
+            if (parts.Count == 0)
+            {
+                return "";
+            }
             var eq = parts[0].IndexOf('=');
             var v = eq < 0 ? parts[0] : parts[0].Substring(eq + 1);
             var sb = new StringBuilder(v.Length);
             for (var i = 0; i < v.Length; i++)
             {
-                if (v[i] == '\\' && i + 1 < v.Length) i++;
+                if (v[i] == '\\' && i + 1 < v.Length)
+                {
+                    i++;
+                }
                 sb.Append(v[i]);
             }
             return sb.ToString();
@@ -259,8 +299,14 @@ namespace Vigie.Core.Ad
             var path = new List<string>();
             foreach (var p in parts)
             {
-                if (p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase)) dc.Add(p.Substring(3));
-                else path.Insert(0, Leaf(p));
+                if (p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase))
+                {
+                    dc.Add(p.Substring(3));
+                }
+                else
+                {
+                    path.Insert(0, Leaf(p));
+                }
             }
             path.Insert(0, string.Join(".", dc));
             return string.Join(" › ", path);
@@ -271,7 +317,12 @@ namespace Vigie.Core.Ad
         {
             var dc = new List<string>();
             foreach (var p in Split(dn))
-                if (p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase)) dc.Add(p.Substring(3));
+            {
+                if (p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase))
+                {
+                    dc.Add(p.Substring(3));
+                }
+            }
             return string.Join(".", dc);
         }
 

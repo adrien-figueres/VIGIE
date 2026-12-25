@@ -26,7 +26,10 @@ namespace Vigie.Core.Connect
         /// <summary>Le trafic de cette session est-il chiffré jusqu'à sa destination, ou au moins jusqu'au tunnel ?</summary>
         public static bool IsEncrypted(ConnEntry e)
         {
-            if (Guid.TryParse(e.Opt(ConnKeys.Tunnel), out _)) return true;
+            if (Guid.TryParse(e.Opt(ConnKeys.Tunnel), out _))
+            {
+                return true;
+            }
             switch (e.Kind)
             {
                 case ConnKind.Ftp: return e.Opt("security", "explicit") != "none";
@@ -62,18 +65,34 @@ namespace Vigie.Core.Connect
                     Add(RiskLevel.Danger, "XDMCP et X11 transmettent tout en clair, frappes comprises.", "Préférez une session SSH avec « Affichage X11 », chiffrée de bout en bout.");
                     break;
                 case ConnKind.Rdp:
-                    if (e.Opt("nla", "1") != "1") Add(RiskLevel.Warn, "Authentification réseau (NLA) coupée.", "L'écran de connexion du serveur est exposé avant toute identification : réactivez NLA si le serveur l'accepte.");
-                    if (e.Flag("drives")) Add(RiskLevel.Warn, "Les disques de ce poste sont partagés avec la machine distante.", "Un logiciel malveillant de l'autre côté pourrait lire ou chiffrer vos fichiers.");
-                    if (!tunneled) Add(RiskLevel.Info, "RDP est chiffré par TLS.", "Vérifiez le certificat présenté par le Bureau à distance à la première connexion. Un tunnel SSH évite d'exposer le port 3389.");
+                    if (e.Opt("nla", "1") != "1")
+                    {
+                        Add(RiskLevel.Warn, "Authentification réseau (NLA) coupée.", "L'écran de connexion du serveur est exposé avant toute identification : réactivez NLA si le serveur l'accepte.");
+                    }
+                    if (e.Flag("drives"))
+                    {
+                        Add(RiskLevel.Warn, "Les disques de ce poste sont partagés avec la machine distante.", "Un logiciel malveillant de l'autre côté pourrait lire ou chiffrer vos fichiers.");
+                    }
+                    if (!tunneled)
+                    {
+                        Add(RiskLevel.Info, "RDP est chiffré par TLS.", "Vérifiez le certificat présenté par le Bureau à distance à la première connexion. Un tunnel SSH évite d'exposer le port 3389.");
+                    }
                     break;
                 case ConnKind.Browser:
                     if (Uri.TryCreate(e.Opt("url"), UriKind.Absolute, out var u) && u.Scheme == "http" && !tunneled && !IsLocal(u.Host))
+                    {
                         Add(RiskLevel.Danger, "Adresse en http:// : la page et vos identifiants circulent en clair.", "Passez en https://, ou choisissez un tunnel SSH.");
+                    }
                     break;
                 case ConnKind.S3:
-                    if (e.Flag("http")) Add(RiskLevel.Danger, "S3 sans TLS : les fichiers circulent en clair.", "Réservez HTTP à un service local de test.");
+                    if (e.Flag("http"))
+                    {
+                        Add(RiskLevel.Danger, "S3 sans TLS : les fichiers circulent en clair.", "Réservez HTTP à un service local de test.");
+                    }
                     if (e.Secret(ConnKeys.Token) == null && e.Secret(ConnKeys.SecretKey) != null)
+                    {
                         Add(RiskLevel.Info, "Clé d'accès permanente.", "Donnez à cette clé les seuls droits nécessaires (une politique IAM limitée au seau) : elle est chiffrée dans le coffre, mais ouvre tout ce qu'elle autorise.");
+                    }
                     break;
                 case ConnKind.Mosh:
                     Add(RiskLevel.Info, "Mosh chiffre la session (AES-OCB) après une ouverture par SSH.", "Les ports UDP choisis doivent être ouverts côté serveur. L'empreinte SSH est retenue dans la distribution WSL, pas dans Vigie.");
@@ -82,15 +101,25 @@ namespace Vigie.Core.Connect
                     break;
             }
 
-            if (e.Kind == ConnKind.Ssh || e.Kind == ConnKind.Sftp) Ssh(e, lookup, Add);
+            if (e.Kind == ConnKind.Ssh || e.Kind == ConnKind.Sftp)
+            {
+                Ssh(e, lookup, Add);
+            }
 
             if (info.Fields.Any(f => f.Key == ConnKeys.Password) && e.Kind != ConnKind.Ssh && e.Kind != ConnKind.Sftp && e.Secret(ConnKeys.Password) != null && !info.Encrypted && !tunneled)
+            {
                 Add(RiskLevel.Danger, "Mot de passe mémorisé pour un protocole non chiffré.", "Il sera lisible sur le réseau à chaque connexion. Changez-le sur le serveur s'il a déjà servi ailleurs.");
+            }
 
             if (tunneled && lookup(tid) is ConnEntry gw && gw.Kind != ConnKind.Ssh)
+            {
                 Add(RiskLevel.Warn, "Le tunnel choisi n'est pas une session SSH.", "Choisissez une session SSH comme tunnel.");
+            }
 
-            if (list.Count == 0) Add(RiskLevel.Info, "Rien à signaler.", info.Encrypted || tunneled ? "Connexion chiffrée de bout en bout." : "Session locale.");
+            if (list.Count == 0)
+            {
+                Add(RiskLevel.Info, "Rien à signaler.", info.Encrypted || tunneled ? "Connexion chiffrée de bout en bout." : "Session locale.");
+            }
             return list.OrderByDescending(f => f.Level).ToList();
         }
 
@@ -98,48 +127,85 @@ namespace Vigie.Core.Connect
         {
             var auth = e.Opt(ConnKeys.Auth, "key");
             if (auth == "password" || auth == "interactive")
+            {
                 add(RiskLevel.Warn, "Connexion par mot de passe.", "Une clé ed25519 résiste au vol de mot de passe et aux essais en masse. Créez-en une, installez-la sur le serveur, puis interdisez les mots de passe (PasswordAuthentication no).");
+            }
             if (e.Opt("modern", "1") != "1")
+            {
                 add(RiskLevel.Warn, "Algorithmes dépassés autorisés.", "Ne laissez cette option que pour un serveur impossible à mettre à jour.");
+            }
             if (e.Flag("agentfwd"))
+            {
                 add(RiskLevel.Danger, "L'agent SSH est prêté au serveur.", "Un administrateur de cette machine pourrait se connecter ailleurs avec vos clés pendant la session. Préférez un rebond (ProxyJump).");
+            }
             if (e.Flag("x11"))
+            {
                 add(RiskLevel.Warn, "Affichage X11 transmis.", "Le serveur peut ouvrir des fenêtres ici. Vigie le demande en mode non fiable, qui l'empêche de lire votre écran et votre clavier.");
+            }
             try
             {
                 foreach (var f in SshLaunch.Forwards(e.Opt("forwards")).Where(f => f.Key == "RemoteForward"))
+                {
                     add(RiskLevel.Info, "Redirection distante : " + f.Value, "Un service de ce poste devient joignable depuis le serveur.");
+                }
             }
-            catch (ArgumentException ex) { add(RiskLevel.Warn, "Redirection mal écrite.", ex.Message); }
+            catch (ArgumentException ex)
+            {
+                add(RiskLevel.Warn, "Redirection mal écrite.", ex.Message);
+            }
 
             if (auth == "key" && e.Vm == null)
             {
                 var key = e.Secret(ConnKeys.KeyData);
                 if (key == null && File.Exists(e.Opt(ConnKeys.KeyFile)))
                 {
-                    try { key = new FileInfo(e.Opt(ConnKeys.KeyFile)).Length < 32_000 ? File.ReadAllText(e.Opt(ConnKeys.KeyFile)) : null; }
+                    try
+                    {
+                        key = new FileInfo(e.Opt(ConnKeys.KeyFile)).Length < 32_000 ? File.ReadAllText(e.Opt(ConnKeys.KeyFile)) : null;
+                    }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
                 }
                 if (key != null)
                 {
                     var kind = KeyKind(key);
-                    if (kind == "dsa") add(RiskLevel.Danger, "Clé DSA.", "Refusée par OpenSSH récent et cassable : remplacez-la par une clé ed25519.");
-                    else if (kind == "rsa" && key.Length < 2400) add(RiskLevel.Warn, "Clé RSA courte.", "Moins de 3072 bits : remplacez-la par une clé ed25519.");
+                    if (kind == "dsa")
+                    {
+                        add(RiskLevel.Danger, "Clé DSA.", "Refusée par OpenSSH récent et cassable : remplacez-la par une clé ed25519.");
+                    }
+                    else if (kind == "rsa" && key.Length < 2400)
+                    {
+                        add(RiskLevel.Warn, "Clé RSA courte.", "Moins de 3072 bits : remplacez-la par une clé ed25519.");
+                    }
                     if (!Encrypted(key) && e.Secret(ConnKeys.KeyData) == null)
+                    {
                         add(RiskLevel.Warn, "Fichier de clé sans phrase secrète.", "Quiconque copie ce fichier peut se connecter. Importez la clé dans le coffre de Vigie, ou protégez-la (ssh-keygen -p).");
+                    }
                 }
                 else if (string.IsNullOrEmpty(e.Opt(ConnKeys.KeyFile)))
+                {
                     add(RiskLevel.Warn, "Aucune clé désignée.", "Choisissez un fichier de clé, importez une clé, ou changez de méthode.");
+                }
             }
             if (Guid.TryParse(e.Opt("jump"), out var j) && lookup(j) == null)
+            {
                 add(RiskLevel.Warn, "Le rebond choisi n'existe plus.", "Choisissez une autre session de rebond.");
+            }
         }
 
         private static string KeyKind(string key)
         {
-            if (key.Contains("BEGIN DSA")) return "dsa";
-            if (key.Contains("BEGIN RSA")) return "rsa";
-            if (!key.Contains("BEGIN OPENSSH PRIVATE KEY")) return "autre";
+            if (key.Contains("BEGIN DSA"))
+            {
+                return "dsa";
+            }
+            if (key.Contains("BEGIN RSA"))
+            {
+                return "rsa";
+            }
+            if (!key.Contains("BEGIN OPENSSH PRIVATE KEY"))
+            {
+                return "autre";
+            }
             // Le type d'une clé OpenSSH est écrit en clair dans son en-tête, avant la partie chiffrée.
             try
             {
@@ -148,20 +214,32 @@ namespace Vigie.Core.Connect
                 var text = System.Text.Encoding.ASCII.GetString(raw, 0, Math.Min(raw.Length, 200));
                 return text.Contains("ssh-dss") ? "dsa" : text.Contains("ssh-rsa") ? (raw.Length < 1500 ? "rsa" : "rsa-long") : "autre";
             }
-            catch (FormatException) { return "autre"; }
+            catch (FormatException)
+            {
+                return "autre";
+            }
         }
 
         private static bool Encrypted(string key)
         {
-            if (key.Contains("ENCRYPTED")) return true;
-            if (!key.Contains("BEGIN OPENSSH PRIVATE KEY")) return false;
+            if (key.Contains("ENCRYPTED"))
+            {
+                return true;
+            }
+            if (!key.Contains("BEGIN OPENSSH PRIVATE KEY"))
+            {
+                return false;
+            }
             try
             {
                 var body = string.Concat(key.Split('\n').Where(l => !l.StartsWith("-----", StringComparison.Ordinal)).Select(l => l.Trim()));
                 var raw = Convert.FromBase64String(body);
                 return !System.Text.Encoding.ASCII.GetString(raw, 0, Math.Min(raw.Length, 80)).Contains("none");
             }
-            catch (FormatException) { return false; }
+            catch (FormatException)
+            {
+                return false;
+            }
         }
 
         private static bool IsLocal(string host) => host == "localhost" || host == "127.0.0.1" || host == "[::1]";
@@ -190,10 +268,16 @@ namespace Vigie.Core.Connect
             {
                 foreach (var v in await HyperV.List())
                 {
-                    if (data.Entries.Any(x => x.Vm == v.Id)) continue;
+                    if (data.Entries.Any(x => x.Vm == v.Id))
+                    {
+                        continue;
+                    }
                     var e = new ConnEntry { Name = v.Name, Kind = ConnKind.Ssh, Folder = folder.Id, Vm = v.Id, Icon = "" };
                     var user = VmNet.SshUser(v.Id);
-                    if (!string.IsNullOrEmpty(user)) e.Opts[ConnKeys.User] = user;
+                    if (!string.IsNullOrEmpty(user))
+                    {
+                        e.Opts[ConnKeys.User] = user;
+                    }
                     // Une VM préparée par Vigie a sa clé : sinon ssh demande le mot de passe dans le terminal.
                     e.Opts[ConnKeys.Auth] = VmKeys.Find(v.Id) != null ? "key" : "password";
                     e.Opts["files"] = "1";
@@ -206,8 +290,14 @@ namespace Vigie.Core.Connect
             {
                 foreach (var d in await Wsl.List())
                 {
-                    if (!Wsl.IsValidName(d.Name) || d.Managed) continue;
-                    if (data.Entries.Any(x => x.Kind == ConnKind.Shell && x.Opt("shell") == "wsl" && x.Opt("distro") == d.Name)) continue;
+                    if (!Wsl.IsValidName(d.Name) || d.Managed)
+                    {
+                        continue;
+                    }
+                    if (data.Entries.Any(x => x.Kind == ConnKind.Shell && x.Opt("shell") == "wsl" && x.Opt("distro") == d.Name))
+                    {
+                        continue;
+                    }
                     var e = new ConnEntry { Name = d.Name, Kind = ConnKind.Shell, Folder = folder.Id, Icon = "" };
                     e.Opts["shell"] = "wsl";
                     e.Opts["distro"] = d.Name;

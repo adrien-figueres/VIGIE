@@ -54,7 +54,10 @@ namespace Vigie.Views.Pages
             TxSpark.Values = _tx;
 
             AddDnsButton("Automatique (DHCP)", null);
-            foreach (var p in NetTools.DnsPresets) AddDnsButton(p.Label, p.Servers);
+            foreach (var p in NetTools.DnsPresets)
+            {
+                AddDnsButton(p.Label, p.Servers);
+            }
 
             _lanView = (ListCollectionView)CollectionViewSource.GetDefaultView(_lan);
             _lanView.SortDescriptions.Add(new SortDescription(nameof(LanHost.Key), ListSortDirection.Ascending));
@@ -76,7 +79,11 @@ namespace Vigie.Views.Pages
             _visible = true;
             Telemetry.Tick -= Pulse;
             Telemetry.Tick += Pulse;
-            if (!_nicsLoaded) { _nicsLoaded = true; _ = LoadNics(); }
+            if (!_nicsLoaded)
+            {
+                _nicsLoaded = true;
+                _ = LoadNics();
+            }
             Ensure();
         }
 
@@ -95,20 +102,40 @@ namespace Vigie.Views.Pages
 
         private void OnTab(object s, SelectionChangedEventArgs e)
         {
-            if (e.Source == Tabs) Ensure();
+            if (e.Source == Tabs)
+            {
+                Ensure();
+            }
         }
 
         /// <summary>Chargement à la première ouverture de chaque onglet ; le rafraîchissement auto ne vit que sur le sien.</summary>
         private void Ensure()
         {
-            if (!_visible) return;
-            if (Tabs.SelectedIndex == 2 && !_subnetsLoaded) { _subnetsLoaded = true; _ = LoadSubnets(); }
+            if (!_visible)
+            {
+                return;
+            }
+            if (Tabs.SelectedIndex == 2 && !_subnetsLoaded)
+            {
+                _subnetsLoaded = true;
+                _ = LoadSubnets();
+            }
             if (Tabs.SelectedIndex == 3)
             {
-                if (!_connLoaded) { _connLoaded = true; _ = RefreshConnections(); }
-                if (ConnAuto.IsChecked == true) _connTimer.Start();
+                if (!_connLoaded)
+                {
+                    _connLoaded = true;
+                    _ = RefreshConnections();
+                }
+                if (ConnAuto.IsChecked == true)
+                {
+                    _connTimer.Start();
+                }
             }
-            else _connTimer.Stop();
+            else
+            {
+                _connTimer.Stop();
+            }
         }
 
         // ---------- Cartes ----------
@@ -123,8 +150,14 @@ namespace Vigie.Views.Pages
                 : active.Name + " · " + (active.V4.FirstOrDefault() ?? "sans IPv4") + (active.Gateway4.Length > 0 ? " · passerelle " + active.Gateway4 : "");
             ApplyNicFilter(keep ?? active?.Id);
 
-            if (PingTarget.Text.Length == 0) PingTarget.Text = active?.Gateway4 ?? "";
-            if (PortHost.Text.Length == 0) PortHost.Text = active?.Gateway4 ?? "";
+            if (PingTarget.Text.Length == 0)
+            {
+                PingTarget.Text = active?.Gateway4 ?? "";
+            }
+            if (PortHost.Text.Length == 0)
+            {
+                PortHost.Text = active?.Gateway4 ?? "";
+            }
             ShowSpeedPlan();
         }
 
@@ -184,7 +217,7 @@ namespace Vigie.Views.Pages
             ModeDhcp.IsChecked = n.Dhcp;
             ModeStatic.IsChecked = !n.Dhcp;
             StaticForm.IsEnabled = !n.Dhcp;
-            IpBox.Text = n.V4.FirstOrDefault(a => !a.StartsWith("169.254.")) ?? "";
+            IpBox.Text = n.V4.FirstOrDefault(a => !a.StartsWith("169.254.", StringComparison.Ordinal)) ?? "";
             MaskBox.Text = n.V4Masks.FirstOrDefault() ?? "";
             GwBox.Text = n.Gateway4;
             var dns4 = n.Dns.Where(NetTools.IsIPv4).ToList();
@@ -199,29 +232,53 @@ namespace Vigie.Views.Pages
             _syncing = false;
 
             _ = LoadBindings(n);
-            if (n.IsWifi) _ = LoadWifi(n);
+            if (n.IsWifi)
+            {
+                _ = LoadWifi(n);
+            }
         }
 
         private static List<KeyValuePair<string, string>> NicFacts(NicInfo n)
         {
             var f = new List<KeyValuePair<string, string>> { Kv("ÉTAT", n.State + (n.SpeedText.Length > 0 ? " · " + n.SpeedText : "")), Kv("TYPE", n.Kind + (n.IsVirtual ? " virtuelle" : "")) };
-            if (n.Mac.Length > 0) f.Add(Kv("MAC", n.Mac));
+            if (n.Mac.Length > 0)
+            {
+                f.Add(Kv("MAC", n.Mac));
+            }
             f.Add(Kv("IPV4", n.V4.Count == 0 ? "aucune" : string.Join("\n", n.V4.Select((a, i) => a + "/" + n.V4Prefix[i]))));
-            if (n.V4Masks.Count > 0) f.Add(Kv("MASQUE", n.V4Masks[0]));
+            if (n.V4Masks.Count > 0)
+            {
+                f.Add(Kv("MASQUE", n.V4Masks[0]));
+            }
             f.Add(Kv("PASSERELLE", n.Gateways.Count == 0 ? "aucune" : string.Join("\n", n.Gateways)));
             f.Add(Kv("DNS", n.Dns.Count == 0 ? "aucun" : string.Join("\n", n.Dns)));
             f.Add(Kv("DHCP", n.Dhcp ? "Activé" + (n.DhcpServer.Length > 0 ? ", serveur " + n.DhcpServer : "") : "Désactivé (adresse fixe)"));
-            if (n.LeaseObtained.HasValue) f.Add(Kv("BAIL OBTENU", n.LeaseObtained.Value.ToString("g")));
-            if (n.LeaseExpires.HasValue) f.Add(Kv("BAIL EXPIRE", n.LeaseExpires.Value.ToString("g")));
-            if (n.V6.Count > 0) f.Add(Kv("IPV6", string.Join("\n", n.V6)));
-            if (n.Mtu > 0) f.Add(Kv("MTU", n.Mtu.ToString()));
+            if (n.LeaseObtained.HasValue)
+            {
+                f.Add(Kv("BAIL OBTENU", n.LeaseObtained.Value.ToString("g")));
+            }
+            if (n.LeaseExpires.HasValue)
+            {
+                f.Add(Kv("BAIL EXPIRE", n.LeaseExpires.Value.ToString("g")));
+            }
+            if (n.V6.Count > 0)
+            {
+                f.Add(Kv("IPV6", string.Join("\n", n.V6)));
+            }
+            if (n.Mtu > 0)
+            {
+                f.Add(Kv("MTU", n.Mtu.ToString()));
+            }
             return f;
         }
 
         private async Task LoadBindings(NicInfo n)
         {
             var b = await NetTools.Bindings(n.Name);
-            if (_sel != n) return;
+            if (_sel != n)
+            {
+                return;
+            }
             _syncing = true;
             var v6 = b.TryGetValue("ms_tcpip6", out var on6);
             var br = b.TryGetValue("ms_bridge", out var onBr);
@@ -229,14 +286,20 @@ namespace Vigie.Views.Pages
             BindBridge.IsChecked = onBr;
             BindV6.IsEnabled = v6;
             BindBridge.IsEnabled = br;
-            if (!br) BindBridge.ToolTip = "Le composant de pont réseau n'est pas lié à cette carte.";
+            if (!br)
+            {
+                BindBridge.ToolTip = "Le composant de pont réseau n'est pas lié à cette carte.";
+            }
             _syncing = false;
         }
 
         private async Task LoadWifi(NicInfo n)
         {
             var list = await NetTools.Wifi();
-            if (_sel != n) return;
+            if (_sel != n)
+            {
+                return;
+            }
             var w = list.FirstOrDefault(x => string.Equals(x.Name, n.Name, StringComparison.OrdinalIgnoreCase));
             if (w == null || w.Ssid.Length == 0)
             {
@@ -247,13 +310,19 @@ namespace Vigie.Views.Pages
             var facts = NicFacts(n);
             facts.Insert(2, Kv("SSID", w.Ssid + (w.Auth.Length > 0 ? " · " + w.Auth : "")));
             facts.Insert(3, Kv("SIGNAL", w.Signal + (w.Channel.Length > 0 ? " · canal " + w.Channel : "") + (w.Radio.Length > 0 ? " · " + w.Radio : "")));
-            if (w.RxRate.Length > 0) facts.Insert(4, Kv("DÉBIT", "↓ " + w.RxRate + " Mb/s · ↑ " + w.TxRate + " Mb/s"));
+            if (w.RxRate.Length > 0)
+            {
+                facts.Insert(4, Kv("DÉBIT", "↓ " + w.RxRate + " Mb/s · ↑ " + w.TxRate + " Mb/s"));
+            }
             Facts.ItemsSource = facts;
         }
 
         private void Pulse()
         {
-            if (Tabs.SelectedIndex != 0 || _sel == null || !NetTools.Counters(_sel, out var rx, out var tx)) return;
+            if (Tabs.SelectedIndex != 0 || _sel == null || !NetTools.Counters(_sel, out var rx, out var tx))
+            {
+                return;
+            }
             var elapsed = _rate.Elapsed.TotalSeconds;
             _rate.Restart();
             if (_lastRx >= 0 && elapsed > .1)
@@ -279,13 +348,24 @@ namespace Vigie.Views.Pages
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch(Nav.CurrentId))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         private bool CanConfigure()
         {
-            if (_sel == null) { Toast.Show("Sélectionnez d'abord une carte.", ToastKind.Warn); return false; }
-            if (!Elevation.IsAdmin) { Toast.Show("Droits administrateur requis.", ToastKind.Warn); return false; }
+            if (_sel == null)
+            {
+                Toast.Show("Sélectionnez d'abord une carte.", ToastKind.Warn);
+                return false;
+            }
+            if (!Elevation.IsAdmin)
+            {
+                Toast.Show("Droits administrateur requis.", ToastKind.Warn);
+                return false;
+            }
             return true;
         }
 
@@ -307,8 +387,14 @@ namespace Vigie.Views.Pages
         private static async Task<string> CutWarning(NicInfo n)
         {
             var remote = await Task.Run(() => NetTools.CarriesRemoteSession(n));
-            if (remote) return "\n\nATTENTION : cette carte porte votre session Bureau à distance. Une erreur vous coupera de cette machine, sans retour possible à distance.";
-            if (NetTools.IsRemoteSession()) return "\n\nATTENTION : vous êtes en session à distance, une erreur peut vous couper de cette machine.";
+            if (remote)
+            {
+                return "\n\nATTENTION : cette carte porte votre session Bureau à distance. Une erreur vous coupera de cette machine, sans retour possible à distance.";
+            }
+            if (NetTools.IsRemoteSession())
+            {
+                return "\n\nATTENTION : vous êtes en session à distance, une erreur peut vous couper de cette machine.";
+            }
             return n.IfIndex == NetTools.BestInterface() ? "\n\nC'est la carte utilisée pour l'accès réseau actuel : la connexion peut être coupée." : "";
         }
 
@@ -316,13 +402,19 @@ namespace Vigie.Views.Pages
 
         private async void OnApplyIp(object s, RoutedEventArgs e)
         {
-            if (!CanConfigure()) return;
+            if (!CanConfigure())
+            {
+                return;
+            }
             var n = _sel;
             var warn = await CutWarning(n);
 
             if (ModeDhcp.IsChecked == true)
             {
-                if (!await Dlg.Confirm("Passer en DHCP : " + n.Name, "Configuration actuelle, à noter pour revenir en arrière :\n\n" + CurrentConfig(n) + warn, "Passer en DHCP", Risk.Caution)) return;
+                if (!await Dlg.Confirm("Passer en DHCP : " + n.Name, "Configuration actuelle, à noter pour revenir en arrière :\n\n" + CurrentConfig(n) + warn, "Passer en DHCP", Risk.Caution))
+                {
+                    return;
+                }
                 await Apply("DHCP sur " + n.Name, NetCmd.SetDhcp(n.Name));
                 return;
             }
@@ -331,12 +423,19 @@ namespace Vigie.Views.Pages
             var mask = MaskBox.Text.Trim();
             var gw = GwBox.Text.Trim();
             var err = NetTools.CheckStatic(ip, mask, gw);
-            if (err != null) { Toast.Show(err, ToastKind.Error); return; }
+            if (err != null)
+            {
+                Toast.Show(err, ToastKind.Error);
+                return;
+            }
 
             if (!await Dlg.Confirm("Appliquer une IP statique : " + n.Name,
                 "Configuration actuelle, à noter pour revenir en arrière :\n\n" + CurrentConfig(n) +
                 "\n\nNouvelle configuration :\nAdresse : " + ip + "\nMasque : " + mask + "\nPasserelle : " + (gw.Length > 0 ? gw : "aucune") + warn,
-                "Appliquer", Risk.Danger)) return;
+                "Appliquer", Risk.Danger))
+            {
+                return;
+            }
 
             await Apply("IP statique sur " + n.Name, NetCmd.SetStatic(n.Name, ip, mask, gw));
         }
@@ -355,55 +454,90 @@ namespace Vigie.Views.Pages
 
         private async Task SetDns(string label, string[] servers)
         {
-            if (!CanConfigure()) return;
+            if (!CanConfigure())
+            {
+                return;
+            }
             var n = _sel;
             var text = servers == null ? "serveurs fournis par le DHCP" : string.Join(", ", servers);
-            if (!await Dlg.Confirm("DNS de " + n.Name, "DNS actuels : " + (n.Dns.Count > 0 ? string.Join(", ", n.Dns) : "aucun") + "\n\nNouveaux DNS : " + text, "Appliquer", Risk.Caution)) return;
+            if (!await Dlg.Confirm("DNS de " + n.Name, "DNS actuels : " + (n.Dns.Count > 0 ? string.Join(", ", n.Dns) : "aucun") + "\n\nNouveaux DNS : " + text, "Appliquer", Risk.Caution))
+            {
+                return;
+            }
             await Apply("DNS " + label + " sur " + n.Name, servers == null ? NetCmd.ResetDns(n.Name) : NetCmd.SetDns(n.Name, servers));
         }
 
         private async void OnDnsManual(object s, RoutedEventArgs e)
         {
             var list = new[] { Dns1.Text.Trim(), Dns2.Text.Trim() }.Where(x => x.Length > 0).ToArray();
-            if (list.Length == 0 || !list.All(NetTools.IsIp)) { Toast.Show("Saisissez une ou deux adresses IP valides.", ToastKind.Error); return; }
+            if (list.Length == 0 || !list.All(NetTools.IsIp))
+            {
+                Toast.Show("Saisissez une ou deux adresses IP valides.", ToastKind.Error);
+                return;
+            }
             await SetDns("manuel", list);
         }
 
         private async void OnRenew(object s, RoutedEventArgs e)
         {
-            if (!CanConfigure()) return;
+            if (!CanConfigure())
+            {
+                return;
+            }
             var n = _sel;
-            if (!n.Dhcp) { Toast.Show("Cette carte n'est pas en DHCP.", ToastKind.Warn); return; }
+            if (!n.Dhcp)
+            {
+                Toast.Show("Cette carte n'est pas en DHCP.", ToastKind.Warn);
+                return;
+            }
             var warn = await CutWarning(n);
-            if (warn.Length > 0 && !await Dlg.Confirm("Renouveler le bail", "La carte peut changer d'adresse." + warn, "Renouveler", Risk.Caution)) return;
+            if (warn.Length > 0 && !await Dlg.Confirm("Renouveler le bail", "La carte peut changer d'adresse." + warn, "Renouveler", Risk.Caution))
+            {
+                return;
+            }
             await Apply("Renouvellement du bail sur " + n.Name, NetCmd.Renew(n.Name));
         }
 
         private async void OnEnableNic(object s, RoutedEventArgs e)
         {
-            if (!CanConfigure()) return;
+            if (!CanConfigure())
+            {
+                return;
+            }
             await Apply("Activation de " + _sel.Name, NetCmd.SetAdapter(_sel.Name, true));
         }
 
         private async void OnDisableNic(object s, RoutedEventArgs e)
         {
-            if (!CanConfigure()) return;
+            if (!CanConfigure())
+            {
+                return;
+            }
             var n = _sel;
             var warn = await CutWarning(n);
-            if (!await Dlg.Confirm("Désactiver " + n.Name, "La carte cessera de fonctionner jusqu'à sa réactivation." + warn, "Désactiver", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Désactiver " + n.Name, "La carte cessera de fonctionner jusqu'à sa réactivation." + warn, "Désactiver", Risk.Danger))
+            {
+                return;
+            }
             await Apply("Désactivation de " + n.Name, NetCmd.SetAdapter(n.Name, false));
         }
 
         private async void OnMtu(object s, RoutedEventArgs e)
         {
-            if (!CanConfigure()) return;
+            if (!CanConfigure())
+            {
+                return;
+            }
             var n = _sel;
             if (!int.TryParse(MtuBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var mtu) || mtu < 576 || mtu > 9216)
             {
                 Toast.Show("MTU attendue entre 576 et 9216.", ToastKind.Error);
                 return;
             }
-            if (!await Dlg.Confirm("MTU de " + n.Name, "MTU actuelle : " + n.Mtu + "\nNouvelle MTU : " + mtu + "\n\nUne valeur inadaptée provoque des pages qui ne se chargent plus.", "Appliquer", Risk.Caution)) return;
+            if (!await Dlg.Confirm("MTU de " + n.Name, "MTU actuelle : " + n.Mtu + "\nNouvelle MTU : " + mtu + "\n\nUne valeur inadaptée provoque des pages qui ne se chargent plus.", "Appliquer", Risk.Caution))
+            {
+                return;
+            }
             await Apply("MTU " + mtu + " sur " + n.Name, NetCmd.SetMtu(n.Name, mtu));
         }
 
@@ -413,13 +547,22 @@ namespace Vigie.Views.Pages
 
         private async Task SetBinding(CheckBox box, string component, string label)
         {
-            if (_syncing) return;
+            if (_syncing)
+            {
+                return;
+            }
             var want = box.IsChecked == true;
             box.IsChecked = !want;   // le bouton ne reflète l'état qu'une fois l'action confirmée et relue
-            if (!CanConfigure()) return;
+            if (!CanConfigure())
+            {
+                return;
+            }
             var n = _sel;
             var warn = want ? "" : await CutWarning(n);
-            if (!await Dlg.Confirm((want ? "Activer " : "Désactiver ") + label, "Carte : " + n.Name + warn, want ? "Activer" : "Désactiver", Risk.Caution)) return;
+            if (!await Dlg.Confirm((want ? "Activer " : "Désactiver ") + label, "Carte : " + n.Name + warn, want ? "Activer" : "Désactiver", Risk.Caution))
+            {
+                return;
+            }
             await Apply((want ? "Activation de " : "Désactivation de ") + label + " sur " + n.Name, NetCmd.SetBinding(n.Name, component, want));
         }
 
@@ -446,22 +589,39 @@ namespace Vigie.Views.Pages
 
         private void OnPingKey(object s, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter && _pingCts == null) OnPing(s, e);
+            if (e.Key == Key.Enter && _pingCts == null)
+            {
+                OnPing(s, e);
+            }
         }
 
         private void OnPing(object s, RoutedEventArgs e)
         {
-            if (_pingCts != null) { StopPing(); return; }
+            if (_pingCts != null)
+            {
+                StopPing();
+                return;
+            }
             var target = NetTools.CleanHost(PingTarget.Text);
-            if (target == null) { Toast.Show("Saisissez une adresse ou un nom valide.", ToastKind.Error); return; }
+            if (target == null)
+            {
+                Toast.Show("Saisissez une adresse ou un nom valide.", ToastKind.Error);
+                return;
+            }
 
             var active = ActiveNic();
             var lanes = new List<(string Label, string Host)> { ("Cible", target) };
             if (PingCompare.IsChecked == true)
             {
-                if (!string.IsNullOrEmpty(active?.Gateway4)) lanes.Add(("Passerelle", active.Gateway4));
+                if (!string.IsNullOrEmpty(active?.Gateway4))
+                {
+                    lanes.Add(("Passerelle", active.Gateway4));
+                }
                 var dns = active?.Dns.FirstOrDefault(NetTools.IsIPv4);
-                if (dns != null) lanes.Add(("DNS", dns));
+                if (dns != null)
+                {
+                    lanes.Add(("DNS", dns));
+                }
                 lanes.Add(("Internet", Internet));
                 // Souvent la box est à la fois cible, passerelle et DNS : une seule colonne par hôte.
                 lanes = lanes.GroupBy(l => l.Host).Select(g => (string.Join(" · ", g.Select(x => x.Label)), g.Key)).ToList();
@@ -518,16 +678,31 @@ namespace Vigie.Views.Pages
             {
                 sw.Restart();
                 var ms = await NetTools.PingOnce(l.Target, 900);
-                if (ct.IsCancellationRequested) return;
+                if (ct.IsCancellationRequested)
+                {
+                    return;
+                }
                 l.Series.Add(ms);
                 l.Last.Text = ms.HasValue ? ms + " ms" : "perdu";
-                if (ms.HasValue) l.Last.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
-                else l.Last.SetResourceReference(TextBlock.ForegroundProperty, "B.Bad");
+                if (ms.HasValue)
+                {
+                    l.Last.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
+                }
+                else
+                {
+                    l.Last.SetResourceReference(TextBlock.ForegroundProperty, "B.Bad");
+                }
                 l.Stats.Text = l.Series.StatsText;
                 l.Loss.Text = l.Series.LossText;
                 l.Spark.Refresh();
-                try { await Task.Delay(Math.Max(50, 1000 - (int)sw.ElapsedMilliseconds), ct); }
-                catch (OperationCanceledException) { return; }
+                try
+                {
+                    await Task.Delay(Math.Max(50, 1000 - (int)sw.ElapsedMilliseconds), ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
         }
 
@@ -535,9 +710,17 @@ namespace Vigie.Views.Pages
 
         private async void OnTrace(object s, RoutedEventArgs e)
         {
-            if (_traceCts != null) { _traceCts.Cancel(); return; }
+            if (_traceCts != null)
+            {
+                _traceCts.Cancel();
+                return;
+            }
             var host = NetTools.CleanHost(TraceTarget.Text);
-            if (host == null) { Toast.Show("Saisissez une adresse ou un nom valide.", ToastKind.Error); return; }
+            if (host == null)
+            {
+                Toast.Show("Saisissez une adresse ou un nom valide.", ToastKind.Error);
+                return;
+            }
 
             var cts = _traceCts = new CancellationTokenSource();
             TraceBtn.Content = "Arrêter";
@@ -550,17 +733,30 @@ namespace Vigie.Views.Pages
                 await NetTools.Trace(host, h => Dispatcher.BeginInvoke(new Action(() => ShowHop(h))), cts.Token);
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { Toast.Show("Traceroute : " + ex.Message, ToastKind.Warn); }
+            catch (Exception ex)
+            {
+                Toast.Show("Traceroute : " + ex.Message, ToastKind.Warn);
+            }
             _traceCts = null;
             TraceBtn.Content = "Tracer";
-            if (_traceAgain) { _traceAgain = false; OnTrace(null, null); }
+            if (_traceAgain)
+            {
+                _traceAgain = false;
+                OnTrace(null, null);
+            }
         }
 
         private void ShowHop(TraceHop h)
         {
-            if (!_hops.Contains(h)) _hops.Add(h);
+            if (!_hops.Contains(h))
+            {
+                _hops.Add(h);
+            }
             var max = Math.Max(1, _hops.Max(x => x.Rtt ?? 0));
-            foreach (var x in _hops) x.Ratio = (x.Rtt ?? 0) / (double)max;
+            foreach (var x in _hops)
+            {
+                x.Ratio = (x.Rtt ?? 0) / (double)max;
+            }
             TraceList.ItemsSource = null;
             TraceList.ItemsSource = _hops;
         }
@@ -585,15 +781,25 @@ namespace Vigie.Views.Pages
 
         private async void OnSpeed(object s, RoutedEventArgs e)
         {
-            if (_speedCts != null) { _speedCts.Cancel(); return; }
+            if (_speedCts != null)
+            {
+                _speedCts.Cancel();
+                return;
+            }
             var est = SpeedEstimate();
             var plan = _speedPlan;
             plan.ForceIPv4 = SpeedV4.IsChecked == true;
             if (!await Dlg.Confirm("Test de débit",
                 "Serveur contacté : " + plan.Host + " (Cloudflare)" + (plan.ForceIPv4 ? ", en IPv4" : "") + "\nDurée : " + plan.SecondsPerWay + " s par sens au plus\n" +
                 "Volume estimé : jusqu'à " + Fmt.Size(est.Down) + " reçus et " + Fmt.Size(est.Up) + " envoyés (" + est.Basis + ")\n\n" +
-                "Ces données sont réellement consommées : à éviter sur une connexion mobile ou facturée au volume.", "Lancer le test", Risk.Caution)) return;
-            if (!_visible || _speedCts != null) return;
+                "Ces données sont réellement consommées : à éviter sur une connexion mobile ou facturée au volume.", "Lancer le test", Risk.Caution))
+            {
+                return;
+            }
+            if (!_visible || _speedCts != null)
+            {
+                return;
+            }
 
             var cts = _speedCts = new CancellationTokenSource();
             var points = plan.SecondsPerWay * 10 + 1;
@@ -631,15 +837,24 @@ namespace Vigie.Views.Pages
 
         private void ShowSpeedTick(SpeedTick t)
         {
-            if (_speedCts == null) return;   // les derniers relevés arrivent parfois après le résultat
+            if (_speedCts == null)
+            {
+                return;   // les derniers relevés arrivent parfois après le résultat
+            }
             SpeedPhase.Text = t.Phase;
-            if (t.Down == null) return;
+            if (t.Down == null)
+            {
+                return;
+            }
 
             var down = t.Down.Value;
             var values = down ? _spdDown : _spdUp;
             // Courbe glissante comme les autres Sparkline : le présent à droite, sans chute à zéro devant lui.
             var at = (int)(t.Elapsed * 10);
-            if (at < _spdFill) _spdFill = 0;
+            if (at < _spdFill)
+            {
+                _spdFill = 0;
+            }
             for (var i = _spdFill; i < at; i++)
             {
                 Array.Copy(values, 1, values, 0, values.Length - 1);
@@ -657,7 +872,10 @@ namespace Vigie.Views.Pages
             SpeedGauge.Value = Math.Log10(1 + t.Rate * 8 / 1e6) / 4;
             SpeedBar.Value = t.Progress;
             SpeedDetail.Text = t.Connections + " connexions · " + Fmt.Size(t.Bytes) + (t.LatencyMs.HasValue ? " · latence " + Ms(t.LatencyMs) : "");
-            if (t.LatencyMs.HasValue) (down ? SpeedLoadDown : SpeedLoadUp).Text = (down ? "↓ " : "↑ ") + Ms(t.LatencyMs);
+            if (t.LatencyMs.HasValue)
+            {
+                (down ? SpeedLoadDown : SpeedLoadUp).Text = (down ? "↓ " : "↑ ") + Ms(t.LatencyMs);
+            }
         }
 
         private static string Ms(double? ms) => ms.HasValue ? ms.Value.ToString(ms < 10 ? "0.0" : "0", CultureInfo.CurrentCulture) + " ms" : "—";
@@ -684,8 +902,10 @@ namespace Vigie.Views.Pages
             SpeedLoadUp.ToolTip = r.Up.LoadNote;
 
             if (r.Colo.Length > 0)
+            {
                 ShowResult(SpeedServer, "Serveur : Cloudflare " + r.Server + " · IP vue : " + r.SeenIp + (r.Country.Length > 0 ? " · pays vu : " + r.Country : "") +
                                         (r.Tls.Length > 0 ? " · " + r.Tls : "") + " · " + Math.Max(r.Down.Connections, r.Up.Connections) + " connexions au plus");
+            }
             var used = r.Down.Bytes + r.Up.Bytes;
             var worst = Math.Max(r.Down.LoadMs ?? 0, r.Up.LoadMs ?? 0);
             var bloat = r.IdleMs.HasValue && worst - r.IdleMs.Value > 100
@@ -718,7 +938,11 @@ namespace Vigie.Views.Pages
         private async void OnDnsCompare(object s, RoutedEventArgs e)
         {
             var host = NetTools.CleanHost(DnsHost.Text);
-            if (host == null || NetTools.IsIp(host)) { Toast.Show("Saisissez un nom d'hôte valide.", ToastKind.Error); return; }
+            if (host == null || NetTools.IsIp(host))
+            {
+                Toast.Show("Saisissez un nom d'hôte valide.", ToastKind.Error);
+                return;
+            }
             DnsBtn.IsEnabled = false;
             DnsVerdict.Text = "Interrogation en cours…";
             DnsResults.ItemsSource = null;
@@ -728,14 +952,21 @@ namespace Vigie.Views.Pages
                 DnsResults.ItemsSource = r;
                 DnsVerdict.Text = NetTools.DnsVerdict(r);
             }
-            catch (Exception ex) { DnsVerdict.Text = "Test impossible : " + ex.Message; }
+            catch (Exception ex)
+            {
+                DnsVerdict.Text = "Test impossible : " + ex.Message;
+            }
             DnsBtn.IsEnabled = true;
         }
 
         private async void OnHttps(object s, RoutedEventArgs e)
         {
             var url = NetTools.HttpsUrl(HttpsUrl.Text);
-            if (url == null) { Toast.Show("Saisissez un site HTTPS valide.", ToastKind.Error); return; }
+            if (url == null)
+            {
+                Toast.Show("Saisissez un site HTTPS valide.", ToastKind.Error);
+                return;
+            }
             HttpsBtn.IsEnabled = false;
             ShowResult(HttpsResult, "Connexion…");
             var r = await NetTools.TestHttps(url);
@@ -790,14 +1021,21 @@ namespace Vigie.Views.Pages
             SubnetBox.ItemsSource = _subnets;
             SubnetBox.SelectedIndex = _subnets.Count > 0 ? 0 : -1;
             ScanBtn.IsEnabled = _subnets.Count > 0;
-            if (_subnets.Count == 0) ScanState.Text = "Aucun sous-réseau privé sur les cartes actives : balayage indisponible.";
+            if (_subnets.Count == 0)
+            {
+                ScanState.Text = "Aucun sous-réseau privé sur les cartes actives : balayage indisponible.";
+            }
         }
 
         private async void OnScan(object s, RoutedEventArgs e)
         {
             var net = SubnetBox.SelectedItem as NetSubnet;
             var err = NetTools.CheckScan(net, _subnets);
-            if (err != null) { Toast.Show(err, ToastKind.Error); return; }
+            if (err != null)
+            {
+                Toast.Show(err, ToastKind.Error);
+                return;
+            }
 
             _lan.Clear();
             LanEmpty.Visibility = Visibility.Collapsed;
@@ -823,13 +1061,22 @@ namespace Vigie.Views.Pages
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
                 ScanState.Text = _lan.Count + " hôte(s) trouvé(s) sur " + net.Cidr + ". « muet » : présent en ARP mais ne répond pas au ping.";
             }
-            catch (OperationCanceledException) { ScanState.Text = "Balayage annulé, " + _lan.Count + " hôte(s) vus."; }
-            catch (Exception ex) { ScanState.Text = "Balayage impossible : " + ex.Message; }
+            catch (OperationCanceledException)
+            {
+                ScanState.Text = "Balayage annulé, " + _lan.Count + " hôte(s) vus.";
+            }
+            catch (Exception ex)
+            {
+                ScanState.Text = "Balayage impossible : " + ex.Message;
+            }
             _scanCts = null;
             ScanBtn.IsEnabled = true;
             ScanCancel.IsEnabled = false;
             ScanBar.Visibility = Visibility.Collapsed;
-            if (_lan.Count == 0) LanEmpty.Visibility = Visibility.Visible;
+            if (_lan.Count == 0)
+            {
+                LanEmpty.Visibility = Visibility.Visible;
+            }
             ShowLanStats();
             OnLanSelected(null, null);
         }
@@ -847,11 +1094,20 @@ namespace Vigie.Views.Pages
             var mute = _lan.Count(h => h.Rtt == null);
             Chip(_lan.Count + " hôte" + (_lan.Count > 1 ? "s" : ""), "B.Text");
             Chip((_lan.Count - mute) + " répond" + (_lan.Count - mute > 1 ? "ent" : "") + " au ping", "B.Good");
-            if (mute > 0) Chip(mute + " muet" + (mute > 1 ? "s" : ""), "B.Dim");
+            if (mute > 0)
+            {
+                Chip(mute + " muet" + (mute > 1 ? "s" : ""), "B.Dim");
+            }
             var gw = _lan.FirstOrDefault(h => h.Gateway);
-            if (gw != null) Chip("Passerelle " + gw.Ip, "B.Accent");
+            if (gw != null)
+            {
+                Chip("Passerelle " + gw.Ip, "B.Accent");
+            }
             var open = _lan.Count(h => h.Services.Length > 0);
-            if (open > 0) Chip(open + " avec services ouverts", "B.Warn");
+            if (open > 0)
+            {
+                Chip(open + " avec services ouverts", "B.Warn");
+            }
             LanStats.Visibility = _lan.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -863,24 +1119,42 @@ namespace Vigie.Views.Pages
             PortScanBtn.IsEnabled = h != null && _portCts == null;
             PortScanHost.Text = h == null ? "" : h.Ip + (h.Name.Length > 0 ? " · " + h.Name : "");
             LanNone.Visibility = h == null ? Visibility.Visible : Visibility.Collapsed;
-            if (h != null && h.Role.Length > 0) PortGuess.Text = h.RoleNote;
+            if (h != null && h.Role.Length > 0)
+            {
+                PortGuess.Text = h.RoleNote;
+            }
             LanFacts.ItemsSource = h == null ? null : HostFacts(h);
         }
 
         private static List<KeyValuePair<string, string>> HostFacts(LanHost h)
         {
             var f = new List<KeyValuePair<string, string>> { Kv("NOM", h.Title), Kv("TYPE", h.Kind), Kv("IP", h.Ip) };
-            if (h.Mac.Length > 0) f.Add(Kv("MAC", h.Mac));
-            if (h.Vendor.Length > 0) f.Add(Kv("FABRICANT", h.Vendor));
-            if (h.Os.Length > 0) f.Add(Kv("SYSTÈME", h.Os));
+            if (h.Mac.Length > 0)
+            {
+                f.Add(Kv("MAC", h.Mac));
+            }
+            if (h.Vendor.Length > 0)
+            {
+                f.Add(Kv("FABRICANT", h.Vendor));
+            }
+            if (h.Os.Length > 0)
+            {
+                f.Add(Kv("SYSTÈME", h.Os));
+            }
             f.Add(Kv("LATENCE", h.Latency));
-            if (h.Services.Length > 0) f.Add(Kv("SERVICES", h.Services));
+            if (h.Services.Length > 0)
+            {
+                f.Add(Kv("SERVICES", h.Services));
+            }
             return f;
         }
 
         private async void OnPortScan(object s, RoutedEventArgs e)
         {
-            if (!(LanGrid.SelectedItem is LanHost h)) return;
+            if (!(LanGrid.SelectedItem is LanHost h))
+            {
+                return;
+            }
             var cts = _portCts = new CancellationTokenSource();
             PortScanBtn.IsEnabled = false;
             PortGuess.Text = "Scan de " + NetTools.AdminPorts.Length + " ports en cours…";
@@ -889,7 +1163,10 @@ namespace Vigie.Views.Pages
             {
                 var r = await NetTools.ScanHost(h.Ip, _subnets, cts.Token);
                 PortList.ItemsSource = r.OrderByDescending(p => p.Open).ThenBy(p => p.Port).ToList();
-                if (cts.IsCancellationRequested) PortGuess.Text = "Scan interrompu.";   // un port annulé n'est pas un port fermé
+                if (cts.IsCancellationRequested)
+                {
+                    PortGuess.Text = "Scan interrompu.";   // un port annulé n'est pas un port fermé
+                }
                 else
                 {
                     h.SetPorts(r);
@@ -898,7 +1175,10 @@ namespace Vigie.Views.Pages
                     Journal.Note("Scan de ports : " + h.Ip, h.Ports.Length > 0 ? "Ouverts : " + h.Ports : "Aucun port ouvert");
                 }
             }
-            catch (Exception ex) { PortGuess.Text = ex.Message; }
+            catch (Exception ex)
+            {
+                PortGuess.Text = ex.Message;
+            }
             _portCts = null;
             PortScanBtn.IsEnabled = LanGrid.SelectedItem != null;
         }
@@ -911,14 +1191,20 @@ namespace Vigie.Views.Pages
         {
             var d = source as DependencyObject;
             while (d != null && !(d is DataGridRow))
+            {
                 d = d is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            }
             return d != null;
         }
 
         /// <summary>Le menu ne s'ouvre que sur une ligne, ou au clavier (CursorLeft négatif) sur la ligne sélectionnée.</summary>
         private void OnLanMenu(object s, ContextMenuEventArgs e)
         {
-            if (!(LanGrid.SelectedItem is LanHost h) || (e.CursorLeft >= 0 && !InRow(e.OriginalSource))) { e.Handled = true; return; }
+            if (!(LanGrid.SelectedItem is LanHost h) || (e.CursorLeft >= 0 && !InRow(e.OriginalSource)))
+            {
+                e.Handled = true;
+                return;
+            }
             FillLanMenu(h);
         }
 
@@ -945,7 +1231,11 @@ namespace Vigie.Views.Pages
 
             Item("Ping continu", valid, () => SendToPing(ip));
             Item("Traceroute", valid, () => SendToTrace(ip));
-            Item("Scanner les ports d'administration" + (scanning ? " (scan en cours)" : ""), valid && !scanning, () => { LanGrid.SelectedItem = h; OnPortScan(null, null); });
+            Item("Scanner les ports d'administration" + (scanning ? " (scan en cours)" : ""), valid && !scanning, () =>
+            {
+                LanGrid.SelectedItem = h;
+                OnPortScan(null, null);
+            });
             Sep();
             Item("Ouvrir http://" + h.Ip + ClosedHint(h, 80), valid, () => Launch("Ouverture http", ip, NetLaunch.Browser(ip, false)));
             Item("Ouvrir https://" + h.Ip + ClosedHint(h, 443), valid, () => Launch("Ouverture https", ip, NetLaunch.Browser(ip, true)));
@@ -976,8 +1266,15 @@ namespace Vigie.Views.Pages
             Journal.Note("Traceroute : " + ip, "Depuis le voisinage");
             Tabs.SelectedIndex = 1;
             TraceTarget.Text = ip;
-            if (_traceCts != null) { _traceAgain = true; _traceCts.Cancel(); }
-            else OnTrace(null, null);
+            if (_traceCts != null)
+            {
+                _traceAgain = true;
+                _traceCts.Cancel();
+            }
+            else
+            {
+                OnTrace(null, null);
+            }
         }
 
         private static void Launch(string what, string ip, ProcessStartInfo psi)
@@ -998,9 +1295,16 @@ namespace Vigie.Views.Pages
         private async void OpenSsh(string ssh, string ip)
         {
             var user = await Dlg.Prompt("SSH vers " + ip, "Utilisateur", _sshUser ?? Environment.UserName);
-            if (user == null) return;
+            if (user == null)
+            {
+                return;
+            }
             user = user.Trim();
-            if (!NetLaunch.ValidUser(user)) { Toast.Show("Nom d'utilisateur refusé : lettres, chiffres, point, tiret et soulignement uniquement.", ToastKind.Error); return; }
+            if (!NetLaunch.ValidUser(user))
+            {
+                Toast.Show("Nom d'utilisateur refusé : lettres, chiffres, point, tiret et soulignement uniquement.", ToastKind.Error);
+                return;
+            }
             _sshUser = user;
             Launch("SSH", ip, NetLaunch.Ssh(ssh, user, ip));
         }
@@ -1011,35 +1315,71 @@ namespace Vigie.Views.Pages
             var err = await NetLaunch.Wake(NetLaunch.MagicPacket(mac), route.Bind, route.Targets);
             Journal.Note("Wake-on-LAN : " + h.Mac, "Hôte " + ip + ", diffusion vers " + string.Join(", ", route.Targets) + " (UDP 9)" + (err != null ? "\n" + err : ""),
                 err == null ? JournalLevel.Info : JournalLevel.Warning);
-            if (err == null) Toast.Show("Paquet magique envoyé à " + h.Mac + ". Aucun accusé de réception : vérifiez par un ping.", ToastKind.Success);
-            else Toast.Show("Wake-on-LAN impossible : " + err, ToastKind.Warn);
+            if (err == null)
+            {
+                Toast.Show("Paquet magique envoyé à " + h.Mac + ". Aucun accusé de réception : vérifiez par un ping.", ToastKind.Success);
+            }
+            else
+            {
+                Toast.Show("Wake-on-LAN impossible : " + err, ToastKind.Warn);
+            }
         }
 
         private static void Copy(string text, string done)
         {
-            try { Clipboard.SetText(text); Toast.Show(done, ToastKind.Success); }
-            catch (Exception ex) { Toast.Show("Copie impossible : " + ex.Message, ToastKind.Warn); }
+            try
+            {
+                Clipboard.SetText(text);
+                Toast.Show(done, ToastKind.Success);
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Copie impossible : " + ex.Message, ToastKind.Warn);
+            }
         }
 
         // ---------- Connexions ----------
 
         private async Task RefreshConnections()
         {
-            if (_connBusy) return;
+            if (_connBusy)
+            {
+                return;
+            }
             _connBusy = true;
             var first = _conn.Count == 0;
-            if (first) { ConnLoad.Visibility = Visibility.Visible; PageKit.Spin(ConnRing, true); }
+            if (first)
+            {
+                ConnLoad.Visibility = Visibility.Visible;
+                PageKit.Spin(ConnRing, true);
+            }
             try
             {
                 var fresh = await Task.Run(() => NetTools.Connections(SysTools.ProcessNames()));
                 // Le premier remplissage peut compter des milliers de lignes (TIME-WAIT) : le tri n'est calculé qu'une fois.
                 using (first ? _connView.DeferRefresh() : null)
-                    PageKit.Sync(_conn, fresh, c => c.Key, (o, n) => { o.State = n.State; o.Process = n.Process; });
+                {
+                    PageKit.Sync(_conn, fresh, c => c.Key, (o, n) =>
+                    {
+                        o.State = n.State;
+                        o.Process = n.Process;
+                    });
+                }
                 ConnCounts();
-                if (ConnGroup.IsChecked == true) FillConnProcs();
+                if (ConnGroup.IsChecked == true)
+                {
+                    FillConnProcs();
+                }
             }
-            catch (Exception ex) { ConnCount.Text = "Table indisponible : " + ex.Message; }
-            if (first) { ConnLoad.Visibility = Visibility.Collapsed; PageKit.Spin(ConnRing, false); }
+            catch (Exception ex)
+            {
+                ConnCount.Text = "Table indisponible : " + ex.Message;
+            }
+            if (first)
+            {
+                ConnLoad.Visibility = Visibility.Collapsed;
+                PageKit.Spin(ConnRing, false);
+            }
             _connBusy = false;
         }
 
@@ -1053,9 +1393,18 @@ namespace Vigie.Views.Pages
         private bool ConnMatches(object o)
         {
             var c = (ConnRow)o;
-            if (ConnEst.IsChecked == true && !c.Established) return false;
-            if (ConnListen.IsChecked == true && !c.Listening) return false;
-            if (_connProcess != null && c.Process != _connProcess) return false;
+            if (ConnEst.IsChecked == true && !c.Established)
+            {
+                return false;
+            }
+            if (ConnListen.IsChecked == true && !c.Listening)
+            {
+                return false;
+            }
+            if (_connProcess != null && c.Process != _connProcess)
+            {
+                return false;
+            }
             var q = ConnSearch.Text.Trim();
             return q.Length == 0 || PageKit.Has(c.Process, q) || PageKit.Has(c.Local, q) || PageKit.Has(c.Remote, q) ||
                    PageKit.Has(c.State, q) || c.Pid.ToString() == q || PageKit.Has(c.Proto, q);
@@ -1064,7 +1413,10 @@ namespace Vigie.Views.Pages
         private void OnConnFilter(object s, RoutedEventArgs e)
         {
             _connView?.Refresh();
-            if (_connView != null && _conn.Count > 0) ConnCounts();
+            if (_connView != null && _conn.Count > 0)
+            {
+                ConnCounts();
+            }
         }
 
         /// <summary>
@@ -1076,8 +1428,14 @@ namespace Vigie.Views.Pages
             var on = ConnGroup.IsChecked == true;
             ConnProcs.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             ConnGrid.Margin = new Thickness(on ? 250 : 0, 0, 0, 0);
-            if (on) FillConnProcs();
-            else ConnProcs.SelectedItem = null;
+            if (on)
+            {
+                FillConnProcs();
+            }
+            else
+            {
+                ConnProcs.SelectedItem = null;
+            }
         }
 
         private void FillConnProcs()
@@ -1094,15 +1452,24 @@ namespace Vigie.Views.Pages
 
         private void OnConnProc(object s, SelectionChangedEventArgs e)
         {
-            if (_syncing) return;
+            if (_syncing)
+            {
+                return;
+            }
             _connProcess = ConnProcs.SelectedIndex > 0 ? ((TopItem)ConnProcs.SelectedItem).Name : null;
             OnConnFilter(s, e);
         }
 
         private void OnConnAuto(object s, RoutedEventArgs e)
         {
-            if (ConnAuto.IsChecked == true) _connTimer.Start();
-            else _connTimer.Stop();
+            if (ConnAuto.IsChecked == true)
+            {
+                _connTimer.Start();
+            }
+            else
+            {
+                _connTimer.Stop();
+            }
         }
 
         private async void OnConnRefresh(object s, RoutedEventArgs e) => await RefreshConnections();

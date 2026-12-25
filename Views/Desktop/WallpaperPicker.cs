@@ -26,8 +26,21 @@ namespace Vigie.Views.Desktop
         {
             Visibility = Visibility.Collapsed;
             Background = Brushes.Transparent;
-            MouseDown += (s, e) => { if (e.OriginalSource == this) Close(); };
-            PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { Close(); e.Handled = true; } };
+            MouseDown += (s, e) =>
+            {
+                if (e.OriginalSource == this)
+                {
+                    Close();
+                }
+            };
+            PreviewKeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Escape)
+                {
+                    Close();
+                    e.Handled = true;
+                }
+            };
 
             var title = new TextBlock { Text = "Fond d'écran", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
@@ -67,7 +80,10 @@ namespace Vigie.Views.Desktop
 
         public void Close()
         {
-            if (!IsOpen) return;
+            if (!IsOpen)
+            {
+                return;
+            }
             Visibility = Visibility.Collapsed;
             _gallery.Release();
             Closed?.Invoke();
@@ -107,8 +123,20 @@ namespace Vigie.Views.Desktop
 
             AllowDrop = true;
             Background = Brushes.Transparent;
-            DragOver += (s, e) => { e.Effects = DroppedImage(e) != null ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-            Drop += (s, e) => { var f = DroppedImage(e); if (f != null) { e.Handled = true; Adopt(f); } };
+            DragOver += (s, e) =>
+            {
+                e.Effects = DroppedImage(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            Drop += (s, e) =>
+            {
+                var f = DroppedImage(e);
+                if (f != null)
+                {
+                    e.Handled = true;
+                    Adopt(f);
+                }
+            };
 
             // Un autre endroit peut changer le fond (le panneau du Bureau, la page Réglages) : la galerie visible suit.
             Loaded += (s, e) => Wallpaper.Changed += OnChanged;
@@ -117,8 +145,18 @@ namespace Vigie.Views.Desktop
 
         private void OnChanged()
         {
-            if (_frames.Count == 0) return;
-            if (!_frames.ContainsKey(Wallpaper.Current)) Build(); else Sync();
+            if (_frames.Count == 0)
+            {
+                return;
+            }
+            if (!_frames.ContainsKey(Wallpaper.Current))
+            {
+                Build();
+            }
+            else
+            {
+                Sync();
+            }
         }
 
         /// <summary>Remplit les vignettes ; à appeler à chaque affichage, le fond de Windows ayant pu changer.</summary>
@@ -133,13 +171,21 @@ namespace Vigie.Views.Desktop
             AddTile("", "Animé · " + ThemeManager.Current.Name, living, "Le fond vivant du thème en cours");
 
             var win = Wallpaper.WindowsImage();
-            if (win != null) AddTile("windows", "Fond de Windows", Thumb(win), "Le fond d'écran actuel de Windows, relu à chaque ouverture");
+            if (win != null)
+            {
+                AddTile("windows", "Fond de Windows", Thumb(win), "Le fond d'écran actuel de Windows, relu à chaque ouverture");
+            }
 
             var mine = Wallpaper.StoredImage;
-            if (mine != null) AddTile("image", "Mon image", Thumb(mine), Path.GetFileName(mine));
+            if (mine != null)
+            {
+                AddTile("image", "Mon image", Thumb(mine), Path.GetFileName(mine));
+            }
 
             foreach (var p in Wallpaper.Presets)
+            {
                 AddTile("preset:" + p.Id, p.Name, new Border { Background = p.Brush() }, null);
+            }
             Sync();
         }
 
@@ -153,7 +199,10 @@ namespace Vigie.Views.Desktop
         private static FrameworkElement Thumb(string file)
         {
             var img = Wallpaper.Load(file, 280);
-            if (img == null) return new Border();
+            if (img == null)
+            {
+                return new Border();
+            }
             var b = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
             b.Freeze();
             return new Border { Background = b };
@@ -172,9 +221,25 @@ namespace Vigie.Views.Desktop
             var label = new TextBlock { Text = name, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(3, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = TileW };
             label.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             var cell = new Border { Margin = new Thickness(0, 0, 10, 10), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip, Child = new StackPanel { Children = { frame, label } } };
-            cell.MouseEnter += (s, e) => { if (Wallpaper.Current != value) frame.SetResourceReference(Border.BorderBrushProperty, "B.Stroke"); };
-            cell.MouseLeave += (s, e) => { if (Wallpaper.Current != value) frame.BorderBrush = Brushes.Transparent; };
-            cell.MouseLeftButtonUp += (s, e) => { _note.Text = ""; Wallpaper.Set(value); };
+            cell.MouseEnter += (s, e) =>
+            {
+                if (Wallpaper.Current != value)
+                {
+                    frame.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
+                }
+            };
+            cell.MouseLeave += (s, e) =>
+            {
+                if (Wallpaper.Current != value)
+                {
+                    frame.BorderBrush = Brushes.Transparent;
+                }
+            };
+            cell.MouseLeftButtonUp += (s, e) =>
+            {
+                _note.Text = "";
+                Wallpaper.Set(value);
+            };
             _frames[value] = frame;
             _tiles.Children.Add(cell);
         }
@@ -183,8 +248,16 @@ namespace Vigie.Views.Desktop
         private void Sync()
         {
             foreach (var kv in _frames)
-                if (kv.Key == Wallpaper.Current) kv.Value.SetResourceReference(Border.BorderBrushProperty, "B.Accent");
-                else kv.Value.BorderBrush = Brushes.Transparent;
+            {
+                if (kv.Key == Wallpaper.Current)
+                {
+                    kv.Value.SetResourceReference(Border.BorderBrushProperty, "B.Accent");
+                }
+                else
+                {
+                    kv.Value.BorderBrush = Brushes.Transparent;
+                }
+            }
 
             _fit.Children.Clear();
             _fit.Children.Add(Choice("Remplir", Wallpaper.Fill, () => Wallpaper.SetFill(true), "L'image couvre tout le bureau, ses bords sont rognés"));
@@ -193,7 +266,9 @@ namespace Vigie.Views.Desktop
 
             _veil.Children.Clear();
             foreach (var (text, v) in new[] { ("Aucun", 0.0), ("Léger", .2), ("Moyen", .4), ("Fort", .6) })
+            {
                 _veil.Children.Add(Choice(text, Math.Abs(Wallpaper.Veil - v) < .05, () => Wallpaper.SetVeil(v), "Assombrit (ou éclaircit en thème clair) le fond pour garder les icônes lisibles"));
+            }
             _veil.IsEnabled = !Wallpaper.Animated;
         }
 
@@ -217,19 +292,28 @@ namespace Vigie.Views.Desktop
                 Title = "Image de fond d'écran", Filter = Wallpaper.Filter, CheckFileExists = true,
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
             };
-            if (dlg.ShowDialog(Window.GetWindow(this)) == true) Adopt(dlg.FileName);
+            if (dlg.ShowDialog(Window.GetWindow(this)) == true)
+            {
+                Adopt(dlg.FileName);
+            }
         }
 
         private void Adopt(string file)
         {
             var error = Wallpaper.Adopt(file);
-            if (error == null) Build();
+            if (error == null)
+            {
+                Build();
+            }
             _note.Text = error ?? (Settings.Writable ? "" : "Mode Fantôme : l'image n'est pas recopiée et sera oubliée à la fermeture.");
         }
 
         private static string DroppedImage(DragEventArgs e)
         {
-            if (!(e.Data.GetData(DataFormats.FileDrop) is string[] files) || files.Length != 1) return null;
+            if (!(e.Data.GetData(DataFormats.FileDrop) is string[] files) || files.Length != 1)
+            {
+                return null;
+            }
             return Array.IndexOf(Wallpaper.Extensions, Path.GetExtension(files[0]).ToLowerInvariant()) >= 0 ? files[0] : null;
         }
 

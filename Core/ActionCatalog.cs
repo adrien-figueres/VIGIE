@@ -37,7 +37,10 @@ namespace Vigie.Core
             var items = new List<ToolAction>();
             foreach (var (id, glyph) in tools)
             {
-                if (home && NotOnHome.Contains(id)) continue;
+                if (home && NotOnHome.Contains(id))
+                {
+                    continue;
+                }
                 var a = All.Find(x => x.Id == id);
                 a.Glyph = glyph;
                 items.Add(a);
@@ -52,7 +55,10 @@ namespace Vigie.Core
                 using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
                 return (k?.GetValue("EditionID") as string ?? "").StartsWith("Core", StringComparison.OrdinalIgnoreCase);
             }
-            catch { return false; }
+            catch
+            {
+                return false;
+            }
         }
 
         private static ActParam Host(string def = "1.1.1.1") => new ActParam("host", "Hôte ou adresse IP", def);

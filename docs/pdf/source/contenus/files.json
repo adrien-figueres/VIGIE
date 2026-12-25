@@ -2,7 +2,6 @@
   "id": "files",
   "title": "Autopsie",
   "tagline": "Autopsie d'un fichier, doublons",
-  "plan": "Pro",
   "summary": "Autopsie inspecte un fichier sans jamais l'exécuter ni le charger : empreintes MD5, SHA-1 et SHA-256, vrai type d'après le contenu, signature Authenticode, structure PE, flux NTFS cachés et origine de téléchargement, processus qui le verrouillent, chaînes lisibles et empreinte visuelle de l'entropie. Sur demande explicite, l'empreinte SHA-256 peut être confrontée à VirusTotal, MetaDefender Cloud et MalwareBazaar avec les clés API personnelles de l'utilisateur. Un second onglet retrouve les fichiers en double et les met à la Corbeille avec garde-fous. Le module s'adresse à qui doit juger un fichier suspect ou libérer de la place sans risque.",
   "fundamentals": [
     {
@@ -49,7 +48,7 @@
     },
     {
       "title": "Réputation en ligne",
-      "text": "Sur clic, après contrôle de l'offre (FileReputation), Vigie interroge les services cochés avec l'empreinte SHA-256 : VirusTotal (API v3, files/<hash>), MetaDefender Cloud (API v4, hash/<hash>) et MalwareBazaar (requête get_info). Chaque réponse est classée : détecté, aucune détection, inconnu, clé manquante ou refusée, quota atteint, service injoignable. La synthèse ne dit jamais qu'un fichier est sain. Si VirusTotal ne connaît pas le fichier, l'envoi du fichier lui-même est proposé, jusqu'à 200 Mo, puis l'analyse est suivie toutes les 30 s."
+      "text": "Sur clic, Vigie interroge les services cochés avec l'empreinte SHA-256 : VirusTotal (API v3, files/<hash>), MetaDefender Cloud (API v4, hash/<hash>) et MalwareBazaar (requête get_info). Chaque réponse est classée : détecté, aucune détection, inconnu, clé manquante ou refusée, quota atteint, service injoignable. La synthèse ne dit jamais qu'un fichier est sain. Si VirusTotal ne connaît pas le fichier, l'envoi du fichier lui-même est proposé, jusqu'à 200 Mo, puis l'analyse est suivie toutes les 30 s."
     },
     {
       "title": "Doublons en trois passes",

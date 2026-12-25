@@ -15,12 +15,7 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnImport"
-                        ToolTip="Une session par VM Hyper-V et par distribution WSL, d'après ce que Vigie sait déjà">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Depuis ce poste" VerticalAlignment="Center" />
-                        <v:LockMark Feature="Connections" Margin="6,0,0,0" />
-                    </StackPanel>
-                </Button>
+                        ToolTip="Une session par VM Hyper-V et par distribution WSL, d'après ce que Vigie sait déjà" Content="Depuis ce poste" />
                 <Button Content="Dossier" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnNewFolder" />
                 <Button Content="Nouvelle session" Style="{StaticResource Btn.Primary}" Margin="0,0,8,0" Click="OnNew" />
                 <Button x:Name="VaultButton" Content="&#xE72E;" Style="{StaticResource Btn.Icon}" FontFamily="{StaticResource FontIcon}" Click="OnVault" ToolTip="Coffre des connexions" />

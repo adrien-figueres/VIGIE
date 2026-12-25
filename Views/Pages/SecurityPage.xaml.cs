@@ -14,7 +14,6 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Visual;
 
 namespace Vigie.Views.Pages
@@ -28,7 +27,16 @@ namespace Vigie.Views.Pages
         public Action<EngineCard> Picked;
         public string Name => Engine.Name;
         public string Vendor => Engine.Vendor;
-        public EngineState State { get => _state; set { _state = value; Raise(nameof(StateText)); Raise(nameof(Tone)); } }
+        public EngineState State
+        {
+            get => _state;
+            set
+            {
+                _state = value;
+                Raise(nameof(StateText));
+                Raise(nameof(Tone));
+            }
+        }
         public string StateText => _state.Text;
         public int Tone => _state.Tone;
         public bool Selected
@@ -36,10 +44,16 @@ namespace Vigie.Views.Pages
             get => _selected;
             set
             {
-                if (_selected == value) return;
+                if (_selected == value)
+                {
+                    return;
+                }
                 _selected = value;
                 Raise(nameof(Selected));
-                if (value) Picked?.Invoke(this);
+                if (value)
+                {
+                    Picked?.Invoke(this);
+                }
             }
         }
         public event PropertyChangedEventHandler PropertyChanged;
@@ -81,13 +95,29 @@ namespace Vigie.Views.Pages
 
             _pump.Tick += (s, e) => Flush();
             // Fermer Vigie pendant une analyse ne doit pas laisser un processus orphelin.
-            Application.Current.Exit += (s, e) => { try { _cts?.Cancel(); } catch { } };
-            Loaded += (s, e) => { if (_card == null) _cards[0].Selected = true; };
+            Application.Current.Exit += (s, e) =>
+            {
+                try
+                {
+                    _cts?.Cancel();
+                }
+                catch { }
+            };
+            Loaded += (s, e) =>
+            {
+                if (_card == null)
+                {
+                    _cards[0].Selected = true;
+                }
+            };
         }
 
         public void OnEnter()
         {
-            if (_started) return;
+            if (_started)
+            {
+                return;
+            }
             _started = true;
             _ = Audit();
         }
@@ -97,7 +127,10 @@ namespace Vigie.Views.Pages
 
         private void OnTab(object s, SelectionChangedEventArgs e)
         {
-            if (!ReferenceEquals(e.OriginalSource, Tabs)) return;
+            if (!ReferenceEquals(e.OriginalSource, Tabs))
+            {
+                return;
+            }
             AuditBar.Visibility = Tabs.SelectedItem == AuditTab ? Visibility.Visible : Visibility.Collapsed;
             if (Tabs.SelectedItem == ScanTab && !_scanOpen)
             {
@@ -110,7 +143,10 @@ namespace Vigie.Views.Pages
 
         private async Task Audit()
         {
-            if (_running) return;
+            if (_running)
+            {
+                return;
+            }
             _running = true;
             RunBtn.IsEnabled = false;
             ScoreText.Text = "…";
@@ -120,10 +156,19 @@ namespace Vigie.Views.Pages
             ScoreRing.Value = .22;
             ScoreRing.SetResourceReference(Ring.StrokeProperty, "B.Accent");
             if (Settings.Motion > 0)
+            {
                 ScoreSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.4)) { RepeatBehavior = RepeatBehavior.Forever });
-            if (_report == null) { Loading.Visibility = Visibility.Visible; Scroll.Visibility = Visibility.Collapsed; }
+            }
+            if (_report == null)
+            {
+                Loading.Visibility = Visibility.Visible;
+                Scroll.Visibility = Visibility.Collapsed;
+            }
 
-            try { _report = await Task.Run(() => SecurityAudit.Run()); }
+            try
+            {
+                _report = await Task.Run(() => SecurityAudit.Run());
+            }
             catch (Exception ex)
             {
                 LoadingText.Text = "L'audit n'a pas pu aboutir : " + ex.Message;
@@ -163,8 +208,14 @@ namespace Vigie.Views.Pages
             var key = score >= 80 ? "B.Good" : score >= 55 ? "B.Warn" : "B.Bad";
             ScoreRing.SetResourceReference(Ring.StrokeProperty, score < 0 ? "B.Dim" : key);
             var to = Math.Max(0, score) / 100.0;
-            if (Settings.Motion > 0) ScoreRing.BeginAnimation(Ring.ValueProperty, new DoubleAnimation(0, to, TimeSpan.FromMilliseconds(800)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            else ScoreRing.Value = to;
+            if (Settings.Motion > 0)
+            {
+                ScoreRing.BeginAnimation(Ring.ValueProperty, new DoubleAnimation(0, to, TimeSpan.FromMilliseconds(800)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
+            else
+            {
+                ScoreRing.Value = to;
+            }
 
             ScoreLabel.Text = score < 0 ? "Note indisponible" : r.Bad > 0 ? "Défauts à corriger" : score >= 80 ? "Poste bien durci" : score >= 55 ? "Durcissement partiel" : "Poste exposé";
             ScoreHint.Text = r.Bad + " en défaut · " + r.Warn + " à revoir · " + r.Ok + " conformes";
@@ -190,7 +241,10 @@ namespace Vigie.Views.Pages
 
         private void Apply()
         {
-            if (_report == null || Groups == null) return;
+            if (_report == null || Groups == null)
+            {
+                return;
+            }
             var g = _report.Groups();
             Func<AuditItem, bool> keep = FTodo.IsChecked == true ? i => i.Todo
                 : FAdmin.IsChecked == true ? i => i.Status == AuditStatus.NeedsAdmin
@@ -208,25 +262,40 @@ namespace Vigie.Views.Pages
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (_cts != null) { Toast.Show("Une analyse est en cours.", ToastKind.Warn); return; }
-            if (!Elevation.Relaunch("security")) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (_cts != null)
+            {
+                Toast.Show("Une analyse est en cours.", ToastKind.Warn);
+                return;
+            }
+            if (!Elevation.Relaunch("security"))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         private async void OnFix(object s, RoutedEventArgs e)
         {
             var item = (AuditItem)((Button)s).Tag;
             var f = item.Fix;
-            if (f == null) return;
-            if (item.FixFeature is Feature need && !await Gate.Pass(need)) return;
+            if (f == null)
+            {
+                return;
+            }
 
             if (!f.User && !Elevation.IsAdmin)
             {
                 var up = await Dlg.Confirm("Droits administrateur requis", "Ce correctif modifie un réglage du système. Relancer Vigie avec élévation ?", "Relancer", Risk.Caution);
-                if (up) OnElevate(s, e);
+                if (up)
+                {
+                    OnElevate(s, e);
+                }
                 return;
             }
 
-            if (!await Dlg.Confirm(f.Title, "Effets de bord : " + f.Effects + "\n\nAppliquer ce correctif ?", "Appliquer", Risk.Caution)) return;
+            if (!await Dlg.Confirm(f.Title, "Effets de bord : " + f.Effects + "\n\nAppliquer ce correctif ?", "Appliquer", Risk.Caution))
+            {
+                return;
+            }
             await ActionRunner.Stream(f.Title, ActKind.Ps, f.Script);
             await Audit();
         }
@@ -237,8 +306,14 @@ namespace Vigie.Views.Pages
         {
             foreach (var c in _cards)
             {
-                try { c.State = await c.Engine.State(); }
-                catch (Exception ex) { c.State = new EngineState { Ready = false, Blocked = true, Tone = 3, Text = "État illisible : " + ex.Message }; }
+                try
+                {
+                    c.State = await c.Engine.State();
+                }
+                catch (Exception ex)
+                {
+                    c.State = new EngineState { Ready = false, Blocked = true, Tone = 3, Text = "État illisible : " + ex.Message };
+                }
             }
             Update();
         }
@@ -272,25 +347,53 @@ namespace Vigie.Views.Pages
         {
             why = null;
             var e = _card?.Engine;
-            if (e == null) return null;
-            if (e is AutorunsEngine) { why = e.TargetNote; return new ScanTarget { Kind = ScanKind.Full }; }
+            if (e == null)
+            {
+                return null;
+            }
+            if (e is AutorunsEngine)
+            {
+                why = e.TargetNote;
+                return new ScanTarget { Kind = ScanKind.Full };
+            }
             var k = Kind;
-            if (!e.Supports.Contains(k)) { why = e.TargetNote; return null; }
+            if (!e.Supports.Contains(k))
+            {
+                why = e.TargetNote;
+                return null;
+            }
             var t = new ScanTarget { Kind = k };
             if (k == ScanKind.File || k == ScanKind.Folder)
             {
                 t.Path = PathBox.Text.Trim().Trim('"');
-                if (t.Path.Length == 0) { why = "Choisissez un chemin."; return null; }
-                if (k == ScanKind.File ? !File.Exists(t.Path) : !Directory.Exists(t.Path)) { why = "Ce chemin n'existe pas."; return null; }
+                if (t.Path.Length == 0)
+                {
+                    why = "Choisissez un chemin.";
+                    return null;
+                }
+                if (k == ScanKind.File ? !File.Exists(t.Path) : !Directory.Exists(t.Path))
+                {
+                    why = "Ce chemin n'existe pas.";
+                    return null;
+                }
             }
-            else if (k == ScanKind.Drive) t.Path = DriveBox.SelectedItem as string;
-            else if (e.TargetNote.Length > 0) why = e.TargetNote;
+            else if (k == ScanKind.Drive)
+            {
+                t.Path = DriveBox.SelectedItem as string;
+            }
+            else if (e.TargetNote.Length > 0)
+            {
+                why = e.TargetNote;
+            }
             return t;
         }
 
         private void Update()
         {
-            if (_card == null || StartBtn == null) return;
+            if (_card == null || StartBtn == null)
+            {
+                return;
+            }
             var e = _card.Engine;
             var st = _card.State;
             var t = Target(out var why);
@@ -307,7 +410,10 @@ namespace Vigie.Views.Pages
 
         private void OnTarget(object s, RoutedEventArgs e)
         {
-            if (PathRow == null) return;
+            if (PathRow == null)
+            {
+                return;
+            }
             var path = TFile.IsChecked == true || TFolder.IsChecked == true;
             PathRow.Visibility = path ? Visibility.Visible : Visibility.Collapsed;
             DriveBox.Visibility = TDrive.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -326,8 +432,14 @@ namespace Vigie.Views.Pages
 
         private void OnTerms(object s, RoutedEventArgs e)
         {
-            try { Process.Start(new ProcessStartInfo(SysinternalsEngine.Terms) { UseShellExecute = true }); }
-            catch (Exception ex) { Toast.Show("Ouverture impossible : " + ex.Message, ToastKind.Warn); }
+            try
+            {
+                Process.Start(new ProcessStartInfo(SysinternalsEngine.Terms) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Ouverture impossible : " + ex.Message, ToastKind.Warn);
+            }
         }
 
         private void OnBrowse(object s, RoutedEventArgs e)
@@ -336,13 +448,25 @@ namespace Vigie.Views.Pages
             if (TFolder.IsChecked == true)
             {
                 string p = null;
-                try { p = FolderPicker.Pick("Dossier à analyser", h); }
-                catch (Exception ex) { Toast.Show(ex.Message, ToastKind.Warn); }
-                if (p != null) PathBox.Text = p;
+                try
+                {
+                    p = FolderPicker.Pick("Dossier à analyser", h);
+                }
+                catch (Exception ex)
+                {
+                    Toast.Show(ex.Message, ToastKind.Warn);
+                }
+                if (p != null)
+                {
+                    PathBox.Text = p;
+                }
                 return;
             }
             var d = new OpenFileDialog { Title = "Fichier à analyser", CheckFileExists = true };
-            if (d.ShowDialog(Application.Current.MainWindow) == true) PathBox.Text = d.FileName;
+            if (d.ShowDialog(Application.Current.MainWindow) == true)
+            {
+                PathBox.Text = d.FileName;
+            }
         }
 
         private void OnDragOver(object s, DragEventArgs e)
@@ -353,14 +477,23 @@ namespace Vigie.Views.Pages
 
         private void OnDrop(object s, DragEventArgs e)
         {
-            if (e.Data.GetData(DataFormats.FileDrop) is string[] f && f.Length > 0) AcceptFile(f[0]);
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] f && f.Length > 0)
+            {
+                AcceptFile(f[0]);
+            }
         }
 
         public void AcceptFile(string path)
         {
             Tabs.SelectedItem = ScanTab;
-            if (Directory.Exists(path)) TFolder.IsChecked = true;
-            else TFile.IsChecked = true;
+            if (Directory.Exists(path))
+            {
+                TFolder.IsChecked = true;
+            }
+            else
+            {
+                TFile.IsChecked = true;
+            }
             PathBox.Text = path;
         }
 
@@ -369,14 +502,26 @@ namespace Vigie.Views.Pages
         private async void OnTool(object s, RoutedEventArgs e)
         {
             var card = _card;
-            if (card?.Engine.Tool == null) return;
+            if (card?.Engine.Tool == null)
+            {
+                return;
+            }
             if (card.State.NeedsTool)
             {
-                if (!await Download(card.Engine)) return;
+                if (!await Download(card.Engine))
+                {
+                    return;
+                }
                 await Refresh();
-                if (!(card.Engine is ClamEngine) || ClamEngine.HasDb) return;
+                if (!(card.Engine is ClamEngine) || ClamEngine.HasDb)
+                {
+                    return;
+                }
             }
-            if (card.Engine is ClamEngine clam) await UpdateBase(clam);
+            if (card.Engine is ClamEngine clam)
+            {
+                await UpdateBase(clam);
+            }
         }
 
         private async Task<bool> Download(ScanEngine engine)
@@ -384,17 +529,33 @@ namespace Vigie.Views.Pages
             var t = engine.Tool;
             ToolProbe p;
             ToolBtn.IsEnabled = false;
-            try { p = await ToolFetcher.Probe(t); }
-            catch (Exception ex) { p = new ToolProbe { Error = ex.Message }; }
-            finally { ToolBtn.IsEnabled = true; }
-            if (!p.Ok) { Toast.Show("Source injoignable : " + p.Error, ToastKind.Error); return false; }
+            try
+            {
+                p = await ToolFetcher.Probe(t);
+            }
+            catch (Exception ex)
+            {
+                p = new ToolProbe { Error = ex.Message };
+            }
+            finally
+            {
+                ToolBtn.IsEnabled = true;
+            }
+            if (!p.Ok)
+            {
+                Toast.Show("Source injoignable : " + p.Error, ToastKind.Error);
+                return false;
+            }
 
             var check = t.HashAllowed
                 ? "Signature attendue : " + string.Join(" ou ", t.Publishers.Take(1)) + ". À défaut, l'empreinte SHA-256 publiée par GitHub fait foi. La signature GPG n'est pas contrôlée."
                 : "Signature attendue : " + string.Join(" ou ", t.Publishers) + ". Refus d'exécuter sinon.";
             var msg = "Source : " + p.Url + "\nPassage par : " + string.Join(" > ", p.Hops.Distinct()) + (p.Version.Length > 0 ? "\nVersion : " + p.Version : "") +
                 "\nTaille : " + Fmt.Size(p.Size) + "\nDestination : " + t.Dir + "\n\n" + check + "\nPlacé dans un dossier temporaire et non à côté de Vigie. Rien n'est lancé à ce stade.";
-            if (!await Dlg.Confirm("Télécharger " + t.Name + " ?", msg, "Télécharger", Risk.Caution)) return false;
+            if (!await Dlg.Confirm("Télécharger " + t.Name + " ?", msg, "Télécharger", Risk.Caution))
+            {
+                return false;
+            }
 
             BeginRun("Téléchargement", t.Name, "Téléchargement en cours");
             var ct = _cts.Token;
@@ -403,17 +564,36 @@ namespace Vigie.Views.Pages
             {
                 await ToolFetcher.Install(t, p, (got, total) => Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (total > 0) { Spin(false); Bar.Value = (double)got / total; }
+                    if (total > 0)
+                    {
+                        Spin(false);
+                        Bar.Value = (double)got / total;
+                    }
                     RunStats.Text = Fmt.Size(got) + (total > 0 ? " sur " + Fmt.Size(total) : "");
                 }), DispatcherPriority.Background), Log, ct);
                 ok = true;
                 Journal.Note("Outil téléchargé : " + t.Name, "Depuis " + p.Url + " vers " + t.Dir);
             }
-            catch (OperationCanceledException) { Toast.Show("Téléchargement annulé.", ToastKind.Info); }
-            catch (ToolRefused ex) { Refused(t.Name, ex.Message); }
-            catch (Exception ex) { Refused(t.Name, ex.Message); }
-            finally { EndRun(); }
-            if (ok) ClosePanel();
+            catch (OperationCanceledException)
+            {
+                Toast.Show("Téléchargement annulé.", ToastKind.Info);
+            }
+            catch (ToolRefused ex)
+            {
+                Refused(t.Name, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                Refused(t.Name, ex.Message);
+            }
+            finally
+            {
+                EndRun();
+            }
+            if (ok)
+            {
+                ClosePanel();
+            }
             return ok;
         }
 
@@ -432,14 +612,20 @@ namespace Vigie.Views.Pages
         {
             var first = !ClamEngine.HasDb;
             var msg = (first ? "Plus de 200 Mo à télécharger" : "Seules les nouveautés sont téléchargées") + " depuis database.clamav.net, par freshclam, qui contrôle la signature de chaque base.\n\nDestination : " + ClamEngine.DbDir;
-            if (!await Dlg.Confirm(first ? "Télécharger la base de signatures ?" : "Mettre à jour la base ?", msg, "Télécharger", Risk.Caution)) return;
+            if (!await Dlg.Confirm(first ? "Télécharger la base de signatures ?" : "Mettre à jour la base ?", msg, "Télécharger", Risk.Caution))
+            {
+                return;
+            }
 
             BeginRun("Base de signatures", "ClamAV", "Téléchargement en cours");
             try
             {
                 var r = await clam.UpdateDb(Log, _cts.Token);
                 Journal.Note("Base ClamAV", r.Canceled ? "Annulé." : "freshclam terminé, code " + r.Code + ".", r.Code == 0 ? JournalLevel.Info : JournalLevel.Warning);
-                if (r.Canceled || r.Code == 0) ClosePanel();
+                if (r.Canceled || r.Code == 0)
+                {
+                    ClosePanel();
+                }
                 else
                 {
                     Flush();
@@ -448,9 +634,18 @@ namespace Vigie.Views.Pages
                     BackBtn.Visibility = Visibility.Visible;
                 }
             }
-            catch (ToolRefused ex) { Refused("ClamAV", ex.Message); }
-            catch (Exception ex) { Refused("ClamAV", ex.Message); }
-            finally { EndRun(); }
+            catch (ToolRefused ex)
+            {
+                Refused("ClamAV", ex.Message);
+            }
+            catch (Exception ex)
+            {
+                Refused("ClamAV", ex.Message);
+            }
+            finally
+            {
+                EndRun();
+            }
             await Refresh();
         }
 
@@ -461,7 +656,10 @@ namespace Vigie.Views.Pages
             lock (_pending)
             {
                 _pending.Enqueue(line);
-                while (_pending.Count > MaxLines) _pending.Dequeue();
+                while (_pending.Count > MaxLines)
+                {
+                    _pending.Dequeue();
+                }
             }
         }
 
@@ -478,12 +676,24 @@ namespace Vigie.Views.Pages
                 var span = DateTime.Now - _began;
                 RunStats.Text = (_spinning ? (span.TotalSeconds < 60 ? (int)span.TotalSeconds + " s" : Fmt.Span(span)) : RunStats.Text) + (_count > 0 ? " · " + _count.ToString("N0") + " " + _countLabel : "");
             }
-            if (add.Length == 0) return;
-            foreach (var x in add) _lines.AddLast(x);
-            while (_lines.Count > MaxLines) _lines.RemoveFirst();
+            if (add.Length == 0)
+            {
+                return;
+            }
+            foreach (var x in add)
+            {
+                _lines.AddLast(x);
+            }
+            while (_lines.Count > MaxLines)
+            {
+                _lines.RemoveFirst();
+            }
             var atEnd = Output.VerticalOffset + Output.ViewportHeight >= Output.ExtentHeight - 20;
             Output.Text = string.Join("\n", _lines);
-            if (atEnd) Output.ScrollToEnd();
+            if (atEnd)
+            {
+                Output.ScrollToEnd();
+            }
         }
 
         private void BeginRun(string label, string title, string summary)
@@ -491,7 +701,10 @@ namespace Vigie.Views.Pages
             _cts = new CancellationTokenSource();
             _began = DateTime.Now;
             _count = 0;
-            lock (_pending) _pending.Clear();
+            lock (_pending)
+            {
+                _pending.Clear();
+            }
             _lines.Clear();
             Output.Text = "";
             RunLabel.Text = label.ToUpperInvariant();
@@ -528,7 +741,9 @@ namespace Vigie.Views.Pages
             Bar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
             Bar.Value = 0;
             if (on && Settings.Motion > 0)
+            {
                 Bar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.6)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+            }
         }
 
         private void ClosePanel()
@@ -543,7 +758,14 @@ namespace Vigie.Views.Pages
             RunSummary.Text = "Arrêt du processus…";
             // Hors du fil UI : taskkill peut prendre quelques secondes.
             var c = _cts;
-            Task.Run(() => { try { c?.Cancel(); } catch { } });
+            Task.Run(() =>
+            {
+                try
+                {
+                    c?.Cancel();
+                }
+                catch { }
+            });
         }
 
         private void OnBack(object s, RoutedEventArgs e)
@@ -556,9 +778,15 @@ namespace Vigie.Views.Pages
         {
             var card = _card;
             var t = Target(out _);
-            if (card == null || t == null) return;
+            if (card == null || t == null)
+            {
+                return;
+            }
             var engine = card.Engine;
-            if (engine is MsertEngine && !await Dlg.Confirm("Lancer Safety Scanner ?", "L'outil s'ouvre dans sa propre fenêtre et peut retirer ce qu'il trouve, selon ses règles. Vigie ne pilote pas ce choix.", "Lancer", Risk.Caution)) return;
+            if (engine is MsertEngine && !await Dlg.Confirm("Lancer Safety Scanner ?", "L'outil s'ouvre dans sa propre fenêtre et peut retirer ce qu'il trouve, selon ses règles. Vigie ne pilote pas ce choix.", "Lancer", Risk.Caution))
+            {
+                return;
+            }
             await Launch(engine, t, new ScanOptions { UpdateFirst = OptUpdate.IsChecked == true && OptUpdate.Visibility == Visibility.Visible, DetectOnly = OptDetect.IsChecked == true && t.HasPath });
         }
 
@@ -572,10 +800,24 @@ namespace Vigie.Views.Pages
             var r = new ScanOutcome { Engine = engine, Target = t };
             var ct = _cts.Token;
             Action<long> tick = n => _count = n;
-            try { await Task.Run(() => engine.Run(t, o, r, Log, tick, ct)); }
-            catch (ToolRefused ex) { r.Failed = true; r.Error = ex.Message; }
-            catch (OperationCanceledException) { r.Canceled = true; }
-            catch (Exception ex) { r.Failed = true; r.Error = ex.Message; }
+            try
+            {
+                await Task.Run(() => engine.Run(t, o, r, Log, tick, ct));
+            }
+            catch (ToolRefused ex)
+            {
+                r.Failed = true;
+                r.Error = ex.Message;
+            }
+            catch (OperationCanceledException)
+            {
+                r.Canceled = true;
+            }
+            catch (Exception ex)
+            {
+                r.Failed = true;
+                r.Error = ex.Message;
+            }
             r.End = DateTime.Now;
             EndRun();
             r.Traces = await Task.Run(() => snap.Diff(decl, r.ExtraTraces));
@@ -613,10 +855,19 @@ namespace Vigie.Views.Pages
             var f = (ScanFinding)((Button)s).Tag;
             try
             {
-                if (File.Exists(f.Path)) Process.Start(Sh.Explorer, "/select,\"" + f.Path.Replace("\"", "") + "\"");
-                else Process.Start(Sh.Explorer, "\"" + Path.GetDirectoryName(f.Path).Replace("\"", "") + "\"");
+                if (File.Exists(f.Path))
+                {
+                    Process.Start(Sh.Explorer, "/select,\"" + f.Path.Replace("\"", "") + "\"");
+                }
+                else
+                {
+                    Process.Start(Sh.Explorer, "\"" + Path.GetDirectoryName(f.Path).Replace("\"", "") + "\"");
+                }
             }
-            catch (Exception ex) { Toast.Show("Ouverture impossible : " + ex.Message, ToastKind.Warn); }
+            catch (Exception ex)
+            {
+                Toast.Show("Ouverture impossible : " + ex.Message, ToastKind.Warn);
+            }
         }
 
         private void OnAutopsy(object s, RoutedEventArgs e)
@@ -636,24 +887,40 @@ namespace Vigie.Views.Pages
 
         private async void OnOffline(object s, RoutedEventArgs e)
         {
-            if (!await Dlg.Confirm("Analyse hors ligne Defender", "Windows va redémarrer tout de suite, sans autre avertissement, puis analyser le poste pendant 15 minutes environ avant de revenir. Enregistrez votre travail et fermez vos applications.\n\nLes résultats seront dans l'historique Defender.", "Redémarrer et analyser", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Analyse hors ligne Defender", "Windows va redémarrer tout de suite, sans autre avertissement, puis analyser le poste pendant 15 minutes environ avant de revenir. Enregistrez votre travail et fermez vos applications.\n\nLes résultats seront dans l'historique Defender.", "Redémarrer et analyser", Risk.Danger))
+            {
+                return;
+            }
             Journal.Note("Analyse hors ligne Defender", "Lancée par l'utilisateur, redémarrage demandé.", JournalLevel.Warning);
             var r = await DefenderEngine.Offline(null);
-            if (!r.Ok) Toast.Show("Refusé : " + r.Err.Trim(), ToastKind.Error);
+            if (!r.Ok)
+            {
+                Toast.Show("Refusé : " + r.Err.Trim(), ToastKind.Error);
+            }
         }
 
         private async void OnApplyTraces(object s, RoutedEventArgs e)
         {
             var r = _last;
             var pick = r?.Traces.Where(t => t.Delete && t.CanDelete).ToList();
-            if (pick == null || pick.Count == 0) { Toast.Show("Rien n'est coché : tout est conservé.", ToastKind.Info); return; }
+            if (pick == null || pick.Count == 0)
+            {
+                Toast.Show("Rien n'est coché : tout est conservé.", ToastKind.Info);
+                return;
+            }
 
             var body = string.Join("\n", pick.Select(t => "- " + t.Label + (t.Size > 0 ? " (" + t.SizeText + ")" : "") + " : " + t.Path));
             var ev = pick.Where(t => t.Evidence).ToList();
-            if (ev.Count > 0) body += r.Threats
-                ? "\n\nAttention : une menace a été signalée, " + ev.Count + " de ces éléments sont des preuves. Une fois supprimés, on ne pourra plus reconstituer ce qui s'est passé."
-                : "\n\n" + ev.Count + " de ces éléments sont des historiques ou des rapports.";
-            if (!await Dlg.Confirm("Supprimer " + pick.Count + " trace(s) ?", body, "Supprimer", ev.Count > 0 && r.Threats ? Risk.Danger : Risk.Caution)) return;
+            if (ev.Count > 0)
+            {
+                body += r.Threats
+                    ? "\n\nAttention : une menace a été signalée, " + ev.Count + " de ces éléments sont des preuves. Une fois supprimés, on ne pourra plus reconstituer ce qui s'est passé."
+                    : "\n\n" + ev.Count + " de ces éléments sont des historiques ou des rapports.";
+            }
+            if (!await Dlg.Confirm("Supprimer " + pick.Count + " trace(s) ?", body, "Supprimer", ev.Count > 0 && r.Threats ? Risk.Danger : Risk.Caution))
+            {
+                return;
+            }
 
             var done = new StringBuilder();
             foreach (var t in pick)
@@ -661,11 +928,21 @@ namespace Vigie.Views.Pages
                 var res = await Task.Run(() => TraceSnapshot.Remove(t));
                 t.Result = res;
                 t.Delete = false;
-                if (res == "Supprimé") t.CanDelete = false;
+                if (res == "Supprimé")
+                {
+                    t.CanDelete = false;
+                }
                 done.AppendLine(t.Label + " : " + res + " (" + t.Path + ")");
             }
             RefreshTraceList();
-            try { if (Directory.Exists(ToolFetcher.BaseDir) && !Directory.EnumerateFileSystemEntries(ToolFetcher.BaseDir).Any(x => Directory.Exists(x) ? Directory.EnumerateFileSystemEntries(x).Any() : true)) Directory.Delete(ToolFetcher.BaseDir, true); } catch { }
+            try
+            {
+                if (Directory.Exists(ToolFetcher.BaseDir) && !Directory.EnumerateFileSystemEntries(ToolFetcher.BaseDir).Any(x => Directory.Exists(x) ? Directory.EnumerateFileSystemEntries(x).Any() : true))
+                {
+                    Directory.Delete(ToolFetcher.BaseDir, true);
+                }
+            }
+            catch { }
             Journal.Note("Traces supprimées à la demande", done.ToString().TrimEnd());
             _ = Refresh();
         }

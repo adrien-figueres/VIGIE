@@ -95,7 +95,10 @@ namespace Vigie.Visual
 
         public void Select(string key)
         {
-            if (_selected == key) return;
+            if (_selected == key)
+            {
+                return;
+            }
             _selected = key;
             InvalidateVisual();
             SelectionChanged?.Invoke(key);
@@ -104,7 +107,10 @@ namespace Vigie.Visual
         /// <summary>Cadre tout le schéma dans la zone visible.</summary>
         public void Fit()
         {
-            if (_nodes.Count == 0 || ActualWidth < 1) return;
+            if (_nodes.Count == 0 || ActualWidth < 1)
+            {
+                return;
+            }
             var box = _nodes.Select(n => n.Bounds).Aggregate(Rect.Union);
             box.Inflate(36, 36);
             _zoom = Math.Max(0.4, Math.Min(1.1, Math.Min(ActualWidth / box.Width, ActualHeight / box.Height)));
@@ -116,14 +122,20 @@ namespace Vigie.Visual
 
         private Brush Res(string key)
         {
-            if (!_brushes.TryGetValue(key, out var b)) _brushes[key] = b = TryFindResource(key) as Brush ?? Brushes.Gray;
+            if (!_brushes.TryGetValue(key, out var b))
+            {
+                _brushes[key] = b = TryFindResource(key) as Brush ?? Brushes.Gray;
+            }
             return b;
         }
 
         private Brush Solid(string key)
         {
             var id = key + "#";
-            if (_brushes.TryGetValue(id, out var b)) return b;
+            if (_brushes.TryGetValue(id, out var b))
+            {
+                return b;
+            }
             var c = (Res(key) as SolidColorBrush)?.Color ?? Colors.Gray;
             b = new SolidColorBrush(Color.FromArgb(255, c.R, c.G, c.B));
             b.Freeze();
@@ -153,9 +165,18 @@ namespace Vigie.Visual
             DrawGrid(dc);
             dc.PushTransform(new TranslateTransform(_pan.X, _pan.Y));
             dc.PushTransform(new ScaleTransform(_zoom, _zoom));
-            foreach (var e in _edges) DrawEdge(dc, e);
-            if (_linkFrom != null) DrawRubberBand(dc);
-            foreach (var n in _nodes) DrawNode(dc, n);
+            foreach (var e in _edges)
+            {
+                DrawEdge(dc, e);
+            }
+            if (_linkFrom != null)
+            {
+                DrawRubberBand(dc);
+            }
+            foreach (var n in _nodes)
+            {
+                DrawNode(dc, n);
+            }
             dc.Pop();
             dc.Pop();
         }
@@ -163,11 +184,18 @@ namespace Vigie.Visual
         private void DrawGrid(DrawingContext dc)
         {
             var step = 28 * _zoom;
-            if (step < 12) return;
+            if (step < 12)
+            {
+                return;
+            }
             var dot = Res("B.Stroke");
             for (var x = _pan.X % step; x < ActualWidth; x += step)
+            {
                 for (var y = _pan.Y % step; y < ActualHeight; y += step)
+                {
                     dc.DrawEllipse(dot, null, new Point(x, y), 1, 1);
+                }
+            }
         }
 
         private static Pen Dashed(Brush b, double width)
@@ -212,7 +240,10 @@ namespace Vigie.Visual
         {
             var a = _nodes.FirstOrDefault(n => n.Key == e.From);
             var b = _nodes.FirstOrDefault(n => n.Key == e.To);
-            if (a == null || b == null) return;
+            if (a == null || b == null)
+            {
+                return;
+            }
             Anchors(a.Bounds, b.Bounds, out var p0, out var p1, out var p2, out var p3);
 
             var geo = new StreamGeometry();
@@ -229,16 +260,32 @@ namespace Vigie.Visual
             Pen pen;
             switch (e.State)
             {
-                case EdgeState.Adding: pen = Dashed(Solid("B.Accent"), width); break;
-                case EdgeState.Removing: pen = Dashed(Solid("B.Bad"), width); break;
-                case EdgeState.Host: pen = Dashed(Solid("B.Dim"), 1); break;
-                case EdgeState.Idle: pen = new Pen(Solid("B.Dim"), width); break;
-                default: pen = new Pen(Solid(e.Containers ? "B.Accent2" : "B.Accent"), width); break;
+                case EdgeState.Adding:
+                    pen = Dashed(Solid("B.Accent"), width);
+                    break;
+                case EdgeState.Removing:
+                    pen = Dashed(Solid("B.Bad"), width);
+                    break;
+                case EdgeState.Host:
+                    pen = Dashed(Solid("B.Dim"), 1);
+                    break;
+                case EdgeState.Idle:
+                    pen = new Pen(Solid("B.Dim"), width);
+                    break;
+                default:
+                    pen = new Pen(Solid(e.Containers ? "B.Accent2" : "B.Accent"), width);
+                    break;
             }
-            if (picked) dc.DrawGeometry(null, new Pen(Res("B.AccentSoft"), 9), geo);
+            if (picked)
+            {
+                dc.DrawGeometry(null, new Pen(Res("B.AccentSoft"), 9), geo);
+            }
             dc.DrawGeometry(null, pen, geo);
 
-            if (string.IsNullOrEmpty(e.Label)) return;
+            if (string.IsNullOrEmpty(e.Label))
+            {
+                return;
+            }
             var mid = OnCurve(p0, p1, p2, p3, 0.5);
             var t = Text(e.Label, 10.5, Res("B.Text"), 150);
             var r = new Rect(mid.X - t.Width / 2 - 6, mid.Y - t.Height / 2 - 2, t.Width + 12, t.Height + 4);
@@ -264,10 +311,22 @@ namespace Vigie.Visual
             var radius = n.Shape == NodeShape.Net ? r.Height / 2 : Corner;
 
             Pen stroke;
-            if (picked) stroke = new Pen(Solid("B.Accent"), 2);
-            else if (n.Deleting) stroke = Dashed(Solid("B.Bad"), 1.5);
-            else if (n.Pending) stroke = Dashed(Solid("B.Accent"), 1.5);
-            else stroke = new Pen(hot ? Solid("B.Dim") : Res("B.Stroke"), 1);
+            if (picked)
+            {
+                stroke = new Pen(Solid("B.Accent"), 2);
+            }
+            else if (n.Deleting)
+            {
+                stroke = Dashed(Solid("B.Bad"), 1.5);
+            }
+            else if (n.Pending)
+            {
+                stroke = Dashed(Solid("B.Accent"), 1.5);
+            }
+            else
+            {
+                stroke = new Pen(hot ? Solid("B.Dim") : Res("B.Stroke"), 1);
+            }
 
             dc.DrawRoundedRectangle(Res("B.Bg"), null, r, radius, radius);
             dc.DrawRoundedRectangle(hot ? Res("B.Hover") : Res("B.PanelHi"), stroke, r, radius, radius);
@@ -280,10 +339,19 @@ namespace Vigie.Visual
             var textW = r.Right - textX - 12;
             dc.DrawText(Text(n.Title, 13, Res("B.Text"), textW, FontWeights.SemiBold), new Point(textX, r.Y + 9));
             dc.DrawText(Text(n.Line, 11, Solid("B.Dim"), textW), new Point(textX, r.Y + 27));
-            if (!string.IsNullOrEmpty(n.Line2)) dc.DrawText(Text(n.Line2, 10.5, Solid("B.Dim"), textW), new Point(textX, r.Y + 42));
+            if (!string.IsNullOrEmpty(n.Line2))
+            {
+                dc.DrawText(Text(n.Line2, 10.5, Solid("B.Dim"), textW), new Point(textX, r.Y + 42));
+            }
 
-            if (n.HasDocker) DrawDocker(dc, n, r);
-            if (n.Shape != NodeShape.Host) DrawPort(dc, n);
+            if (n.HasDocker)
+            {
+                DrawDocker(dc, n, r);
+            }
+            if (n.Shape != NodeShape.Host)
+            {
+                DrawPort(dc, n);
+            }
         }
 
         private void DrawDocker(DrawingContext dc, NetNode n, Rect r)
@@ -294,12 +362,16 @@ namespace Vigie.Visual
 
             // Trois caisses : pas de glyphe Docker dans Segoe MDL2.
             for (var i = 0; i < 3; i++)
+            {
                 dc.DrawRoundedRectangle(brush, null, new Rect(r.X + 14 + i * 6, top + 9, 5, 5), 1, 1);
+            }
             dc.DrawRoundedRectangle(brush, null, new Rect(r.X + 20, top + 15 - 12, 5, 5), 1, 1);
 
             dc.DrawText(Text(n.DockerLine, 11, brush, r.Width - 48, FontWeights.SemiBold), new Point(r.X + 38, top + 5));
             for (var i = 0; i < n.Boxes.Count; i++)
+            {
                 dc.DrawText(Text(n.Boxes[i], 10.5, Solid("B.Dim"), r.Width - 28), new Point(r.X + 14, top + 24 + i * 16));
+            }
         }
 
         private void DrawPort(DrawingContext dc, NetNode n)
@@ -325,10 +397,18 @@ namespace Vigie.Visual
             {
                 var a = _nodes.FirstOrDefault(n => n.Key == e.From);
                 var b = _nodes.FirstOrDefault(n => n.Key == e.To);
-                if (a == null || b == null) continue;
+                if (a == null || b == null)
+                {
+                    continue;
+                }
                 Anchors(a.Bounds, b.Bounds, out var p0, out var p1, out var p2, out var p3);
                 for (var i = 0; i <= EdgeSamples; i++)
-                    if ((OnCurve(p0, p1, p2, p3, i / (double)EdgeSamples) - world).Length <= EdgeHit) return e;
+                {
+                    if ((OnCurve(p0, p1, p2, p3, i / (double)EdgeSamples) - world).Length <= EdgeHit)
+                    {
+                        return e;
+                    }
+                }
             }
             return null;
         }
@@ -357,14 +437,20 @@ namespace Vigie.Visual
             _moved = false;
 
             var port = PortAt(w);
-            if (port != null) _linkFrom = port;
+            if (port != null)
+            {
+                _linkFrom = port;
+            }
             else if (NodeAt(w) is NetNode n)
             {
                 _dragNode = n;
                 _grab = new Point(w.X - n.At.X, w.Y - n.At.Y);
                 Select(n.Key);
             }
-            else if (EdgeAt(w) is NetEdge edge) Select(edge.Key);
+            else if (EdgeAt(w) is NetEdge edge)
+            {
+                Select(edge.Key);
+            }
             else
             {
                 _panning = true;
@@ -418,10 +504,19 @@ namespace Vigie.Visual
                 _linkFrom = null;
                 // Par clé : une relecture pendant le tracé remplace les nœuds, le point de départ en serait un ancien exemplaire.
                 // L'hôte n'a pas de point : il ne reçoit qu'un lien tiré depuis un réseau, pour l'ouvrir au réseau local.
-                if (target != null && target.Key != from.Key && (target.Shape != NodeShape.Host || from.Shape == NodeShape.Net)) LinkDrawn?.Invoke(from, target);
+                if (target != null && target.Key != from.Key && (target.Shape != NodeShape.Host || from.Shape == NodeShape.Net))
+                {
+                    LinkDrawn?.Invoke(from, target);
+                }
             }
-            else if (_dragNode != null && _moved) NodeMoved?.Invoke(_dragNode.Key, _dragNode.At);
-            else if (_panning && !_moved) Select(null);
+            else if (_dragNode != null && _moved)
+            {
+                NodeMoved?.Invoke(_dragNode.Key, _dragNode.At);
+            }
+            else if (_panning && !_moved)
+            {
+                Select(null);
+            }
 
             _dragNode = null;
             _panning = false;
@@ -446,7 +541,10 @@ namespace Vigie.Visual
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.Key != Key.Delete || _selected == null) return;
+            if (e.Key != Key.Delete || _selected == null)
+            {
+                return;
+            }
             DeleteRequested?.Invoke();
             e.Handled = true;
         }

@@ -39,21 +39,36 @@ namespace Vigie.Core.Embed
 
         private static ImageSource Capture(IntPtr h, int width)
         {
-            if (!WinApi.IsWindow(h) || WinApi.IsIconic(h) || IsHungAppWindow(h)) return null;
-            if (!WinApi.GetWindowRect(h, out var r)) return null;
+            if (!WinApi.IsWindow(h) || WinApi.IsIconic(h) || IsHungAppWindow(h))
+            {
+                return null;
+            }
+            if (!WinApi.GetWindowRect(h, out var r))
+            {
+                return null;
+            }
             int w = r.Right - r.Left, ht = r.Bottom - r.Top;
-            if (w < 40 || ht < 40 || w > 16000 || ht > 16000) return null;
+            if (w < 40 || ht < 40 || w > 16000 || ht > 16000)
+            {
+                return null;
+            }
 
             IntPtr screen = GetDC(IntPtr.Zero), mem = IntPtr.Zero, bmp = IntPtr.Zero, old = IntPtr.Zero;
             try
             {
                 mem = CreateCompatibleDC(screen);
                 bmp = CreateCompatibleBitmap(screen, w, ht);
-                if (mem == IntPtr.Zero || bmp == IntPtr.Zero) return null;
+                if (mem == IntPtr.Zero || bmp == IntPtr.Zero)
+                {
+                    return null;
+                }
                 old = SelectObject(mem, bmp);
                 var ok = PrintWindow(h, mem, PW_RENDERFULLCONTENT);
                 SelectObject(mem, old);
-                if (!ok) return null;
+                if (!ok)
+                {
+                    return null;
+                }
 
                 BitmapSource src = Imaging.CreateBitmapSourceFromHBitmap(bmp, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
                 // Sans les bordures invisibles de Windows 10/11 (zone de redimensionnement transparente autour du cadre).
@@ -62,19 +77,34 @@ namespace Vigie.Core.Embed
                     var crop = new Int32Rect(Math.Max(0, f.Left - r.Left), Math.Max(0, f.Top - r.Top), 0, 0);
                     crop.Width = Math.Min(f.Right - f.Left, w - crop.X);
                     crop.Height = Math.Min(f.Bottom - f.Top, ht - crop.Y);
-                    if (crop.Width > 20 && crop.Height > 20 && (crop.Width != w || crop.Height != ht)) src = new CroppedBitmap(src, crop);
+                    if (crop.Width > 20 && crop.Height > 20 && (crop.Width != w || crop.Height != ht))
+                    {
+                        src = new CroppedBitmap(src, crop);
+                    }
                 }
                 var scale = Math.Min(1.0, (double)width / src.PixelWidth);
-                if (scale < 1) src = new TransformedBitmap(src, new ScaleTransform(scale, scale));
+                if (scale < 1)
+                {
+                    src = new TransformedBitmap(src, new ScaleTransform(scale, scale));
+                }
                 var copy = new WriteableBitmap(src);
                 copy.Freeze();
                 return copy;
             }
-            catch { return null; }
+            catch
+            {
+                return null;
+            }
             finally
             {
-                if (bmp != IntPtr.Zero) DeleteObject(bmp);
-                if (mem != IntPtr.Zero) DeleteDC(mem);
+                if (bmp != IntPtr.Zero)
+                {
+                    DeleteObject(bmp);
+                }
+                if (mem != IntPtr.Zero)
+                {
+                    DeleteDC(mem);
+                }
                 ReleaseDC(IntPtr.Zero, screen);
             }
         }

@@ -4,11 +4,12 @@ Application WPF **.NET Framework 4.7.2**, C# 12, **aucun paquet NuGet**, un seul
 
 ## Principes non négociables
 
-1. **Portable** : rien n'est écrit dans le profil, le registre ou `%TEMP%` pour le fonctionnement de Vigie. Seule exception : `Settings` (à côté de l'exe), et ce que l'utilisateur demande explicitement. Deux écritures au registre, toutes deux sous HKCU et retirées par le mode Fantôme : l'option `LogonRestore`, et le repère d'horloge de la licence (voir Comptes et offres).
+1. **Portable** : rien n'est écrit dans le profil, le registre ou `%TEMP%` pour le fonctionnement de Vigie. Seule exception : `Settings` (à côté de l'exe), et ce que l'utilisateur demande explicitement. Une seule écriture au registre, sous HKCU et retirée par le mode Fantôme : l'option `LogonRestore`.
 2. **La machine diagnostiquée d'abord** : pas de polling lourd. Tout travail long part en tâche de fond, et s'arrête quand la page est quittée s'il n'a pas d'intérêt hors page (`IPage.OnLeave`).
 3. **Vigie tourne sans droits admin** (`asInvoker`). Une fonction qui exige l'élévation reste visible, et explique ou propose `Elevation.Relaunch(Nav.CurrentId)`. Tester `Elevation.IsAdmin`. La marque commune est le cadenas gris `Visual/AdminMark`, sous le bandeau de relance de `MainWindow`.
 4. **Aucune action destructive sans confirmation** (`Dlg.Confirm(..., Risk.Danger)`), et toute modification de la machine est tracée dans la Boîte noire (`Journal`).
 5. **Tolérance aux pannes** : une API absente (WMI cassé, Server, édition Famille, cmdlet manquante) doit donner un état « indisponible », jamais une exception.
+6. **Hors ligne** : ni télémétrie, ni service distant propre à Vigie. Aucune requête vers Internet au démarrage, à l'ouverture d'une page ou sur minuterie, sauf la recherche de mise à jour (`UpdateService`, réglage `CheckUpdates`) : seulement sur un geste de l'utilisateur qui la demande (bouton, déploiement, assistant d'installation WSL). Une ressource d'affichage s'embarque dans l'exécutable, elle ne se télécharge pas.
 
 ## Arborescence
 
@@ -21,8 +22,6 @@ Application WPF **.NET Framework 4.7.2**, C# 12, **aucun paquet NuGet**, un seul
 | `Core/Connect/` | Connexions : `ConnModel` (sessions, dossiers, catalogue des protocoles et de leurs réglages, contrats `IRemoteFs` et `ITermTransport`), `ConnVault` (coffre chiffré), `AskPass` (relais SSH_ASKPASS), `SshLaunch` (configuration ssh, tunnels, shells locaux, Mosh), `ConnSecurity` (risques d'une session, import des machines du poste), `Sftp` `FtpFs` `S3Fs` `LocalFs` (fichiers), `Telnet` `Rlogin` `Serial` (terminaux), `Launchers` (RDP, VNC, XDMCP, navigateur) |
 | `Core/Sched/` | Planificateur : `SchedModel` (définitions, textes et contrôles de saisie : logique pure), `SchedXml` (lecture et écriture du XML des tâches), `Scheduler` (interface COM Schedule.Service), `SchedTemplates` (modèles préconfigurés), `VigieJobs` (travaux de Vigie sans fenêtre et leur historique) |
 | `Core/Ad/` | Active Directory (mode Serveur AD) : `AdModel` (objets, textes, et `AdNames` : échappement LDAP et contrôles de noms), `AdSession` (connexion signée et chiffrée, lectures), `AdEdits` (écritures, partie de `AdSession`), `GpoFiles` (réglages lus dans SYSVOL, `SmbShare`), `DeployScripts` (scripts déployés sur les postes) |
-| `Core/Licensing/` | Comptes et offres : `Entitlements` (la grille des offres), `Gate` (contrôle à l'usage), `LicenseManager` (état), `LicenseToken` (vérification), `AccountClient` (appels à l'API du site), `LicenseStore` (session DPAPI, empreinte d'appareil), `LicenseConfig` (valeurs publiques) |
-| `docs/MISE-EN-SERVICE-COMPTES.md` | Serveur : l'API de licence et de paiement vit dans le dépôt du site, guide de mise en service |
 | `Visual/` | Contrôles dessinés : `LivingBackground`, `Scenes`, `Constellation`, `Sparkline`, `Ring`, `TerminalView`, `VmConsole` |
 | `Views/` | `MainWindow` (shell), `ActionTip` (info-bulle commune), `Views/Pages/*Page` (une page par module), `DriversView` (onglet de `SystemPage`) |
 | `Themes/Styles.xaml` | Design system |
@@ -86,7 +85,24 @@ Dossier de l'exe : élevé, Vigie appelle `Elevation.ExeWriters` et affiche un a
 
 Lancement : jamais un outil Windows par son seul nom, Windows chercherait d'abord à côté de Vigie. Passer par `Sh.System32("outil.exe")`, `Sh.Explorer` ou `Sh.Locate`. `Sh.Run` démarre dans System32, car cmd cherche aussi ses commandes dans le dossier courant : les scripts n'utilisent donc que des chemins absolus.
 
-Le code garde le style existant : français pour l'UI et les commentaires, commentaires rares qui expliquent le pourquoi, noms de symboles en anglais, C# concis.
+## Style, tests et compilation
+
+- Français pour l'UI et les commentaires, commentaires rares qui expliquent le pourquoi.
+- Accolades explicites et ouvrante à la ligne pour tout `if`, `else`, boucle, `try` et `catch` ; une instruction par ligne. `.editorconfig` le contrôle à la compilation (IDE0011).
+- Comparaison de chaînes toujours explicite, `StringComparison.Ordinal` par défaut (CA1310) : sinon la culture du poste, qui ignore certains caractères invisibles, décide du résultat.
+- Dans le code neuf ou repris : noms complets, boucles et méthodes nommées plutôt que ternaires, lambdas imbriquées et longues chaînes LINQ. L'ancien code en contient encore beaucoup : le reprendre fichier par fichier, avec des tests.
+- `Tests/` : un exécutable sans paquet NuGet. Toute méthode publique statique d'une classe `XxxTests` est un test. Il vise la logique pure et les contrôles de saisie ; l'interface se vérifie au banc d'essai.
+- `build.cmd -Essai` compile sans tolérer d'avertissement, lance les tests et produit `dist\Vigie.exe`. `build.cmd correctif|mineure|majeure|1.2.1` publie : version, commit, étiquette, push et release GitHub.
+- Version : `Directory.Build.props` seulement, sans zéros devant. `VersionVigie` l'affiche au format `0.000.00` : majeure sur 1 chiffre, mineure sur 3, build sur 2. Après le build 99, la mineure augmente et le build repart à 01.
+
+## Mises à jour (`Core/Updates`)
+
+- `UpdateService` lit `releases/latest` de GitHub au démarrage, puis toutes les 4 heures, sans identifiant : le dépôt doit donc être public. Un échec ne s'affiche que dans les Réglages.
+- `UpdateRelease` n'accepte qu'une étiquette `v0.000.00`, un fichier `Vigie.exe` à l'adresse attendue et une empreinte SHA-256 (champ `digest`). La version doit être strictement plus récente.
+- `UpdateInstaller` télécharge dans `Vigie.exe.maj`, puis contrôle, fichier verrouillé : l'empreinte, la signature (`Authenticode.CompareSigner`) et la version inscrite dans l'exécutable, pour refuser un ancien Vigie republié sous un numéro récent.
+- La signature doit être celle du Vigie en cours : même éditeur si Windows reconnaît le certificat, sinon exactement le même certificat. Changer d'éditeur, ou passer d'un certificat auto-signé à un certificat reconnu, oblige donc à une installation manuelle.
+- L'exécutable en cours est renommé en `Vigie.exe.ancien`, effacé au lancement suivant. Si l'échange échoue, il reprend son nom.
+- La notification est un bandeau (`MainWindow.Update.cs`), ou la cloche en disposition Bureau. `Pulse` la fait clignoter, sauf animations figées. Banc : `--shots=<dossier> --update`.
 
 ## Terminal et virtualisation
 
@@ -108,6 +124,7 @@ Le flux d'un terminal vient de l'invité : il n'est pas digne de confiance. Règ
 - Une fenêtre native passe devant le WPF : VmConsole se masque seule quand Palette, DialogHost ou Drawer s'ouvre. Les actions Hyper-V utilisent Journal.Note, car Journal.Begin ouvrirait le tiroir.
 - Les VM sont désignées par GUID, jamais par leur nom. Les noms de VM et d'instantanés et les chemins passent par une liste blanche avant d'entrer dans un script.
 - Ajouter un système : une ligne dans OsCatalog.All. Le fichier d'empreintes doit venir de l'hôte officiel, sans redirection. IsoHosts ne protège pas l'intégrité, assurée par l'empreinte, SHA-256 ou SHA-512 selon ce que publie l'éditeur : il limite seulement les serveurs contactés, miroirs compris.
+- Windows 10 et 11 : ISO fourni par l'utilisateur (`LocalIso`), page de Microsoft dans `DownloadPage`. L'assistant envoie lui-même la touche attendue par « Press any key to boot from CD » (`WinSetup.PressKeys`), 10 s au plus.
 - IsoFetcher écrit dans un .part, le supprime en cas d'échec ou d'annulation et ne renomme qu'après contrôle de l'empreinte. Un serveur muet pendant 20 s est relancé en HTTP Range, cinq fois au plus : le CDN de Rocky cale souvent en plein fichier. ISO et disques vont dans un dossier choisi, jamais dans Vigie.data, effacé par le mode Fantôme.
 
 ### VM prêtes à l'emploi
@@ -141,7 +158,7 @@ Le schéma relit toujours l'état réel (`NetSnapshot`). Les gestes s'accumulent
 
 - Un commutateur Hyper-V créé à la main n'a pas de DHCP : relier des VM ne leur donnerait aucune adresse. Le réseau NAT est donc un réseau ICS de HCN, comme le Default Switch, qui fournit DHCP, DNS et NAT sans service Vigie ni UAC.
 - `Hcn.OwnSwitchFlag` vaut 0x20 et ne se change pas sans essai sur de vraies VM. Sans lui, le réseau se greffe sur le commutateur du Default Switch. 0x100 donne aussi un commutateur dédié, mais avec le filtre VFP : DHCP écoute, aucune trame des VM ne passe.
-- Windows force ces réseaux en non persistants. `VmNet.Restore` les recrée sous le même GUID au démarrage de Vigie et à l'ouverture de l'onglet : les cartes des VM s'y rattachent seules. L'option `LogonRestore`, désactivée par défaut, ajoute une valeur HKCU `Run` qui lance `Vigie.exe --restore-vmnet` à l'ouverture de session : `App` passe alors directement à la recréation, sans fenêtre, sans télémétrie ni accès au serveur de licence, et s'arrête. Le résultat reste dans `Vigie.data\reseaux-vm-ouverture.txt`, relu par l'onglet, car le Journal meurt avec ce processus. Cette valeur est l'une des deux écritures de Vigie dans le registre, avec le repère d'horloge de la licence : le mode Fantôme la retire, et un Vigie élevé refuse de la poser, son HKCU pouvant être celui d'un autre compte. Une VM lancée par l'hôte avant l'ouverture de session reste hors de portée. Supprimer le réseau sous une VM en marche laisse son port incohérent jusqu'au prochain démarrage de la VM : le plan débranche toujours avant de supprimer.
+- Windows force ces réseaux en non persistants. `VmNet.Restore` les recrée sous le même GUID au démarrage de Vigie et à l'ouverture de l'onglet : les cartes des VM s'y rattachent seules. L'option `LogonRestore`, désactivée par défaut, ajoute une valeur HKCU `Run` qui lance `Vigie.exe --restore-vmnet` à l'ouverture de session : `App` passe alors directement à la recréation, sans fenêtre, sans télémétrie ni accès à Internet, et s'arrête. Le résultat reste dans `Vigie.data\reseaux-vm-ouverture.txt`, relu par l'onglet, car le Journal meurt avec ce processus. Cette valeur est la seule que Vigie écrit dans le registre pour lui-même : le mode Fantôme la retire, et un Vigie élevé refuse de la poser, son HKCU pouvant être celui d'un autre compte. Une VM lancée par l'hôte avant l'ouverture de session reste hors de portée. Supprimer le réseau sous une VM en marche laisse son port incohérent jusqu'au prochain démarrage de la VM : le plan débranche toujours avant de supprimer.
 - L'adresse d'un invité vient de la table ARP de l'hôte quand Hyper-V l'ignore, cas d'un Linux sans composants d'intégration.
 - Docker : les plages proposées évitent ce qui est lu sur l'hôte et dans les VM, et toujours les pools par défaut (`DockerDefaults`). Une VM au Docker non lu compte pour ces pools. macvlan demande l'usurpation MAC, posée carte par carte, et une tranche `/29` par VM pour que deux moteurs ne distribuent pas les mêmes adresses.
 - L'usurpation MAC fait oublier à Hyper-V le port de la VM jusqu'à sa prochaine trame sortante : le réseau Docker part par SSH avant elle, jamais après.
@@ -165,7 +182,13 @@ Le schéma relit toujours l'état réel (`NetSnapshot`). Les gestes s'accumulent
 
 ### Ressources
 
-`HostResources` lit processeurs et mémoire des VM (`Get-VMMemory`) et contrôle un changement avant de l'appliquer : processeurs et mémoire au démarrage VM arrêtée, minimum à la baisse et maximum à la hausse en marche, multiples de 2 Mo, bornes de l'hôte. Le budget additionne le plus fort possible des VM en marche et le plafond de WSL, et prévient au-delà des trois quarts de la mémoire. Le plafond de WSL (`.wslconfig`) se règle dans `WslConfigPanel`, à droite du même onglet.
+`HostResources` lit processeurs et mémoire des VM (`Get-VMMemory`) et contrôle un changement avant de l'appliquer : mémoire fixe à chaud, mémoire dynamique au minimum à la baisse et au maximum à la hausse en marche, multiples de 2 Mo, bornes de l'hôte. Le budget additionne le plus fort possible des VM en marche et le plafond de WSL, et prévient au-delà des trois quarts de la mémoire. Le plafond de WSL (`.wslconfig`) se règle dans `WslConfigPanel`, à droite du même onglet.
+
+`VmTuning` complète ce moteur avec le processeur et l'écran, pour le panneau **Réglages** d'une VM (`VmSettingsPanel`, `VmPanel.Tuning.cs`). Règles relevées sur Hyper-V le 2026-12-25 :
+
+- À chaud : limite, réserve et priorité du processeur, priorité mémoire, et taille d'une mémoire fixe si l'invité le gère (essayé avec Ubuntu 24.04 ; sans système, Hyper-V refuse).
+- VM arrêtée : nombre de processeurs, threads par cœur, passage entre mémoire fixe et dynamique, résolution (`Set-VMVideo`, nombres pairs). Vigie propose alors d'arrêter proprement la VM, d'appliquer et de la redémarrer. L'arrêt est attendu 5 min au plus, car un invité qui pose une question bloquerait `Stop-VM` sans fin. Si la VM ne repart pas, les anciens réglages sont remis.
+- Session améliorée : la résolution change sans couper la session (`UpdateSessionDisplaySettings` du contrôle RDP), avec une reconnexion à la nouvelle taille en repli.
 
 ### Réseaux SDN
 
@@ -193,7 +216,6 @@ Vue **Réseaux SDN (Proxmox)** de Déployer (`SdnPanel`, ouverte sur son assista
 - Arborescence SFTP : protocole SFTP v3 sur `ssh -s … sftp`, connectée une fois la session terminal ouverte pour que l'empreinte ne se confirme qu'une fois. Les noms distants ne deviennent des fichiers locaux qu'après `RemoteNames.LocalName`.
 - RDP, VNC, navigateur : option « Tunnel SSH » vers une session mémorisée, port local aléatoire sur 127.0.0.1, l'onglet garde le tunnel. Mot de passe RDP en blob DPAPI dans un `.rdp` scellé effacé après 15 s ; mot de passe VNC jamais en ligne de commande (fichier TigerVNC seulement).
 - Telnet, Rlogin, XDMCP, VNC sans tunnel, FTP sans TLS, http:// : signalés par `ConnSecurity` dans l'éditeur, dans l'arbre et avant l'ouverture.
-- Offres : SSH est gratuit, arborescence des fichiers, rebonds et redirections compris. Tout autre protocole, les tunnels et l'import des machines passent par `Feature.Connections` (Pro) : `ConnectPage.Allowed` à la création, au changement de protocole dans l'éditeur et à l'ouverture ; une session de VM exige aussi `Feature.HyperV`. Une session existante reste visible et modifiable après un retour en Gratuite, elle ne s'ouvre plus.
 - « Depuis ce poste » : une session par VM Hyper-V et par distribution WSL. Une VM reste désignée par son GUID ; adresse, compte, clé et `HostKeyAlias` se relisent à chaque connexion.
 
 ## Hangar
@@ -201,7 +223,7 @@ Vue **Réseaux SDN (Proxmox)** de Déployer (`SdnPanel`, ouverte sur son assista
 `Core/Virt/Hangar.cs` et `Views/Pages/HangarPanel` réunissent WSL et VM : un catalogue, une flotte, un dossier.
 - Dans Déployer, `HangarPanel.Part` sépare les deux : `Catalogue` vit dans `AppsPanel` (catégorie « Systèmes WSL et VM » du catalogue commun, même recherche), `Flotte` a sa propre vue.
 
-- Le catalogue fusionne le manifeste de Microsoft (`DistributionInfo.json`), l'image Alpine et `OsCatalog`. `Twins` associe les deux formes d'un même système.
+- Le catalogue fusionne le manifeste de Microsoft (`DistributionInfo.json`), l'image Alpine et `OsCatalog`. À l'ouverture, seule la dernière copie gardée s'affiche ; le bouton **Actualiser** est le seul à lire la version en ligne (`Hangar.Images`). `Twins` associe les deux formes d'un même système.
 - Un manifeste ne désigne que les hôtes de `PublisherHosts`. Les redirections sont libres, Fedora passant par des miroirs variables : c'est l'empreinte qui prouve le contenu. Pas d'empreinte, pas de téléchargement.
 - Téléchargements à côté de Vigie (`Settings.Beside`) : `Hangar`, `VM` (si disque fixe NTFS/ReFS), `WSL` (disque fixe), `Pilotes`, `Vigie-outils` (si aucun autre compte ne peut écrire dans le dossier de Vigie). Si le dossier de Vigie refuse l'écriture, chacun garde son ancien repli (disque de données, Téléchargements, %TEMP%).
 - `Hangar.Folder` : réglage, sinon dossier `Hangar` à côté de Vigie, sinon disque de données. `Images`, `ISO` et `Points` y vivent. Une image gardée est recontrôlée à chaque usage.
@@ -219,13 +241,13 @@ Vue **Réseaux SDN (Proxmox)** de Déployer (`SdnPanel`, ouverte sur son assista
 - Champs des modèles : chemins contrôlés (`SchedText.CheckFolder`) puis mis entre guillemets (`SchedText.Quote` double la barre finale), textes passés à PowerShell par `PsQuote` (apostrophes typographiques comprises) dans un script transmis en `-EncodedCommand`, adresse web normalisée par `Uri`. Un script `.bat` refuse `%`, `^` et `!`, que cmd interprète même entre guillemets. Une racine de lecteur garde sa barre (`D:` seul désigne le dossier courant de D).
 - Une action d'alimentation ne rattrape jamais une heure manquée (`StartWhenAvailable` coupé) : le PC s'éteindrait aussitôt rallumé. Un miroir robocopy vers un dossier non vide qui n'a jamais reçu de sauvegarde Vigie se confirme en rouge. Robocopy rend 1 à 7 en cas de succès : la liste l'affiche comme réussi.
 - Porte d'élévation : une tâche élevée ou SYSTEM dont le programme (ou le script lancé) est modifiable sans droits administrateur est signalée dans le détail et confirmée en rouge à l'enregistrement (`Elevation.WritersOf`). Pour un travail de Vigie, l'élévation est refusée tant que `Elevation.ExeWriters` n'est pas vide.
-- Travaux de Vigie (`VigieJobs`) : `Vigie.exe --tache=<id> [--notifier]`, lu dans `App` après `LicenseManager.LoadCached`, sans fenêtre ni accès au serveur, comme `--restore-vmnet`. L'identifiant vient d'une liste blanche. Nettoyage (cibles sans risque cochées par défaut, cible dont le programme est ouvert sautée, jamais la Corbeille), analyse Defender rapide, audit, bilan de santé. Chaque travail dépend de l'offre de son module (`Entitlements.Allows(module)`), contrôlée à la création et à chaque passage : un jeton de plus de 7 jours arrête les travaux Pro jusqu'à la prochaine ouverture connectée. Seuls « session ouverte » et « privilèges élevés » sont proposés : SYSTEM et S4U ne lisent pas la session DPAPI de l'utilisateur.
+- Travaux de Vigie (`VigieJobs`) : `Vigie.exe --tache=<id> [--notifier]`, lu dans `App` après les réglages, sans fenêtre, comme `--restore-vmnet`. L'identifiant vient d'une liste blanche. Nettoyage (cibles sans risque cochées par défaut, cible dont le programme est ouvert sautée, jamais la Corbeille), analyse Defender rapide, audit, bilan de santé. Seuls « session ouverte » et « privilèges élevés » sont proposés : SYSTEM et S4U n'ont pas accès au profil de l'utilisateur.
 - Résultat dans `Vigie.data\taches` : `historique.json` (300 passages), `journaux\` (120 traces). La page n'ouvre qu'un nom simple en `.txt` de `journaux\` : l'historique est un fichier modifiable. Rien n'est gardé en lecture seule ou en mode Fantôme.
 - Banc : `--only=planner --tab=taches`, `--tab=historique` ou `--tab=modele:<id>` (éditeur prérempli).
 
 ## Pare-feu
 
-Module à part (`FirewallPage`) et non onglet de Sécurité : il est gratuit, consultation et modification comprises, alors que Sécurité est en Pro. Après chaque geste, l'affichage revient de Windows et non du geste. `FwPlan` ne lit rien du système : il se teste sans droits.
+Module à part (`FirewallPage`) et non onglet de Sécurité : les règles se consultent et se modifient sans passer par l'audit. Après chaque geste, l'affichage revient de Windows et non du geste. `FwPlan` ne lit rien du système : il se teste sans droits.
 
 - Une règle ne se désigne jamais par `-Name`, qui accepte les jokers alors que les identifiants réels contiennent des chemins : `*`, `?` et `[` y toucheraient d'autres règles. `Pick` compare les `InstanceID` à l'égalité et échoue si le compte n'y est pas. Le `Set-` passe par le pipeline, qui garde le magasin d'origine.
 - La lecture vient du magasin actif, stratégies et règles dynamiques comprises. L'écriture va au magasin persistant : ce qui ne vient pas de `Source == "Local"` n'est pas modifiable d'ici.
@@ -243,7 +265,7 @@ Un seul `Vigie.exe`, deux façons de l'utiliser. Au premier lancement, `ModeChoo
 
 - Chaque module déclare ses modes dans `Nav.Modules` (`AppMode.Poste`, `AppMode.Domaine` ou `AppMode.Both`). `Nav.Visible` donne le dock et la palette du mode en cours, `Nav.HomeId` sa page d'accueil (`home` ou `domain`). `Nav.Go` accepte tout module : un lien vers un module de l'autre mode reste valable.
 - Changer de mode ne relance rien : `Nav.ModeChanged` reconstruit le dock et la palette, les pages déjà ouvertes restent en mémoire.
-- Le mode ne donne aucun droit : le module Domaine reste réservé à l'offre AD Windows Hosting (`LockedPage` sinon).
+- Le mode ne donne aucun droit : il range l'interface, l'annuaire applique les droits du compte utilisé.
 - Ajouter un module au mode serveur : `AppMode.Both` ou `AppMode.Domaine` sur sa ligne, rien d'autre.
 
 ## Active Directory
@@ -254,14 +276,14 @@ Un seul `Vigie.exe`, deux façons de l'utiliser. Au premier lancement, `ModeChoo
 - Le contrôleur qui a répondu (`dnsHostName` de RootDSE) sert à tout le reste : lectures et écritures voient le même état, sans attendre la réplication.
 - Toute valeur insérée dans un filtre passe par `AdNames.Filter` (RFC 4515), tout nom saisi par `AdNames.IsObjectName` / `IsSam` puis `AdNames.Rdn` (RFC 4514). Un DN modifié vient toujours d'une lecture de l'annuaire, jamais d'une saisie : ajouter un membre cherche l'identifiant dans ce qui a été lu.
 - Seuls les attributs de `Editable` (texte libre sans effet sur la sécurité) se modifient à la main. Une UO neuve est protégée contre la suppression (refus Delete et DeleteTree pour Tout le monde), et la suppression ne vide jamais une UO en cascade.
-- Chaque écriture passe par `Gate.Pass(Feature.ActiveDirectory)`, est tracée par `Journal.Note` et suivie d'une relecture complète.
+- Chaque écriture est tracée par `Journal.Note` et suivie d'une relecture complète.
 - Stratégies de groupe : les objets et leurs liens viennent de l'annuaire, les réglages de SYSVOL (`Registry.pol`, `GptTmpl.inf`, `scripts.ini`) sans RSAT. Le chemin SYSVOL est construit à partir du serveur et d'un GUID contrôlés, jamais repris de `gPCFileSysPath`. Fichiers bornés à 8 Mo, lus sans rien exécuter. Avec un compte saisi, `SmbShare` ouvre une connexion SMB non mémorisée et la referme après lecture.
 - Scripts de déploiement : la charge est placée dans un ici-document entre apostrophes (rien n'y est développé), une ligne qui commencerait par `'@` est refusée, un paramètre saisi entre entre apostrophes doublées, les postes passent par `AdNames.IsDnsName`. En WMI, la charge part en `-EncodedCommand`. Le script est toujours montré avant d'être copié, enregistré ou exécuté ; il tourne avec la session Windows, pas avec le compte saisi pour l'annuaire, et la confirmation le dit.
 - Limite assumée : l'annuaire est lu en entier en mémoire, plafonné à 50 000 objets (`AdSession.Truncated`). Au-delà, il faudra une recherche côté serveur.
 
 ## Atelier
 
-`CodePage` (module `code`, offre Pro) : un dossier de projet, un éditeur à onglets (`CodeEditor` + `Syntax`, encodage, BOM et fins de ligne conservés), et les assistants de code en ligne de commande dans de vrais terminaux (`TermSession` sur ConPTY), lancés dans le dossier du projet. Ajouter un assistant : une entrée dans `AiAgents.Builtin` ; l'utilisateur peut aussi en ajouter un par sa ligne de commande (`Settings.CodeAgents`).
+`CodePage` (module `code`, masqué) : un dossier de projet, un éditeur à onglets (`CodeEditor` + `Syntax`, encodage, BOM et fins de ligne conservés), et les assistants de code en ligne de commande dans de vrais terminaux (`TermSession` sur ConPTY), lancés dans le dossier du projet. Ajouter un assistant : une entrée dans `AiAgents.Builtin` ; l'utilisateur peut aussi en ajouter un par sa ligne de commande (`Settings.CodeAgents`).
 
 - Sans API : Vigie ne parle jamais aux services. Il lance l'outil officiel (Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code) qui se connecte par le compte de l'utilisateur. « Connexion par abonnement uniquement » retire du seul environnement de l'outil les variables qui le feraient facturer à la clé (`AiAgent.ApiVariables`) ; les marqueurs d'une session Claude Code parente (`CLAUDECODE`…) sont toujours retirés. « Couper la télémétrie » pose `AiAgent.Quiet` (Claude Code : `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`).
 - Recherche des outils : PATH de Vigie complété par ceux de la machine et de l'utilisateur relus dans le registre (outil installé sans relancer Vigie), dossiers relatifs écartés, jamais le dossier du projet. Un `.cmd` de npm passe par `cmd.exe /d`.
@@ -269,23 +291,9 @@ Un seul `Vigie.exe`, deux façons de l'utiliser. Au premier lancement, `ModeChoo
 - Fichiers : `FileSystemWatcher` sur le projet ; un onglet sans changement se recharge quand l'assistant écrit le fichier, sinon un bandeau propose « Recharger » ou « Garder ma version ». `.git`, `node_modules`, `bin`, `obj` ne relisent pas l'arbre. Suppression par la corbeille. « Joindre le fichier » écrit `@chemin` dans la session, « Joindre la sélection » colle le passage avec ses lignes.
 - Analyseur réseau (`NetWatch`) : toutes les 0,4 s, connexions TCP (IPv4 et IPv6) de l'arbre de processus de chaque session (Toolhelp, à partir du PID de la pseudo-console). Nom : cache DNS de Windows (`DnsGetCacheDataTable`, sans requête réseau), sinon rapprochement avec les services connus résolus par Vigie (A et AAAA par `DnsQuery_W`, marqué « probable », adresse partagée signalée comme incertaine), sinon nom inverse, jamais pris pour une preuve de rôle. Volumes envoyés et reçus par les statistiques TCP étendues, en administrateur seulement. Rien n'est intercepté ni déchiffré : le panneau dit à qui et combien, pas le contenu. Une connexion plus brève qu'un relevé et l'UDP (QUIC) échappent. Export CSV protégé contre les formules.
 
-## Comptes et offres
+## Vigie dans une VM
 
-Trois offres : Gratuite sans compte ; Pro à 19,99 € et AD Windows Hosting à 29,99 €, chacune payée une fois, sans abonnement. AD contient Pro, et un détenteur de Pro ne paie que la différence (10 €). Sans session, Vigie ne contacte aucun serveur.
-
-- `PlanTier` est ordonné (`Free < Pro < Ad`) : `Entitlements.Allows` compare simplement. Le jeton porte `pro` ou `ad`, toute autre valeur le fait refuser. Vigie n'envoie que l'offre souhaitée (`LicenseManager.Buy`) : le serveur choisit le produit et le prix (`PaypalClient::PRODUCTS` du site).
-
-Règle commerciale : ce que Windows donne reste gratuit, et chaque fonction se vend par ce qu'elle change (`FeatureValue`, `ModulePitch`, `Comparison`). Une ligne du comparatif correspond toujours à une fonction livrée.
-
-- Réserver un module : une ligne dans `Entitlements.ModuleTier`, avec l'offre requise. `MainWindow` affiche alors `LockedPage` sans instancier le module, et le cadenas orange du dock, de la constellation et de la palette suit seul.
-- Réserver une fonction : une valeur de `Feature` (réservée à Pro, sauf `ActiveDirectory` réservé à AD Windows Hosting), puis `if (!await Gate.Pass(Feature.X)) return;` en tête du gestionnaire. Tout chemin qui mène à la fonction doit passer par ce contrôle, palette `Ctrl+K` comprise. Ajouter un `<v:LockMark Feature="X" />` à côté du libellé, ou `LockMark.With(texte, Feature.X)` en code : le cadenas apparaît et disparaît selon l'offre en cours.
-- Une version Debug est en AD Windows Hosting, et `--plan=free` ou `--plan=pro` y simule une autre offre. Ce code n'existe pas en Release, qui applique toujours le jeton : un banc lancé sur une version Release sans compte voit l'offre Gratuite.
-- Le jeton est un ES256 signé par le serveur, lié au compte et à l'appareil, valable 7 jours. Vigie ne contient que la clé publique. Ne jamais y mettre la clé privée.
-- Ce contrôle empêche le partage et la falsification d'une licence, pas le patch de l'exécutable. Une protection forte d'une fonction exige qu'une partie de son travail reste sur le serveur.
-- En mode Fantôme, la session reste en mémoire : il faut se reconnecter à chaque lancement.
-- Garde-fous locaux (`Integrity.cs`) : l'offre se lit dans `Seal`, copie masquée avec contrôle ; `Gate.Pass` et la minuterie horaire revérifient le jeton signé ; un jeton de plus de 8 jours est refusé ; un débogueur ou un profileur CLR fait passer en Gratuite en Release. `SignerThumbprint` active le contrôle Authenticode une fois l'exe signé.
-- Repère d'horloge : la dernière heure vue est gardée dans la session et, chiffrée par DPAPI, sous `HKCU\Software\Vigie` (valeurs `vu`, `vu-<serveur>`). Exception assumée au principe portable : sans ce second endroit, restaurer une ancienne copie de `Vigie.data` suffirait à prolonger un jeton en reculant l'horloge. Il ne fait que monter et n'est jamais lu en mode Fantôme, qui le retire (`LicenseStore.ClearSeen`).
-- Vigie dans une VM Windows (`GuestInstall`, bouton du panneau des VM) : l'exe et un raccourci passent par `Copy-VMFile` (service d'invité activé au besoin, sans compte de l'invité) vers `C:\Vigie`. Le compte suit par `POST /auth/handoff` : le serveur ouvre une session neuve dont seul le jeton de renouvellement sort, valable 24 h tant qu'il n'a pas servi, limité à 10 par heure et par compte. Jamais la session de l'hôte : le serveur fait tourner les jetons de renouvellement et ferme la session au rejeu. Au lancement, `LicenseManager.TakeHandoff` lit `Vigie.data\compte-transmis.json`, l'efface, l'ignore si une session existe, puis `Renew` l'échange et demande la licence de la VM, qui devient un appareil du compte. Jusque-là, le fichier est lisible par les comptes de la VM.
+Vigie dans une VM Windows (`GuestInstall`, bouton du panneau des VM) : l'exe et un raccourci passent par `Copy-VMFile` (service d'invité activé au besoin, sans compte de l'invité) vers `C:\Vigie`.
 
 ## Banc d'essai
 

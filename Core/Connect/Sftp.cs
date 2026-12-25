@@ -38,7 +38,13 @@ namespace Vigie.Core.Connect
         /// <summary>Dernières lignes d'erreur de ssh.exe : empreinte changée, refus d'authentification…</summary>
         public string LastError
         {
-            get { lock (_stderr) return string.Join("\n", _stderr); }
+            get
+            {
+                lock (_stderr)
+                {
+                    return string.Join("\n", _stderr);
+                }
+            }
         }
 
         /// <summary>Chaque ligne d'erreur de ssh.exe, sur un fil d'arrière-plan.</summary>
@@ -55,14 +61,24 @@ namespace Vigie.Core.Connect
             _process = new Process { StartInfo = _psi, EnableRaisingEvents = true };
             _process.ErrorDataReceived += (s, e) =>
             {
-                if (e.Data == null) return;
+                if (e.Data == null)
+                {
+                    return;
+                }
                 var line = e.Data.Length > 500 ? e.Data.Substring(0, 500) : e.Data;
                 lock (_stderr)
                 {
                     _stderr.AddLast(line);
-                    while (_stderr.Count > MaxStderr) _stderr.RemoveFirst();
+                    while (_stderr.Count > MaxStderr)
+                    {
+                        _stderr.RemoveFirst();
+                    }
                 }
-                try { Diagnostic?.Invoke(line); } catch (Exception) { }
+                try
+                {
+                    Diagnostic?.Invoke(line);
+                }
+                catch (Exception) { }
             };
             _process.Start();
             SshLaunch.Adopt(_process); // ssh caché : il meurt avec Vigie, même fermée brutalement
@@ -78,8 +94,14 @@ namespace Vigie.Core.Connect
                     w.U32(3);
                     Send(w);
                     var p = Receive();
-                    if (p.Type != Version) throw new IOException("Réponse SFTP inattendue à l'ouverture.");
-                    if (p.U32() < 3) throw new IOException("Version SFTP du serveur trop ancienne.");
+                    if (p.Type != Version)
+                    {
+                        throw new IOException("Réponse SFTP inattendue à l'ouverture.");
+                    }
+                    if (p.U32() < 3)
+                    {
+                        throw new IOException("Version SFTP du serveur trop ancienne.");
+                    }
                 }
                 catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException)
                 {
@@ -106,18 +128,30 @@ namespace Vigie.Core.Connect
                     if (p.Type == Status)
                     {
                         var code = p.U32();
-                        if (code == StEof) break;
+                        if (code == StEof)
+                        {
+                            break;
+                        }
                         throw StatusError(code, p, path);
                     }
-                    if (p.Type != Name) throw Unexpected();
+                    if (p.Type != Name)
+                    {
+                        throw Unexpected();
+                    }
                     var count = p.U32();
                     for (uint i = 0; i < count; i++)
                     {
                         var name = p.Str();
                         var longName = p.Str();
                         var a = ReadAttrs(p);
-                        if (name == "." || name == ".." || name.Length == 0 || name.IndexOf('/') >= 0) continue;
-                        if (items.Count >= MaxEntries) continue;
+                        if (name == "." || name == ".." || name.Length == 0 || name.IndexOf('/') >= 0)
+                        {
+                            continue;
+                        }
+                        if (items.Count >= MaxEntries)
+                        {
+                            continue;
+                        }
                         items.Add(new RemoteItem
                         {
                             Name = name,
@@ -131,22 +165,36 @@ namespace Vigie.Core.Connect
                     }
                 }
             }
-            finally { CloseHandle(handle); }
+            finally
+            {
+                CloseHandle(handle);
+            }
 
             // Un lien vers un dossier doit s'ouvrir comme un dossier : seul STAT suit le lien.
             foreach (var link in items.Where(i => i.Link).Take(500))
             {
                 var p = Request(StatReq, w => w.Str(link.Path));
-                if (p.Type == Attrs) link.Dir = ReadAttrs(p).IsDir;
+                if (p.Type == Attrs)
+                {
+                    link.Dir = ReadAttrs(p).IsDir;
+                }
             }
             return items.OrderByDescending(i => i.Dir).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
         });
 
         public Task Download(RemoteItem item, string localFile, IProgress<long> progress, CancellationToken ct) => Call(ct, () =>
         {
-            if (item.Dir) throw new IOException("Seuls les fichiers se téléchargent.");
+            if (item.Dir)
+            {
+                throw new IOException("Seuls les fichiers se téléchargent.");
+            }
             var part = localFile + ".part";
-            var handle = OpenHandle(OpenReq, w => { w.Str(item.Path); w.U32(FlRead); w.U32(0); });
+            var handle = OpenHandle(OpenReq, w =>
+            {
+                w.Str(item.Path);
+                w.U32(FlRead);
+                w.U32(0);
+            });
             var ok = false;
             try
             {
@@ -160,25 +208,45 @@ namespace Vigie.Core.Connect
                     {
                         while (!eof && pending.Count < Window)
                         {
-                            var id = Ask(ReadReq, w => { w.Bytes(handle); w.U64(next); w.U32(Chunk); });
+                            var id = Ask(ReadReq, w =>
+                            {
+                                w.Bytes(handle);
+                                w.U64(next);
+                                w.U32(Chunk);
+                            });
                             pending[id] = (next, Chunk);
                             next += Chunk;
                         }
-                        if (pending.Count == 0) break;
+                        if (pending.Count == 0)
+                        {
+                            break;
+                        }
                         ct.ThrowIfCancellationRequested();
                         var p = Receive();
-                        if (!pending.TryGetValue(p.Id, out var req)) throw Unexpected();
+                        if (!pending.TryGetValue(p.Id, out var req))
+                        {
+                            throw Unexpected();
+                        }
                         pending.Remove(p.Id);
                         if (p.Type == Status)
                         {
                             var code = p.U32();
-                            if (code != StEof) throw StatusError(code, p, item.Path);
+                            if (code != StEof)
+                            {
+                                throw StatusError(code, p, item.Path);
+                            }
                             eof = true;
                             continue;
                         }
-                        if (p.Type != Data) throw Unexpected();
+                        if (p.Type != Data)
+                        {
+                            throw Unexpected();
+                        }
                         var n = p.DataInto(out var buf, out var at);
-                        if (n > req.Length) throw Unexpected();
+                        if (n > req.Length)
+                        {
+                            throw Unexpected();
+                        }
                         f.Position = (long)req.Offset;
                         f.Write(buf, at, n);
                         end = Math.Max(end, req.Offset + (ulong)n);
@@ -189,10 +257,18 @@ namespace Vigie.Core.Connect
                         {
                             var rest = req.Length - n;
                             var off = req.Offset + (ulong)n;
-                            var id = Ask(ReadReq, w => { w.Bytes(handle); w.U64(off); w.U32((uint)rest); });
+                            var id = Ask(ReadReq, w =>
+                            {
+                                w.Bytes(handle);
+                                w.U64(off);
+                                w.U32((uint)rest);
+                            });
                             pending[id] = (off, rest);
                         }
-                        else if (n == 0) eof = true;
+                        else if (n == 0)
+                        {
+                            eof = true;
+                        }
                     }
                     f.SetLength((long)end);
                 }
@@ -201,9 +277,15 @@ namespace Vigie.Core.Connect
             finally
             {
                 CloseHandle(handle);
-                if (!ok) TryDelete(part);
+                if (!ok)
+                {
+                    TryDelete(part);
+                }
             }
-            if (File.Exists(localFile)) File.Delete(localFile);
+            if (File.Exists(localFile))
+            {
+                File.Delete(localFile);
+            }
             File.Move(part, localFile);
             return true;
         });
@@ -211,7 +293,12 @@ namespace Vigie.Core.Connect
         public Task<string> Upload(string localFile, string remoteDir, IProgress<long> progress, CancellationToken ct) => Call(ct, () =>
         {
             var target = Join(remoteDir, CheckName(Path.GetFileName(localFile)));
-            var handle = OpenHandle(OpenReq, w => { w.Str(target); w.U32(FlWrite | FlCreate | FlTrunc); w.U32(0); });
+            var handle = OpenHandle(OpenReq, w =>
+            {
+                w.Str(target);
+                w.U32(FlWrite | FlCreate | FlTrunc);
+                w.U32(0);
+            });
             try
             {
                 using var f = new FileStream(localFile, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -226,29 +313,54 @@ namespace Vigie.Core.Connect
                     {
                         ct.ThrowIfCancellationRequested();
                         var n = f.Read(buf, 0, buf.Length);
-                        if (n <= 0) { more = false; break; }
+                        if (n <= 0)
+                        {
+                            more = false;
+                            break;
+                        }
                         var off = offset;
-                        pending.Add(Ask(WriteReq, w => { w.Bytes(handle); w.U64(off); w.Bytes(buf, 0, n); }));
+                        pending.Add(Ask(WriteReq, w =>
+                        {
+                            w.Bytes(handle);
+                            w.U64(off);
+                            w.Bytes(buf, 0, n);
+                        }));
                         offset += (ulong)n;
                     }
-                    if (pending.Count == 0) break;
+                    if (pending.Count == 0)
+                    {
+                        break;
+                    }
                     var p = Receive();
-                    if (!pending.Remove(p.Id) || p.Type != Status) throw Unexpected();
+                    if (!pending.Remove(p.Id) || p.Type != Status)
+                    {
+                        throw Unexpected();
+                    }
                     var code = p.U32();
-                    if (code != StOk) throw StatusError(code, p, target);
+                    if (code != StOk)
+                    {
+                        throw StatusError(code, p, target);
+                    }
                     done = Math.Min((long)offset, done + Chunk);
                     progress?.Report(done);
                 }
                 progress?.Report((long)offset);
             }
-            finally { CloseHandle(handle); }
+            finally
+            {
+                CloseHandle(handle);
+            }
             return target;
         });
 
         public Task MakeDir(string parent, string name, CancellationToken ct = default) => Call(ct, () =>
         {
             var path = Join(parent, CheckName(name));
-            Expect(Request(MkDirReq, w => { w.Str(path); w.U32(0); }), path);
+            Expect(Request(MkDirReq, w =>
+            {
+                w.Str(path);
+                w.U32(0);
+            }), path);
             return true;
         });
 
@@ -260,7 +372,10 @@ namespace Vigie.Core.Connect
                 if (p.Type == Status)
                 {
                     var code = p.U32();
-                    if (code == StOk) return true;
+                    if (code == StOk)
+                    {
+                        return true;
+                    }
                     // RMDIR n'efface jamais un contenu : un échec vient le plus souvent d'un dossier non vide.
                     throw new IOException("Le dossier « " + item.Name + " » n'a pas pu être supprimé : il doit être vide.");
                 }
@@ -273,25 +388,45 @@ namespace Vigie.Core.Connect
         public Task Rename(RemoteItem item, string newName, CancellationToken ct = default) => Call(ct, () =>
         {
             var target = Join(Parent(item.Path) ?? "/", CheckName(newName));
-            Expect(Request(RenameReq, w => { w.Str(item.Path); w.Str(target); }), item.Path);
+            Expect(Request(RenameReq, w =>
+            {
+                w.Str(item.Path);
+                w.Str(target);
+            }), item.Path);
             return true;
         });
 
         public string Parent(string path)
         {
-            if (string.IsNullOrEmpty(path)) return null;
+            if (string.IsNullOrEmpty(path))
+            {
+                return null;
+            }
             var p = path.TrimEnd('/');
-            if (p.Length == 0) return null;
+            if (p.Length == 0)
+            {
+                return null;
+            }
             var cut = p.LastIndexOf('/');
-            if (cut < 0) return null;
+            if (cut < 0)
+            {
+                return null;
+            }
             return cut == 0 ? "/" : p.Substring(0, cut);
         }
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
             Kill();
-            try { _process?.Dispose(); } catch (Exception) { }
+            try
+            {
+                _process?.Dispose();
+            }
+            catch (Exception) { }
             _gate.Dispose();
         }
 
@@ -302,42 +437,72 @@ namespace Vigie.Core.Connect
         private static string CheckName(string name)
         {
             if (string.IsNullOrEmpty(name) || name == "." || name == ".." || name.IndexOf('/') >= 0 || name.IndexOf('\0') >= 0)
+            {
                 throw new IOException("Nom refusé : ni « / », ni « . » ou « .. ».");
+            }
             return name;
         }
 
         private string Real(string path)
         {
             var p = Request(RealPath, w => w.Str(path));
-            if (p.Type == Status) throw StatusError(p.U32(), p, path);
-            if (p.Type != Name || p.U32() < 1) throw Unexpected();
+            if (p.Type == Status)
+            {
+                throw StatusError(p.U32(), p, path);
+            }
+            if (p.Type != Name || p.U32() < 1)
+            {
+                throw Unexpected();
+            }
             return p.Str();
         }
 
         private async Task<T> Call<T>(CancellationToken ct, Func<T> body)
         {
-            if (_in == null) throw new InvalidOperationException("Session SFTP non ouverte.");
+            if (_in == null)
+            {
+                throw new InvalidOperationException("Session SFTP non ouverte.");
+            }
             await _gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
                 return await Task.Run(() =>
                 {
-                    try { return body(); }
+                    try
+                    {
+                        return body();
+                    }
                     catch (Exception ex) when (ex is ObjectDisposedException || ex is InvalidOperationException && Exited)
                     {
                         throw new IOException(Failure("La session SFTP s'est fermée."), ex);
                     }
-                    catch (EndOfStreamException ex) { throw new IOException(Failure("La session SFTP s'est fermée."), ex); }
+                    catch (EndOfStreamException ex)
+                    {
+                        throw new IOException(Failure("La session SFTP s'est fermée."), ex);
+                    }
                 }, ct).ConfigureAwait(false);
             }
-            finally { _gate.Release(); }
+            finally
+            {
+                _gate.Release();
+            }
         }
 
         private Task Call(CancellationToken ct, Func<bool> body) => Call<bool>(ct, body);
 
         private bool Exited
         {
-            get { try { return _process == null || _process.HasExited; } catch (InvalidOperationException) { return true; } }
+            get
+            {
+                try
+                {
+                    return _process == null || _process.HasExited;
+                }
+                catch (InvalidOperationException)
+                {
+                    return true;
+                }
+            }
         }
 
         private string Failure(string head)
@@ -345,7 +510,12 @@ namespace Vigie.Core.Connect
             if (_process != null && Exited)
             {
                 // L'attente sans délai garantit que les dernières lignes d'erreur sont arrivées.
-                try { _process.WaitForExit(2000); _process.WaitForExit(); } catch (Exception) { }
+                try
+                {
+                    _process.WaitForExit(2000);
+                    _process.WaitForExit();
+                }
+                catch (Exception) { }
             }
             var err = LastError;
             return err.Length == 0 ? head : head + "\n" + err;
@@ -353,38 +523,69 @@ namespace Vigie.Core.Connect
 
         private void Kill()
         {
-            try { if (_process != null && !_process.HasExited) _process.Kill(); }
+            try
+            {
+                if (_process != null && !_process.HasExited)
+                {
+                    _process.Kill();
+                }
+            }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { }
         }
 
         private byte[] OpenHandle(byte type, Action<PacketWriter> fill)
         {
             var p = Request(type, fill);
-            if (p.Type == Status) throw StatusError(p.U32(), p, null);
-            if (p.Type != Handle) throw Unexpected();
+            if (p.Type == Status)
+            {
+                throw StatusError(p.U32(), p, null);
+            }
+            if (p.Type != Handle)
+            {
+                throw Unexpected();
+            }
             var h = p.Bytes();
-            if (h.Length > 256) throw Unexpected();
+            if (h.Length > 256)
+            {
+                throw Unexpected();
+            }
             return h;
         }
 
         private void CloseHandle(byte[] handle)
         {
-            try { Request(CloseReq, w => w.Bytes(handle)); }
+            try
+            {
+                Request(CloseReq, w => w.Bytes(handle));
+            }
             catch (IOException) { }
         }
 
         private void Expect(Packet p, string path)
         {
-            if (p.Type != Status) throw Unexpected();
+            if (p.Type != Status)
+            {
+                throw Unexpected();
+            }
             var code = p.U32();
-            if (code != StOk) throw StatusError(code, p, path);
+            if (code != StOk)
+            {
+                throw StatusError(code, p, path);
+            }
         }
 
         private static IOException StatusError(uint code, Packet p, string path)
         {
             var message = "";
-            try { message = p.Str(); } catch (IOException) { }
-            if (message.Length > 300) message = message.Substring(0, 300);
+            try
+            {
+                message = p.Str();
+            }
+            catch (IOException) { }
+            if (message.Length > 300)
+            {
+                message = message.Substring(0, 300);
+            }
             var what = code == StNoSuchFile ? "introuvable" : code == StDenied ? "accès refusé" : code == StEof ? "fin de fichier" : "échec (" + code + ")";
             return new IOException((path == null ? "SFTP : " : path + " : ") + what + (message.Length > 0 ? " — " + message : ""));
         }
@@ -395,9 +596,19 @@ namespace Vigie.Core.Connect
         {
             var a = new FileAttrs();
             var flags = p.U32();
-            if ((flags & AtSize) != 0) a.Size = (long)Math.Min(p.U64(), long.MaxValue);
-            if ((flags & AtUidGid) != 0) { p.U32(); p.U32(); }
-            if ((flags & AtPerms) != 0) a.Perms = p.U32();
+            if ((flags & AtSize) != 0)
+            {
+                a.Size = (long)Math.Min(p.U64(), long.MaxValue);
+            }
+            if ((flags & AtUidGid) != 0)
+            {
+                p.U32();
+                p.U32();
+            }
+            if ((flags & AtPerms) != 0)
+            {
+                a.Perms = p.U32();
+            }
             if ((flags & AtTime) != 0)
             {
                 p.U32();
@@ -406,8 +617,15 @@ namespace Vigie.Core.Connect
             if ((flags & AtExtended) != 0)
             {
                 var n = p.U32();
-                if (n > 1000) throw Unexpected();
-                for (uint i = 0; i < n; i++) { p.Bytes(); p.Bytes(); }
+                if (n > 1000)
+                {
+                    throw Unexpected();
+                }
+                for (uint i = 0; i < n; i++)
+                {
+                    p.Bytes();
+                    p.Bytes();
+                }
             }
             return a;
         }
@@ -427,7 +645,10 @@ namespace Vigie.Core.Connect
         {
             var id = Ask(type, fill);
             var p = Receive();
-            if (p.Id != id) throw Unexpected();
+            if (p.Id != id)
+            {
+                throw Unexpected();
+            }
             return p;
         }
 
@@ -456,10 +677,16 @@ namespace Vigie.Core.Connect
             var head = ReadExact(4);
             var len = (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
             // Longueur annoncée par le serveur : plafonnée avant toute allocation.
-            if (len < 1 || len > MaxPacket) throw new IOException("Paquet SFTP refusé : taille annoncée " + (uint)len + " octets.");
+            if (len < 1 || len > MaxPacket)
+            {
+                throw new IOException("Paquet SFTP refusé : taille annoncée " + (uint)len + " octets.");
+            }
             var body = ReadExact(len);
             var p = new Packet(body);
-            if (p.Type != Version) p.Id = p.U32();
+            if (p.Type != Version)
+            {
+                p.Id = p.U32();
+            }
             return p;
         }
 
@@ -470,7 +697,10 @@ namespace Vigie.Core.Connect
             while (got < n)
             {
                 var r = _in.Read(buf, got, n - got);
-                if (r <= 0) throw new EndOfStreamException();
+                if (r <= 0)
+                {
+                    throw new EndOfStreamException();
+                }
                 got += r;
             }
             return buf;
@@ -486,7 +716,10 @@ namespace Vigie.Core.Connect
 
         private static void TryDelete(string file)
         {
-            try { File.Delete(file); }
+            try
+            {
+                File.Delete(file);
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
 
@@ -536,7 +769,10 @@ namespace Vigie.Core.Connect
 
             private void Need(int n)
             {
-                if (n < 0 || _at + n > _b.Length) throw new IOException("Paquet SFTP tronqué.");
+                if (n < 0 || _at + n > _b.Length)
+                {
+                    throw new IOException("Paquet SFTP tronqué.");
+                }
             }
 
             public uint U32()
@@ -552,7 +788,10 @@ namespace Vigie.Core.Connect
             private int Length()
             {
                 var n = U32();
-                if (n > int.MaxValue) throw new IOException("Paquet SFTP tronqué.");
+                if (n > int.MaxValue)
+                {
+                    throw new IOException("Paquet SFTP tronqué.");
+                }
                 Need((int)n);
                 return (int)n;
             }

@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Views;
 
 // Les DLL appelées par leur seul nom ne se cherchent que dans System32 : Windows regarderait sinon d'abord à côté de
@@ -35,7 +34,6 @@ namespace Vigie
             // chaque image recomposant la fenêtre entière au-dessus du fond animé.
             System.Windows.Media.Animation.Timeline.DesiredFrameRateProperty.OverrideMetadata(
                 typeof(System.Windows.Media.Animation.Timeline), new FrameworkPropertyMetadata { DefaultValue = Settings.Motion == 1 ? 30 : 60 });
-            LicenseManager.LoadCached(e.Args);
             if (Array.IndexOf(e.Args, Core.Virt.LogonRestore.Argument) >= 0)
             {
                 RestoreAndExit();
@@ -58,8 +56,8 @@ namespace Vigie
             var win = new MainWindow();
             MainWindow = win;
             win.Show();
-            LicenseManager.Start();
             _ = Core.Virt.VmNet.Restore(); // Windows efface les réseaux NAT au redémarrage, les VM doivent les retrouver
+            Core.Updates.UpdateService.Start();
             ShotMode.RunIfAsked(e.Args, win);
         }
 

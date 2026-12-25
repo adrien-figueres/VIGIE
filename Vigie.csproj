@@ -18,13 +18,12 @@
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
-    <Version>1.1.0</Version>
     <Product>Vigie</Product>
     <Description>Vigie - la tour de contrôle du poste Windows</Description>
     <Company>Adrien FIGUERES</Company>
     <Authors>Adrien FIGUERES</Authors>
     <Copyright>© 2026 Adrien FIGUERES</Copyright>
-    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**;Tests/**</DefaultItemExcludes>
     <NoWarn>$(NoWarn);CS0649;CS0169;CA1416</NoWarn>
   </PropertyGroup>
 
@@ -33,10 +32,14 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
 
-  <!-- Choix du serveur et clé de dev, retirés par publish.ps1 -Public : à ne jamais distribuer. -->
+  <!-- Bancs de test et accès des tests aux types internes, retirés par publish.ps1 -Public. -->
   <PropertyGroup Condition="'$(VigiePublic)'!='true'">
     <DefineConstants>$(DefineConstants);VIGIE_TEST</DefineConstants>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(VigiePublic)'!='true'">
+    <InternalsVisibleTo Include="Vigie.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <Reference Include="Microsoft.VisualBasic" />
@@ -52,6 +55,7 @@
     <Reference Include="WindowsFormsIntegration" />
     <Resource Include="Assets\vigie.ico" />
     <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\Logos\*.png" />
   </ItemGroup>
 
 </Project>

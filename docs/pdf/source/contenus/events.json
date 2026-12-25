@@ -2,7 +2,6 @@
  "id": "events",
  "title": "Journal d'événement",
  "tagline": "Journaux Windows expliqués, écrans bleus",
- "plan": "Gratuite",
  "summary": "Le Journal d'événement lit les journaux Système et Application de Windows, regroupe les erreurs par fournisseur et identifiant, et explique ce que signifie chaque groupe connu, avec sa gravité réelle et ce qu'il faut faire. Un histogramme montre leur répartition dans le temps et sert de filtre. Deux onglets complètent la lecture : Plantages, qui reconstitue les écrans bleus à partir des événements 1001 et des minidumps, et Démarrages, qui retrace allumages, arrêts propres ou inattendus et durées de démarrage. Il s'adresse à ceux qui veulent comprendre l'Observateur d'événements sans devoir interpréter chaque entrée.",
  "fundamentals": [
   {"title": "Les journaux EVTX", "text": "Windows enregistre ses événements dans des journaux au format EVTX : les journaux classiques System et Application, et des journaux de canal comme Microsoft-Windows-Diagnostics-Performance/Operational ou Microsoft-Windows-PrintService/Admin. Un événement porte un fournisseur (le composant qui l'écrit), un identifiant numérique, un niveau, une date et des données structurées en XML. Vigie les lit par l'API .NET EventLogQuery et EventLogReader, avec des requêtes XPath du type *[System[Provider[@Name='...'] and (Level=1 or Level=2) and TimeCreated[@SystemTime>='...']]]."},

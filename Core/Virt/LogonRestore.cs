@@ -5,13 +5,12 @@ using System.Reflection;
 using System.Security;
 using System.Threading.Tasks;
 using Microsoft.Win32;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Core.Virt
 {
     /// <summary>
-    /// Option : recréer les réseaux NAT à l'ouverture de session, sans fenêtre. C'est l'une des deux écritures de Vigie dans le registre
-    /// (l'autre est le repère d'horloge de la licence, voir LicenseStore.LoadSeen) : une entrée de démarrage du compte, posée à la demande, retirée en décochant ou par le mode Fantôme. Portable déplacé : l'entrée pointe dans le vide, sans effet.
+    /// Option : recréer les réseaux NAT à l'ouverture de session, sans fenêtre. C'est la seule écriture de Vigie pour lui-même dans le registre :
+    /// une entrée de démarrage du compte, posée à la demande, retirée en décochant ou par le mode Fantôme. Portable déplacé : l'entrée pointe dans le vide, sans effet.
     /// </summary>
     public static class LogonRestore
     {
@@ -61,7 +60,10 @@ namespace Vigie.Core.Virt
         /// <summary>Null si tout s'est bien passé, le motif sinon.</summary>
         public static string Enable()
         {
-            if (Blocked is string reason) return reason;
+            if (Blocked is string reason)
+            {
+                return reason;
+            }
             return Guarded(() =>
             {
                 using var k = Registry.CurrentUser.CreateSubKey(RunKey);
@@ -77,8 +79,15 @@ namespace Vigie.Core.Virt
 
         private static string Guarded(Action write)
         {
-            try { write(); return null; }
-            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is SecurityException || ex is IOException) { return ex.Message; }
+            try
+            {
+                write();
+                return null;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is SecurityException || ex is IOException)
+            {
+                return ex.Message;
+            }
         }
 
         /// <summary>Trace du dernier passage : à l'ouverture de session, le Journal disparaît avec le processus.</summary>
@@ -86,14 +95,23 @@ namespace Vigie.Core.Virt
         {
             get
             {
-                try { return File.Exists(LastRunPath) ? File.ReadAllText(LastRunPath) : null; }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; }
+                try
+                {
+                    return File.Exists(LastRunPath) ? File.ReadAllText(LastRunPath) : null;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    return null;
+                }
             }
         }
 
         private static void Record(string text)
         {
-            if (!Settings.Writable) return;
+            if (!Settings.Writable)
+            {
+                return;
+            }
             try
             {
                 Directory.CreateDirectory(Settings.DataDir);
@@ -102,16 +120,11 @@ namespace Vigie.Core.Virt
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
 
-        /// <summary>Passage sans fenêtre : uniquement des réseaux déjà appliqués par l'utilisateur, jamais de compte ni d'accès au serveur de licence.</summary>
+        /// <summary>Passage sans fenêtre : uniquement des réseaux déjà appliqués par l'utilisateur, sans aucun accès à Internet.</summary>
         public static async Task Run()
         {
             try
             {
-                if (!Entitlements.Allows(Feature.HyperV))
-                {
-                    Record("aucun réseau recréé, offre sans Hyper-V ou licence à renouveler");
-                    return;
-                }
                 var done = 0;
                 var errors = new List<string>();
                 for (var i = 1; ; i++)
@@ -119,7 +132,10 @@ namespace Vigie.Core.Virt
                     var r = await VmNet.Restore();
                     done += r.Done;
                     errors = r.Errors;
-                    if (errors.Count == 0 || i == Attempts) break;
+                    if (errors.Count == 0 || i == Attempts)
+                    {
+                        break;
+                    }
                     await Task.Delay(Wait);
                 }
                 Record(errors.Count > 0 ? errors.Count + " réseau(x) non recréé(s), " + done + " recréé(s) : " + errors[0]
@@ -127,7 +143,10 @@ namespace Vigie.Core.Virt
                     : "rien à recréer");
             }
             // Sans fenêtre, personne ne verrait l'erreur : elle reste lisible depuis l'onglet.
-            catch (Exception ex) { Record("échec : " + ex.Message); }
+            catch (Exception ex)
+            {
+                Record("échec : " + ex.Message);
+            }
         }
     }
 }

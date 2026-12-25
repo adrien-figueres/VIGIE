@@ -17,8 +17,8 @@ namespace Vigie.Core
         /// <summary>Motif fixe des thèmes sans animation : uni, degrade, points, grille ou halo.</summary>
         public string Pattern = "uni";
 
-        /// <summary>Les thèmes sans animation sont offerts à tous ; les scènes animées viennent avec Pro.</summary>
-        public bool Free => Scene == SceneKind.Plain;
+        /// <summary>Thème sans animation : il ne coûte rien à la machine.</summary>
+        public bool IsStill => Scene == SceneKind.Plain;
         public Color Bg, Accent, Accent2, Text, Dim;
         public Color Good = C("#34D399"), Warn = C("#FBBF24"), Bad = C("#FB5A6A");
 
@@ -31,8 +31,6 @@ namespace Vigie.Core
     /// </summary>
     public static class ThemeManager
     {
-        public const string FreeTheme = "sobre";
-
         public static readonly IReadOnlyList<ThemeDef> All = new[]
         {
             T("aurore",   "Aurore",    "Rideaux boréaux au-dessus du cercle polaire", SceneKind.Aurora,    "#060D14", "#3CF2B0", "#8A7BFF"),
@@ -43,7 +41,7 @@ namespace Vigie.Core
             T("magma",    "Magma",     "Roche en fusion sous la croûte",              SceneKind.Magma,     "#140604", "#FF7A2F", "#FFC83D"),
             T("ruche",    "Ruche",     "Alvéoles qui s'allument à chaque onde",       SceneKind.Hive,      "#0F0C05", "#FFC02E", "#FF8A1E"),
             T("anneau",   "Anneau",    "Lames de console et anneau de lumière",       SceneKind.Blades,    "#07140B", "#84D21F", "#DCEBD2"),
-            T(FreeTheme,  "Sobre",     "Fond uni, sans animation",                    SceneKind.Plain,     "#14171C", "#8FA3BF", "#B7C3D4"),
+            T("sobre",    "Sobre",     "Fond uni, sans animation",                    SceneKind.Plain,     "#14171C", "#8FA3BF", "#B7C3D4"),
             Fixed("ardoise", "Ardoise", "Dégradé bleu nuit, accent ciel",              "degrade", "#0C1522", "#5AA9FF", "#7DD3FC"),
             Fixed("sylve",   "Sylve",   "Grille de plan sur vert profond",             "grille",  "#0A1510", "#4ADE80", "#A3E635"),
             Fixed("encre",   "Encre",   "Halo violet sur noir d'encre",                "halo",    "#0B0A12", "#A78BFA", "#F472B6"),
@@ -82,8 +80,13 @@ namespace Vigie.Core
             return t;
         }
 
-        /// <summary>Thème permis sans offre : un thème inconnu ne l'est pas.</summary>
-        public static bool IsFree(string id) => All.FirstOrDefault(x => x.Id == id)?.Free == true;
+        /// <summary>Applique le thème choisi par l'utilisateur et le garde dans les réglages.</summary>
+        public static void Pick(string id)
+        {
+            Apply(id);
+            Settings.Current.Theme = id;
+            Settings.Save();
+        }
 
         public static Color Alpha(Color c, double a) => Color.FromArgb((byte)(Math.Max(0, Math.Min(1, a)) * 255), c.R, c.G, c.B);
 
@@ -99,7 +102,6 @@ namespace Vigie.Core
 
         public static void Apply(string id)
         {
-            if (!IsFree(id) && !Licensing.Entitlements.Allows(Licensing.Feature.AllThemes)) id = FreeTheme;
             var t = All.FirstOrDefault(x => x.Id == id) ?? All[0];
             Current = t;
             var r = Application.Current.Resources;

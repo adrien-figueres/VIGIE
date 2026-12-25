@@ -84,7 +84,11 @@ namespace Vigie.Views.Pages
             var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             tools.Children.Add(Small("Parcourir…", OnBrowse, "Incruster un exécutable qui n'est pas dans le menu Démarrer"));
             var reload = new Button { Style = Style("Btn.Icon"), Content = "", ToolTip = "Relire le menu Démarrer et les fenêtres ouvertes" };
-            reload.Click += (s, e) => { _ = Scan(); RefreshOpen(); };
+            reload.Click += (s, e) =>
+            {
+                _ = Scan();
+                RefreshOpen();
+            };
             tools.Children.Add(reload);
             Grid.SetColumn(tools, 1);
             head.Children.Add(tools);
@@ -139,12 +143,17 @@ namespace Vigie.Views.Pages
             Loaded += (s, e) =>
             {
                 var w = Window.GetWindow(this);
-                if (w == null || _hooked) return;
+                if (w == null || _hooked)
+                {
+                    return;
+                }
                 _hooked = true;
                 w.Activated += (s2, e2) =>
                 {
                     if (IsVisible && _active?.Host != null && _active.Host.Attached)
+                    {
                         Dispatcher.BeginInvoke(new Action(() => _active?.Host?.GiveFocus()), DispatcherPriority.Input);
+                    }
                 };
             };
         }
@@ -158,7 +167,10 @@ namespace Vigie.Views.Pages
                 _ = Scan();
             }
             RefreshOpen();
-            if (_full) (Window.GetWindow(this) as MainWindow)?.CompactDock(true);
+            if (_full)
+            {
+                (Window.GetWindow(this) as MainWindow)?.CompactDock(true);
+            }
         }
 
         // Le dock compact ne vaut que pour ce module : on le rend tel quel en quittant la page.
@@ -175,7 +187,10 @@ namespace Vigie.Views.Pages
             _fullBtn.Content = on ? "" : "";
             _fullBtn.ToolTip = on ? "Quitter le plein écran : rétablir l'en-tête" : "Plein écran : masquer l'en-tête et resserrer le dock";
             (Window.GetWindow(this) as MainWindow)?.CompactDock(on && IsVisible);
-            if (_active?.Host != null) Dispatcher.BeginInvoke(new Action(() => _active?.Host?.GiveFocus()), DispatcherPriority.Input);
+            if (_active?.Host != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => _active?.Host?.GiveFocus()), DispatcherPriority.Input);
+            }
         }
 
         // ---------- Catalogue ----------
@@ -186,7 +201,10 @@ namespace Vigie.Views.Pages
             _sideOpen = open;
             _side.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             _sideBtn.ToolTip = open ? "Replier le menu des applications" : "Ouvrir le menu des applications";
-            if (_active?.Host != null) Dispatcher.BeginInvoke(new Action(() => _active?.Host?.GiveFocus()), DispatcherPriority.Input);
+            if (_active?.Host != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => _active?.Host?.GiveFocus()), DispatcherPriority.Input);
+            }
         }
 
         private void BuildSide()
@@ -200,12 +218,20 @@ namespace Vigie.Views.Pages
             find.Children.Add(new TextBlock { Text = "\uE721", Style = Style("T.Icon"), FontSize = 13, Opacity = .6, Margin = new Thickness(11, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false });
             var hint = new TextBlock { Text = "Rechercher…", Style = Style("T.Sub"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(31, 0, 0, 0), IsHitTestVisible = false };
             find.Children.Add(hint);
-            _search.TextChanged += (s, e) => { hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Fill(); _sideScroll?.ScrollToTop(); };
+            _search.TextChanged += (s, e) =>
+            {
+                hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                Fill();
+                _sideScroll?.ScrollToTop();
+            };
             _search.ToolTip = "Filtre les applications et les fenêtres ouvertes. Vigie lance l'application choisie et l'accueille dans un onglet, sans son cadre ; « Détacher » la rend au bureau, et fermer Vigie les rend toutes. Les applications du Microsoft Store ne se laissent pas incruster.";
             g.Children.Add(find);
 
             var list = new StackPanel();
-            foreach (var part in new UIElement[] { _pinnedHead, _pinnedPanel, _allHead, _allPanel, _sideEmpty }) list.Children.Add(part);
+            foreach (var part in new UIElement[] { _pinnedHead, _pinnedPanel, _allHead, _allPanel, _sideEmpty })
+            {
+                list.Children.Add(part);
+            }
             _sideScroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 6, 0) };
             Grid.SetRow(_sideScroll, 1);
             g.Children.Add(_sideScroll);
@@ -215,7 +241,10 @@ namespace Vigie.Views.Pages
 
         private void BuildCatalog()
         {
-            foreach (var part in new UIElement[] { _openHead, _openPanel, _empty }) _body.Children.Add(part);
+            foreach (var part in new UIElement[] { _openHead, _openPanel, _empty })
+            {
+                _body.Children.Add(part);
+            }
             _scroll = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0) };
             _catalog.Children.Add(new Border { Style = Style("Glass"), Padding = new Thickness(16, 0, 6, 14), Child = _scroll });
         }
@@ -231,10 +260,16 @@ namespace Vigie.Views.Pages
 
         private async Task Scan()
         {
-            if (_scanning) return;
+            if (_scanning)
+            {
+                return;
+            }
             _scanning = true;
             _status.Text = "Lecture du menu Démarrer…";
-            try { _all = await AppCatalog.Scan(); }
+            try
+            {
+                _all = await AppCatalog.Scan();
+            }
             catch (Exception ex)
             {
                 _all = new List<AppEntry>();
@@ -251,7 +286,10 @@ namespace Vigie.Views.Pages
             var mine = _slots.Where(s => s.Host != null).Select(s => s.Host.Target.Handle);
             var mineSet = new HashSet<IntPtr>(mine);
             _open = WinApi.AppWindows().Where(w => !w.Packaged && !mineSet.Contains(w.Handle)).OrderBy(w => w.ExeName).ThenBy(w => w.Title).ToList();
-            foreach (var gone in _shots.Keys.Where(h => _open.All(w => w.Handle != h)).ToList()) _shots.Remove(gone);
+            foreach (var gone in _shots.Keys.Where(h => _open.All(w => w.Handle != h)).ToList())
+            {
+                _shots.Remove(gone);
+            }
             Fill();
             _ = Shoot();
         }
@@ -262,12 +300,25 @@ namespace Vigie.Views.Pages
             var run = ++_shotRun;
             foreach (var w in _open.ToList())
             {
-                if (run != _shotRun || _active != null) return;
+                if (run != _shotRun || _active != null)
+                {
+                    return;
+                }
                 var shot = await WindowShot.CaptureAsync(w.Handle, 480);
-                if (run != _shotRun) return;
-                if (shot == null) continue;
+                if (run != _shotRun)
+                {
+                    return;
+                }
+                if (shot == null)
+                {
+                    continue;
+                }
                 _shots[w.Handle] = shot;
-                if (_shotViews.TryGetValue(w.Handle, out var img)) { img.Source = shot; img.Visibility = Visibility.Visible; }
+                if (_shotViews.TryGetValue(w.Handle, out var img))
+                {
+                    img.Source = shot;
+                    img.Visibility = Visibility.Visible;
+                }
             }
         }
 
@@ -290,7 +341,10 @@ namespace Vigie.Views.Pages
 
             // Barre latérale : épinglées en tête, puis le menu Démarrer rangé par initiale, comme celui de Windows.
             _pinnedPanel.Children.Clear();
-            foreach (var e in pins) _pinnedPanel.Children.Add(AppTile(e));
+            foreach (var e in pins)
+            {
+                _pinnedPanel.Children.Add(AppTile(e));
+            }
             _pinnedHead.Visibility = _pinnedPanel.Visibility = pins.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             _allPanel.Children.Clear();
@@ -299,7 +353,10 @@ namespace Vigie.Views.Pages
                 var head = new TextBlock { Text = gr.Key, Style = Style("T.Body"), FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(10, 8, 0, 2) };
                 head.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent");
                 _allPanel.Children.Add(head);
-                foreach (var e in gr) _allPanel.Children.Add(AppTile(e));
+                foreach (var e in gr)
+                {
+                    _allPanel.Children.Add(AppTile(e));
+                }
             }
             _allHead.Text = "TOUTES LES APPLICATIONS · " + apps.Count;
             _allHead.Visibility = _allPanel.Visibility = apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -309,7 +366,10 @@ namespace Vigie.Views.Pages
             // Scène : les fenêtres déjà ouvertes, à incruster d'un clic.
             _openPanel.Children.Clear();
             _shotViews.Clear();
-            foreach (var w in wins) _openPanel.Children.Add(WindowCard(w));
+            foreach (var w in wins)
+            {
+                _openPanel.Children.Add(WindowCard(w));
+            }
             _openHead.Visibility = _openPanel.Visibility = wins.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             _openHead.Text = "FENÊTRES OUVERTES · " + wins.Count;
             _empty.Text = q.Length > 0 ? "Aucune fenêtre ouverte ne correspond à « " + q + " »." : "Aucune fenêtre à incruster pour l'instant. Choisissez une application dans le menu à gauche : Vigie la lance et l'accueille dans un onglet.";
@@ -321,11 +381,20 @@ namespace Vigie.Views.Pages
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
-            if (icon != null) g.Children.Add(new Image { Source = icon, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
-            else g.Children.Add(new TextBlock { Text = "", Style = Style("T.Icon"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
+            if (icon != null)
+            {
+                g.Children.Add(new Image { Source = icon, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
+            }
+            else
+            {
+                g.Children.Add(new TextBlock { Text = "", Style = Style("T.Icon"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
+            }
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
             text.Children.Add(new TextBlock { Text = title, Style = Style("T.Body"), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (!string.IsNullOrEmpty(sub)) text.Children.Add(new TextBlock { Text = sub, Style = Style("T.Label"), TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!string.IsNullOrEmpty(sub))
+            {
+                text.Children.Add(new TextBlock { Text = sub, Style = Style("T.Label"), TextTrimming = TextTrimming.CharacterEllipsis });
+            }
             Grid.SetColumn(text, 1);
             g.Children.Add(text);
             return new Button
@@ -343,7 +412,7 @@ namespace Vigie.Views.Pages
             var menu = new ContextMenu();
             menu.Items.Add(Item(pinned ? "Retirer des épinglées" : "Épingler", () => TogglePin(e)));
             menu.Items.Add(Item("Lancer hors de Vigie", () => Safe(() => Launcher.Detached(e))));
-            menu.Items.Add(Item("Ouvrir l'emplacement", () => Safe(() => Process.Start("explorer.exe", "/select,\"" + e.Path + "\""))));
+            menu.Items.Add(Item("Ouvrir l'emplacement", () => Safe(() => Process.Start(Sh.Explorer, "/select,\"" + e.Path + "\""))));
             b.ContextMenu = menu;
             return b;
         }
@@ -360,7 +429,10 @@ namespace Vigie.Views.Pages
             shotBox.SetResourceReference(Border.BorderBrushProperty, "B.Stroke");
             var shotGrid = new Grid { ClipToBounds = true };
             // En attendant l'aperçu, ou pour une fenêtre réduite : la grande icône de l'application
-            if (icon != null) shotGrid.Children.Add(new Image { Source = icon, Width = 40, Height = 40, Opacity = .55, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            if (icon != null)
+            {
+                shotGrid.Children.Add(new Image { Source = icon, Width = 40, Height = 40, Opacity = .55, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            }
             _shots.TryGetValue(w.Handle, out var shot);
             var img = new Image { Source = shot, Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top, Visibility = shot != null ? Visibility.Visible : Visibility.Collapsed };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
@@ -380,7 +452,10 @@ namespace Vigie.Views.Pages
             var line = new Grid { Margin = new Thickness(2, 8, 2, 0) };
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             line.ColumnDefinitions.Add(new ColumnDefinition());
-            if (icon != null) line.Children.Add(new Image { Source = icon, Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+            if (icon != null)
+            {
+                line.Children.Add(new Image { Source = icon, Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+            }
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = w.Title, Style = Style("T.Body"), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = w.ExeName, Style = Style("T.Label"), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -411,15 +486,27 @@ namespace Vigie.Views.Pages
 
         private static void Safe(Action a)
         {
-            try { a(); }
-            catch (Exception ex) { Toast.Show(ex.Message, ToastKind.Error); }
+            try
+            {
+                a();
+            }
+            catch (Exception ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
         }
 
         private void TogglePin(AppEntry e)
         {
             var at = _pinned.FindIndex(p => p.Key == e.Key);
-            if (at >= 0) _pinned.RemoveAt(at);
-            else _pinned.Add(e);
+            if (at >= 0)
+            {
+                _pinned.RemoveAt(at);
+            }
+            else
+            {
+                _pinned.Add(e);
+            }
             AppCatalog.SavePinned(_pinned);
             Fill();
         }
@@ -432,9 +519,17 @@ namespace Vigie.Views.Pages
                 Filter = "Applications (*.exe)|*.exe",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
             };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true)
+            {
+                return;
+            }
             var app = AppCatalog.FromExe(dlg.FileName);
-            if (_pinned.All(p => p.Key != app.Key)) { _pinned.Add(app); AppCatalog.SavePinned(_pinned); Fill(); }
+            if (_pinned.All(p => p.Key != app.Key))
+            {
+                _pinned.Add(app);
+                AppCatalog.SavePinned(_pinned);
+                Fill();
+            }
             Embed(app);
         }
 
@@ -443,13 +538,23 @@ namespace Vigie.Views.Pages
         private Border TabChip(string glyph, string title, ImageSource icon, Action select, Action close = null)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            if (icon != null) sp.Children.Add(new Image { Source = icon, Width = 16, Height = 16, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
-            else sp.Children.Add(new TextBlock { Text = glyph, Style = Style("T.Icon"), FontSize = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+            if (icon != null)
+            {
+                sp.Children.Add(new Image { Source = icon, Width = 16, Height = 16, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+            }
+            else
+            {
+                sp.Children.Add(new TextBlock { Text = glyph, Style = Style("T.Icon"), FontSize = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+            }
             sp.Children.Add(new TextBlock { Text = title, Style = Style("T.Body"), MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
             if (close != null)
             {
                 var x = new Button { Style = Style("Btn.Icon"), Content = "", FontSize = 10, Padding = new Thickness(5), Margin = new Thickness(6, 0, -4, 0), ToolTip = "Rendre l'application au bureau et fermer l'onglet" };
-                x.Click += (s, e) => { e.Handled = true; close(); };
+                x.Click += (s, e) =>
+                {
+                    e.Handled = true;
+                    close();
+                };
                 sp.Children.Add(x);
             }
             var b = new Border { Child = sp, CornerRadius = new CornerRadius(9), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, Background = Brushes.Transparent };
@@ -495,17 +600,35 @@ namespace Vigie.Views.Pages
         {
             _active = slot;
             _catalog.Visibility = slot == null ? Visibility.Visible : Visibility.Collapsed;
-            foreach (var s in _slots) s.Body.Visibility = s == slot ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var s in _slots)
+            {
+                s.Body.Visibility = s == slot ? Visibility.Visible : Visibility.Collapsed;
+            }
             Mark(_catalogTab, slot == null);
-            foreach (var s in _slots) Mark(s.Tab, s == slot);
-            if (slot == null) RefreshOpen();
-            else if (slot.Host != null) Dispatcher.BeginInvoke(new Action(() => slot.Host.GiveFocus()), DispatcherPriority.Input);
+            foreach (var s in _slots)
+            {
+                Mark(s.Tab, s == slot);
+            }
+            if (slot == null)
+            {
+                RefreshOpen();
+            }
+            else if (slot.Host != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => slot.Host.GiveFocus()), DispatcherPriority.Input);
+            }
         }
 
         private void Mark(Border tab, bool on)
         {
-            if (on) tab.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
-            else tab.Background = Brushes.Transparent;
+            if (on)
+            {
+                tab.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
+            }
+            else
+            {
+                tab.Background = Brushes.Transparent;
+            }
         }
 
         private async void Embed(AppEntry app)
@@ -515,17 +638,34 @@ namespace Vigie.Views.Pages
             slot.HostBox.Children.Add(wait);
             slot.Cancel = new CancellationTokenSource();
             TopWindow win;
-            try { win = await Launcher.Start(app, slot.Cancel.Token); }
-            catch (OperationCanceledException) { return; }
+            try
+            {
+                win = await Launcher.Start(app, slot.Cancel.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
             catch (Exception ex)
             {
                 Journal.Note("Lancement impossible : " + app.Name, ex.ToString(), JournalLevel.Error);
                 Fail(slot, "Lancement impossible : " + ex.Message);
                 return;
             }
-            if (!_slots.Contains(slot)) return;
-            if (win == null) { Fail(slot, app.Name + " n'a ouvert aucune fenêtre reconnaissable en 25 secondes. Si elle est apparue, incrustez-la depuis l'onglet « Fenêtres ouvertes »."); return; }
-            if (win.Packaged) { Fail(slot, app.Name + " est une application du Microsoft Store : Windows réserve sa fenêtre à son propre hôte et refuse de la céder."); return; }
+            if (!_slots.Contains(slot))
+            {
+                return;
+            }
+            if (win == null)
+            {
+                Fail(slot, app.Name + " n'a ouvert aucune fenêtre reconnaissable en 25 secondes. Si elle est apparue, incrustez-la depuis l'onglet « Fenêtres ouvertes ».");
+                return;
+            }
+            if (win.Packaged)
+            {
+                Fail(slot, app.Name + " est une application du Microsoft Store : Windows réserve sa fenêtre à son propre hôte et refuse de la céder.");
+                return;
+            }
             Host(slot, win);
         }
 
@@ -538,19 +678,38 @@ namespace Vigie.Views.Pages
             host.Failed += why => Fail(slot, why);
             host.Lost += () =>
             {
-                if (!_slots.Contains(slot)) return;
+                if (!_slots.Contains(slot))
+                {
+                    return;
+                }
                 Toast.Show(slot.App.Name + " s'est fermée.", ToastKind.Info);
                 Remove(slot);
             };
-            host.TitleChanged += t => { if (!string.IsNullOrEmpty(t)) { slot.Title.Text = t; slot.Tab.ToolTip = t; } };
+            host.TitleChanged += t =>
+            {
+                if (!string.IsNullOrEmpty(t))
+                {
+                    slot.Title.Text = t;
+                    slot.Tab.ToolTip = t;
+                }
+            };
             slot.HostBox.Children.Add(host);
-            host.Loaded += (s, e) => Dispatcher.BeginInvoke(new Action(() => { if (_active == slot) host.GiveFocus(); }), DispatcherPriority.Input);
+            host.Loaded += (s, e) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_active == slot)
+                {
+                    host.GiveFocus();
+                }
+            }), DispatcherPriority.Input);
             UpdateStatus();
         }
 
         private void Fail(Slot slot, string why)
         {
-            if (!_slots.Contains(slot)) return;
+            if (!_slots.Contains(slot))
+            {
+                return;
+            }
             if (slot.Host != null)
             {
                 slot.HostBox.Children.Remove(slot.Host);
@@ -574,7 +733,10 @@ namespace Vigie.Views.Pages
 
         private void Remove(Slot slot)
         {
-            if (!_slots.Remove(slot)) return;
+            if (!_slots.Remove(slot))
+            {
+                return;
+            }
             slot.Cancel?.Cancel();
             if (slot.Host != null)
             {
@@ -583,7 +745,10 @@ namespace Vigie.Views.Pages
             }
             _stage.Children.Remove(slot.Body);
             _tabs.Children.Remove(slot.Tab);
-            if (_active == slot) Show(_slots.LastOrDefault());
+            if (_active == slot)
+            {
+                Show(_slots.LastOrDefault());
+            }
             UpdateStatus();
         }
 
@@ -598,10 +763,16 @@ namespace Vigie.Views.Pages
         private void Bench()
         {
             var want = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--embed=", StringComparison.OrdinalIgnoreCase))?.Substring(8).Trim('"');
-            if (string.IsNullOrEmpty(want) || _slots.Count > 0) return;
+            if (string.IsNullOrEmpty(want) || _slots.Count > 0)
+            {
+                return;
+            }
             var app = _all.Concat(_pinned).FirstOrDefault(e => string.Equals(e.Name, want, StringComparison.CurrentCultureIgnoreCase) || string.Equals(e.Path, want, StringComparison.OrdinalIgnoreCase))
                 ?? (File.Exists(want) && want.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? AppCatalog.FromExe(want) : null);
-            if (app != null) Embed(app);
+            if (app != null)
+            {
+                Embed(app);
+            }
         }
     }
 }

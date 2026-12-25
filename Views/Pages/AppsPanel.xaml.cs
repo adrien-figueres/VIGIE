@@ -13,7 +13,6 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using Vigie.Visual;
 using static Vigie.Views.Pages.PanelKit;
@@ -81,14 +80,20 @@ namespace Vigie.Views.Pages
         public void Resume()
         {
             Summary?.Invoke(SummaryText());
-            if (_category == SystemsCategory) _ = Systems.Refresh();
+            if (_category == SystemsCategory)
+            {
+                _ = Systems.Refresh();
+            }
             _ = Discover();
         }
 
         private string SummaryText()
         {
             var text = AppCatalog.All.Count + " applications prêtes à déployer";
-            if (_run == null) return text;
+            if (_run == null)
+            {
+                return text;
+            }
             if (!_run.Finished)
             {
                 var i = _run.Steps.FindIndex(s => s.State == StepState.Running);
@@ -100,21 +105,30 @@ namespace Vigie.Views.Pages
         /// <summary>Machines Docker, réseaux et VM existantes : de quoi proposer une cible et refuser un nom déjà pris.</summary>
         private async Task Discover()
         {
-            if (_discovering) return;
+            if (_discovering)
+            {
+                return;
+            }
             _discovering = true;
             try
             {
                 var found = await DockerPanel.Discover();
                 _machines = found.Machines;
-                if (Entitlements.Allows(Feature.HyperV) && await HyperV.Ready() == HvState.Ready)
+                if (await HyperV.Ready() == HvState.Ready)
                 {
                     var net = found.Net ?? await VmNet.Read();
                     _vmNames = net.Vms.Select(v => v.Name).ToList();
                     _switches = net.Nets.Where(n => n.Kind != NetKind.Private).Select(n => new VmSwitch { Id = n.Id, Name = n.Name }).ToList();
                 }
-                if (_form != null && (_run == null || _run.Finished)) FillTargets(_form);
+                if (_form != null && (_run == null || _run.Finished))
+                {
+                    FillTargets(_form);
+                }
             }
-            finally { _discovering = false; }
+            finally
+            {
+                _discovering = false;
+            }
         }
 
         // ---------- Catalogue ----------
@@ -127,7 +141,11 @@ namespace Vigie.Views.Pages
                 var count = c == All ? AppCatalog.All.Count : AppCatalog.All.Count(a => a.Category == c);
                 var r = new RadioButton { Content = c + "  " + count, GroupName = "AppCategory", IsChecked = c == _category, Margin = new Thickness(0, 0, 6, 6) };
                 var name = c;
-                r.Checked += (s, e) => { _category = name; ShowCards(); };
+                r.Checked += (s, e) =>
+                {
+                    _category = name;
+                    ShowCards();
+                };
                 Categories.Children.Add(r);
             }
             var sys = new RadioButton
@@ -162,10 +180,19 @@ namespace Vigie.Views.Pages
             AppsBody.Visibility = systems ? Visibility.Collapsed : Visibility.Visible;
             Systems.Visibility = systems ? Visibility.Visible : Visibility.Collapsed;
             Systems.Filter(Search.Text);
-            if (systems) return;
+            if (systems)
+            {
+                return;
+            }
             Cards.Children.Clear();
-            foreach (var a in Visible()) Cards.Children.Add(CardFor(a));
-            if (Cards.Children.Count == 0) Cards.Children.Add(Note("Aucune application ne correspond à cette recherche.", "T.Sub", 12));
+            foreach (var a in Visible())
+            {
+                Cards.Children.Add(CardFor(a));
+            }
+            if (Cards.Children.Count == 0)
+            {
+                Cards.Children.Add(Note("Aucune application ne correspond à cette recherche.", "T.Sub", 12));
+            }
         }
 
         private static Brush Hex(string hex)
@@ -219,9 +246,6 @@ namespace Vigie.Views.Pages
             var badge = Badge(a);
             badge.Margin = new Thickness(0, 0, 10, 0);
             head.Children.Add(badge);
-            var lock_ = new LockMark { Feature = a.Kind == AppKind.Compose ? Feature.Hangar : Feature.HyperV, VerticalAlignment = VerticalAlignment.Top };
-            DockPanel.SetDock(lock_, Dock.Right);
-            head.Children.Add(lock_);
             var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titles.Children.Add(new TextBlock { Text = a.Title, Style = Style("T.Body"), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             titles.Children.Add(new TextBlock { Text = a.Category, Style = Style("T.Label"), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -240,7 +264,13 @@ namespace Vigie.Views.Pages
             g.Children.Add(foot);
             card.Child = g;
 
-            card.MouseEnter += (s, e) => { if (_picked != a) card.Background = (Brush)FindResource("B.Hover"); };
+            card.MouseEnter += (s, e) =>
+            {
+                if (_picked != a)
+                {
+                    card.Background = (Brush)FindResource("B.Hover");
+                }
+            };
             card.MouseLeave += (s, e) => card.Background = (Brush)FindResource("B.PanelHi");
             card.MouseLeftButtonUp += (s, e) => Pick(a);
             return card;
@@ -304,7 +334,10 @@ namespace Vigie.Views.Pages
             g.ColumnDefinitions.Add(new ColumnDefinition());
             var head = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             head.Children.Add(new TextBlock { Text = label, Style = Style("T.Label"), VerticalAlignment = VerticalAlignment.Center });
-            if (tip != null) head.Children.Add(Info(tip));
+            if (tip != null)
+            {
+                head.Children.Add(Info(tip));
+            }
             g.Children.Add(head);
             Grid.SetColumn(control, 1);
             g.Children.Add(control);
@@ -322,7 +355,10 @@ namespace Vigie.Views.Pages
         private static TextBox Box(string value, string tip = null, bool mono = false)
         {
             var b = new TextBox { Text = value ?? "", ToolTip = tip };
-            if (mono) b.FontFamily = (FontFamily)Application.Current.FindResource("FontMono");
+            if (mono)
+            {
+                b.FontFamily = (FontFamily)Application.Current.FindResource("FontMono");
+            }
             return b;
         }
 
@@ -333,7 +369,9 @@ namespace Vigie.Views.Pages
             var name = stem;
             for (var i = 2; _vmNames.Contains(name, StringComparer.OrdinalIgnoreCase) || known.Contains(name, StringComparer.OrdinalIgnoreCase)
                 || System.IO.Directory.Exists(ComposeFiles.DefaultFolder(name)) || HyperV.DiskExists(HyperV.DefaultFolder(), name); i++)
+            {
                 name = stem + "-" + i;
+            }
             return name;
         }
 
@@ -352,7 +390,10 @@ namespace Vigie.Views.Pages
             head.Children.Add(titles);
             Side.Children.Add(head);
             Side.Children.Add(Note(a.Desc, "T.Label", 6));
-            if (a.Caveat != null) Side.Children.Add(Spaced(Card("À savoir", a.Caveat, "B.WarnSoft")));
+            if (a.Caveat != null)
+            {
+                Side.Children.Add(Spaced(Card("À savoir", a.Caveat, "B.WarnSoft")));
+            }
 
             // Emplacement
             Side.Children.Add(Section("Emplacement"));
@@ -389,7 +430,10 @@ namespace Vigie.Views.Pages
             // VM : ressources, réseau, dossier
             f.VmBox = new StackPanel();
             var mem = a.Kind == AppKind.Compose ? Math.Max(2, (int)Math.Ceiling(a.Services.Select(ComposeKit.Template).Sum(x => x.MemMb) / 1024.0) + 1) : a.MemoryGb;
-            if (a.Kind == AppKind.Compose && a.MemoryGb > mem) mem = a.MemoryGb;
+            if (a.Kind == AppKind.Compose && a.MemoryGb > mem)
+            {
+                mem = a.MemoryGb;
+            }
             f.VmBox.Children.Add(Section("Machine virtuelle"));
             f.Cores = Box(Math.Min(a.Cores, Environment.ProcessorCount).ToString(), null, true);
             f.Mem = Box(mem.ToString(), null, true);
@@ -406,7 +450,10 @@ namespace Vigie.Views.Pages
                 browse.Click += (s, e) =>
                 {
                     var d = new OpenFileDialog { Title = "ISO de Windows Server", Filter = "Image ISO|*.iso" };
-                    if (d.ShowDialog() == true) f.Iso.Text = d.FileName;
+                    if (d.ShowDialog() == true)
+                    {
+                        f.Iso.Text = d.FileName;
+                    }
                 };
                 var row = new DockPanel();
                 DockPanel.SetDock(browse, Dock.Right);
@@ -503,13 +550,22 @@ namespace Vigie.Views.Pages
             Side.Children.Add(Section("Étapes prévues"));
             f.Steps = new StackPanel();
             Side.Children.Add(f.Steps);
-            if (a.Duration != null) Side.Children.Add(Note("Durée estimée : " + a.Duration + ", hors téléchargement.", "T.Label", 6));
+            if (a.Duration != null)
+            {
+                Side.Children.Add(Note("Durée estimée : " + a.Duration + ", hors téléchargement.", "T.Label", 6));
+            }
 
-            var go = new Button { Style = Style("Btn.Primary"), Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(14, 10, 14, 10), Content = LockMark.With("Déployer " + a.Title, a.Kind == AppKind.Compose ? Feature.Hangar : Feature.HyperV) };
+            var go = new Button { Style = Style("Btn.Primary"), Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(14, 10, 14, 10), Content = "Déployer " + a.Title };
             go.Click += (s, e) => _ = Deploy();
             Side.Children.Add(go);
             var back = new Button { Content = "Retour au catalogue", Style = Style("Btn.Ghost"), Margin = new Thickness(0, 6, 0, 0) };
-            back.Click += (s, e) => { _picked = null; _form = null; ShowCards(); ShowIntro(); };
+            back.Click += (s, e) =>
+            {
+                _picked = null;
+                _form = null;
+                ShowCards();
+                ShowIntro();
+            };
             Side.Children.Add(back);
 
             FillTargets(f);
@@ -527,7 +583,10 @@ namespace Vigie.Views.Pages
 
         private static UIElement Spaced(UIElement e)
         {
-            if (e is FrameworkElement fe) fe.Margin = new Thickness(0, 8, 0, 0);
+            if (e is FrameworkElement fe)
+            {
+                fe.Margin = new Thickness(0, 8, 0, 0);
+            }
             return e;
         }
 
@@ -540,8 +599,12 @@ namespace Vigie.Views.Pages
             var vmLabel = a.Kind == AppKind.WindowsAd ? "Nouvelle VM Windows Server" : "Nouvelle VM dédiée · " + (os?.Title.Split('(')[0].Trim() ?? "Linux");
             f.Target.Items.Add(new ComboBoxItem { Content = vmLabel, Tag = NewVmKey });
             if (a.Kind == AppKind.Compose)
+            {
                 foreach (var m in _machines)
+                {
                     f.Target.Items.Add(new ComboBoxItem { Content = m.Name + (m.Kind == EngineKind.Host ? " · Docker Desktop" : " · " + m.KindText), Tag = m });
+                }
+            }
             var items = f.Target.Items.Cast<ComboBoxItem>().ToList();
             f.Target.SelectedItem = items.FirstOrDefault(i => keep != null && (Equals(i.Tag, keep) || (i.Tag as EngineRef)?.Key == (keep as EngineRef)?.Key && keep is EngineRef))
                 ?? (a.Kind == AppKind.Compose && !a.VmAdvised ? items.FirstOrDefault(i => (i.Tag as EngineRef)?.Kind == EngineKind.Host) : null)
@@ -558,11 +621,17 @@ namespace Vigie.Views.Pages
 
         private void OnTargetChanged(Form f)
         {
-            if (f.Target.SelectedItem == null) return;
+            if (f.Target.SelectedItem == null)
+            {
+                return;
+            }
             var vm = NewVm(f);
             var engine = (f.Target.SelectedItem as ComboBoxItem)?.Tag as EngineRef;
             f.VmBox.Visibility = vm ? Visibility.Visible : Visibility.Collapsed;
-            if (f.Lan != null) f.Lan.IsEnabled = !vm;
+            if (f.Lan != null)
+            {
+                f.Lan.IsEnabled = !vm;
+            }
             f.TargetNote.Text = vm
                 ? (f.App.Kind == AppKind.WindowsAd ? "Windows s'installe seul depuis votre ISO, puis devient contrôleur de domaine. L'écran de la VM reste consultable à tout moment."
                     : "Image cloud officielle vérifiée par son empreinte, compte vigie sans mot de passe, accès par une clé propre à la VM. " + (f.App.Kind == AppKind.Compose ? "Docker y est installé depuis les paquets d'Ubuntu." : "Puis l'installateur officiel de l'éditeur."))
@@ -570,12 +639,17 @@ namespace Vigie.Views.Pages
                 : engine?.Kind == EngineKind.Wsl ? "Projet Compose lancé par le Docker de la distribution " + engine.Name + "."
                 : "Projet copié par SSH dans la VM " + engine?.Name + ", .env et secrets refermés à l'arrivée.";
             if (f.App.Kind == AppKind.Compose && vm && f.App.MainTemplate.Port > 0 && f.Port != null && f.Port.Text == ComposeKit.FreePort(new ComposeProject(), f.App.MainTemplate.Port < 1024 ? 8080 : f.App.MainTemplate.Port, ComposeFiles.ListeningPorts()).ToString())
+            {
                 f.Port.Text = (f.App.MainTemplate.Port < 1024 ? 8080 : f.App.MainTemplate.Port).ToString();
+            }
 
             f.Steps.Children.Clear();
             var preview = AppDeploy.Prepare(new AppPlan { App = f.App, Engine = vm ? null : engine ?? new EngineRef { Kind = EngineKind.Host, Name = "Hôte Windows" } });
             var i = 1;
-            foreach (var s in preview.Steps) f.Steps.Children.Add(new TextBlock { Text = i++ + ".  " + s.Title, Style = Style("T.Label"), Margin = new Thickness(0, 2, 0, 0) });
+            foreach (var s in preview.Steps)
+            {
+                f.Steps.Children.Add(new TextBlock { Text = i++ + ".  " + s.Title, Style = Style("T.Label"), Margin = new Thickness(0, 2, 0, 0) });
+            }
         }
 
         private static int Int(TextBox b) => b != null && int.TryParse(b.Text.Trim(), out var n) ? n : -1;
@@ -605,9 +679,14 @@ namespace Vigie.Views.Pages
                 Iso = f.Iso?.Text.Trim(),
                 Eula = f.Eula?.IsChecked == true
             };
-            if (f.App.Kind == AppKind.Compose && f.App.MainTemplate.Port == 0) p.Port = 0;
+            if (f.App.Kind == AppKind.Compose && f.App.MainTemplate.Port == 0)
+            {
+                p.Port = 0;
+            }
             foreach (var o in f.Options)
+            {
                 p.Options[o.Key] = o.Value is CheckBox cb ? (cb.IsChecked == true ? "true" : "false") : o.Value is ComboBox cx ? cx.SelectedItem as string : ((TextBox)o.Value).Text.Trim();
+            }
             return p;
         }
 
@@ -616,42 +695,89 @@ namespace Vigie.Views.Pages
         private async Task Deploy()
         {
             var f = _form;
-            if (f == null || (_run != null && !_run.Finished)) return;
+            if (f == null || (_run != null && !_run.Finished))
+            {
+                return;
+            }
             var vm = NewVm(f);
-            if (!await Gate.Pass(f.App.Kind == AppKind.Compose && !vm ? Feature.Hangar : Feature.HyperV)) return;
-            if (!Wsl.WritesAllowed) { Toast.Show("Mode Fantôme actif : Vigie n'écrit rien sur le disque, le déploiement est désactivé.", ToastKind.Warn); return; }
+            if (!Wsl.WritesAllowed)
+            {
+                Toast.Show("Mode Fantôme actif : Vigie n'écrit rien sur le disque, le déploiement est désactivé.", ToastKind.Warn);
+                return;
+            }
             var plan = ReadPlan(f);
-            if (vm && await HyperV.Ready() != HvState.Ready) { Toast.Show("Hyper-V n'est pas prêt : terminez sa mise en route dans l'onglet Machines virtuelles.", ToastKind.Warn); return; }
-            if (!vm && plan.Engine?.Kind == EngineKind.Host && DockerProbe.HostExe() == null) { Toast.Show("Docker Desktop n'est pas installé sur l'hôte : choisissez une VM dédiée.", ToastKind.Warn); return; }
-            if (!vm && plan.Engine?.Kind == EngineKind.Vm && !Settings.Writable) { Toast.Show("Mode Fantôme : l'empreinte de la VM ne peut pas être vérifiée.", ToastKind.Warn); return; }
+            if (vm && await HyperV.Ready() != HvState.Ready)
+            {
+                Toast.Show("Hyper-V n'est pas prêt : terminez sa mise en route dans l'onglet Machines virtuelles.", ToastKind.Warn);
+                return;
+            }
+            if (!vm && plan.Engine?.Kind == EngineKind.Host && DockerProbe.HostExe() == null)
+            {
+                Toast.Show("Docker Desktop n'est pas installé sur l'hôte : choisissez une VM dédiée.", ToastKind.Warn);
+                return;
+            }
+            if (!vm && plan.Engine?.Kind == EngineKind.Vm && !Settings.Writable)
+            {
+                Toast.Show("Mode Fantôme : l'empreinte de la VM ne peut pas être vérifiée.", ToastKind.Warn);
+                return;
+            }
             var problem = AppDeploy.Check(plan, _vmNames, ComposeFiles.ListeningPorts());
-            if (problem != null) { Toast.Show(problem, ToastKind.Error); return; }
+            if (problem != null)
+            {
+                Toast.Show(problem, ToastKind.Error);
+                return;
+            }
 
             _log.Clear();
             _logBox = null;
             _run = AppDeploy.Prepare(plan);
-            _run.Changed += () => { ShowSteps(); Summary?.Invoke(SummaryText()); };
+            _run.Changed += () =>
+            {
+                ShowSteps();
+                Summary?.Invoke(SummaryText());
+            };
             _run.Line += line => Dispatcher.BeginInvoke(new Action(() => AppendLog(line)));
             ShowTracker();
             _clock.Start();
             Summary?.Invoke(SummaryText());
-            try { await AppDeploy.Run(_run); }
-            finally { _clock.Stop(); }
+            try
+            {
+                await AppDeploy.Run(_run);
+            }
+            finally
+            {
+                _clock.Stop();
+            }
             // Les dernières notifications de l'exécution arrivent par le fil de l'interface : on les laisse passer avant de conclure.
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
             ShowTracker();
             Summary?.Invoke(SummaryText());
-            if (_run.Ok) Toast.Show(plan.App.Title + " est prête : " + _run.Address, ToastKind.Success);
-            else Toast.Show(plan.App.Title + " : " + _run.Error, ToastKind.Error);
-            if (vm) _ = Discover();
+            if (_run.Ok)
+            {
+                Toast.Show(plan.App.Title + " est prête : " + _run.Address, ToastKind.Success);
+            }
+            else
+            {
+                Toast.Show(plan.App.Title + " : " + _run.Error, ToastKind.Error);
+            }
+            if (vm)
+            {
+                _ = Discover();
+            }
         }
 
         private void AppendLog(string line)
         {
             line = DockerPanel.Trim(line);
-            if (_log.Length > 300000) _log.Remove(0, 100000);
+            if (_log.Length > 300000)
+            {
+                _log.Remove(0, 100000);
+            }
             _log.AppendLine(line);
-            if (_logBox == null) return;
+            if (_logBox == null)
+            {
+                return;
+            }
             _logBox.AppendText(line + Environment.NewLine);
             _logBox.ScrollToEnd();
         }
@@ -679,16 +805,26 @@ namespace Vigie.Views.Pages
 
             if (!run.Finished)
             {
-                var stop = Knob("Interrompre", (s, e) => { run.Entry?.Cancel.Cancel(); ((Button)s).IsEnabled = false; }, "Btn.Danger", 12);
+                var stop = Knob("Interrompre", (s, e) =>
+                {
+                    run.Entry?.Cancel.Cancel();
+                    ((Button)s).IsEnabled = false;
+                }, "Btn.Danger", 12);
                 Side.Children.Add(stop);
                 Side.Children.Add(Note("Vous pouvez changer d'onglet : le déploiement continue, son état reste ici et dans la Boîte noire.", "T.Label", 6));
             }
-            else if (run.Ok) ShowResult(run);
+            else if (run.Ok)
+            {
+                ShowResult(run);
+            }
             else
             {
                 Side.Children.Add(Spaced(Card("Échec", run.Error, "B.BadSoft")));
                 var buttons = new List<Button> { Knob("Modifier et réessayer", (s, e) => ShowForm(a), "Btn.Primary", 0) };
-                if (run.Vm is Guid id) buttons.Add(Knob("Écran de la VM", (s, e) => OpenVm?.Invoke(id), "Btn", 0));
+                if (run.Vm is Guid id)
+                {
+                    buttons.Add(Knob("Écran de la VM", (s, e) => OpenVm?.Invoke(id), "Btn", 0));
+                }
                 Side.Children.Add(Buttons(buttons.ToArray()));
             }
 
@@ -721,10 +857,16 @@ namespace Vigie.Views.Pages
         private void ShowSteps()
         {
             var run = _run;
-            if (run == null || _stepsBox == null) return;
+            if (run == null || _stepsBox == null)
+            {
+                return;
+            }
             var total = (run.Finished ? run.Steps.Where(s => s.Ended != null).Select(s => s.Ended.Value).DefaultIfEmpty(DateTime.Now).Max() : DateTime.Now) - run.Started;
             var done = run.Steps.Count(s => s.State == StepState.Done);
-            if (_elapsed != null) _elapsed.Text = run.Plan.Name + " · " + done + " étape" + (done > 1 ? "s" : "") + " sur " + run.Steps.Count + " · " + Span(total);
+            if (_elapsed != null)
+            {
+                _elapsed.Text = run.Plan.Name + " · " + done + " étape" + (done > 1 ? "s" : "") + " sur " + run.Steps.Count + " · " + Span(total);
+            }
 
             _stepsBox.Children.Clear();
             for (var i = 0; i < run.Steps.Count; i++)
@@ -738,7 +880,9 @@ namespace Vigie.Views.Pages
 
                 var rail = new Grid();
                 if (!last)
+                {
                     rail.Children.Add(new Rectangle { Width = 2, Fill = (Brush)FindResource(s.State == StepState.Done ? "B.Good" : "B.Stroke"), Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
+                }
                 var color = s.State switch { StepState.Done => "B.Good", StepState.Running => "B.Accent", StepState.Failed => "B.Bad", _ => "B.Dim" };
                 var dot = new Border
                 {
@@ -757,9 +901,13 @@ namespace Vigie.Views.Pages
                 var body = new StackPanel { Margin = new Thickness(0, 1, 0, last ? 0 : 14) };
                 body.Children.Add(new TextBlock { Text = s.Title, Style = Style("T.Body"), FontWeight = s.State == StepState.Running ? FontWeights.SemiBold : FontWeights.Normal, Foreground = (Brush)FindResource(s.State == StepState.Pending ? "B.Dim" : "B.Text") });
                 if (!string.IsNullOrEmpty(s.Detail) && s.State != StepState.Pending)
+                {
                     body.Children.Add(new TextBlock { Text = s.Detail, Style = Style("T.Label"), TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource(s.State == StepState.Failed ? "B.Bad" : "B.Dim") });
+                }
                 if (s.State == StepState.Running)
+                {
                     body.Children.Add(new ProgressBar { Maximum = 1, Value = s.Progress < 0 ? 0 : s.Progress, IsIndeterminate = s.Progress < 0, Height = 4, Margin = new Thickness(0, 6, 0, 0) });
+                }
                 Grid.SetColumn(body, 1);
                 g.Children.Add(body);
 
@@ -780,19 +928,46 @@ namespace Vigie.Views.Pages
             box.Children.Add(new TextBlock { Text = "Adresse", Style = Style("T.Label") });
             var address = new TextBlock { Text = run.Address, Style = Style("T.Body"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, FontFamily = (FontFamily)FindResource("FontMono") };
             box.Children.Add(address);
-            foreach (var c in run.Credentials) box.Children.Add(Credential(c));
-            if (a.Login != null) box.Children.Add(Note(a.Login, "T.Label", 8));
+            foreach (var c in run.Credentials)
+            {
+                box.Children.Add(Credential(c));
+            }
+            if (a.Login != null)
+            {
+                box.Children.Add(Note(a.Login, "T.Label", 8));
+            }
             Side.Children.Add(new Border { Background = (Brush)FindResource("B.GoodSoft"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10, 12, 12), Margin = new Thickness(0, 12, 0, 0), Child = box });
 
             var buttons = new List<Button>();
             if (run.Address.StartsWith("http://", StringComparison.Ordinal) || run.Address.StartsWith("https://", StringComparison.Ordinal))
+            {
                 buttons.Add(Knob("Ouvrir", (s, e) => OpenUrl(run.Address), "Btn.Primary", 0));
-            if (run.Folder != null) buttons.Add(Knob("Voir le projet", (s, e) => OpenProject?.Invoke(run.Folder), "Btn", 0));
-            if (run.Vm is Guid id) buttons.Add(Knob("Écran de la VM", (s, e) => OpenVm?.Invoke(id), "Btn", 0));
-            if (buttons.Count > 0) Side.Children.Add(Buttons(buttons.ToArray()));
-            Side.Children.Add(Knob("Déployer une autre application", (s, e) => { _run = null; _picked = null; _form = null; ShowCards(); ShowIntro(); Summary?.Invoke(SummaryText()); }, "Btn.Ghost", 8));
+            }
             if (run.Folder != null)
+            {
+                buttons.Add(Knob("Voir le projet", (s, e) => OpenProject?.Invoke(run.Folder), "Btn", 0));
+            }
+            if (run.Vm is Guid id)
+            {
+                buttons.Add(Knob("Écran de la VM", (s, e) => OpenVm?.Invoke(id), "Btn", 0));
+            }
+            if (buttons.Count > 0)
+            {
+                Side.Children.Add(Buttons(buttons.ToArray()));
+            }
+            Side.Children.Add(Knob("Déployer une autre application", (s, e) =>
+            {
+                _run = null;
+                _picked = null;
+                _form = null;
+                ShowCards();
+                ShowIntro();
+                Summary?.Invoke(SummaryText());
+            }, "Btn.Ghost", 8));
+            if (run.Folder != null)
+            {
                 Side.Children.Add(Note("Les secrets restent dans le .env du projet, lisible par vous seul. Démarrer, arrêter, mettre à jour : onglet Assistant de création de projet Docker Compose.", "T.Label", 6));
+            }
         }
 
         /// <summary>Un accès : masqué s'il est secret, avec boutons pour l'afficher et le copier.</summary>
@@ -828,15 +1003,27 @@ namespace Vigie.Views.Pages
                 Clipboard.SetText(text ?? "");
                 Toast.Show("Copié dans le presse-papiers.", ToastKind.Success);
             }
-            catch (System.Runtime.InteropServices.ExternalException) { Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn); }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn);
+            }
         }
 
         /// <summary>Seules des adresses http(s) construites par Vigie ou fixées dans le code sont ouvertes.</summary>
         private static void OpenUrl(string url)
         {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps)) return;
-            try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException) { Toast.Show("Navigateur introuvable.", ToastKind.Warn); }
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
+            {
+                return;
+            }
+            try
+            {
+                Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
+            {
+                Toast.Show("Navigateur introuvable.", ToastKind.Warn);
+            }
         }
     }
 }

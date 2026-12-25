@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Core.Virt
 {
@@ -52,7 +51,10 @@ namespace Vigie.Core.Virt
         {
             try
             {
-                if (!File.Exists(FilePath)) return new NetStore();
+                if (!File.Exists(FilePath))
+                {
+                    return new NetStore();
+                }
                 var s = Json.Read<NetStore>(File.ReadAllText(FilePath)) ?? new NetStore();
                 // Ce fichier sert à recréer des réseaux sans confirmation : ce qu'il contient se revalide comme une saisie.
                 s.Nets = s.Nets?.Where(Valid).ToList() ?? new List<StoredNet>();
@@ -76,7 +78,10 @@ namespace Vigie.Core.Virt
 
         public static void Save()
         {
-            if (!Settings.Writable) return;
+            if (!Settings.Writable)
+            {
+                return;
+            }
             try
             {
                 Directory.CreateDirectory(Settings.DataDir);
@@ -97,7 +102,10 @@ namespace Vigie.Core.Virt
 
         public static StoredVm VmEntry(Guid vm)
         {
-            if (!Store.Vms.TryGetValue(vm.ToString(), out var v)) Store.Vms[vm.ToString()] = v = new StoredVm();
+            if (!Store.Vms.TryGetValue(vm.ToString(), out var v))
+            {
+                Store.Vms[vm.ToString()] = v = new StoredVm();
+            }
             return v;
         }
 
@@ -129,14 +137,20 @@ namespace Vigie.Core.Virt
         {
             lock (ReadGate)
             {
-                if (_inFlight != null && !_inFlight.IsCompleted) return _inFlight;
+                if (_inFlight != null && !_inFlight.IsCompleted)
+                {
+                    return _inFlight;
+                }
                 return _inFlight = ReadNow();
             }
         }
 
         private static void Invalidate()
         {
-            lock (ReadGate) _inFlight = null;
+            lock (ReadGate)
+            {
+                _inFlight = null;
+            }
         }
 
         private static async Task<NetSnapshot> ReadNow()
@@ -151,36 +165,54 @@ namespace Vigie.Core.Virt
             var bridged = new HashSet<string>(rows.Result.Where(r => r.S("T") == "X").Select(r => r.S("Desc") ?? ""));
             var categories = rows.Result.Where(r => r.S("T") == "C").Select(r => r.S("Cat")).ToList();
             s.LanPublic = categories.Count > 0 && categories.All(c => c == "Public" || c == "0");
-            foreach (var vm in s.Vms) s.Choices[vm.Id] = Choice(vm.Id);
+            foreach (var vm in s.Vms)
+            {
+                s.Choices[vm.Id] = Choice(vm.Id);
+            }
             var arp = rows.Result.Where(r => r.S("T") == "A").GroupBy(r => NormalizeMac(r.S("Mac"))).ToDictionary(g => g.Key, g => g.Select(r => r.S("Ip")).ToList());
 
             foreach (var r in rows.Result)
+            {
                 switch (r.S("T"))
                 {
                     case "V":
-                        if (r.S("Nested") == "True" && Guid.TryParse(r.S("Vm"), out var nested)) s.Nested.Add(nested);
+                        if (r.S("Nested") == "True" && Guid.TryParse(r.S("Vm"), out var nested))
+                        {
+                            s.Nested.Add(nested);
+                        }
                         break;
                     case "H":
                         if (Cidr.TryParseIp(r.S("Ip"), out var ip) && !new Cidr(0x7F000000, 8).Contains(ip) && !new Cidr(0xA9FE0000, 16).Contains(ip))
+                        {
                             s.HostSubnets.Add(new Cidr(ip, (int)r.N("Len")));
+                        }
                         break;
                     case "N":
                         var nic = ToNic(r, arp);
-                        if (nic != null) s.Nics.Add(nic);
+                        if (nic != null)
+                        {
+                            s.Nics.Add(nic);
+                        }
                         break;
                     case "P":
-                        if (r.N("Ix") > 0) s.Adapters.Add(new HostAdapter { Index = (int)r.N("Ix"), Name = r.S("Name"), Description = r.S("Desc"), Up = r.B("Up"), Wifi = r.B("Wifi"), Bridged = bridged.Contains(r.S("Desc") ?? "") });
+                        if (r.N("Ix") > 0)
+                        {
+                            s.Adapters.Add(new HostAdapter { Index = (int)r.N("Ix"), Name = r.S("Name"), Description = r.S("Desc"), Up = r.B("Up"), Wifi = r.B("Wifi"), Bridged = bridged.Contains(r.S("Desc") ?? "") });
+                        }
                         break;
                     case "L":
                         s.Listening.Add((int)r.N("Port"));
                         break;
                 }
+            }
 
             s.Nets = ToNets(HyperV.ToSwitches(rows.Result), hcn.Result);
             DropStaleAddresses(s);
             ForgetVanished(s);
             foreach (var f in s.Forwards)
+            {
                 f.Vm = s.Nics.FirstOrDefault(n => n.Ip == f.To)?.Vm ?? (Store.Forwards.TryGetValue(f.Key, out var vm) && Guid.TryParse(vm, out var g) && s.Vms.Any(v => v.Id == g) ? g : (Guid?)null);
+            }
             return s;
         }
 
@@ -188,17 +220,27 @@ namespace Vigie.Core.Virt
         private static void DropStaleAddresses(NetSnapshot s)
         {
             foreach (var nic in s.Nics)
+            {
                 if (s.Nets.FirstOrDefault(n => n.Id == nic.Switch)?.Subnet is Cidr c && Cidr.TryParseIp(nic.Ip, out var ip) && !c.Contains(ip))
+                {
                     nic.Ip = null;
+                }
+            }
         }
 
         private static VmNic ToNic(Row r, Dictionary<string, List<string>> arp)
         {
             // L'identifiant repart dans des scripts : hors format attendu, la carte est ignorée.
-            if (!Guid.TryParse(r.S("Vm"), out var vm) || !NicIdRx.IsMatch(r.S("Id") ?? "")) return null;
+            if (!Guid.TryParse(r.S("Vm"), out var vm) || !NicIdRx.IsMatch(r.S("Id") ?? ""))
+            {
+                return null;
+            }
             var mac = NormalizeMac(r.S("Mac"));
             var ips = (r.S("Ips") ?? "").Split(',').Where(Usable).ToList();
-            if (ips.Count == 0 && arp.TryGetValue(mac, out var seen)) ips = seen.Where(Usable).ToList();
+            if (ips.Count == 0 && arp.TryGetValue(mac, out var seen))
+            {
+                ips = seen.Where(Usable).ToList();
+            }
             return new VmNic
             {
                 Vm = vm,
@@ -225,7 +267,10 @@ namespace Vigie.Core.Virt
                 var stored = Store.Nets.FirstOrDefault(x => Guid.Parse(x.Id) == id);
                 var h = hcn.FirstOrDefault(x => x.Id == id);
                 // Le commutateur de WSL appartient à WSL : une VM ne s'y branche pas.
-                if (stored == null && sw.Name.StartsWith("WSL", StringComparison.OrdinalIgnoreCase)) continue;
+                if (stored == null && sw.Name.StartsWith("WSL", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 var internalNat = h != null && (h.Type == "ICS" || h.Type == "NAT");
                 list.Add(new NetInfo
                 {
@@ -243,7 +288,10 @@ namespace Vigie.Core.Virt
         // Un réseau isolé retiré à la main n'a plus lieu d'être suivi. Un réseau NAT absent est seulement en attente de recréation.
         private static void ForgetVanished(NetSnapshot s)
         {
-            if (Store.Nets.RemoveAll(n => n.Kind != nameof(NetKind.Nat) && s.Nets.All(x => x.Id != Guid.Parse(n.Id))) > 0) Save();
+            if (Store.Nets.RemoveAll(n => n.Kind != nameof(NetKind.Nat) && s.Nets.All(x => x.Id != Guid.Parse(n.Id))) > 0)
+            {
+                Save();
+            }
         }
 
         // ---------- Application ----------
@@ -252,8 +300,14 @@ namespace Vigie.Core.Virt
         public static async Task<bool> Apply(NetSnapshot s, NetDraft d, List<NetStep> steps, Action<string> progress = null)
         {
             // Une lecture lancée pendant les changements décrirait l'état d'avant : la suivante repart de zéro.
-            try { return await ApplySteps(s, d, steps, progress); }
-            finally { Invalidate(); }
+            try
+            {
+                return await ApplySteps(s, d, steps, progress);
+            }
+            finally
+            {
+                Invalidate();
+            }
         }
 
         private static async Task<bool> ApplySteps(NetSnapshot s, NetDraft d, List<NetStep> steps, Action<string> progress)
@@ -261,15 +315,26 @@ namespace Vigie.Core.Virt
             for (var i = 0; i < steps.Count; i++)
             {
                 var step = steps[i];
-                if (step.Kind == StepKind.Manual) continue;
+                if (step.Kind == StepKind.Manual)
+                {
+                    continue;
+                }
                 // Étapes élevées voisines : une seule demande d'élévation pour toutes.
                 var batch = new List<NetStep> { step };
-                while (step.Kind == StepKind.Elevated && i + 1 < steps.Count && steps[i + 1].Kind == StepKind.Elevated) batch.Add(steps[++i]);
+                while (step.Kind == StepKind.Elevated && i + 1 < steps.Count && steps[i + 1].Kind == StepKind.Elevated)
+                {
+                    batch.Add(steps[++i]);
+                }
                 progress?.Invoke(step.Title);
                 var error = step.Kind == StepKind.Elevated ? await RunElevated(d, batch) : await Run(s, d, step);
                 foreach (var x in batch)
+                {
                     Journal.Note(x.Title, (x.Kind == StepKind.Guest ? x.Ip?.Text : x.Script ?? x.Subnet) + (error == null ? "" : "\n" + error), error == null ? JournalLevel.Success : JournalLevel.Error);
-                if (error == null) continue;
+                }
+                if (error == null)
+                {
+                    continue;
+                }
                 Toast.Show(step.Title + " : échec, voir la Boîte noire.", ToastKind.Error);
                 return false;
             }
@@ -281,17 +346,38 @@ namespace Vigie.Core.Virt
         {
             var script = "$ErrorActionPreference = 'Stop'\n" + string.Concat(batch.Select(x => x.Script));
             var r = await VirtElevation.Run(script);
-            if (r == ElevatedResult.Refused) return "Élévation refusée.";
-            if (r != ElevatedResult.Done) return "Le script élevé a échoué : rien de ce qui suit n'a été fait.";
+            if (r == ElevatedResult.Refused)
+            {
+                return "Élévation refusée.";
+            }
+            if (r != ElevatedResult.Done)
+            {
+                return "Le script élevé a échoué : rien de ce qui suit n'a été fait.";
+            }
 
             var switches = batch.Any(x => x.SwitchName != null) ? await HyperV.Switches() : new List<VmSwitch>();
             foreach (var x in batch)
             {
-                if (x.SwitchName != null && switches.FirstOrDefault(w => w.Name == x.SwitchName)?.Id is Guid id) Remember(d.NewNets.First(n => n.Id == x.Net), id);
-                else if (x.SwitchName == null && x.Net != Guid.Empty) Forget(x.Net);
-                if (x.Forward == null) continue;
-                if (x.Removes) Store.Forwards.Remove(x.Forward.Key);
-                else if (x.Forward.Vm is Guid vm) Store.Forwards[x.Forward.Key] = vm.ToString();
+                if (x.SwitchName != null && switches.FirstOrDefault(w => w.Name == x.SwitchName)?.Id is Guid id)
+                {
+                    Remember(d.NewNets.First(n => n.Id == x.Net), id);
+                }
+                else if (x.SwitchName == null && x.Net != Guid.Empty)
+                {
+                    Forget(x.Net);
+                }
+                if (x.Forward == null)
+                {
+                    continue;
+                }
+                if (x.Removes)
+                {
+                    Store.Forwards.Remove(x.Forward.Key);
+                }
+                else if (x.Forward.Vm is Guid vm)
+                {
+                    Store.Forwards[x.Forward.Key] = vm.ToString();
+                }
                 Save();
             }
             return null;
@@ -305,18 +391,30 @@ namespace Vigie.Core.Virt
         {
             var nic = s.Nics.FirstOrDefault(n => n.Id == step.Nic);
             var card = nic == null ? null : NetPlanner.GuestCard(s, nic);
-            if (card == null || !s.GuestNets.TryGetValue(step.Vm, out var g)) return "Carte introuvable dans la VM.";
+            if (card == null || !s.GuestNets.TryGetValue(step.Vm, out var g))
+            {
+                return "Carte introuvable dans la VM.";
+            }
             // En mode Fantôme, aucune empreinte n'est gardée : un script root ne part pas vers une machine qui n'a pas pu être reconnue.
-            if (!Settings.Writable) return "Mode Fantôme : l'empreinte de la VM ne peut pas être vérifiée.";
+            if (!Settings.Writable)
+            {
+                return "Mode Fantôme : l'empreinte de la VM ne peut pas être vérifiée.";
+            }
             var user = SshUser(step.Vm);
             var auth = VmKeys.Options(step.Vm);
             // Adresse d'accès : de préférence celle d'une autre carte, qui ne bougera pas.
             var via = s.Nics.Where(n => n.Vm == step.Vm && n.Ip != null).OrderBy(n => n.Id == nic.Id).Select(n => n.Ip).FirstOrDefault();
-            if (via == null) return "Aucune adresse connue pour joindre la VM.";
+            if (via == null)
+            {
+                return "Aucune adresse connue pour joindre la VM.";
+            }
 
             var token = GuestNet.NewToken();
             var r = await DockerProbe.RunPinned(via, user, GuestNet.Remote(GuestNet.ApplyScript(g.Manager, card.Name, step.Ip, token), true), auth, 25);
-            if (!r.Out.Contains("VIGIE_STARTED")) return (r.Err + r.Out).Trim();
+            if (!r.Out.Contains("VIGIE_STARTED"))
+            {
+                return (r.Err + r.Out).Trim();
+            }
 
             var moves = via == nic.Ip;
             // Sans alias de clé d'hôte, l'empreinte est rangée sous l'adresse : on la reconnaît à l'ancienne.
@@ -331,7 +429,10 @@ namespace Vigie.Core.Virt
                     var ok = await DockerProbe.RunPinned(target, user, GuestNet.Remote(GuestNet.ConfirmScript(token), true), pinned, 8);
                     if (ok.Out.Contains("VIGIE_KEPT"))
                     {
-                        if (target != via && !pinned.Equals(auth)) DockerProbe.AliasHost(via, target);
+                        if (target != via && !pinned.Equals(auth))
+                        {
+                            DockerProbe.AliasHost(via, target);
+                        }
                         return null;
                     }
                 }
@@ -355,17 +456,29 @@ namespace Vigie.Core.Virt
             {
                 case StepKind.Hcn:
                     var created = await Task.Run(() => Hcn.Create(net.Id, net.Name, net.Subnet.Value));
-                    if (created == null) Remember(net, net.Id);
+                    if (created == null)
+                    {
+                        Remember(net, net.Id);
+                    }
                     return created;
 
                 case StepKind.HcnDelete:
                     var deleted = await Task.Run(() => Hcn.Delete(step.Net));
-                    if (deleted == null) Forget(step.Net);
+                    if (deleted == null)
+                    {
+                        Forget(step.Net);
+                    }
                     return deleted;
 
                 case StepKind.Guest:
-                    try { return await RunGuest(s, step); }
-                    catch (ArgumentException ex) { return ex.Message; }
+                    try
+                    {
+                        return await RunGuest(s, step);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        return ex.Message;
+                    }
 
                 case StepKind.Ssh:
                     var nic = s.Nics.FirstOrDefault(n => n.Vm == step.Vm && n.Ip != null);
@@ -374,13 +487,22 @@ namespace Vigie.Core.Virt
 
                 default:
                     var ps = await HyperV.Ps(step.Script);
-                    if (!ps.Ok) return ps.Err;
+                    if (!ps.Ok)
+                    {
+                        return ps.Err;
+                    }
                     if (step.StoresSwitch)
                     {
-                        var line = ps.Out.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("ID="));
-                        if (line != null && Guid.TryParse(line.Substring(3), out var id)) Remember(net, id);
+                        var line = ps.Out.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("ID=", StringComparison.Ordinal));
+                        if (line != null && Guid.TryParse(line.Substring(3), out var id))
+                        {
+                            Remember(net, id);
+                        }
                     }
-                    else if (step.Net != Guid.Empty) Forget(step.Net);
+                    else if (step.Net != Guid.Empty)
+                    {
+                        Forget(step.Net);
+                    }
                     return null;
             }
         }
@@ -403,21 +525,30 @@ namespace Vigie.Core.Virt
             Save();
         }
 
-        /// <summary>Réseaux NAT disparus au redémarrage de Windows. Sans effet si le service HCN ne répond pas ou si l'offre n'inclut pas Hyper-V.</summary>
+        /// <summary>Réseaux NAT disparus au redémarrage de Windows. Sans effet si le service HCN ne répond pas.</summary>
         public static Task<(int Done, List<string> Errors)> Restore() => Task.Run(() =>
         {
             var done = 0;
             var errors = new List<string>();
             var nat = Store.Nets.Where(n => n.Kind == nameof(NetKind.Nat)).ToList();
-            if (nat.Count == 0 || !Entitlements.Allows(Feature.HyperV)) return (done, errors);
+            if (nat.Count == 0)
+            {
+                return (done, errors);
+            }
             var live = Hcn.List();
             foreach (var n in nat.Where(x => live.All(l => l.Id != Guid.Parse(x.Id))))
             {
                 Cidr.TryParse(n.Subnet, out var c);
                 var error = Hcn.Create(Guid.Parse(n.Id), n.Name, c);
                 Journal.Note("Réseau " + n.Name + " recréé", error, error == null ? JournalLevel.Success : JournalLevel.Error);
-                if (error == null) done++;
-                else errors.Add(n.Name + " : " + error);
+                if (error == null)
+                {
+                    done++;
+                }
+                else
+                {
+                    errors.Add(n.Name + " : " + error);
+                }
             }
             return (done, errors);
         });

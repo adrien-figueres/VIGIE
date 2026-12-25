@@ -58,7 +58,6 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8F1;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center" Margin="0,0,7,0" />
                                     <TextBlock Text="Assistant de création de projet Docker Compose" VerticalAlignment="Center" />
-                                    <v:LockMark Feature="Hangar" Margin="6,0,0,0" />
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="ShowSdn" GroupName="Deploy" Checked="OnDeployView"
@@ -66,7 +65,6 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE968;" Style="{StaticResource T.Icon}" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" VerticalAlignment="Center" Margin="0,0,7,0" />
                                     <TextBlock Text="Réseaux SDN (Proxmox)" VerticalAlignment="Center" />
-                                    <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>
@@ -200,7 +198,6 @@
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Machines virtuelles" VerticalAlignment="Center" />
-                        <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
                     </StackPanel>
                 </TabItem.Header>
                 <pages:VmPanel x:Name="Vms" />
@@ -209,7 +206,6 @@
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Réseau des VM" VerticalAlignment="Center" />
-                        <v:LockMark Feature="HyperV" Margin="6,0,0,0" />
                     </StackPanel>
                 </TabItem.Header>
                 <pages:NetPanel x:Name="Nets" />

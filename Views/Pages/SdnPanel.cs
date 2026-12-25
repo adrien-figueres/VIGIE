@@ -8,7 +8,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using static Vigie.Views.Pages.PanelKit;
 
@@ -74,7 +73,11 @@ namespace Vigie.Views.Pages
         {
             _ = Refresh();
 #if DEBUG
-            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=sdn")) { _auto = true; _ = AutoWizard(); }
+            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=sdn"))
+            {
+                _auto = true;
+                _ = AutoWizard();
+            }
 #endif
         }
 
@@ -88,9 +91,15 @@ namespace Vigie.Views.Pages
             try
             {
                 await OpenWizard();
-                if (Content is StepWizard w) await w.Autopilot("sdn");
+                if (Content is StepWizard w)
+                {
+                    await w.Autopilot("sdn");
+                }
             }
-            finally { ShotMode.Holds--; }
+            finally
+            {
+                ShotMode.Holds--;
+            }
         }
 #endif
 
@@ -100,16 +109,13 @@ namespace Vigie.Views.Pages
 
         private async Task Refresh()
         {
-            if (_reading) return;
+            if (_reading)
+            {
+                return;
+            }
             _reading = true;
             try
             {
-                if (!Entitlements.Allows(Feature.HyperV))
-                {
-                    _body.Children.Clear();
-                    _body.Children.Add(Card("Offre Pro", "Les réseaux SDN reposent sur Hyper-V, compris dans l'offre Pro."));
-                    return;
-                }
                 _snap = await VmNet.Read();
                 // Première ouverture : la première zone s'affiche, plutôt qu'un panneau vide.
                 if (_editOf == null && Sdn.Store.Zones.Count > 0)
@@ -117,11 +123,19 @@ namespace Vigie.Views.Pages
                     _editOf = Sdn.Store.Zones.OrderBy(z => z.Id).First().Id;
                     _edit = Sdn.Clone(Stored);
                 }
-                else if (_editOf != null && Stored == null) { _editOf = null; _edit = null; _dirty = false; }
+                else if (_editOf != null && Stored == null)
+                {
+                    _editOf = null;
+                    _edit = null;
+                    _dirty = false;
+                }
                 FillZones();
                 Render();
             }
-            finally { _reading = false; }
+            finally
+            {
+                _reading = false;
+            }
         }
 
         private void FillZones()
@@ -139,7 +153,10 @@ namespace Vigie.Views.Pages
                 stack.Children.Add(new TextBlock { Text = (z.Kind == SdnZoneType.Vlan ? "VLAN" : "Simple") + " · " + z.Vnets.Count + " réseau" + (z.Vnets.Count > 1 ? "x" : "") + " · " + state, Style = S("T.Label") });
                 item.Content = stack;
                 _zones.Items.Add(item);
-                if (z.Id == keep) _zones.SelectedItem = item;
+                if (z.Id == keep)
+                {
+                    _zones.SelectedItem = item;
+                }
             }
             _zones.SelectionChanged += OnPickedHandler;
             var running = Sdn.Store.Zones.Count(z => z.RouterId is Guid r && _snap.Vms.Any(v => v.Id == r && v.Running));
@@ -151,7 +168,10 @@ namespace Vigie.Views.Pages
         private async Task OnPicked()
         {
             var id = (_zones.SelectedItem as ListBoxItem)?.Tag as string;
-            if (id == _editOf) return;
+            if (id == _editOf)
+            {
+                return;
+            }
             if (_dirty && !await Dlg.Confirm("Modifications non enregistrées", "Les changements de la zone " + _editOf + " seront perdus.", "Abandonner", Risk.Caution))
             {
                 FillZones();
@@ -169,20 +189,29 @@ namespace Vigie.Views.Pages
             _leases = new List<SdnLease>();
             _leaseError = null;
             Render();
-            if (_edit?.RouterId != null) _ = ReadLeases();
+            if (_edit?.RouterId != null)
+            {
+                _ = ReadLeases();
+            }
         }
 
         private async Task NewZone()
         {
-            if (!Entitlements.Allows(Feature.HyperV)) { _ = Gate.Pass(Feature.HyperV); return; }
             var id = await Dlg.Prompt("Nouvelle zone SDN", "Identifiant (une lettre puis lettres et chiffres, 8 signes au plus, comme sous Proxmox)", "lab");
-            if (id == null) return;
+            if (id == null)
+            {
+                return;
+            }
             id = id.Trim().ToLowerInvariant();
             var taken = _snap.HostSubnets.Concat(_snap.Nets.Where(n => n.Subnet != null).Select(n => n.Subnet.Value));
             var z = Sdn.Template(id, taken);
             z.Uplink = DefaultUplink()?.ToString();
             var bad = Sdn.Check(z, Sdn.Store.Zones);
-            if (bad != null) { Toast.Show(bad, ToastKind.Warn); return; }
+            if (bad != null)
+            {
+                Toast.Show(bad, ToastKind.Warn);
+                return;
+            }
             Sdn.Store.Zones.Add(z);
             Sdn.Save();
             Journal.Note("Zone SDN " + z.Id + " créée", "Domaine " + z.Domain + ", réseau " + z.Vnets[0].Id + " " + z.Vnets[0].Subnets[0].Cidr);
@@ -195,21 +224,31 @@ namespace Vigie.Views.Pages
         /// <summary>Ouvre l'assistant, sauf s'il est déjà affiché : Déployer y entre directement, comme pour ses autres assistants.</summary>
         public void ShowWizard()
         {
-            if (Content is StepWizard) return;
+            if (Content is StepWizard)
+            {
+                return;
+            }
             _ = OpenWizard();
         }
 
         /// <summary>Assistant pas à pas à la place du panneau ; la zone créée s'ouvre à sa fermeture.</summary>
         private async Task OpenWizard()
         {
-            if (!Entitlements.Allows(Feature.HyperV)) { _ = Gate.Pass(Feature.HyperV); return; }
-            if (_dirty && !await Dlg.Confirm("Modifications non enregistrées", "Les changements de la zone " + _editOf + " seront perdus.", "Abandonner", Risk.Caution)) return;
+            if (_dirty && !await Dlg.Confirm("Modifications non enregistrées", "Les changements de la zone " + _editOf + " seront perdus.", "Abandonner", Risk.Caution))
+            {
+                return;
+            }
             _snap = await VmNet.Read();
             var w = new SdnWizard(_snap);
             w.View.Closed += () =>
             {
                 Content = _main;
-                if (w.ZoneId != null && Sdn.Store.Zones.Any(z => z.Id == w.ZoneId)) { _editOf = null; _dirty = false; Open(w.ZoneId); }
+                if (w.ZoneId != null && Sdn.Store.Zones.Any(z => z.Id == w.ZoneId))
+                {
+                    _editOf = null;
+                    _dirty = false;
+                    Open(w.ZoneId);
+                }
                 _ = Refresh();
             };
             Content = w.View;
@@ -222,7 +261,10 @@ namespace Vigie.Views.Pages
         private void Changed()
         {
             _dirty = true;
-            if (_saveBtn != null) _saveBtn.IsEnabled = !_busy;
+            if (_saveBtn != null)
+            {
+                _saveBtn.IsEnabled = !_busy;
+            }
         }
 
         // ---------- Rendu ----------
@@ -231,7 +273,11 @@ namespace Vigie.Views.Pages
         {
             _body.Children.Clear();
             var z = _edit;
-            if (z == null) { _body.Children.Add(_empty); return; }
+            if (z == null)
+            {
+                _body.Children.Add(_empty);
+                return;
+            }
             var members = Sdn.Members(z, _snap);
 
             var top = new Grid();
@@ -254,12 +300,17 @@ namespace Vigie.Views.Pages
 
             var findings = Sdn.Analyze(z, _snap);
             var editError = Sdn.Check(Sdn.Clone(z), Sdn.Store.Zones.Where(x => x.Id != _editOf));
-            if (editError != null) findings.Insert(0, new Finding { Level = FindingLevel.Block, Title = "Saisie refusée", Text = editError });
+            if (editError != null)
+            {
+                findings.Insert(0, new Finding { Level = FindingLevel.Block, Title = "Saisie refusée", Text = editError });
+            }
             if (findings.Count > 0)
             {
                 var box = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
                 foreach (var f in findings.OrderByDescending(f => f.Level).Take(8))
+                {
                     box.Children.Add(Card(f.Title, f.Text, f.Level == FindingLevel.Block ? "B.BadSoft" : f.Level == FindingLevel.Warn ? "B.WarnSoft" : "B.PanelHi"));
+                }
                 _body.Children.Add(box);
             }
 
@@ -268,7 +319,10 @@ namespace Vigie.Views.Pages
             Section("VM DNS, passerelle et DHCP");
             Router(z, members);
             Section("Réseaux et sous-réseaux");
-            foreach (var v in z.Vnets.OrderBy(v => v.Tag).ToList()) Vnet(z, v);
+            foreach (var v in z.Vnets.OrderBy(v => v.Tag).ToList())
+            {
+                Vnet(z, v);
+            }
             _body.Children.Add(Knob("Ajouter un réseau", (s, e) => AddVnet(z), "Btn", 6));
             Section("Machines rattachées");
             Members(z, members);
@@ -295,7 +349,10 @@ namespace Vigie.Views.Pages
         private static Grid Cols(params double[] widths)
         {
             var g = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-            foreach (var w in widths) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w <= 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
+            foreach (var w in widths)
+            {
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = w <= 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
+            }
             return g;
         }
 
@@ -309,15 +366,27 @@ namespace Vigie.Views.Pages
         private TextBox Box(string value, Action<string> set, string tip = null, double width = double.NaN)
         {
             var b = new TextBox { Text = value ?? "", ToolTip = tip, Width = width, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-            b.TextChanged += (s, e) => { set(b.Text.Trim()); Changed(); };
+            b.TextChanged += (s, e) =>
+            {
+                set(b.Text.Trim());
+                Changed();
+            };
             return b;
         }
 
         private CheckBox Check(string text, bool value, Action<bool> set, string tip = null)
         {
             var c = new CheckBox { Content = text, IsChecked = value, ToolTip = tip, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-            c.Checked += (s, e) => { set(true); Changed(); };
-            c.Unchecked += (s, e) => { set(false); Changed(); };
+            c.Checked += (s, e) =>
+            {
+                set(true);
+                Changed();
+            };
+            c.Unchecked += (s, e) =>
+            {
+                set(false);
+                Changed();
+            };
             return c;
         }
 
@@ -329,7 +398,12 @@ namespace Vigie.Views.Pages
             var g = Cols(130, 0);
             Put(g, Label("Type"), 0);
             var type = Put(g, new ComboBox { ItemsSource = new[] { "Simple : réseaux isolés les uns des autres", "VLAN : numéros de VLAN choisis, comme sur un vrai commutateur" }, SelectedIndex = z.Kind == SdnZoneType.Vlan ? 1 : 0 }, 1);
-            type.SelectionChanged += (s, e) => { z.Type = type.SelectedIndex == 1 ? nameof(SdnZoneType.Vlan) : nameof(SdnZoneType.Simple); Changed(); Render(); };
+            type.SelectionChanged += (s, e) =>
+            {
+                z.Type = type.SelectedIndex == 1 ? nameof(SdnZoneType.Vlan) : nameof(SdnZoneType.Simple);
+                Changed();
+                Render();
+            };
             p.Children.Add(g);
 
             g = Cols(130, 0);
@@ -347,7 +421,14 @@ namespace Vigie.Views.Pages
             var outs = _snap.Nets.Where(n => n.Kind != NetKind.Private && n.Id != z.SwitchId).ToList();
             var up = Put(g, new ComboBox { ItemsSource = outs.Select(n => n.Name + " · " + n.KindText).ToList(), SelectedIndex = outs.FindIndex(n => n.Id == z.UplinkId), IsEnabled = z.Router == null }, 1);
             up.ToolTip = z.Router == null ? "Réseau par lequel le routeur rejoint Internet et par lequel Vigie le pilote." : "Fixée à la création de la VM DNS : changez sa carte dans l'onglet Réseau des VM.";
-            up.SelectionChanged += (s, e) => { if (up.SelectedIndex >= 0) { z.Uplink = outs[up.SelectedIndex].Id.ToString(); Changed(); } };
+            up.SelectionChanged += (s, e) =>
+            {
+                if (up.SelectedIndex >= 0)
+                {
+                    z.Uplink = outs[up.SelectedIndex].Id.ToString();
+                    Changed();
+                }
+            };
             p.Children.Add(g);
 
             var row = new WrapPanel { Margin = new Thickness(130, 8, 0, 0) };
@@ -388,7 +469,10 @@ namespace Vigie.Views.Pages
             buttons.Children.Add(Btn("Copier le script du routeur", (s, e) => CopyRouterScript(z, members, up), "Btn"));
             ((Button)buttons.Children[0]).Margin = new Thickness(0);
             p.Children.Add(buttons);
-            if (_leaseError != null) p.Children.Add(Note(_leaseError, "T.Label"));
+            if (_leaseError != null)
+            {
+                p.Children.Add(Note(_leaseError, "T.Label"));
+            }
             _body.Children.Add(Tile(p));
         }
 
@@ -427,15 +511,28 @@ namespace Vigie.Views.Pages
                 Put(row, Box(sub.Gateway, x => sub.Gateway = x.Length == 0 ? null : x, "Passerelle, l'adresse du routeur sur ce sous-réseau. Vide : " + (a != 0 ? Cidr.Format(c.Addr + 1) : "la première adresse") + "."), 2);
                 Put(row, Box(sub.DhcpStart, x => sub.DhcpStart = x.Length == 0 ? null : x, "Début de la plage DHCP. Vide : " + (a != 0 ? Cidr.Format(a) : "automatique") + "."), 3);
                 Put(row, Box(sub.DhcpEnd, x => sub.DhcpEnd = x.Length == 0 ? null : x, "Fin de la plage DHCP. Vide : " + (b != 0 ? Cidr.Format(b) : "automatique") + "."), 4);
-                Put(row, new Button { Content = "", Style = S("Btn.Icon"), ToolTip = "Retirer ce sous-réseau" }, 5).Click += (s, e) => { v.Subnets.Remove(sub); Changed(); Render(); };
+                Put(row, new Button { Content = "", Style = S("Btn.Icon"), ToolTip = "Retirer ce sous-réseau" }, 5).Click += (s, e) =>
+                {
+                    v.Subnets.Remove(sub);
+                    Changed();
+                    Render();
+                };
                 p.Children.Add(row);
                 var opts = new WrapPanel { Margin = new Thickness(70, 4, 0, 0) };
                 opts.Children.Add(Check("DHCP", sub.Dhcp, x => sub.Dhcp = x, "Sans DHCP, seules les adresses réservées sont distribuées."));
                 opts.Children.Add(Check("SNAT vers Internet", sub.Snat, x => sub.Snat = x, "Le routeur masque ce sous-réseau derrière son adresse de sortie, comme l'option SNAT de Proxmox."));
-                if (a != 0) opts.Children.Add(Label("passerelle " + Cidr.Format(Sdn.GatewayOf(sub, c)) + " · DHCP " + Cidr.Format(a) + " à " + Cidr.Format(b)));
+                if (a != 0)
+                {
+                    opts.Children.Add(Label("passerelle " + Cidr.Format(Sdn.GatewayOf(sub, c)) + " · DHCP " + Cidr.Format(a) + " à " + Cidr.Format(b)));
+                }
                 p.Children.Add(opts);
             }
-            p.Children.Add(Knob("Ajouter un sous-réseau", (s, e) => { v.Subnets.Add(new SdnSubnet { Cidr = Sdn.FreeSubnet(Sdn.Ranges(z).Concat(_snap.HostSubnets)).ToString() }); Changed(); Render(); }, "Btn.Ghost", 6));
+            p.Children.Add(Knob("Ajouter un sous-réseau", (s, e) =>
+            {
+                v.Subnets.Add(new SdnSubnet { Cidr = Sdn.FreeSubnet(Sdn.Ranges(z).Concat(_snap.HostSubnets)).ToString() });
+                Changed();
+                Render();
+            }, "Btn.Ghost", 6));
             _body.Children.Add(Tile(p));
         }
 
@@ -452,7 +549,9 @@ namespace Vigie.Views.Pages
         {
             var on = Sdn.Members(z, _snap).Where(m => m.Vnet == v).Select(m => m.Vm.Name).Distinct().ToList();
             if (on.Count > 0 && !await Dlg.Confirm("Supprimer le réseau " + v.Id, string.Join(", ", on) + " y " + (on.Count > 1 ? "sont rattachées" : "est rattachée") + " : " + (on.Count > 1 ? "elles perdront" : "elle perdra") + " adresse et nom après Appliquer.", "Supprimer", Risk.Danger))
+            {
                 return;
+            }
             z.Vnets.Remove(v);
             Changed();
             Render();
@@ -462,7 +561,10 @@ namespace Vigie.Views.Pages
         {
             var p = new StackPanel();
             var shown = members.Where(m => !m.Router).OrderBy(m => m.Vm.Name).ToList();
-            if (shown.Count == 0) p.Children.Add(Note("Aucune VM sur la zone. Rattachez-en une : elle reçoit une carte sur le réseau choisi, une adresse du DHCP et son nom dans " + z.Domain + ".", "T.Body", 0));
+            if (shown.Count == 0)
+            {
+                p.Children.Add(Note("Aucune VM sur la zone. Rattachez-en une : elle reçoit une carte sur le réseau choisi, une adresse du DHCP et son nom dans " + z.Domain + ".", "T.Body", 0));
+            }
             foreach (var m in shown)
             {
                 var mac = Sdn.NormalizeMac(m.Nic.Mac);
@@ -502,28 +604,46 @@ namespace Vigie.Views.Pages
                 Modes();
                 go.Click += async (s, e) =>
                 {
-                    if (_dirty && !SaveEdit()) return;
+                    if (_dirty && !SaveEdit())
+                    {
+                        return;
+                    }
                     var vm = vms[vmBox.SelectedIndex];
                     var v = vnets[netBox.SelectedIndex];
                     var move = modeBox.SelectedIndex > 0 ? ((List<VmNic>)modeBox.Tag)[modeBox.SelectedIndex - 1] : null;
                     if (move != null && !await Dlg.Confirm("Déplacer la carte de " + vm.Name,
                         "La carte « " + move.Name + " » quitte son réseau actuel pour " + v.Id + (move.Ip != null ? " : " + move.Ip + " ne répondra plus, et Vigie ne joindra cette VM que si une autre carte la relie à l'hôte." : "."),
-                        "Déplacer", Risk.Caution)) return;
+                        "Déplacer", Risk.Caution))
+                    {
+                        return;
+                    }
                     await Run("Rattachement de " + vm.Name + " à " + v.Id, (log, ct) => SdnRun.Attach(Stored, vm, Stored.Vnets.First(x => x.Id == v.Id), move, log, ct));
                 };
                 p.Children.Add(add);
                 p.Children.Add(Note("Une VM créée par Vigie reçoit aussi le DHCP sur sa nouvelle carte ; ailleurs, activez-le dans l'invité. Une carte déplacée garde son interface : redémarrez la VM si elle garde son ancienne adresse.", "T.Label"));
             }
-            else if (vnets.Count == 0) p.Children.Add(Note("Ajoutez un réseau avec un sous-réseau pour y rattacher des VM.", "T.Label"));
+            else if (vnets.Count == 0)
+            {
+                p.Children.Add(Note("Ajoutez un réseau avec un sous-réseau pour y rattacher des VM.", "T.Label"));
+            }
             _body.Children.Add(Tile(p));
         }
 
         private void SetHost(SdnZone z, string mac, string name, string ip, bool isName)
         {
             var h = z.Hosts.FirstOrDefault(x => x.Mac == mac);
-            if (h == null) z.Hosts.Add(h = new SdnHost { Mac = mac });
-            if (isName) h.Name = string.IsNullOrEmpty(name) ? null : name.ToLowerInvariant();
-            else h.Ip = string.IsNullOrEmpty(ip) ? null : ip;
+            if (h == null)
+            {
+                z.Hosts.Add(h = new SdnHost { Mac = mac });
+            }
+            if (isName)
+            {
+                h.Name = string.IsNullOrEmpty(name) ? null : name.ToLowerInvariant();
+            }
+            else
+            {
+                h.Ip = string.IsNullOrEmpty(ip) ? null : ip;
+            }
             // Sans nom choisi, la réservation garde le nom de la VM.
             if (h.Name == null && h.Ip != null)
             {
@@ -535,7 +655,10 @@ namespace Vigie.Views.Pages
                     z.Hosts.Add(h);
                 }
             }
-            if (h.Name == null && h.Ip == null) z.Hosts.Remove(h);
+            if (h.Name == null && h.Ip == null)
+            {
+                z.Hosts.Remove(h);
+            }
         }
 
         private void Records(SdnZone z)
@@ -548,7 +671,12 @@ namespace Vigie.Views.Pages
                 g.Margin = new Thickness(0, 6, 0, 0);
                 Put(g, Box(r.Name, x => r.Name = x.ToLowerInvariant(), "Nom, sans le domaine."), 0);
                 Put(g, Box(r.Ip, x => r.Ip = x, "Adresse IPv4."), 1);
-                Put(g, new Button { Content = "", Style = S("Btn.Icon"), ToolTip = "Retirer" }, 2).Click += (s, e) => { z.Records.Remove(r); Changed(); Render(); };
+                Put(g, new Button { Content = "", Style = S("Btn.Icon"), ToolTip = "Retirer" }, 2).Click += (s, e) =>
+                {
+                    z.Records.Remove(r);
+                    Changed();
+                    Render();
+                };
                 p.Children.Add(g);
             }
             p.Children.Add(Knob("Ajouter un nom", (s, e) =>
@@ -565,12 +693,23 @@ namespace Vigie.Views.Pages
 
         private bool SaveEdit()
         {
-            if (_edit == null) return false;
+            if (_edit == null)
+            {
+                return false;
+            }
             var copy = Sdn.Clone(_edit);
             var bad = Sdn.Check(copy, Sdn.Store.Zones.Where(x => x.Id != _editOf));
-            if (bad != null) { Toast.Show(bad, ToastKind.Warn); Render(); return false; }
+            if (bad != null)
+            {
+                Toast.Show(bad, ToastKind.Warn);
+                Render();
+                return false;
+            }
             var i = Sdn.Store.Zones.FindIndex(x => x.Id == _editOf);
-            if (i < 0) return false;
+            if (i < 0)
+            {
+                return false;
+            }
             Sdn.Store.Zones[i] = copy;
             Sdn.Save();
             Journal.Note("Zone SDN " + copy.Id + " enregistrée", Json.Write(copy));
@@ -584,79 +723,130 @@ namespace Vigie.Views.Pages
 
         private async Task ApplyZone()
         {
-            if (_dirty && !SaveEdit()) return;
+            if (_dirty && !SaveEdit())
+            {
+                return;
+            }
             await Run("Application de la zone " + _editOf, (log, ct) => SdnRun.Apply(Stored, log, ct));
         }
 
         private async Task CreateRouter(SdnZone z, string folder)
         {
-            if (_dirty && !SaveEdit()) return;
+            if (_dirty && !SaveEdit())
+            {
+                return;
+            }
             if (!await Dlg.Confirm("Créer la VM DNS de " + z.Id,
                 "Vigie télécharge l'image Debian 13 officielle (environ 350 Mo, empreinte contrôlée), crée « " + SdnRun.RouterName(z) + " » dans " + folder + ", la démarre puis y installe dnsmasq et nftables. Compter quelques minutes.",
-                "Créer", Risk.Caution)) return;
+                "Créer", Risk.Caution))
+            {
+                return;
+            }
             await Run("VM DNS de la zone " + z.Id, (log, ct) => SdnRun.CreateRouter(Stored, folder, log, null, ct));
         }
 
         private async Task Detach(SdnZone z, SdnMember m)
         {
-            if (_dirty && !SaveEdit()) return;
-            if (!await Dlg.Confirm("Détacher " + m.Vm.Name, "Sa carte « " + m.Nic.Name + " » quitte la zone " + z.Id + " : la VM y perd son adresse et son nom.", "Détacher", Risk.Caution)) return;
+            if (_dirty && !SaveEdit())
+            {
+                return;
+            }
+            if (!await Dlg.Confirm("Détacher " + m.Vm.Name, "Sa carte « " + m.Nic.Name + " » quitte la zone " + z.Id + " : la VM y perd son adresse et son nom.", "Détacher", Risk.Caution))
+            {
+                return;
+            }
             await Run("Détachement de " + m.Vm.Name, (log, ct) => SdnRun.Detach(Stored, m, log, ct));
         }
 
         private async Task DeleteZone()
         {
             var z = Stored;
-            if (z == null) return;
+            if (z == null)
+            {
+                return;
+            }
             var members = Sdn.Members(z, _snap).Where(m => !m.Router).Select(m => m.Vm.Name).Distinct().ToList();
             if (!await Dlg.Confirm("Supprimer la zone " + z.Id,
                 "Le commutateur « " + z.SwitchName + " » est supprimé" + (members.Count > 0 ? " et " + string.Join(", ", members) + " en " + (members.Count > 1 ? "sont débranchées" : "est débranchée") : "") + ". La VM DNS reste : supprimez-la dans l'onglet Machines virtuelles si elle ne sert plus.",
-                "Supprimer", Risk.Danger)) return;
+                "Supprimer", Risk.Danger))
+            {
+                return;
+            }
             _busy = true;
             try
             {
                 var error = await SdnRun.Delete(z);
-                if (error != null) { Toast.Show("Suppression impossible : " + error, ToastKind.Error); return; }
+                if (error != null)
+                {
+                    Toast.Show("Suppression impossible : " + error, ToastKind.Error);
+                    return;
+                }
                 Toast.Show("Zone " + z.Id + " supprimée.", ToastKind.Success);
                 _editOf = null;
                 _edit = null;
                 _dirty = false;
             }
-            finally { _busy = false; }
+            finally
+            {
+                _busy = false;
+            }
             await Refresh();
         }
 
         /// <summary>Geste long, tracé dans la Boîte noire et annulable depuis elle. L'écran est relu à la fin, réussite ou non.</summary>
         private async Task Run(string title, Func<Action<string>, CancellationToken, Task<string>> work)
         {
-            if (_busy || Stored == null) return;
+            if (_busy || Stored == null)
+            {
+                return;
+            }
             _busy = true;
             Render();
             var entry = Journal.Begin(title, true, false);
             _cts = entry.Cancel ?? new CancellationTokenSource();
             Toast.Show(title + "…", ToastKind.Info);
             string error;
-            try { error = await work(line => entry.Append(line), _cts.Token); }
-            catch (OperationCanceledException) { error = "Interrompu."; }
+            try
+            {
+                error = await work(line => entry.Append(line), _cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                error = "Interrompu.";
+            }
             catch (Exception ex) when (ex is ArgumentException || ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException
                 || ex is System.Net.Http.HttpRequestException || ex is IsoRefused || ex is System.IO.InvalidDataException)
-            { error = ex.Message; }
-            if (error != null) entry.Append(error);
+            {
+                error = ex.Message;
+            }
+            if (error != null)
+            {
+                entry.Append(error);
+            }
             entry.Level = error == null ? JournalLevel.Success : error == "Interrompu." ? JournalLevel.Warning : JournalLevel.Error;
             Toast.Show(error == null ? title + " : fait." : title + " : " + error, error == null ? ToastKind.Success : ToastKind.Error);
             _busy = false;
             _edit = Stored == null ? null : Sdn.Clone(Stored);
             _dirty = false;
             await Refresh();
-            if (error == null && Stored?.RouterId != null) await ReadLeases();
+            if (error == null && Stored?.RouterId != null)
+            {
+                await ReadLeases();
+            }
         }
 
         private async Task ReadLeases()
         {
             var z = Stored;
-            if (z == null) return;
+            if (z == null)
+            {
+                return;
+            }
             var (leases, error) = await SdnRun.Leases(z);
-            if (Stored != z) return;
+            if (Stored != z)
+            {
+                return;
+            }
             _leases = leases;
             _leaseError = error;
             Render();
@@ -666,24 +856,41 @@ namespace Vigie.Views.Pages
         {
             try
             {
-                if (up == null || z.RouterMac == null) { Toast.Show("Adresses MAC du routeur pas encore connues : appliquez la zone d'abord.", ToastKind.Warn); return; }
+                if (up == null || z.RouterMac == null)
+                {
+                    Toast.Show("Adresses MAC du routeur pas encore connues : appliquez la zone d'abord.", ToastKind.Warn);
+                    return;
+                }
                 Clipboard.SetText("#!/bin/sh\n# Configuration du routeur de la zone " + z.Id + " écrite par Vigie. À lancer en root dans une Debian ou Ubuntu.\n" + Sdn.RouterScript(z, members, up.Mac, z.RouterMac));
                 Toast.Show("Script du routeur copié.", ToastKind.Success);
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is System.Runtime.InteropServices.COMException) { Toast.Show(ex.Message, ToastKind.Warn); }
+            catch (Exception ex) when (ex is ArgumentException || ex is System.Runtime.InteropServices.COMException)
+            {
+                Toast.Show(ex.Message, ToastKind.Warn);
+            }
         }
 
         private void ExportProxmox()
         {
-            if (_edit == null) return;
+            if (_edit == null)
+            {
+                return;
+            }
             var bad = Sdn.Check(Sdn.Clone(_edit), Sdn.Store.Zones.Where(x => x.Id != _editOf));
-            if (bad != null) { Toast.Show(bad, ToastKind.Warn); return; }
+            if (bad != null)
+            {
+                Toast.Show(bad, ToastKind.Warn);
+                return;
+            }
             try
             {
                 Clipboard.SetText(Sdn.ProxmoxExport(_edit));
                 Toast.Show("Commandes pvesh de la zone copiées : à relire puis lancer sur un nœud Proxmox VE.", ToastKind.Success);
             }
-            catch (System.Runtime.InteropServices.COMException) { Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn); }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn);
+            }
         }
     }
 }

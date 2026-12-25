@@ -39,7 +39,13 @@ namespace Vigie.Visual
         public abstract void Begin(int w, int h, double t, double e);
         public abstract double At(int x, int y);
 
-        protected static void Ensure(ref double[] a, int n) { if (a == null || a.Length != n) a = new double[n]; }
+        protected static void Ensure(ref double[] a, int n)
+        {
+            if (a == null || a.Length != n)
+            {
+                a = new double[n];
+            }
+        }
     }
 
     internal sealed class AuroraField : PlasmaField
@@ -57,7 +63,8 @@ namespace Vigie.Visual
             {
                 Ensure(ref _base[k], w);
                 Ensure(ref _rays[k], w);
-                var ph = Phase[k]; var sp = Speed[k];
+                var ph = Phase[k];
+                var sp = Speed[k];
                 for (var x = 0; x < w; x++)
                 {
                     var u = (double)x / w;
@@ -76,7 +83,10 @@ namespace Vigie.Visual
                 var d = v - _base[k][x];
                 // Bord net en bas, longue traîne vers le haut : silhouette d'un rideau boréal.
                 var q = d * d * (d > 0 ? 260 : 18);
-                if (q < 12) a += Math.Exp(-q) * _rays[k][x];
+                if (q < 12)
+                {
+                    a += Math.Exp(-q) * _rays[k][x];
+                }
             }
             return Math.Min(1, a * _gain);
         }
@@ -88,8 +98,11 @@ namespace Vigie.Visual
 
         public override void Begin(int w, int h, double t, double e)
         {
-            Ensure(ref _colSin, w); Ensure(ref _colX, w);
-            Ensure(ref _rowSin, h); Ensure(ref _rowY, h); Ensure(ref _rowGain, h);
+            Ensure(ref _colSin, w);
+            Ensure(ref _colX, w);
+            Ensure(ref _rowSin, h);
+            Ensure(ref _rowY, h);
+            Ensure(ref _rowGain, h);
             for (var x = 0; x < w; x++)
             {
                 var X = 4.0 * x / w;
@@ -98,7 +111,8 @@ namespace Vigie.Visual
             }
             for (var y = 0; y < h; y++)
             {
-                var v = (double)y / h; var Y = v * 3;
+                var v = (double)y / h;
+                var Y = v * 3;
                 _rowSin[y] = Math.Sin(Y * 1.4 - t * .16);
                 _rowY[y] = Y * 1.2 + t * .10;
                 _rowGain[y] = (.38 + v * .62) * (.85 + e * .4);
@@ -110,7 +124,8 @@ namespace Vigie.Visual
             var w1 = _colSin[x] + _rowSin[y];
             var w2 = Math.Sin(_colX[x] + w1 * 1.3) * Math.Cos(_rowY[y] + w1 * .9);
             var veins = 1 - Math.Abs(w2);
-            veins *= veins; veins *= veins;
+            veins *= veins;
+            veins *= veins;
             return Math.Min(1, veins * _rowGain[y]);
         }
     }
@@ -123,21 +138,33 @@ namespace Vigie.Visual
         public override void Begin(int w, int h, double t, double e)
         {
             var s = t * .05;
-            Ensure(ref _c1, w); Ensure(ref _c2s, w); Ensure(ref _c2c, w); Ensure(ref _c3s, w); Ensure(ref _c3c, w);
-            Ensure(ref _r1, h); Ensure(ref _r2s, h); Ensure(ref _r2c, h); Ensure(ref _r3s, h); Ensure(ref _r3c, h);
+            Ensure(ref _c1, w);
+            Ensure(ref _c2s, w);
+            Ensure(ref _c2c, w);
+            Ensure(ref _c3s, w);
+            Ensure(ref _c3c, w);
+            Ensure(ref _r1, h);
+            Ensure(ref _r2s, h);
+            Ensure(ref _r2c, h);
+            Ensure(ref _r3s, h);
+            Ensure(ref _r3c, h);
             for (var x = 0; x < w; x++)
             {
                 var X = 3.4 * x / w;
                 _c1[x] = Math.Sin(X + s);
-                _c2s[x] = Math.Sin(X * 1.9 + s * 2); _c2c[x] = Math.Cos(X * 1.9 + s * 2);
-                _c3s[x] = Math.Sin(X * .7 - s); _c3c[x] = Math.Cos(X * .7 - s);
+                _c2s[x] = Math.Sin(X * 1.9 + s * 2);
+                _c2c[x] = Math.Cos(X * 1.9 + s * 2);
+                _c3s[x] = Math.Sin(X * .7 - s);
+                _c3c[x] = Math.Cos(X * .7 - s);
             }
             for (var y = 0; y < h; y++)
             {
                 var Y = 2.2 * y / h;
                 _r1[y] = Math.Cos(Y - s);
-                _r2s[y] = Math.Sin(Y * 1.3); _r2c[y] = Math.Cos(Y * 1.3);
-                _r3s[y] = Math.Sin(Y * 3.1); _r3c[y] = Math.Cos(Y * 3.1);
+                _r2s[y] = Math.Sin(Y * 1.3);
+                _r2c[y] = Math.Cos(Y * 1.3);
+                _r3s[y] = Math.Sin(Y * 3.1);
+                _r3c[y] = Math.Cos(Y * 3.1);
             }
         }
 
@@ -162,7 +189,10 @@ namespace Vigie.Visual
 
         public PlasmaScene(ThemeDef t, PlasmaField f, double[] stops, int w, int h, double fps)
         {
-            _field = f; _w = w; _h = h; _fps = fps;
+            _field = f;
+            _w = w;
+            _h = h;
+            _fps = fps;
             _bmp = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
 
             for (var i = 0; i < 256; i++)
@@ -175,9 +205,18 @@ namespace Vigie.Visual
                     var line = Math.Max(0, 1 - Math.Abs((v * 10) % 1 - .5) / .16);
                     c = Mix(t.Bg, t.Accent, line * ((int)(v * 10) % 2 == 0 ? .30 : .16));
                 }
-                else if (v < stops[1]) c = Mix(t.Bg, Mix(t.Bg, t.Accent2, .55), v / stops[1]);
-                else if (v < stops[2]) c = Mix(Mix(t.Bg, t.Accent2, .55), t.Accent, (v - stops[1]) / (stops[2] - stops[1]));
-                else c = Mix(t.Accent, Colors.White, (v - stops[2]) / (1 - stops[2]) * .5);
+                else if (v < stops[1])
+                {
+                    c = Mix(t.Bg, Mix(t.Bg, t.Accent2, .55), v / stops[1]);
+                }
+                else if (v < stops[2])
+                {
+                    c = Mix(Mix(t.Bg, t.Accent2, .55), t.Accent, (v - stops[1]) / (stops[2] - stops[1]));
+                }
+                else
+                {
+                    c = Mix(t.Accent, Colors.White, (v - stops[2]) / (1 - stops[2]) * .5);
+                }
                 _lut[i] = c.R << 16 | c.G << 8 | c.B;
             }
         }
@@ -228,9 +267,13 @@ namespace Vigie.Visual
             _mote = Brush(t.Accent, .55);
             _fills = new Brush[5];
             for (var i = 0; i < 5; i++)
+            {
                 _fills[i] = Brush(Mix(t.Accent2, t.Accent, i / 4.0), .05 + i * .022);
+            }
             for (var i = 0; i < _motes.Length; i++)
+            {
                 _motes[i] = new Mote { X = _r.NextDouble(), Y = _r.NextDouble(), S = .01 + _r.NextDouble() * .03, R = .6 + _r.NextDouble() * 1.6 };
+            }
         }
 
         public override void DrawStill(DrawingContext dc) => dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
@@ -263,7 +306,11 @@ namespace Vigie.Visual
             {
                 ref var p = ref _motes[m];
                 p.Y -= p.S * i.Dt * boost;
-                if (p.Y < 0) { p.Y = 1; p.X = _r.NextDouble(); }
+                if (p.Y < 0)
+                {
+                    p.Y = 1;
+                    p.X = _r.NextDouble();
+                }
                 dc.DrawEllipse(_mote, null, new Point(p.X * W + Math.Sin(i.Time + m) * 10, p.Y * H), p.R, p.R);
             }
         }
@@ -285,16 +332,23 @@ namespace Vigie.Visual
             {
                 new GradientStop(t.Bg, 0), new GradientStop(Mix(t.Bg, t.Accent, .22), .9), new GradientStop(Mix(t.Bg, t.Accent, .38), 1)
             }, 90);
-            sky.Freeze(); _sky = sky;
+            sky.Freeze();
+            _sky = sky;
             var sun = new LinearGradientBrush(t.Accent2, t.Accent, 90);
-            sun.Freeze(); _sun = sun;
+            sun.Freeze();
+            _sun = sun;
             _bg = Brush(t.Bg);
             _floor = Brush(Mix(t.Bg, Colors.Black, .35));
-            _grid = new Pen(Brush(t.Accent, .55), 1); _grid.Freeze();
-            _gridFar = new Pen(Brush(t.Accent, .28), 1); _gridFar.Freeze();
+            _grid = new Pen(Brush(t.Accent, .55), 1);
+            _grid.Freeze();
+            _gridFar = new Pen(Brush(t.Accent, .28), 1);
+            _gridFar.Freeze();
             _star = Brush(Colors.White, .6);
             var r = new Random(3);
-            for (var i = 0; i < _stars.Length; i++) _stars[i] = new Point(r.NextDouble(), r.NextDouble() * .55);
+            for (var i = 0; i < _stars.Length; i++)
+            {
+                _stars[i] = new Point(r.NextDouble(), r.NextDouble() * .55);
+            }
         }
 
         // L'exclusion booléenne coûte cher : calculée une fois par taille, autour de l'origine, puis seulement déplacée.
@@ -310,7 +364,10 @@ namespace Vigie.Visual
         {
             var hz = H * .62;
             dc.DrawRectangle(_sky, null, new Rect(0, 0, W, hz));
-            foreach (var s in _stars) dc.DrawRectangle(_star, null, new Rect(s.X * W, s.Y * H, 1.5, 1.5));
+            foreach (var s in _stars)
+            {
+                dc.DrawRectangle(_star, null, new Rect(s.X * W, s.Y * H, 1.5, 1.5));
+            }
             dc.DrawRectangle(_floor, null, new Rect(0, hz, W, H - hz));
         }
 
@@ -382,15 +439,25 @@ namespace Vigie.Visual
             _t = t;
             _bg = Brush(t.Bg);
             new Typeface("Consolas").TryGetGlyphTypeface(out _gt);
-            if (_gt == null) { _glyphs = new ushort[0]; return; }
+            if (_gt == null)
+            {
+                _glyphs = new ushort[0];
+                return;
+            }
             _glyphs = new ushort[Chars.Length];
-            for (var i = 0; i < Chars.Length; i++) _glyphs[i] = _gt.CharacterToGlyphMap[Chars[i]];
+            for (var i = 0; i < Chars.Length; i++)
+            {
+                _glyphs[i] = _gt.CharacterToGlyphMap[Chars[i]];
+            }
             _adv = _gt.AdvanceWidths[_glyphs[0]] * GlyphSize;
         }
 
         protected override void OnResize()
         {
-            if (_gt == null) return;
+            if (_gt == null)
+            {
+                return;
+            }
             var n = (int)(W / Cell) + 1;
             var rows = (int)(H / Cell) + 2;
             _cols = new Column[n];
@@ -404,7 +471,10 @@ namespace Vigie.Visual
                     Len = H * (.25 + _r.NextDouble() * .4),
                     Ids = new ushort[rows]
                 };
-                for (var j = 0; j < rows; j++) c.Ids[j] = _glyphs[_r.Next(_glyphs.Length)];
+                for (var j = 0; j < rows; j++)
+                {
+                    c.Ids[j] = _glyphs[_r.Next(_glyphs.Length)];
+                }
                 // Traînée figée, de la queue à la tête : seule sa translation bouge, un seul changement par colonne et par image.
                 var span = c.Len + H * .001;
                 var stops = new GradientStopCollection
@@ -426,9 +496,15 @@ namespace Vigie.Visual
         {
             var pts = new Point[c.Ids.Length];
             var adv = new double[c.Ids.Length];
-            for (var i = 0; i < pts.Length; i++) adv[i] = _adv;
+            for (var i = 0; i < pts.Length; i++)
+            {
+                adv[i] = _adv;
+            }
             // Colonne verticale : chaque glyphe annule son avance. L'axe Y des décalages de GlyphRun pointe vers le haut.
-            for (var i = 0; i < pts.Length; i++) pts[i] = new Point(-i * _adv, -i * Cell);
+            for (var i = 0; i < pts.Length; i++)
+            {
+                pts[i] = new Point(-i * _adv, -i * Cell);
+            }
             c.Run = new GlyphRun(_gt, 0, false, GlyphSize, 1, c.Ids, new Point(c.X, Cell), adv, pts, null, null, null, null, null);
             c.Ttl = 40 + _r.Next(120);
         }
@@ -441,7 +517,11 @@ namespace Vigie.Visual
             foreach (var c in _cols)
             {
                 c.Head += c.Speed * speed * i.Dt;
-                if (c.Head - c.Len > H) { c.Head = -_r.NextDouble() * H * .5; c.Speed = 60 + _r.NextDouble() * 130; }
+                if (c.Head - c.Len > H)
+                {
+                    c.Head = -_r.NextDouble() * H * .5;
+                    c.Speed = 60 + _r.NextDouble() * 130;
+                }
 
                 if (--c.Ttl <= 0)
                 {
@@ -450,7 +530,10 @@ namespace Vigie.Visual
                 }
 
                 // Traînée entièrement hors champ : rien à dessiner.
-                if (c.Head < 0) continue;
+                if (c.Head < 0)
+                {
+                    continue;
+                }
                 c.Shift.Y = c.Head - c.Len;
                 dc.DrawGlyphRun(c.Fade, c.Run);
             }
@@ -472,7 +555,8 @@ namespace Vigie.Visual
         public WarpScene(ThemeDef t)
         {
             var bg = new RadialGradientBrush(Mix(t.Bg, t.Accent, .12), t.Bg) { RadiusX = .8, RadiusY = .8 };
-            bg.Freeze(); _bg = bg;
+            bg.Freeze();
+            _bg = bg;
             _haze1 = Haze(t.Accent, .20);
             _haze2 = Haze(t.Accent2, .16);
             var a = new[] { .35, .6, .95 };
@@ -483,7 +567,12 @@ namespace Vigie.Visual
                 _pens[i] = new Pen(Brush(i == 2 ? Colors.White : Mix(Colors.White, t.Accent, .5), a[i]), .7 + i * .35) { StartLineCap = cap, EndLineCap = cap };
                 _pens[i].Freeze();
             }
-            for (var i = 0; i < _s.Length; i++) { Spawn(ref _s[i]); _s[i].Z = _r.NextDouble(); _s[i].Pz = _s[i].Z; }
+            for (var i = 0; i < _s.Length; i++)
+            {
+                Spawn(ref _s[i]);
+                _s[i].Z = _r.NextDouble();
+                _s[i].Pz = _s[i].Z;
+            }
         }
 
         private static Brush Haze(Color c, double a)
@@ -497,7 +586,8 @@ namespace Vigie.Visual
         {
             s.X = (_r.NextDouble() - .5) * 2;
             s.Y = (_r.NextDouble() - .5) * 2;
-            s.Z = 1; s.Pz = 1;
+            s.Z = 1;
+            s.Pz = 1;
         }
 
         // Fond et brumes couvrent tout l'écran : figés dans la couche en cache, ils ne coûtent plus trois passes plein écran par image.
@@ -515,8 +605,13 @@ namespace Vigie.Visual
             var cy = H * (.5 + (i.Mouse.Y - .5) * .08);
 
             var speed = .05 + i.Energy * .55;
-            var geos = _geos; var ctx = _ctx;
-            for (var b = 0; b < 3; b++) { geos[b] = new StreamGeometry(); ctx[b] = geos[b].Open(); }
+            var geos = _geos;
+            var ctx = _ctx;
+            for (var b = 0; b < 3; b++)
+            {
+                geos[b] = new StreamGeometry();
+                ctx[b] = geos[b].Open();
+            }
             var scale = Math.Max(W, H) * .55;
 
             for (var k = 0; k < _s.Length; k++)
@@ -524,10 +619,20 @@ namespace Vigie.Visual
                 ref var s = ref _s[k];
                 s.Pz = s.Z + speed * .035 + .002;
                 s.Z -= speed * i.Dt;
-                if (s.Z <= .02) { Spawn(ref s); continue; }
-                var x = cx + s.X / s.Z * scale; var y = cy + s.Y / s.Z * scale;
-                if (x < -40 || x > W + 40 || y < -40 || y > H + 40) { Spawn(ref s); continue; }
-                var px = cx + s.X / s.Pz * scale; var py = cy + s.Y / s.Pz * scale;
+                if (s.Z <= .02)
+                {
+                    Spawn(ref s);
+                    continue;
+                }
+                var x = cx + s.X / s.Z * scale;
+                var y = cy + s.Y / s.Z * scale;
+                if (x < -40 || x > W + 40 || y < -40 || y > H + 40)
+                {
+                    Spawn(ref s);
+                    continue;
+                }
+                var px = cx + s.X / s.Pz * scale;
+                var py = cy + s.Y / s.Pz * scale;
                 var b = s.Z > .66 ? 0 : s.Z > .33 ? 1 : 2;
                 ctx[b].BeginFigure(new Point(px, py), false, false);
                 ctx[b].LineTo(new Point(x + .6, y + .6), true, false);
@@ -571,11 +676,14 @@ namespace Vigie.Visual
             {
                 Center = new Point(.5, .49), GradientOrigin = new Point(.5, .49), RadiusX = .8, RadiusY = 1
             };
-            bg.Freeze(); _bg = bg;
+            bg.Freeze();
+            _bg = bg;
             var haze = new RadialGradientBrush(Alpha(t.Accent, .34), Alpha(t.Accent, 0));
-            haze.Freeze(); _haze = haze;
+            haze.Freeze();
+            _haze = haze;
             var orb = new RadialGradientBrush(Alpha(Mix(t.Accent, Colors.White, .6), .30), Alpha(t.Accent, 0));
-            orb.Freeze(); _orb = orb;
+            orb.Freeze();
+            _orb = orb;
             for (var b = 0; b < BladeCount; b++)
             {
                 var g = new LinearGradientBrush(Alpha(Mix(t.Accent, Colors.White, .25), .26 - b * .04), Alpha(t.Accent, .02), 0);
@@ -589,7 +697,9 @@ namespace Vigie.Visual
             _ribbonGlow = new Pen(Brush(t.Accent, .08), 8) { LineJoin = PenLineJoin.Round };
             _ribbonGlow.Freeze();
             for (var i = 0; i < _orbs.Length; i++)
+            {
                 _orbs[i] = new Orb { X = _r.NextDouble(), Y = _r.NextDouble(), S = .008 + _r.NextDouble() * .02, R = .012 + _r.NextDouble() * .05 };
+            }
         }
 
         protected override void OnResize()
@@ -605,7 +715,10 @@ namespace Vigie.Visual
                     RingPen(Colors.White, .75 * o, Math.Max(.6, _ringR * .025))
                 };
             }
-            for (var q = 0; q < 4; q++) _quadrants[q] = Quadrant(q);
+            for (var q = 0; q < 4; q++)
+            {
+                _quadrants[q] = Quadrant(q);
+            }
         }
 
         private static Pen RingPen(Color c, double a, double w)
@@ -642,7 +755,9 @@ namespace Vigie.Visual
 
             // De l'arrière vers l'avant : la lame de gauche recouvre les suivantes.
             for (var b = BladeCount - 1; b >= 0; b--)
+            {
                 DrawBlade(dc, b, in i);
+            }
 
             var step = Math.Max(8, W / 90);
             for (var r = 0; r < RibbonCount; r++)
@@ -657,8 +772,14 @@ namespace Vigie.Visual
                         var u = x / W;
                         var y = baseY + amp * Math.Sin(u * (3 + r) + i.Time * (.30 + r * .06) + r * 2.1)
                                       + amp * .4 * Math.Sin(u * (7 + r * 2) - i.Time * .24 + r);
-                        if (x == 0) c.BeginFigure(new Point(x, y), false, false);
-                        else c.LineTo(new Point(x, y), true, true);
+                        if (x == 0)
+                        {
+                            c.BeginFigure(new Point(x, y), false, false);
+                        }
+                        else
+                        {
+                            c.LineTo(new Point(x, y), true, true);
+                        }
                     }
                 }
                 g.Freeze();
@@ -672,7 +793,10 @@ namespace Vigie.Visual
                 // Le quadrant allumé fait le tour, les autres restent en veilleuse.
                 var wave = .5 + .5 * Math.Cos(i.Time * 1.6 - q * Math.PI / 2);
                 var pens = _ring[(int)Math.Round((.24 + .76 * wave * wave * wave) * RingSteps)];
-                foreach (var pen in pens) dc.DrawGeometry(null, pen, _quadrants[q]);
+                foreach (var pen in pens)
+                {
+                    dc.DrawGeometry(null, pen, _quadrants[q]);
+                }
             }
             dc.Pop();
 
@@ -681,7 +805,11 @@ namespace Vigie.Visual
             {
                 ref var p = ref _orbs[o];
                 p.Y -= p.S * i.Dt * boost;
-                if (p.Y < -.1) { p.Y = 1.1; p.X = _r.NextDouble(); }
+                if (p.Y < -.1)
+                {
+                    p.Y = 1.1;
+                    p.X = _r.NextDouble();
+                }
                 var rad = p.R * H;
                 dc.DrawEllipse(_orb, null, new Point(p.X * W + Math.Sin(i.Time * .4 + o) * 12, p.Y * H), rad, rad);
             }
@@ -720,7 +848,11 @@ namespace Vigie.Visual
         private StreamGeometry _outline;
         private readonly List<Ripple> _ripples = new List<Ripple>();
         private double _next;
-        private sealed class Ripple { public Point C; public double Age; }
+        private sealed class Ripple
+        {
+            public Point C;
+            public double Age;
+        }
         private readonly StreamGeometry[] _geos = new StreamGeometry[4];
         private readonly StreamGeometryContext[] _ctx = new StreamGeometryContext[4];
 
@@ -729,7 +861,10 @@ namespace Vigie.Visual
             _bg = Brush(t.Bg);
             _line = new Pen(Brush(t.Accent, .10), 1);
             _line.Freeze();
-            for (var i = 0; i < 4; i++) _fills[i] = Brush(Mix(t.Accent2, t.Accent, i / 3.0), .06 + i * .07);
+            for (var i = 0; i < 4; i++)
+            {
+                _fills[i] = Brush(Mix(t.Accent2, t.Accent, i / 3.0), .06 + i * .07);
+            }
         }
 
         private static void Hex(StreamGeometryContext c, Point p, bool fill)
@@ -738,29 +873,48 @@ namespace Vigie.Visual
             {
                 var a = Math.PI / 3 * i + Math.PI / 6;
                 var pt = new Point(p.X + (R - 1.5) * Math.Cos(a), p.Y + (R - 1.5) * Math.Sin(a));
-                if (i == 0) c.BeginFigure(pt, fill, true);
-                else c.LineTo(pt, !fill, false);
+                if (i == 0)
+                {
+                    c.BeginFigure(pt, fill, true);
+                }
+                else
+                {
+                    c.LineTo(pt, !fill, false);
+                }
             }
         }
 
         protected override void OnResize()
         {
-            var dx = Math.Sqrt(3) * R; var dy = 1.5 * R;
+            var dx = Math.Sqrt(3) * R;
+            var dy = 1.5 * R;
             var list = new List<Point>();
             for (var row = 0; row * dy < H + R * 2; row++)
+            {
                 for (var col = 0; col * dx < W + dx * 2; col++)
+                {
                     list.Add(new Point(col * dx + (row % 2 == 0 ? 0 : dx / 2), row * dy));
+                }
+            }
             _centers = list.ToArray();
             _outline = new StreamGeometry();
             using (var c = _outline.Open())
-                foreach (var p in _centers) Hex(c, p, false);
+            {
+                foreach (var p in _centers)
+                {
+                    Hex(c, p, false);
+                }
+            }
             _outline.Freeze();
         }
 
         public override void DrawStill(DrawingContext dc)
         {
             dc.DrawRectangle(_bg, null, new Rect(0, 0, W, H));
-            if (_outline != null) dc.DrawGeometry(null, _line, _outline);
+            if (_outline != null)
+            {
+                dc.DrawGeometry(null, _line, _outline);
+            }
         }
 
         public override void Draw(DrawingContext dc, in SceneInput i)
@@ -775,23 +929,38 @@ namespace Vigie.Visual
             for (var k = _ripples.Count - 1; k >= 0; k--)
             {
                 _ripples[k].Age += i.Dt;
-                if (_ripples[k].Age > 5) _ripples.RemoveAt(k);
+                if (_ripples[k].Age > 5)
+                {
+                    _ripples.RemoveAt(k);
+                }
             }
 
-            var geos = _geos; var ctx = _ctx;
-            for (var b = 0; b < 4; b++) { geos[b] = new StreamGeometry(); ctx[b] = geos[b].Open(); }
+            var geos = _geos;
+            var ctx = _ctx;
+            for (var b = 0; b < 4; b++)
+            {
+                geos[b] = new StreamGeometry();
+                ctx[b] = geos[b].Open();
+            }
 
             foreach (var p in _centers)
             {
                 double v = 0;
                 foreach (var q in _ripples)
                 {
-                    var dx = p.X - q.C.X; var dy = p.Y - q.C.Y;
+                    var dx = p.X - q.C.X;
+                    var dy = p.Y - q.C.Y;
                     var dist = Math.Sqrt(dx * dx + dy * dy);
                     var ring = Math.Abs(dist - q.Age * 190);
-                    if (ring < 80) v = Math.Max(v, (1 - ring / 80) * (1 - q.Age / 5));
+                    if (ring < 80)
+                    {
+                        v = Math.Max(v, (1 - ring / 80) * (1 - q.Age / 5));
+                    }
                 }
-                if (v > .08) Hex(ctx[Math.Min(3, (int)(v * 4))], p, true);
+                if (v > .08)
+                {
+                    Hex(ctx[Math.Min(3, (int)(v * 4))], p, true);
+                }
             }
             for (var b = 0; b < 4; b++)
             {

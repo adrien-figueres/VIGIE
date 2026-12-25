@@ -24,9 +24,18 @@ namespace Vigie.Core.Ad
 
         public Task CreateUser(string parentDn, string name, string sam, string given, string surname, string password, bool mustChange) => Write("Compte " + sam + " créé", () =>
         {
-            if (!AdNames.IsObjectName(name)) throw new ArgumentException("Nom complet invalide (64 caractères au plus, sans caractère de contrôle).");
-            if (!AdNames.IsSam(sam)) throw new ArgumentException("Identifiant invalide : 20 caractères au plus, sans espace ni \" / \\ [ ] : ; | = , + * ? < > @.");
-            if (string.IsNullOrEmpty(password)) throw new ArgumentException("Un mot de passe initial est nécessaire.");
+            if (!AdNames.IsObjectName(name))
+            {
+                throw new ArgumentException("Nom complet invalide (64 caractères au plus, sans caractère de contrôle).");
+            }
+            if (!AdNames.IsSam(sam))
+            {
+                throw new ArgumentException("Identifiant invalide : 20 caractères au plus, sans espace ni \" / \\ [ ] : ; | = , + * ? < > @.");
+            }
+            if (string.IsNullOrEmpty(password))
+            {
+                throw new ArgumentException("Un mot de passe initial est nécessaire.");
+            }
 
             using (var parent = Entry(parentDn))
             using (var u = parent.Children.Add("CN=" + AdNames.Rdn(name), "user"))
@@ -34,15 +43,24 @@ namespace Vigie.Core.Ad
                 u.Properties["sAMAccountName"].Value = sam;
                 u.Properties["userPrincipalName"].Value = sam + "@" + Domain.DnsName;
                 u.Properties["displayName"].Value = name;
-                if (!string.IsNullOrWhiteSpace(given)) u.Properties["givenName"].Value = given.Trim();
-                if (!string.IsNullOrWhiteSpace(surname)) u.Properties["sn"].Value = surname.Trim();
+                if (!string.IsNullOrWhiteSpace(given))
+                {
+                    u.Properties["givenName"].Value = given.Trim();
+                }
+                if (!string.IsNullOrWhiteSpace(surname))
+                {
+                    u.Properties["sn"].Value = surname.Trim();
+                }
                 u.CommitChanges();
                 // Créé désactivé par l'annuaire : il ne s'active qu'avec son mot de passe. Si la stratégie le refuse, le compte est retiré.
                 try
                 {
                     u.Invoke("SetPassword", password);
                     u.Properties["userAccountControl"].Value = UacNormal;
-                    if (mustChange) u.Properties["pwdLastSet"].Value = 0;
+                    if (mustChange)
+                    {
+                        u.Properties["pwdLastSet"].Value = 0;
+                    }
                     u.CommitChanges();
                 }
                 catch
@@ -55,7 +73,10 @@ namespace Vigie.Core.Ad
 
         public Task ResetPassword(AdObject user, string password, bool mustChange) => Write("Mot de passe de " + user.Sam + " réinitialisé", () =>
         {
-            if (string.IsNullOrEmpty(password)) throw new ArgumentException("Mot de passe vide.");
+            if (string.IsNullOrEmpty(password))
+            {
+                throw new ArgumentException("Mot de passe vide.");
+            }
             using (var u = Entry(user.Dn))
             {
                 u.Invoke("SetPassword", password);
@@ -85,9 +106,15 @@ namespace Vigie.Core.Ad
 
         public Task CreateGroup(string parentDn, string name, GroupScope scope, bool security) => Write("Groupe " + name + " créé", () =>
         {
-            if (!AdNames.IsObjectName(name) || !AdNames.IsSam(name)) throw new ArgumentException("Nom de groupe invalide : 20 caractères au plus, sans caractère réservé.");
+            if (!AdNames.IsObjectName(name) || !AdNames.IsSam(name))
+            {
+                throw new ArgumentException("Nom de groupe invalide : 20 caractères au plus, sans caractère réservé.");
+            }
             var type = scope == GroupScope.Global ? 0x2 : scope == GroupScope.DomainLocal ? 0x4 : 0x8;
-            if (security) type |= unchecked((int)0x80000000);
+            if (security)
+            {
+                type |= unchecked((int)0x80000000);
+            }
             using (var parent = Entry(parentDn))
             using (var g = parent.Children.Add("CN=" + AdNames.Rdn(name), "group"))
             {
@@ -105,13 +132,19 @@ namespace Vigie.Core.Ad
         /// </summary>
         public Task CreateUnit(string parentDn, string name, bool protect) => Write("Unité d'organisation " + name + " créée", () =>
         {
-            if (!AdNames.IsObjectName(name)) throw new ArgumentException("Nom d'unité d'organisation invalide.");
+            if (!AdNames.IsObjectName(name))
+            {
+                throw new ArgumentException("Nom d'unité d'organisation invalide.");
+            }
             var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
             using (var parent = Entry(parentDn))
             using (var ou = parent.Children.Add("OU=" + AdNames.Rdn(name), "organizationalUnit"))
             {
                 ou.CommitChanges();
-                if (!protect) return;
+                if (!protect)
+                {
+                    return;
+                }
                 ou.Options.SecurityMasks = SecurityMasks.Dacl;
                 ou.ObjectSecurity.AddAccessRule(new ActiveDirectoryAccessRule(everyone, ActiveDirectoryRights.Delete | ActiveDirectoryRights.DeleteTree, AccessControlType.Deny));
                 ou.CommitChanges();
@@ -144,14 +177,22 @@ namespace Vigie.Core.Ad
         {
             using (var e = Entry(o.Dn))
             using (var target = Entry(newParentDn))
+            {
                 e.MoveTo(target);
+            }
         });
 
         public Task Rename(AdObject o, string newName) => Write(o.Name + " renommé en " + newName, () =>
         {
-            if (!AdNames.IsObjectName(newName)) throw new ArgumentException("Nouveau nom invalide.");
+            if (!AdNames.IsObjectName(newName))
+            {
+                throw new ArgumentException("Nouveau nom invalide.");
+            }
             var prefix = o.Kind == AdKind.Unit ? "OU=" : "CN=";
-            using (var e = Entry(o.Dn)) e.Rename(prefix + AdNames.Rdn(newName));
+            using (var e = Entry(o.Dn))
+            {
+                e.Rename(prefix + AdNames.Rdn(newName));
+            }
         });
 
         /// <summary>Un objet seul : une UO qui contient encore quelque chose est refusée par l'annuaire, jamais vidée en cascade.</summary>
@@ -159,17 +200,31 @@ namespace Vigie.Core.Ad
         {
             using (var e = Entry(o.Dn))
             using (var parent = e.Parent)
+            {
                 parent.Children.Remove(e);
+            }
         });
 
         public Task SetAttribute(AdObject o, string attribute, string value) => Write(o.Name + " : " + attribute + " modifié", () =>
         {
-            if (!IsEditable(attribute)) throw new ArgumentException("Attribut non modifiable depuis Vigie.");
-            if (value != null && value.Length > 1024) throw new ArgumentException("Valeur trop longue.");
+            if (!IsEditable(attribute))
+            {
+                throw new ArgumentException("Attribut non modifiable depuis Vigie.");
+            }
+            if (value != null && value.Length > 1024)
+            {
+                throw new ArgumentException("Valeur trop longue.");
+            }
             using (var e = Entry(o.Dn))
             {
-                if (string.IsNullOrWhiteSpace(value)) e.Properties[attribute].Clear();
-                else e.Properties[attribute].Value = value.Trim();
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    e.Properties[attribute].Clear();
+                }
+                else
+                {
+                    e.Properties[attribute].Value = value.Trim();
+                }
                 e.CommitChanges();
             }
         });
@@ -180,12 +235,24 @@ namespace Vigie.Core.Ad
         /// </summary>
         public Task SetOwner(AdObject computer, AdObject user) => Write(computer.Name + (user == null ? " : attribution retirée" : " attribué à " + user.Name), () =>
         {
-            if (computer?.Kind != AdKind.Computer) throw new ArgumentException("Seul un ordinateur s'attribue.");
-            if (user != null && user.Kind != AdKind.User) throw new ArgumentException("Un poste s'attribue à un utilisateur.");
+            if (computer?.Kind != AdKind.Computer)
+            {
+                throw new ArgumentException("Seul un ordinateur s'attribue.");
+            }
+            if (user != null && user.Kind != AdKind.User)
+            {
+                throw new ArgumentException("Un poste s'attribue à un utilisateur.");
+            }
             using (var e = Entry(computer.Dn))
             {
-                if (user == null) e.Properties["managedBy"].Clear();
-                else e.Properties["managedBy"].Value = user.Dn;
+                if (user == null)
+                {
+                    e.Properties["managedBy"].Clear();
+                }
+                else
+                {
+                    e.Properties["managedBy"].Value = user.Dn;
+                }
                 e.CommitChanges();
             }
         });
@@ -211,7 +278,10 @@ namespace Vigie.Core.Ad
         internal static string Explain(Exception ex)
         {
             var inner = ex is TargetInvocationException t && t.InnerException != null ? t.InnerException : ex;
-            if (inner is ArgumentException) return inner.Message;
+            if (inner is ArgumentException)
+            {
+                return inner.Message;
+            }
             // ADSI rend parfois le refus d'accès sous cette forme plutôt qu'en COMException.
             var code = inner is System.Runtime.InteropServices.COMException com ? com.ErrorCode : inner is UnauthorizedAccessException ? unchecked((int)0x80070005) : 0;
             switch (code)

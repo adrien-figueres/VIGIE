@@ -25,7 +25,12 @@ namespace Vigie.Core
         public string Title { get; }
         public string Detail { get; }
         public string LevelText => Level.ToString();
-        public Hint(HintLevel l, string t, string d = null) { Level = l; Title = t; Detail = d; }
+        public Hint(HintLevel l, string t, string d = null)
+        {
+            Level = l;
+            Title = t;
+            Detail = d;
+        }
     }
 
     public sealed class Identity
@@ -145,17 +150,30 @@ namespace Vigie.Core
             {
                 var sec = File.GetAccessControl(fi.FullName, AccessControlSections.Owner);
                 var sid = sec.GetOwner(typeof(SecurityIdentifier));
-                try { id.Owner = sid.Translate(typeof(NTAccount)).Value; }
-                catch (IdentityNotMappedException) { id.Owner = sid.Value; }
+                try
+                {
+                    id.Owner = sid.Translate(typeof(NTAccount)).Value;
+                }
+                catch (IdentityNotMappedException)
+                {
+                    id.Owner = sid.Value;
+                }
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException || ex is InvalidOperationException) { id.Owner = "Refusé (droits insuffisants)"; }
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException || ex is InvalidOperationException)
+            {
+                id.Owner = "Refusé (droits insuffisants)";
+            }
             catch (Exception ex) when (ex is NotSupportedException || ex is ArgumentException || ex is SystemException) { }
 
             try
             {
                 var v = FileVersionInfo.GetVersionInfo(path);
-                id.Version = Clean(v.FileVersion); id.Product = Clean(v.ProductName); id.Company = Clean(v.CompanyName);
-                id.Description = Clean(v.FileDescription); id.Copyright = Clean(v.LegalCopyright); id.OriginalName = Clean(v.OriginalFilename);
+                id.Version = Clean(v.FileVersion);
+                id.Product = Clean(v.ProductName);
+                id.Company = Clean(v.CompanyName);
+                id.Description = Clean(v.FileDescription);
+                id.Copyright = Clean(v.LegalCopyright);
+                id.OriginalName = Clean(v.OriginalFilename);
             }
             catch (Exception ex) when (ex is IOException || ex is ArgumentException) { }
             return id;
@@ -166,11 +184,24 @@ namespace Vigie.Core
         private static string AttrText(FileAttributes a)
         {
             var l = new List<string>();
-            void A(FileAttributes f, string t) { if ((a & f) != 0) l.Add(t); }
-            A(FileAttributes.ReadOnly, "Lecture seule"); A(FileAttributes.Hidden, "Caché"); A(FileAttributes.System, "Système");
-            A(FileAttributes.Archive, "Archive"); A(FileAttributes.Compressed, "Compressé"); A(FileAttributes.Encrypted, "Chiffré");
-            A(FileAttributes.Temporary, "Temporaire"); A(FileAttributes.SparseFile, "Creux"); A(FileAttributes.ReparsePoint, "Point de réanalyse");
-            A(FileAttributes.Offline, "Hors ligne"); A(FileAttributes.NotContentIndexed, "Non indexé");
+            void A(FileAttributes f, string t)
+            {
+                if ((a & f) != 0)
+                {
+                    l.Add(t);
+                }
+            }
+            A(FileAttributes.ReadOnly, "Lecture seule");
+            A(FileAttributes.Hidden, "Caché");
+            A(FileAttributes.System, "Système");
+            A(FileAttributes.Archive, "Archive");
+            A(FileAttributes.Compressed, "Compressé");
+            A(FileAttributes.Encrypted, "Chiffré");
+            A(FileAttributes.Temporary, "Temporaire");
+            A(FileAttributes.SparseFile, "Creux");
+            A(FileAttributes.ReparsePoint, "Point de réanalyse");
+            A(FileAttributes.Offline, "Hors ligne");
+            A(FileAttributes.NotContentIndexed, "Non indexé");
             return l.Count == 0 ? "Aucun" : string.Join(", ", l);
         }
 
@@ -198,14 +229,20 @@ namespace Vigie.Core
             void M(string hex, string name, string fam, string ext, int off = 0)
             {
                 var b = new byte[hex.Length / 2];
-                for (var i = 0; i < b.Length; i++) b[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.HexNumber);
+                for (var i = 0; i < b.Length; i++)
+                {
+                    b[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.HexNumber);
+                }
                 l.Add(new Magic { Name = name, Family = fam, Hex = hex, Ext = ext.Length == 0 ? new string[0] : ext.Split(' '), Offset = off, Bytes = b });
             }
             void T(string text, string name, string fam, string ext, int off = 0)
                 => M(string.Concat(Encoding.ASCII.GetBytes(text).Select(x => x.ToString("X2"))), name, fam, ext, off);
 
             M("7F454C46", "ELF (exécutable Linux/Unix)", FExec, "elf so o bin axf ko out");
-            foreach (var h in new[] { "FEEDFACE", "FEEDFACF", "CEFAEDFE", "CFFAEDFE" }) M(h, "Mach-O (exécutable macOS)", FExec, "dylib bin o macho");
+            foreach (var h in new[] { "FEEDFACE", "FEEDFACF", "CEFAEDFE", "CFFAEDFE" })
+            {
+                M(h, "Mach-O (exécutable macOS)", FExec, "dylib bin o macho");
+            }
             M("6465780A", "Dalvik DEX (Android)", FExec, "dex");
             M("0061736D", "WebAssembly", FExec, "wasm");
             T("#!", "Script avec shebang", FExec, "sh py pl rb bash zsh");
@@ -280,7 +317,10 @@ namespace Vigie.Core
             using var fs = OpenShared(path);
             if (fs.Length == 0)
             {
-                r.Name = "Fichier vide"; r.Family = FData; r.Level = HintLevel.Info; r.Message = "Aucun octet à analyser.";
+                r.Name = "Fichier vide";
+                r.Family = FData;
+                r.Level = HintLevel.Info;
+                r.Message = "Aucun octet à analyser.";
                 return r;
             }
 
@@ -289,7 +329,10 @@ namespace Vigie.Core
             while (read < head.Length)
             {
                 var n = fs.Read(head, read, head.Length - read);
-                if (n <= 0) break;
+                if (n <= 0)
+                {
+                    break;
+                }
                 read += n;
             }
 
@@ -317,34 +360,91 @@ namespace Vigie.Core
             else if (read >= 12 && Ascii(head, 0, 4) == "RIFF")
             {
                 var sub = Ascii(head, 8, 4);
-                if (sub == "WAVE") { name = "Audio WAV"; exts = new[] { "wav" }; family = FAv; }
-                else if (sub == "AVI ") { name = "Vidéo AVI"; exts = new[] { "avi" }; family = FAv; }
-                else if (sub == "WEBP") { name = "Image WebP"; exts = new[] { "webp" }; family = FImg; }
-                else { name = "Conteneur RIFF (" + sub.Trim() + ")"; exts = new string[0]; family = FData; }
+                if (sub == "WAVE")
+                {
+                    name = "Audio WAV";
+                    exts = new[] { "wav" };
+                    family = FAv;
+                }
+                else if (sub == "AVI ")
+                {
+                    name = "Vidéo AVI";
+                    exts = new[] { "avi" };
+                    family = FAv;
+                }
+                else if (sub == "WEBP")
+                {
+                    name = "Image WebP";
+                    exts = new[] { "webp" };
+                    family = FImg;
+                }
+                else
+                {
+                    name = "Conteneur RIFF (" + sub.Trim() + ")";
+                    exts = new string[0];
+                    family = FData;
+                }
             }
             else if (read >= 12 && Ascii(head, 4, 4) == "ftyp")
+            {
                 ClassifyFtyp(Ascii(head, 8, 4), out name, out exts, out family);
+            }
             else if (read >= 2 && head[0] == 0xCA && head[1] == 0xFE && read >= 8 && head[2] == 0xBA && head[3] == 0xBE)
             {
                 // Même nombre magique : le mot suivant distingue une classe Java (version >= 45) d'un binaire universel macOS.
                 var v = (head[6] << 8) | head[7];
-                if (v >= 45) { name = "Classe Java"; exts = new[] { "class" }; }
-                else { name = "Mach-O universel (macOS)"; exts = new[] { "dylib", "bin" }; }
+                if (v >= 45)
+                {
+                    name = "Classe Java";
+                    exts = new[] { "class" };
+                }
+                else
+                {
+                    name = "Mach-O universel (macOS)";
+                    exts = new[] { "dylib", "bin" };
+                }
                 family = FExec;
             }
-            else if (read >= 8 && Ascii(head, 4, 4) == "SCCA") { name = "Prefetch Windows"; exts = new[] { "pf" }; family = FData; }
-            else if (read >= 8 && head[4] == 0xEF && head[5] == 0xCD && head[6] == 0xAB && head[7] == 0x89) { name = "Base ESE (Jet Blue)"; exts = "edb dit sdb dat".Split(' '); family = FData; }
-            else if (read >= 2 && head[0] == 'B' && head[1] == 'M' && read >= 14 && BitConverter.ToInt32(head, 2) == fs.Length) { name = "Image BMP"; exts = new[] { "bmp", "dib" }; family = FImg; }
+            else if (read >= 8 && Ascii(head, 4, 4) == "SCCA")
+            {
+                name = "Prefetch Windows";
+                exts = new[] { "pf" };
+                family = FData;
+            }
+            else if (read >= 8 && head[4] == 0xEF && head[5] == 0xCD && head[6] == 0xAB && head[7] == 0x89)
+            {
+                name = "Base ESE (Jet Blue)";
+                exts = "edb dit sdb dat".Split(' ');
+                family = FData;
+            }
+            else if (read >= 2 && head[0] == 'B' && head[1] == 'M' && read >= 14 && BitConverter.ToInt32(head, 2) == fs.Length)
+            {
+                name = "Image BMP";
+                exts = new[] { "bmp", "dib" };
+                family = FImg;
+            }
             else
             {
                 foreach (var m in Magics.OrderByDescending(x => x.Bytes.Length))
-                    if (Matches(head, read, m)) { name = m.Name; family = m.Family; exts = m.Ext; break; }
+                {
+                    if (Matches(head, read, m))
+                    {
+                        name = m.Name;
+                        family = m.Family;
+                        exts = m.Ext;
+                        break;
+                    }
+                }
             }
 
-            if (name == null) ClassifyText(head, read, out name, out family, out exts, out alsoKnown);
+            if (name == null)
+            {
+                ClassifyText(head, read, out name, out family, out exts, out alsoKnown);
+            }
 
-            r.Name = name; r.Family = family;
-            r.Known = name != null && family != null && !name.StartsWith("Format inconnu");
+            r.Name = name;
+            r.Family = family;
+            r.Known = name != null && family != null && !name.StartsWith("Format inconnu", StringComparison.Ordinal);
             CompareExtension(r, exts, alsoKnown, path);
             return r;
         }
@@ -373,13 +473,15 @@ namespace Vigie.Core
                 r.Message = ext.Length == 0 ? "Fichier texte sans extension." : "Contenu texte : pas de signature à comparer.";
                 if (KnownExt.Contains(ext) && !IsTextExt(ext))
                 {
-                    r.Level = HintLevel.Warn; r.Mismatch = true;
+                    r.Level = HintLevel.Warn;
+                    r.Mismatch = true;
                     r.Message = "Écart : l'extension ." + ext + " annonce un format binaire, le contenu est du texte.";
                 }
             }
             else if (isExecFamily)
             {
-                r.Level = HintLevel.Bad; r.Mismatch = true;
+                r.Level = HintLevel.Bad;
+                r.Mismatch = true;
                 r.Message = ext.Length == 0
                     ? "Exécutable sans extension : Windows ne le montre pas comme un programme."
                     : "Alerte : ce fichier se présente comme ." + ext + " mais son contenu est un exécutable (" + r.Name + ").";
@@ -391,7 +493,8 @@ namespace Vigie.Core
             }
             else if (KnownExt.Contains(ext))
             {
-                r.Level = HintLevel.Warn; r.Mismatch = true;
+                r.Level = HintLevel.Warn;
+                r.Mismatch = true;
                 r.Message = "Écart : extension ." + ext + ", contenu " + r.Name + ".";
             }
             else
@@ -404,7 +507,8 @@ namespace Vigie.Core
             var name = Path.GetFileName(path);
             if (name.IndexOf('‮') >= 0)
             {
-                r.Level = HintLevel.Bad; r.Mismatch = true;
+                r.Level = HintLevel.Bad;
+                r.Mismatch = true;
                 r.Message = "Alerte : le nom contient un caractère d'inversion (U+202E) qui masque la vraie extension. " + r.Message;
             }
             else
@@ -413,7 +517,8 @@ namespace Vigie.Core
                 if (parts.Length >= 3 && isExecFamily && matched && KnownExt.Contains(parts[parts.Length - 2].ToLowerInvariant())
                     && !exts.Contains(parts[parts.Length - 2], StringComparer.OrdinalIgnoreCase))
                 {
-                    r.Level = HintLevel.Warn; r.Mismatch = true;
+                    r.Level = HintLevel.Warn;
+                    r.Mismatch = true;
                     r.Message = "Double extension : ." + parts[parts.Length - 2] + "." + ext + ", technique classique pour passer un programme pour un document.";
                 }
             }
@@ -424,8 +529,14 @@ namespace Vigie.Core
         private static bool IsPeSignature(byte[] head, int read, FileStream fs)
         {
             var off = BitConverter.ToInt32(head, 0x3C);
-            if (off < 0 || off > fs.Length - 4) return false;
-            if (off + 4 <= read) return head[off] == 'P' && head[off + 1] == 'E' && head[off + 2] == 0 && head[off + 3] == 0;
+            if (off < 0 || off > fs.Length - 4)
+            {
+                return false;
+            }
+            if (off + 4 <= read)
+            {
+                return head[off] == 'P' && head[off + 1] == 'E' && head[off + 2] == 0 && head[off + 3] == 0;
+            }
             var b = new byte[4];
             fs.Position = off;
             return fs.Read(b, 0, 4) == 4 && b[0] == 'P' && b[1] == 'E' && b[2] == 0 && b[3] == 0;
@@ -433,8 +544,17 @@ namespace Vigie.Core
 
         private static bool StartsWith(byte[] h, int read, int off, params byte[] s)
         {
-            if (off + s.Length > read) return false;
-            for (var i = 0; i < s.Length; i++) if (h[off + i] != s[i]) return false;
+            if (off + s.Length > read)
+            {
+                return false;
+            }
+            for (var i = 0; i < s.Length; i++)
+            {
+                if (h[off + i] != s[i])
+                {
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -443,7 +563,10 @@ namespace Vigie.Core
         private static string Ascii(byte[] h, int off, int len)
         {
             var sb = new StringBuilder(len);
-            for (var i = 0; i < len; i++) sb.Append(h[off + i] >= 32 && h[off + i] < 127 ? (char)h[off + i] : '?');
+            for (var i = 0; i < len; i++)
+            {
+                sb.Append(h[off + i] >= 32 && h[off + i] < 127 ? (char)h[off + i] : '?');
+            }
             return sb.ToString();
         }
 
@@ -452,13 +575,37 @@ namespace Vigie.Core
             family = FAv;
             switch (brand.Trim().ToLowerInvariant())
             {
-                case "heic": case "heix": case "hevc": case "mif1": case "msf1": name = "Image HEIF/HEIC"; exts = new[] { "heic", "heif" }; family = FImg; break;
-                case "avif": case "avis": name = "Image AVIF"; exts = new[] { "avif" }; family = FImg; break;
-                case "qt": name = "Vidéo QuickTime"; exts = new[] { "mov", "qt" }; break;
-                case "m4a": case "m4b": name = "Audio M4A"; exts = new[] { "m4a", "m4b", "mp4" }; break;
-                case "crx": name = "Image Canon CR3"; exts = new[] { "cr3" }; family = FImg; break;
-                case "3gp4": case "3gp5": case "3gp6": name = "Vidéo 3GP"; exts = new[] { "3gp", "mp4" }; break;
-                default: name = "Vidéo MP4"; exts = new[] { "mp4", "m4v", "mov", "m4a", "f4v" }; break;
+                case "heic": case "heix": case "hevc": case "mif1": case "msf1":
+                    name = "Image HEIF/HEIC";
+                    exts = new[] { "heic", "heif" };
+                    family = FImg;
+                    break;
+                case "avif": case "avis":
+                    name = "Image AVIF";
+                    exts = new[] { "avif" };
+                    family = FImg;
+                    break;
+                case "qt":
+                    name = "Vidéo QuickTime";
+                    exts = new[] { "mov", "qt" };
+                    break;
+                case "m4a": case "m4b":
+                    name = "Audio M4A";
+                    exts = new[] { "m4a", "m4b", "mp4" };
+                    break;
+                case "crx":
+                    name = "Image Canon CR3";
+                    exts = new[] { "cr3" };
+                    family = FImg;
+                    break;
+                case "3gp4": case "3gp5": case "3gp6":
+                    name = "Vidéo 3GP";
+                    exts = new[] { "3gp", "mp4" };
+                    break;
+                default:
+                    name = "Vidéo MP4";
+                    exts = new[] { "mp4", "m4v", "mov", "m4a", "f4v" };
+                    break;
             }
         }
 
@@ -472,29 +619,97 @@ namespace Vigie.Core
 
             if (names.Any(n => n.Equals("[Content_Types].xml", StringComparison.OrdinalIgnoreCase)))
             {
-                if (Has("word/")) { name = "Document Word (OOXML)"; exts = "docx docm dotx dotm".Split(' '); return; }
-                if (Has("xl/")) { name = "Classeur Excel (OOXML)"; exts = "xlsx xlsm xltx xltm xlsb".Split(' '); return; }
-                if (Has("ppt/")) { name = "Présentation PowerPoint (OOXML)"; exts = "pptx pptm potx ppsx".Split(' '); return; }
-                if (Has("AppxManifest.xml")) { name = "Paquet MSIX/AppX"; exts = "msix appx".Split(' '); return; }
-                if (Has("extension.vsixmanifest")) { name = "Extension Visual Studio"; exts = new[] { "vsix" }; return; }
-                if (names.Any(n => n.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase))) { name = "Paquet NuGet"; exts = new[] { "nupkg", "snupkg" }; return; }
-                if (Has("FixedDocSeq") || Has("Documents/")) { name = "Document XPS"; exts = "xps oxps".Split(' '); return; }
-                name = "Conteneur OOXML"; exts = new string[0]; return;
-            }
-            if (Has("AndroidManifest.xml") || Has("classes.dex")) { name = "Application Android (APK)"; exts = "apk aab".Split(' '); return; }
-            if (Has("META-INF/MANIFEST.MF"))
-            {
-                name = "Archive Java (JAR)"; exts = "jar war ear".Split(' ');
+                if (Has("word/"))
+                {
+                    name = "Document Word (OOXML)";
+                    exts = "docx docm dotx dotm".Split(' ');
+                    return;
+                }
+                if (Has("xl/"))
+                {
+                    name = "Classeur Excel (OOXML)";
+                    exts = "xlsx xlsm xltx xltm xlsb".Split(' ');
+                    return;
+                }
+                if (Has("ppt/"))
+                {
+                    name = "Présentation PowerPoint (OOXML)";
+                    exts = "pptx pptm potx ppsx".Split(' ');
+                    return;
+                }
+                if (Has("AppxManifest.xml"))
+                {
+                    name = "Paquet MSIX/AppX";
+                    exts = "msix appx".Split(' ');
+                    return;
+                }
+                if (Has("extension.vsixmanifest"))
+                {
+                    name = "Extension Visual Studio";
+                    exts = new[] { "vsix" };
+                    return;
+                }
+                if (names.Any(n => n.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase)))
+                {
+                    name = "Paquet NuGet";
+                    exts = new[] { "nupkg", "snupkg" };
+                    return;
+                }
+                if (Has("FixedDocSeq") || Has("Documents/"))
+                {
+                    name = "Document XPS";
+                    exts = "xps oxps".Split(' ');
+                    return;
+                }
+                name = "Conteneur OOXML";
+                exts = new string[0];
                 return;
             }
-            if (Has("manifest.json") && (Has("background") || Has("content"))) { name = "Extension de navigateur"; exts = "xpi crx zip".Split(' '); return; }
+            if (Has("AndroidManifest.xml") || Has("classes.dex"))
+            {
+                name = "Application Android (APK)";
+                exts = "apk aab".Split(' ');
+                return;
+            }
+            if (Has("META-INF/MANIFEST.MF"))
+            {
+                name = "Archive Java (JAR)";
+                exts = "jar war ear".Split(' ');
+                return;
+            }
+            if (Has("manifest.json") && (Has("background") || Has("content")))
+            {
+                name = "Extension de navigateur";
+                exts = "xpi crx zip".Split(' ');
+                return;
+            }
             if (Has("mimetype"))
             {
                 var mt = ZipMimetype(fs);
-                if (mt.Contains("epub")) { name = "Livre EPUB"; exts = new[] { "epub" }; return; }
-                if (mt.Contains("opendocument.text")) { name = "Document OpenDocument"; exts = "odt ott".Split(' '); return; }
-                if (mt.Contains("spreadsheet")) { name = "Classeur OpenDocument"; exts = "ods ots".Split(' '); return; }
-                if (mt.Contains("presentation")) { name = "Présentation OpenDocument"; exts = "odp otp".Split(' '); return; }
+                if (mt.Contains("epub"))
+                {
+                    name = "Livre EPUB";
+                    exts = new[] { "epub" };
+                    return;
+                }
+                if (mt.Contains("opendocument.text"))
+                {
+                    name = "Document OpenDocument";
+                    exts = "odt ott".Split(' ');
+                    return;
+                }
+                if (mt.Contains("spreadsheet"))
+                {
+                    name = "Classeur OpenDocument";
+                    exts = "ods ots".Split(' ');
+                    return;
+                }
+                if (mt.Contains("presentation"))
+                {
+                    name = "Présentation OpenDocument";
+                    exts = "odp otp".Split(' ');
+                    return;
+                }
             }
         }
 
@@ -517,10 +732,22 @@ namespace Vigie.Core
                 var got = fs.Read(b, 0, tail);
                 var eocd = -1;
                 for (var i = got - 22; i >= 0; i--)
-                    if (b[i] == 0x50 && b[i + 1] == 0x4B && b[i + 2] == 5 && b[i + 3] == 6) { eocd = i; break; }
-                if (eocd < 0) return names;
+                {
+                    if (b[i] == 0x50 && b[i + 1] == 0x4B && b[i + 2] == 5 && b[i + 3] == 6)
+                    {
+                        eocd = i;
+                        break;
+                    }
+                }
+                if (eocd < 0)
+                {
+                    return names;
+                }
                 long cdSize = BitConverter.ToUInt32(b, eocd + 12), cdOff = BitConverter.ToUInt32(b, eocd + 16);
-                if (cdSize == 0xFFFFFFFF || cdOff == 0xFFFFFFFF) return names;
+                if (cdSize == 0xFFFFFFFF || cdOff == 0xFFFFFFFF)
+                {
+                    return names;
+                }
                 var len = (int)Math.Min(cdSize, 4 * 1024 * 1024);
                 var cd = new byte[len];
                 fs.Position = cdOff;
@@ -529,7 +756,10 @@ namespace Vigie.Core
                 while (p + 46 <= r && names.Count < 20000 && cd[p] == 0x50 && cd[p + 1] == 0x4B && cd[p + 2] == 1 && cd[p + 3] == 2)
                 {
                     int nl = BitConverter.ToUInt16(cd, p + 28), el = BitConverter.ToUInt16(cd, p + 30), cl = BitConverter.ToUInt16(cd, p + 32);
-                    if (p + 46 + nl > r) break;
+                    if (p + 46 + nl > r)
+                    {
+                        break;
+                    }
                     names.Add(Encoding.UTF8.GetString(cd, p + 46, nl));
                     p += 46 + nl + el + cl;
                 }
@@ -548,58 +778,118 @@ namespace Vigie.Core
             {
                 var h = new byte[512];
                 fs.Position = 0;
-                if (fs.Read(h, 0, 512) < 512) return;
+                if (fs.Read(h, 0, 512) < 512)
+                {
+                    return;
+                }
                 var sectorSize = 1 << BitConverter.ToUInt16(h, 30);
                 var first = BitConverter.ToInt32(h, 48);
-                if (sectorSize < 512 || sectorSize > 65536 || first < 0) return;
+                if (sectorSize < 512 || sectorSize > 65536 || first < 0)
+                {
+                    return;
+                }
                 var d = new byte[sectorSize];
                 fs.Position = (first + 1L) * sectorSize;
                 var n = fs.Read(d, 0, sectorSize);
-                if (n < 128) return;
+                if (n < 128)
+                {
+                    return;
+                }
                 var clsid = BitConverter.ToString(d, 80, 16).Replace("-", "");
                 if (clsid == "84100C0000000000C000000000000046" || clsid == "86100C0000000000C000000000000046")
                 {
-                    name = "Installeur Windows (MSI)"; exts = "msi msp mst".Split(' '); exe = true;
+                    name = "Installeur Windows (MSI)";
+                    exts = "msi msp mst".Split(' ');
+                    exe = true;
                     return;
                 }
                 var entries = new List<string>();
                 for (var p = 0; p + 128 <= n; p += 128)
                 {
                     var len = BitConverter.ToUInt16(d, p + 64);
-                    if (len >= 2 && len <= 64) entries.Add(Encoding.Unicode.GetString(d, p, len - 2));
+                    if (len >= 2 && len <= 64)
+                    {
+                        entries.Add(Encoding.Unicode.GetString(d, p, len - 2));
+                    }
                 }
-                if (entries.Contains("WordDocument")) { name = "Document Word 97-2003"; exts = "doc dot".Split(' '); }
-                else if (entries.Contains("Workbook") || entries.Contains("Book")) { name = "Classeur Excel 97-2003"; exts = "xls xlt".Split(' '); }
-                else if (entries.Contains("PowerPoint Document")) { name = "Présentation PowerPoint 97-2003"; exts = "ppt pps pot".Split(' '); }
-                else if (entries.Any(e => e.StartsWith("__substg1.0", StringComparison.Ordinal))) { name = "Message Outlook"; exts = new[] { "msg" }; }
+                if (entries.Contains("WordDocument"))
+                {
+                    name = "Document Word 97-2003";
+                    exts = "doc dot".Split(' ');
+                }
+                else if (entries.Contains("Workbook") || entries.Contains("Book"))
+                {
+                    name = "Classeur Excel 97-2003";
+                    exts = "xls xlt".Split(' ');
+                }
+                else if (entries.Contains("PowerPoint Document"))
+                {
+                    name = "Présentation PowerPoint 97-2003";
+                    exts = "ppt pps pot".Split(' ');
+                }
+                else if (entries.Any(e => e.StartsWith("__substg1.0", StringComparison.Ordinal)))
+                {
+                    name = "Message Outlook";
+                    exts = new[] { "msg" };
+                }
             }
             catch (IOException) { }
         }
 
         private static void ClassifyText(byte[] h, int read, out string name, out string family, out string[] exts, out bool text)
         {
-            family = FDoc; exts = null; text = true;
+            family = FDoc;
+            exts = null;
+            text = true;
             var skip = 0;
-            if (StartsWith(h, read, 0, 0xEF, 0xBB, 0xBF)) skip = 3;
-            else if (StartsWith(h, read, 0, 0xFF, 0xFE) || StartsWith(h, read, 0, 0xFE, 0xFF)) { name = "Texte UTF-16"; return; }
+            if (StartsWith(h, read, 0, 0xEF, 0xBB, 0xBF))
+            {
+                skip = 3;
+            }
+            else if (StartsWith(h, read, 0, 0xFF, 0xFE) || StartsWith(h, read, 0, 0xFE, 0xFF))
+            {
+                name = "Texte UTF-16";
+                return;
+            }
 
             var sample = Math.Min(read, 8192);
-            var nul = 0; var ctrl = 0;
+            var nul = 0;
+            var ctrl = 0;
             for (var i = skip; i < sample; i++)
             {
-                if (h[i] == 0) nul++;
-                else if (h[i] < 9 || (h[i] > 13 && h[i] < 32)) ctrl++;
+                if (h[i] == 0)
+                {
+                    nul++;
+                }
+                else if (h[i] < 9 || (h[i] > 13 && h[i] < 32))
+                {
+                    ctrl++;
+                }
             }
             if (nul > 0 || ctrl > sample / 20)
             {
-                name = "Format inconnu"; family = FData; text = false;
+                name = "Format inconnu";
+                family = FData;
+                text = false;
                 return;
             }
             var s = Encoding.UTF8.GetString(h, skip, Math.Min(sample - skip, 512)).TrimStart().ToLowerInvariant();
-            if (s.StartsWith("<?xml")) name = "XML";
-            else if (s.StartsWith("<!doctype html") || s.StartsWith("<html")) name = "HTML";
-            else if (s.StartsWith("<svg")) name = "SVG";
-            else name = "Texte brut";
+            if (s.StartsWith("<?xml", StringComparison.Ordinal))
+            {
+                name = "XML";
+            }
+            else if (s.StartsWith("<!doctype html", StringComparison.Ordinal) || s.StartsWith("<html", StringComparison.Ordinal))
+            {
+                name = "HTML";
+            }
+            else if (s.StartsWith("<svg", StringComparison.Ordinal))
+            {
+                name = "SVG";
+            }
+            else
+            {
+                name = "Texte brut";
+            }
         }
 
         // ---------- PE ----------
@@ -637,11 +927,17 @@ namespace Vigie.Core
 
         public static double Entropy(long[] h, long total)
         {
-            if (total == 0) return 0;
+            if (total == 0)
+            {
+                return 0;
+            }
             double e = 0;
             for (var i = 0; i < 256; i++)
             {
-                if (h[i] == 0) continue;
+                if (h[i] == 0)
+                {
+                    continue;
+                }
                 var p = (double)h[i] / total;
                 e -= p * Math.Log(p, 2);
             }
@@ -651,32 +947,54 @@ namespace Vigie.Core
         /// <summary>Lecture structurelle du fichier, à la main : aucun LoadLibrary. Null si ce n'est pas un PE exploitable.</summary>
         public static PeReport ParsePe(string path, CancellationToken ct)
         {
-            try { return ReadPe(path, ct); }
-            catch (EndOfStreamException) { return null; }
+            try
+            {
+                return ReadPe(path, ct);
+            }
+            catch (EndOfStreamException)
+            {
+                return null;
+            }
         }
 
         private static PeReport ReadPe(string path, CancellationToken ct)
         {
             using var fs = OpenShared(path);
-            if (fs.Length < 0x40) return null;
+            if (fs.Length < 0x40)
+            {
+                return null;
+            }
             var br = new BinaryReader(fs);
-            if (br.ReadUInt16() != 0x5A4D) return null;
+            if (br.ReadUInt16() != 0x5A4D)
+            {
+                return null;
+            }
             fs.Position = 0x3C;
             var nt = br.ReadUInt32();
-            if (nt > fs.Length - 24) return null;
+            if (nt > fs.Length - 24)
+            {
+                return null;
+            }
             fs.Position = nt;
-            if (br.ReadUInt32() != 0x4550) return null;
+            if (br.ReadUInt32() != 0x4550)
+            {
+                return null;
+            }
 
             var pe = new PeReport();
             var machine = br.ReadUInt16();
             var nSections = br.ReadUInt16();
             var stamp = br.ReadUInt32();
-            br.ReadUInt32(); br.ReadUInt32();
+            br.ReadUInt32();
+            br.ReadUInt32();
             var optSize = br.ReadUInt16();
             var chars = br.ReadUInt16();
             var optStart = fs.Position;
             var magic = br.ReadUInt16();
-            if (magic != 0x10B && magic != 0x20B) return null;
+            if (magic != 0x10B && magic != 0x20B)
+            {
+                return null;
+            }
             pe.Is64 = magic == 0x20B;
             pe.IsDll = (chars & 0x2000) != 0;
             pe.Machine = MachineName(machine);
@@ -692,16 +1010,32 @@ namespace Vigie.Core
             pe.Kind = pe.IsDll ? "DLL" : subsystem == 1 ? "pilote ou natif" : "EXE";
 
             var prot = new List<string>();
-            if ((dllChars & 0x40) != 0) prot.Add("ASLR");
-            if ((dllChars & 0x100) != 0) prot.Add("DEP");
-            if ((dllChars & 0x4000) != 0) prot.Add("CFG");
-            if ((dllChars & 0x400) != 0) prot.Add("sans SEH");
+            if ((dllChars & 0x40) != 0)
+            {
+                prot.Add("ASLR");
+            }
+            if ((dllChars & 0x100) != 0)
+            {
+                prot.Add("DEP");
+            }
+            if ((dllChars & 0x4000) != 0)
+            {
+                prot.Add("CFG");
+            }
+            if ((dllChars & 0x400) != 0)
+            {
+                prot.Add("sans SEH");
+            }
             pe.Protections = prot.Count == 0 ? "Aucune" : string.Join(", ", prot);
 
             fs.Position = optStart + (pe.Is64 ? 108 : 92);
             var dirCount = Math.Min(br.ReadUInt32(), 16u);
             var dirs = new uint[16, 2];
-            for (var i = 0; i < dirCount; i++) { dirs[i, 0] = br.ReadUInt32(); dirs[i, 1] = br.ReadUInt32(); }
+            for (var i = 0; i < dirCount; i++)
+            {
+                dirs[i, 0] = br.ReadUInt32();
+                dirs[i, 1] = br.ReadUInt32();
+            }
             pe.IsDotNet = dirs[14, 0] != 0;
             pe.SecurityOffset = dirs[4, 0];
             pe.SecuritySize = dirs[4, 1];
@@ -728,7 +1062,10 @@ namespace Vigie.Core
                 s.Flags = ((ch & 0x40000000) != 0 ? "L" : "-") + (s.Write ? "E" : "-") + (s.Exec ? "X" : "-");
                 pe.Sections.Add(s);
                 raw.Add((va, rawPtr, rawSize, vSize));
-                if (rawPtr + rawSize <= fs.Length) maxEnd = Math.Max(maxEnd, rawPtr + rawSize);
+                if (rawPtr + rawSize <= fs.Length)
+                {
+                    maxEnd = Math.Max(maxEnd, rawPtr + rawSize);
+                }
             }
 
             foreach (var s in pe.Sections)
@@ -742,13 +1079,19 @@ namespace Vigie.Core
                 foreach (var r in raw)
                 {
                     var span = Math.Max(r.vSize, r.rawSize);
-                    if (rva >= r.va && rva < r.va + span) return rva - r.va + r.rawPtr;
+                    if (rva >= r.va && rva < r.va + span)
+                    {
+                        return rva - r.va + r.rawPtr;
+                    }
                 }
                 return -1;
             }
             string Sz(long off)
             {
-                if (off < 0 || off >= fs.Length) return null;
+                if (off < 0 || off >= fs.Length)
+                {
+                    return null;
+                }
                 fs.Position = off;
                 var b = br.ReadBytes(256);
                 var e = Array.IndexOf(b, (byte)0);
@@ -762,36 +1105,66 @@ namespace Vigie.Core
 
         private static void ReadImports(PeReport pe, FileStream fs, BinaryReader br, uint dir, Func<long, long> rva, Func<long, string> sz)
         {
-            if (dir == 0) return;
+            if (dir == 0)
+            {
+                return;
+            }
             try
             {
                 var off = rva(dir);
-                if (off < 0) return;
+                if (off < 0)
+                {
+                    return;
+                }
                 var total = 0;
                 for (var i = 0; i < 2048 && total < 30000; i++)
                 {
                     fs.Position = off + i * 20L;
-                    if (fs.Position + 20 > fs.Length) break;
-                    uint ilt = br.ReadUInt32(); br.ReadUInt32(); br.ReadUInt32();
+                    if (fs.Position + 20 > fs.Length)
+                    {
+                        break;
+                    }
+                    uint ilt = br.ReadUInt32();
+                    br.ReadUInt32();
+                    br.ReadUInt32();
                     uint name = br.ReadUInt32(), iat = br.ReadUInt32();
-                    if (name == 0) break;
+                    if (name == 0)
+                    {
+                        break;
+                    }
                     var dll = sz(rva(name));
-                    if (dll == null) continue;
+                    if (dll == null)
+                    {
+                        continue;
+                    }
                     var imp = new PeImport { Dll = dll };
                     var t = rva(ilt != 0 ? ilt : iat);
                     for (var k = 0; t >= 0 && k < 8192 && total < 30000; k++, total++)
                     {
                         fs.Position = t + k * (pe.Is64 ? 8L : 4L);
-                        if (fs.Position + 8 > fs.Length) break;
+                        if (fs.Position + 8 > fs.Length)
+                        {
+                            break;
+                        }
                         var thunk = pe.Is64 ? br.ReadUInt64() : br.ReadUInt32();
-                        if (thunk == 0) break;
+                        if (thunk == 0)
+                        {
+                            break;
+                        }
                         var byOrdinal = pe.Is64 ? (thunk >> 63) != 0 : (thunk & 0x80000000) != 0;
-                        if (byOrdinal) { imp.Functions.Add("#" + (thunk & 0xFFFF)); continue; }
+                        if (byOrdinal)
+                        {
+                            imp.Functions.Add("#" + (thunk & 0xFFFF));
+                            continue;
+                        }
                         var fn = sz(rva((long)(thunk & 0x7FFFFFFF) + 2));
                         if (fn != null)
                         {
                             imp.Functions.Add(fn);
-                            if (SuspectImports.ContainsKey(fn)) imp.Suspicious++;
+                            if (SuspectImports.ContainsKey(fn))
+                            {
+                                imp.Suspicious++;
+                            }
                         }
                     }
                     pe.Imports.Add(imp);
@@ -805,59 +1178,89 @@ namespace Vigie.Core
         {
             var hints = pe.Hints;
             var date = DateTimeOffset.FromUnixTimeSeconds(stamp).LocalDateTime;
-            if (stamp == 0) pe.Timestamp = "Non renseignée";
+            if (stamp == 0)
+            {
+                pe.Timestamp = "Non renseignée";
+            }
             else if (date > DateTime.Now.AddDays(1) || date.Year < 1995)
             {
                 pe.Timestamp = "Non significative (" + date.ToString("d MMM yyyy") + ")";
                 hints.Add(new Hint(HintLevel.Info, "Date de compilation invraisemblable",
                     "Soit une compilation reproductible (la valeur est alors une empreinte), soit une date falsifiée."));
             }
-            else { pe.Compiled = date; pe.Timestamp = date.ToString("d MMM yyyy HH:mm"); }
+            else
+            {
+                pe.Compiled = date;
+                pe.Timestamp = date.ToString("d MMM yyyy HH:mm");
+            }
 
             foreach (var s in pe.Sections.Where(x => x.RawSize >= 1024))
             {
                 if (s.Entropy >= 7.2)
+                {
                     hints.Add(new Hint(s.Exec ? HintLevel.Warn : HintLevel.Info, "Entropie élevée dans " + s.Name + " (" + s.Entropy.ToString("0.00") + " / 8)",
                         s.Exec ? "Du code ne dépasse pas d'ordinaire 6,8 : piste de compression ou de chiffrement (packing)."
                                : "Données compressées ou chiffrées, ce qui est banal pour des ressources."));
+                }
             }
             foreach (var s in pe.Sections.Where(x => PackerSections.Contains(x.Name, StringComparer.OrdinalIgnoreCase)))
+            {
                 hints.Add(new Hint(HintLevel.Warn, "Section " + s.Name, "Nom laissé par un packer connu."));
+            }
             foreach (var s in pe.Sections.Where(x => x.Exec && x.Write))
+            {
                 hints.Add(new Hint(HintLevel.Warn, "Section " + s.Name + " à la fois inscriptible et exécutable", "Code qui se modifie lui-même, fréquent chez les packers."));
+            }
 
             if (entry >= 0 && pe.EntryPoint != 0)
             {
                 var host = pe.Sections.FirstOrDefault(s => entry >= s.RawOffset && entry < s.RawOffset + s.RawSize);
                 if (host != null && !host.Exec)
+                {
                     hints.Add(new Hint(HintLevel.Warn, "Point d'entrée dans une section non exécutable (" + host.Name + ")"));
+                }
             }
             else if (pe.EntryPoint != 0 && entry < 0)
+            {
                 hints.Add(new Hint(HintLevel.Warn, "Point d'entrée hors de toute section"));
+            }
 
             var fnCount = pe.Imports.Sum(i => i.Functions.Count);
             if (!pe.IsDotNet && !pe.IsDll && fnCount > 0 && fnCount <= 12)
+            {
                 hints.Add(new Hint(HintLevel.Warn, "Très peu d'imports (" + fnCount + ")", "Un programme réel en a des dizaines ; un packer résout le reste à l'exécution."));
+            }
             if (!pe.IsDotNet && !pe.IsDll && fnCount == 0)
+            {
                 hints.Add(new Hint(HintLevel.Warn, "Aucun import déclaré", "Les fonctions sont résolues à l'exécution."));
+            }
 
             var all = pe.Imports.SelectMany(i => i.Functions).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var inj = all.Where(Injection.Contains).ToList();
             if (inj.Count >= 2)
+            {
                 hints.Add(new Hint(HintLevel.Warn, "Combinaison d'injection : " + string.Join(", ", inj),
                     "Ensemble typique pour écrire puis lancer du code ailleurs. Les débogueurs et antivirus l'emploient aussi."));
+            }
             foreach (var fn in all.Where(f => SuspectImports.ContainsKey(f) && !(inj.Count >= 2 && Injection.Contains(f))))
+            {
                 hints.Add(new Hint(HintLevel.Info, fn, "Importe une fonction qui " + SuspectImports[fn] + "."));
+            }
 
             var after = pe.SecuritySize > 0 && pe.SecurityOffset >= end ? pe.SecurityOffset : size;
             pe.Overlay = Math.Max(0, after - end);
             if (pe.Overlay > 4096 && end > 0)
+            {
                 hints.Add(new Hint(HintLevel.Info, "Données après la dernière section (" + Fmt.Size(pe.Overlay) + ")", "Installeurs et archives auto-extractibles font ainsi, certains droppers aussi."));
+            }
         }
 
         private static double RangeEntropy(FileStream fs, long offset, long size)
         {
-            if (offset <= 0 || size <= 0 || offset >= fs.Length) return 0;
+            if (offset <= 0 || size <= 0 || offset >= fs.Length)
+            {
+                return 0;
+            }
             var remain = Math.Min(size, Math.Min(fs.Length - offset, 64L * 1024 * 1024));
             var h = new long[256];
             var buf = new byte[256 * 1024];
@@ -866,9 +1269,16 @@ namespace Vigie.Core
             while (remain > 0)
             {
                 var n = fs.Read(buf, 0, (int)Math.Min(buf.Length, remain));
-                if (n <= 0) break;
-                for (var i = 0; i < n; i++) h[buf[i]]++;
-                total += n; remain -= n;
+                if (n <= 0)
+                {
+                    break;
+                }
+                for (var i = 0; i < n; i++)
+                {
+                    h[buf[i]]++;
+                }
+                total += n;
+                remain -= n;
             }
             return Entropy(h, total);
         }
@@ -911,7 +1321,9 @@ namespace Vigie.Core
         {
             var ext = Path.GetExtension(path).TrimStart('.');
             if (pe == null && family != FExec && !Signable.Contains(ext))
+            {
                 return new SignatureReport { Applicable = false, Status = "Sans objet", Detail = "Ce format ne porte pas de signature Authenticode." };
+            }
 
             var q = path.Replace("'", "''");
             var ps = "$s=Get-AuthenticodeSignature -LiteralPath '" + q + "' -ErrorAction Stop;" +
@@ -923,33 +1335,68 @@ namespace Vigie.Core
             var rows = await Sh.PsRows(ps, 3, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (rows.Count == 0)
+            {
                 return new SignatureReport { Status = "Indisponible", Level = HintLevel.Warn, Detail = "Get-AuthenticodeSignature n'a pas répondu." };
+            }
 
             var x = rows[0];
             var st = x.S("Status");
             var r = new SignatureReport { Thumbprint = x.S("Thumb"), Detail = x.S("Msg") };
             switch (st)
             {
-                case "Valid": r.Status = "Signature valide"; r.Level = HintLevel.Info; break;
-                case "NotSigned": r.Status = "Non signé"; r.Level = HintLevel.Warn; r.Detail = "Aucun éditeur ne se porte garant de ce fichier. Ce n'est pas une preuve de malveillance."; break;
-                case "HashMismatch": r.Status = "Signature cassée"; r.Level = HintLevel.Bad; r.Detail = "Le contenu a changé après la signature."; break;
-                case "NotTrusted": r.Status = "Signataire non reconnu"; r.Level = HintLevel.Bad; break;
-                case "NotSupportedFileFormat": r.Status = "Sans objet"; r.Applicable = false; r.Detail = "Ce format ne porte pas de signature Authenticode."; break;
-                default: r.Status = "Signature invalide (" + st + ")"; r.Level = HintLevel.Bad; break;
+                case "Valid":
+                    r.Status = "Signature valide";
+                    r.Level = HintLevel.Info;
+                    break;
+                case "NotSigned":
+                    r.Status = "Non signé";
+                    r.Level = HintLevel.Warn;
+                    r.Detail = "Aucun éditeur ne se porte garant de ce fichier. Ce n'est pas une preuve de malveillance.";
+                    break;
+                case "HashMismatch":
+                    r.Status = "Signature cassée";
+                    r.Level = HintLevel.Bad;
+                    r.Detail = "Le contenu a changé après la signature.";
+                    break;
+                case "NotTrusted":
+                    r.Status = "Signataire non reconnu";
+                    r.Level = HintLevel.Bad;
+                    break;
+                case "NotSupportedFileFormat":
+                    r.Status = "Sans objet";
+                    r.Applicable = false;
+                    r.Detail = "Ce format ne porte pas de signature Authenticode.";
+                    break;
+                default:
+                    r.Status = "Signature invalide (" + st + ")";
+                    r.Level = HintLevel.Bad;
+                    break;
             }
             r.Subject = CertName(x.S("Subject"));
             r.Issuer = CertName(x.S("Issuer"));
-            if (x.S("From").Length > 0) r.Validity = x.S("From") + " au " + x.S("To");
+            if (x.S("From").Length > 0)
+            {
+                r.Validity = x.S("From") + " au " + x.S("To");
+            }
             r.TimeStamper = CertName(x.S("Ts"));
             r.Kind = x.S("Type") == "Catalog" ? "Catalogue système" : x.S("Type") == "Authenticode" ? "Intégrée" : x.S("Type");
-            if (x.B("Os")) r.Kind += ", binaire de l'OS";
-            if (pe != null && pe.SecuritySize > 0) r.SignedAt = ReadSigningTime(path, pe);
+            if (x.B("Os"))
+            {
+                r.Kind += ", binaire de l'OS";
+            }
+            if (pe != null && pe.SecuritySize > 0)
+            {
+                r.SignedAt = ReadSigningTime(path, pe);
+            }
             return r;
         }
 
         private static string CertName(string dn)
         {
-            if (string.IsNullOrEmpty(dn)) return null;
+            if (string.IsNullOrEmpty(dn))
+            {
+                return null;
+            }
             var m = Regex.Match(dn, @"CN=(""[^""]+""|[^,]+)");
             return m.Success ? m.Groups[1].Value.Trim('"') : dn;
         }
@@ -959,14 +1406,23 @@ namespace Vigie.Core
         {
             try
             {
-                if (pe.SecuritySize > 8 * 1024 * 1024) return null;
+                if (pe.SecuritySize > 8 * 1024 * 1024)
+                {
+                    return null;
+                }
                 byte[] b;
                 using (var fs = OpenShared(path))
                 {
-                    if (pe.SecurityOffset + pe.SecuritySize > fs.Length) return null;
+                    if (pe.SecurityOffset + pe.SecuritySize > fs.Length)
+                    {
+                        return null;
+                    }
                     fs.Position = pe.SecurityOffset;
                     b = new byte[pe.SecuritySize];
-                    fs.Read(b, 0, b.Length);
+                    if (fs.Read(b, 0, b.Length) != b.Length)
+                    {
+                        return null;
+                    }
                 }
                 byte[] tstOid = { 0x2B, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x03, 0x03, 0x01 };
                 byte[] counterOid = { 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x06 };
@@ -974,18 +1430,30 @@ namespace Vigie.Core
 
                 var p = Find(b, tstOid, 0);
                 if (p >= 0)
+                {
                     for (var i = p; i < b.Length - 17; i++)
+                    {
                         if (b[i] == 0x18 && b[i + 1] == 0x0F && b[i + 16] == (byte)'Z' && Digits(b, i + 2, 14))
+                        {
                             return ParseAsn(Encoding.ASCII.GetString(b, i + 2, 15), "yyyyMMddHHmmss'Z'");
+                        }
+                    }
+                }
 
                 p = Find(b, counterOid, 0);
                 if (p >= 0)
                 {
                     p = Find(b, timeOid, p);
                     if (p >= 0)
+                    {
                         for (var i = p; i < Math.Min(b.Length - 15, p + 40); i++)
+                        {
                             if (b[i] == 0x17 && b[i + 1] == 0x0D && Digits(b, i + 2, 12))
+                            {
                                 return ParseAsn(Encoding.ASCII.GetString(b, i + 2, 13), "yyMMddHHmmss'Z'");
+                            }
+                        }
+                    }
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
@@ -997,15 +1465,27 @@ namespace Vigie.Core
             for (var i = from; i <= h.Length - n.Length; i++)
             {
                 var j = 0;
-                while (j < n.Length && h[i + j] == n[j]) j++;
-                if (j == n.Length) return i;
+                while (j < n.Length && h[i + j] == n[j])
+                {
+                    j++;
+                }
+                if (j == n.Length)
+                {
+                    return i;
+                }
             }
             return -1;
         }
 
         private static bool Digits(byte[] b, int off, int n)
         {
-            for (var i = 0; i < n; i++) if (b[off + i] < '0' || b[off + i] > '9') return false;
+            for (var i = 0; i < n; i++)
+            {
+                if (b[off + i] < '0' || b[off + i] > '9')
+                {
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -1018,18 +1498,31 @@ namespace Vigie.Core
         {
             var l = new List<StreamEntry>();
             var h = FindFirstStreamW(DiskScanner.Long(path), 0, out var d, 0);
-            if (h == new IntPtr(-1)) return l;
+            if (h == new IntPtr(-1))
+            {
+                return l;
+            }
             try
             {
                 do
                 {
                     var n = d.Name ?? "";
-                    if (n == "::$DATA") continue;
-                    if (n.EndsWith(":$DATA")) n = n.Substring(1, n.Length - 7);
+                    if (n == "::$DATA")
+                    {
+                        continue;
+                    }
+                    if (n.EndsWith(":$DATA", StringComparison.Ordinal))
+                    {
+                        n = n.Substring(1, n.Length - 7);
+                    }
                     l.Add(new StreamEntry { Name = n, Size = d.Size });
-                } while (FindNextStreamW(h, out d));
+                }
+                while (FindNextStreamW(h, out d));
             }
-            finally { FindClose(h); }
+            finally
+            {
+                FindClose(h);
+            }
             return l;
         }
 
@@ -1037,7 +1530,10 @@ namespace Vigie.Core
         {
             const uint GENERIC_READ = 0x80000000;
             using var h = CreateFileW(DiskScanner.Long(path) + ":Zone.Identifier", GENERIC_READ, 7, IntPtr.Zero, 3, 0, IntPtr.Zero);
-            if (h.IsInvalid) return null;
+            if (h.IsInvalid)
+            {
+                return null;
+            }
             using var fs = new FileStream(h, FileAccess.Read);
             var b = new byte[64 * 1024];
             var n = fs.Read(b, 0, b.Length);
@@ -1047,11 +1543,24 @@ namespace Vigie.Core
             {
                 var line = raw.Trim();
                 var eq = line.IndexOf('=');
-                if (eq < 0) continue;
-                var k = line.Substring(0, eq); var v = line.Substring(eq + 1);
-                if (k.Equals("ZoneId", StringComparison.OrdinalIgnoreCase)) int.TryParse(v, out r.ZoneId);
-                else if (k.Equals("HostUrl", StringComparison.OrdinalIgnoreCase)) r.HostUrl = v;
-                else if (k.Equals("ReferrerUrl", StringComparison.OrdinalIgnoreCase)) r.ReferrerUrl = v;
+                if (eq < 0)
+                {
+                    continue;
+                }
+                var k = line.Substring(0, eq);
+                var v = line.Substring(eq + 1);
+                if (k.Equals("ZoneId", StringComparison.OrdinalIgnoreCase))
+                {
+                    int.TryParse(v, out r.ZoneId);
+                }
+                else if (k.Equals("HostUrl", StringComparison.OrdinalIgnoreCase))
+                {
+                    r.HostUrl = v;
+                }
+                else if (k.Equals("ReferrerUrl", StringComparison.OrdinalIgnoreCase))
+                {
+                    r.ReferrerUrl = v;
+                }
             }
             r.ZoneName = ZoneLabel(r.ZoneId);
             return r;
@@ -1077,26 +1586,46 @@ namespace Vigie.Core
             var l = new List<LockEntry>();
             var self = Process.GetCurrentProcess().Id;
             var key = new StringBuilder(34);
-            if (RmStartSession(out var session, 0, key) != 0) return l;
+            if (RmStartSession(out var session, 0, key) != 0)
+            {
+                return l;
+            }
             try
             {
-                if (RmRegisterResources(session, 1, new[] { path }, 0, IntPtr.Zero, 0, null) != 0) return l;
+                if (RmRegisterResources(session, 1, new[] { path }, 0, IntPtr.Zero, 0, null) != 0)
+                {
+                    return l;
+                }
                 uint count = 8;
                 for (var attempt = 0; attempt < 3; attempt++)
                 {
                     var info = new RmProcessInfo[count];
                     var n = count;
                     var r = RmGetList(session, out var needed, ref n, info, out _);
-                    if (r == 234) { count = needed + 4; continue; }
-                    if (r != 0) return l;
+                    if (r == 234)
+                    {
+                        count = needed + 4;
+                        continue;
+                    }
+                    if (r != 0)
+                    {
+                        return l;
+                    }
                     // Vigie lit le fichier pendant l'autopsie : se dénoncer soi-même n'apprendrait rien.
                     for (var i = 0; i < n; i++)
+                    {
                         if (includeSelf || info[i].Process.Pid != self)
+                        {
                             l.Add(new LockEntry { Name = info[i].AppName, Pid = info[i].Process.Pid, Service = info[i].ServiceName });
+                        }
+                    }
                     break;
                 }
             }
-            finally { RmEndSession(session); }
+            finally
+            {
+                RmEndSession(session);
+            }
             return l;
         }
 
@@ -1127,39 +1656,65 @@ namespace Vigie.Core
             {
                 ct.ThrowIfCancellationRequested();
                 var n = fs.Read(buf, 0, buf.Length);
-                if (n <= 0) break;
+                if (n <= 0)
+                {
+                    break;
+                }
                 Parallel.Invoke(
                     () => md5.TransformBlock(buf, 0, n, null, 0),
                     () => sha1.TransformBlock(buf, 0, n, null, 0),
                     () => sha256.TransformBlock(buf, 0, n, null, 0),
                     () => Count(buf, n, s, counts, ref inBlock),
-                    () => { if (s.BytesDone < StringsLimit) sc.Feed(buf, n); });
+                    () =>
+                    {
+                        if (s.BytesDone < StringsLimit)
+                        {
+                            sc.Feed(buf, n);
+                        }
+                    });
                 s.BytesDone += n;
             }
-            if (inBlock > 0) Flush(s, counts, inBlock);
+            if (inBlock > 0)
+            {
+                Flush(s, counts, inBlock);
+            }
             sc.End();
-            if (size > StringsLimit) s.StringsCapped = true;
+            if (size > StringsLimit)
+            {
+                s.StringsCapped = true;
+            }
 
             var empty = new byte[0];
             md5.TransformFinalBlock(empty, 0, 0);
             sha1.TransformFinalBlock(empty, 0, 0);
             sha256.TransformFinalBlock(empty, 0, 0);
-            s.Md5 = Hex(md5.Hash); s.Sha1 = Hex(sha1.Hash); s.Sha256 = Hex(sha256.Hash);
+            s.Md5 = Hex(md5.Hash);
+            s.Sha1 = Hex(sha1.Hash);
+            s.Sha256 = Hex(sha256.Hash);
         }, ct);
 
         private static unsafe void Count(byte[] buf, int n, BytePass s, int[] counts, ref long inBlock)
         {
             fixed (byte* b = buf)
-            fixed (int* c = counts)
             {
-                var i = 0;
-                while (i < n)
+                fixed (int* c = counts)
                 {
-                    var take = (int)Math.Min(n - i, s.BlockSize - inBlock);
-                    var end = i + take;
-                    for (; i < end; i++) c[b[i]]++;
-                    inBlock += take;
-                    if (inBlock == s.BlockSize) { Flush(s, counts, inBlock); inBlock = 0; }
+                    var i = 0;
+                    while (i < n)
+                    {
+                        var take = (int)Math.Min(n - i, s.BlockSize - inBlock);
+                        var end = i + take;
+                        for (; i < end; i++)
+                        {
+                            c[b[i]]++;
+                        }
+                        inBlock += take;
+                        if (inBlock == s.BlockSize)
+                        {
+                            Flush(s, counts, inBlock);
+                            inBlock = 0;
+                        }
+                    }
                 }
             }
         }
@@ -1170,19 +1725,28 @@ namespace Vigie.Core
             for (var i = 0; i < 256; i++)
             {
                 var c = counts[i];
-                if (c == 0) continue;
+                if (c == 0)
+                {
+                    continue;
+                }
                 s.Histogram[i] += c;
                 var p = (double)c / total;
                 e -= p * Math.Log(p, 2);
                 counts[i] = 0;
             }
-            if (s.BlocksDone < s.Entropy.Length) s.Entropy[s.BlocksDone++] = (float)e;
+            if (s.BlocksDone < s.Entropy.Length)
+            {
+                s.Entropy[s.BlocksDone++] = (float)e;
+            }
         }
 
         public static string Hex(byte[] b)
         {
             var sb = new StringBuilder(b.Length * 2);
-            foreach (var x in b) sb.Append(x.ToString("x2"));
+            foreach (var x in b)
+            {
+                sb.Append(x.ToString("x2"));
+            }
             return sb.ToString();
         }
 
@@ -1202,16 +1766,34 @@ namespace Vigie.Core
                 for (var i = 0; i < n; i++, _pos++)
                 {
                     var b = buf[i];
-                    if ((b >= 0x20 && b < 0x7F) || b == 9) { if (_a.Length < MaxStringLen) _a.Append((char)b); }
-                    else if (_a.Length > 0) Emit(_a);
+                    if ((b >= 0x20 && b < 0x7F) || b == 9)
+                    {
+                        if (_a.Length < MaxStringLen)
+                        {
+                            _a.Append((char)b);
+                        }
+                    }
+                    else if (_a.Length > 0)
+                    {
+                        Emit(_a);
+                    }
 
                     // Deux alignements possibles pour l'UTF-16 petit-boutiste : on suit les deux.
                     if (_pos > 0)
                     {
                         var align = (int)((_pos - 1) & 1);
                         var sb = _w[align];
-                        if (b == 0 && ((_prev >= 0x20 && _prev < 0x7F) || _prev >= 0xA0)) { if (sb.Length < MaxStringLen) sb.Append((char)_prev); }
-                        else if (sb.Length > 0) Emit(sb);
+                        if (b == 0 && ((_prev >= 0x20 && _prev < 0x7F) || _prev >= 0xA0))
+                        {
+                            if (sb.Length < MaxStringLen)
+                            {
+                                sb.Append((char)_prev);
+                            }
+                        }
+                        else if (sb.Length > 0)
+                        {
+                            Emit(sb);
+                        }
                     }
                     _prev = b;
                 }
@@ -1219,33 +1801,63 @@ namespace Vigie.Core
 
             public void End()
             {
-                Emit(_a); Emit(_w[0]); Emit(_w[1]);
+                Emit(_a);
+                Emit(_w[0]);
+                Emit(_w[1]);
             }
 
             private void Emit(StringBuilder sb)
             {
-                if (sb.Length < MinString) { sb.Clear(); return; }
+                if (sb.Length < MinString)
+                {
+                    sb.Clear();
+                    return;
+                }
                 var t = sb.ToString();
                 sb.Clear();
                 _s.StringCount++;
                 lock (_s.Strings)
                 {
-                    if (t.IndexOf("://", StringComparison.Ordinal) > 0) Ioc(UrlRx, t, _s.Urls);
-                    if (t.IndexOf('\\') >= 0) Ioc(PathRx, t, _s.Paths);
-                    if (t.IndexOf('.') > 0) Ioc(IpRx, t, _s.Ips);
-                    if (_s.Strings.Count < MaxStrings && _seen.Add(t)) _s.Strings.Add(t);
+                    if (t.IndexOf("://", StringComparison.Ordinal) > 0)
+                    {
+                        Ioc(UrlRx, t, _s.Urls);
+                    }
+                    if (t.IndexOf('\\') >= 0)
+                    {
+                        Ioc(PathRx, t, _s.Paths);
+                    }
+                    if (t.IndexOf('.') > 0)
+                    {
+                        Ioc(IpRx, t, _s.Ips);
+                    }
+                    if (_s.Strings.Count < MaxStrings && _seen.Add(t))
+                    {
+                        _s.Strings.Add(t);
+                    }
                 }
             }
 
             private void Ioc(Regex rx, string t, List<string> dest)
             {
-                if (dest.Count >= MaxIoc) return;
+                if (dest.Count >= MaxIoc)
+                {
+                    return;
+                }
                 foreach (Match m in rx.Matches(t))
                 {
                     var v = m.Value.TrimEnd('.', ',', ')', ';');
-                    if (rx == IpRx && (v.StartsWith("0.") || v.StartsWith("255."))) continue;
-                    if (_seen.Add("\u0001" + v)) dest.Add(v);
-                    if (dest.Count >= MaxIoc) return;
+                    if (rx == IpRx && (v.StartsWith("0.", StringComparison.Ordinal) || v.StartsWith("255.", StringComparison.Ordinal)))
+                    {
+                        continue;
+                    }
+                    if (_seen.Add("\u0001" + v))
+                    {
+                        dest.Add(v);
+                    }
+                    if (dest.Count >= MaxIoc)
+                    {
+                        return;
+                    }
                 }
             }
         }
@@ -1299,13 +1911,26 @@ namespace Vigie.Core
                         last.Restart();
                         progress?.Invoke(new DupProgress { Pass = 1, Ratio = -1, Text = res.Scanned.ToString("N0") + " fichiers listés" });
                     }
-                    if (f.Size < minSize) return;
-                    if (!includeSystem && (f.Attr & FileAttributes.System) != 0) return;
-                    if (!bySize.TryGetValue(f.Size, out var l)) bySize[f.Size] = l = new List<FoundFile>();
+                    if (f.Size < minSize)
+                    {
+                        return;
+                    }
+                    if (!includeSystem && (f.Attr & FileAttributes.System) != 0)
+                    {
+                        return;
+                    }
+                    if (!bySize.TryGetValue(f.Size, out var l))
+                    {
+                        bySize[f.Size] = l = new List<FoundFile>();
+                    }
                     l.Add(f);
                 },
                 d => res.Denied++, ct);
-            if (ct.IsCancellationRequested) { res.Canceled = true; return res; }
+            if (ct.IsCancellationRequested)
+            {
+                res.Canceled = true;
+                return res;
+            }
 
             var sameSize = bySize.Values.Where(l => l.Count > 1).ToList();
             bySize = null;
@@ -1316,23 +1941,50 @@ namespace Vigie.Core
             var candidates = new ConcurrentBag<List<FoundFile>>();
             Parallel.ForEach(sameSize, new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = CancellationToken.None }, (l, st) =>
             {
-                if (ct.IsCancellationRequested) { st.Stop(); return; }
+                if (ct.IsCancellationRequested)
+                {
+                    st.Stop();
+                    return;
+                }
                 var map = new Dictionary<string, List<FoundFile>>();
                 using var sha = new SHA256Cng();
                 var buf = new byte[64 * 1024];
                 foreach (var f in l)
                 {
-                    if (ct.IsCancellationRequested) break;
+                    if (ct.IsCancellationRequested)
+                    {
+                        break;
+                    }
                     var k = HeadHash(f.Path, sha, buf);
                     var d = Interlocked.Increment(ref done2);
-                    if (k == null) { Interlocked.Increment(ref res.Unreadable); continue; }
-                    if (!map.TryGetValue(k, out var g)) map[k] = g = new List<FoundFile>();
+                    if (k == null)
+                    {
+                        Interlocked.Increment(ref res.Unreadable);
+                        continue;
+                    }
+                    if (!map.TryGetValue(k, out var g))
+                    {
+                        map[k] = g = new List<FoundFile>();
+                    }
                     g.Add(f);
-                    if (d % 64 == 0) progress?.Invoke(new DupProgress { Pass = 2, Ratio = (double)d / Math.Max(1, total2), Text = d + " / " + total2 + " en-têtes comparés" });
+                    if (d % 64 == 0)
+                    {
+                        progress?.Invoke(new DupProgress { Pass = 2, Ratio = (double)d / Math.Max(1, total2), Text = d + " / " + total2 + " en-têtes comparés" });
+                    }
                 }
-                foreach (var g in map.Values) if (g.Count > 1) candidates.Add(g);
+                foreach (var g in map.Values)
+                {
+                    if (g.Count > 1)
+                    {
+                        candidates.Add(g);
+                    }
+                }
             });
-            if (ct.IsCancellationRequested) { res.Canceled = true; return res; }
+            if (ct.IsCancellationRequested)
+            {
+                res.Canceled = true;
+                return res;
+            }
 
             // Passe 3 : SHA-256 complet. Seule preuve d'identité.
             var cand = candidates.ToList();
@@ -1341,7 +1993,11 @@ namespace Vigie.Core
             var groups = new ConcurrentBag<DupGroup>();
             Parallel.ForEach(cand.OrderByDescending(l => l[0].Size), new ParallelOptions { MaxDegreeOfParallelism = 2 }, (l, st) =>
             {
-                if (ct.IsCancellationRequested) { st.Stop(); return; }
+                if (ct.IsCancellationRequested)
+                {
+                    st.Stop();
+                    return;
+                }
                 var size = l[0].Size;
                 var map = new Dictionary<string, DupGroup>();
                 var ids = new HashSet<string>();
@@ -1349,22 +2005,44 @@ namespace Vigie.Core
                 var buf = new byte[1024 * 1024];
                 foreach (var f in l)
                 {
-                    if (ct.IsCancellationRequested) return;
+                    if (ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
                     try
                     {
                         // Deux liens durs vers le même contenu : les supprimer ne libère rien.
                         var id = FileId(f.Path);
-                        if (id != null && !ids.Add(id)) { Interlocked.Increment(ref res.HardLinks); continue; }
+                        if (id != null && !ids.Add(id))
+                        {
+                            Interlocked.Increment(ref res.HardLinks);
+                            continue;
+                        }
                         var h = FullHash(f.Path, sha, buf, ct);
                         var d = Interlocked.Add(ref doneBytes, f.Size);
                         progress?.Invoke(new DupProgress { Pass = 3, Ratio = (double)d / Math.Max(1, totalBytes), Text = Fmt.Size(d) + " / " + Fmt.Size(totalBytes) + " hachés" });
-                        if (h == null) continue;
-                        if (!map.TryGetValue(h, out var g)) map[h] = g = new DupGroup { Hash = h, Size = size };
+                        if (h == null)
+                        {
+                            continue;
+                        }
+                        if (!map.TryGetValue(h, out var g))
+                        {
+                            map[h] = g = new DupGroup { Hash = h, Size = size };
+                        }
                         g.Files.Add(new DupFile { Path = f.Path, Modified = f.Modified.ToLocalTime(), Size = size });
                     }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Interlocked.Increment(ref res.Unreadable); }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        Interlocked.Increment(ref res.Unreadable);
+                    }
                 }
-                foreach (var g in map.Values) if (g.Files.Count > 1) groups.Add(g);
+                foreach (var g in map.Values)
+                {
+                    if (g.Files.Count > 1)
+                    {
+                        groups.Add(g);
+                    }
+                }
             });
             res.Canceled = ct.IsCancellationRequested;
             res.Groups = groups.OrderByDescending(g => g.Recoverable).ToList();
@@ -1380,12 +2058,18 @@ namespace Vigie.Core
                 while (read < buf.Length)
                 {
                     var n = fs.Read(buf, read, buf.Length - read);
-                    if (n <= 0) break;
+                    if (n <= 0)
+                    {
+                        break;
+                    }
                     read += n;
                 }
                 return Convert.ToBase64String(sha.ComputeHash(buf, 0, read));
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         private static string FullHash(string path, HashAlgorithm sha, byte[] buf, CancellationToken ct)
@@ -1394,9 +2078,15 @@ namespace Vigie.Core
             sha.Initialize();
             while (true)
             {
-                if (ct.IsCancellationRequested) return null;
+                if (ct.IsCancellationRequested)
+                {
+                    return null;
+                }
                 var n = fs.Read(buf, 0, buf.Length);
-                if (n <= 0) break;
+                if (n <= 0)
+                {
+                    break;
+                }
                 sha.TransformBlock(buf, 0, n, null, 0);
             }
             sha.TransformFinalBlock(new byte[0], 0, 0);
@@ -1406,7 +2096,10 @@ namespace Vigie.Core
         private static string FileId(string path)
         {
             using var fs = OpenShared(path, 1);
-            if (!GetFileInformationByHandle(fs.SafeFileHandle, out var i)) return null;
+            if (!GetFileInformationByHandle(fs.SafeFileHandle, out var i))
+            {
+                return null;
+            }
             return i.VolumeSerial + ":" + i.IndexHigh + ":" + i.IndexLow;
         }
 
@@ -1490,7 +2183,10 @@ namespace Vigie.Core
             {
                 dlg.GetOptions(out var o);
                 dlg.SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
-                if (!string.IsNullOrEmpty(title)) dlg.SetTitle(title);
+                if (!string.IsNullOrEmpty(title))
+                {
+                    dlg.SetTitle(title);
+                }
                 if (!string.IsNullOrEmpty(startFolder) && Directory.Exists(startFolder)
                     && SHCreateItemFromParsingName(startFolder, IntPtr.Zero, typeof(IShellItem).GUID, out var start) == 0)
                 {
@@ -1498,7 +2194,10 @@ namespace Vigie.Core
                     Marshal.ReleaseComObject(start);
                 }
                 var hr = dlg.Show(owner);
-                if (hr == CANCELLED || hr != 0) return null;
+                if (hr == CANCELLED || hr != 0)
+                {
+                    return null;
+                }
                 dlg.GetResult(out var item);
                 item.GetDisplayName(SIGDN_FILESYSPATH, out var p);
                 var s = Marshal.PtrToStringUni(p);
@@ -1506,7 +2205,10 @@ namespace Vigie.Core
                 Marshal.ReleaseComObject(item);
                 return s;
             }
-            finally { Marshal.ReleaseComObject(dlg); }
+            finally
+            {
+                Marshal.ReleaseComObject(dlg);
+            }
         }
 
         [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]

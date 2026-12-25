@@ -14,7 +14,6 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Visual;
 
 namespace Vigie.Views.Pages
@@ -45,7 +44,10 @@ namespace Vigie.Views.Pages
             get => _sel;
             set
             {
-                if (_sel == value) return;
+                if (_sel == value)
+                {
+                    return;
+                }
                 _sel = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Selected)));
                 Changed?.Invoke();
@@ -79,7 +81,10 @@ namespace Vigie.Views.Pages
 
         public void OnEnter()
         {
-            if (PendingFile == null) return;
+            if (PendingFile == null)
+            {
+                return;
+            }
             var p = PendingFile;
             PendingFile = null;
             Tabs.SelectedIndex = 0;
@@ -99,14 +104,20 @@ namespace Vigie.Views.Pages
             var p = Dropped(e);
             e.Effects = p != null ? DragDropEffects.Copy : DragDropEffects.None;
             e.Handled = true;
-            if (p != null && Tabs.SelectedIndex == 0) DropOverlay.Visibility = Visibility.Visible;
+            if (p != null && Tabs.SelectedIndex == 0)
+            {
+                DropOverlay.Visibility = Visibility.Visible;
+            }
         }
 
         // Aussi levé en passant d'un enfant à l'autre : ne masquer qu'en sortant vraiment de la page.
         private void OnDragLeave(object s, DragEventArgs e)
         {
             var p = e.GetPosition(this);
-            if (p.X <= 0 || p.Y <= 0 || p.X >= ActualWidth || p.Y >= ActualHeight) DropOverlay.Visibility = Visibility.Collapsed;
+            if (p.X <= 0 || p.Y <= 0 || p.X >= ActualWidth || p.Y >= ActualHeight)
+            {
+                DropOverlay.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void OnDrop(object s, DragEventArgs e)
@@ -114,7 +125,10 @@ namespace Vigie.Views.Pages
             DropOverlay.Visibility = Visibility.Collapsed;
             e.Handled = true;
             var p = Dropped(e);
-            if (p != null) AcceptFile(p);
+            if (p != null)
+            {
+                AcceptFile(p);
+            }
         }
 
         /// <summary>Un dossier part à la chasse aux doublons, un fichier à l'autopsie.</summary>
@@ -126,14 +140,20 @@ namespace Vigie.Views.Pages
                 Tabs.SelectedIndex = 1;
                 return;
             }
-            if (Tabs.SelectedIndex != 0) Tabs.SelectedIndex = 0;
+            if (Tabs.SelectedIndex != 0)
+            {
+                Tabs.SelectedIndex = 0;
+            }
             Open(p);
         }
 
         private void OnBrowse(object s, RoutedEventArgs e)
         {
             var d = new OpenFileDialog { Title = "Fichier à autopsier", CheckFileExists = true, DereferenceLinks = false, ValidateNames = false, Filter = "Tous les fichiers|*.*" };
-            if (d.ShowDialog(Window.GetWindow(this)) == true) Open(d.FileName);
+            if (d.ShowDialog(Window.GetWindow(this)) == true)
+            {
+                Open(d.FileName);
+            }
         }
 
         private void OnStop(object s, RoutedEventArgs e) => _run?.Cancel();
@@ -143,7 +163,11 @@ namespace Vigie.Views.Pages
         /// <summary>Lance l'analyse. Chaque volet arrive quand il est prêt ; l'interface ne l'attend jamais.</summary>
         public async void Open(string path)
         {
-            if (!File.Exists(path)) { Toast.Show("Fichier introuvable.", ToastKind.Warn); return; }
+            if (!File.Exists(path))
+            {
+                Toast.Show("Fichier introuvable.", ToastKind.Warn);
+                return;
+            }
 
             _run?.Cancel();
             _run = new CancellationTokenSource();
@@ -166,20 +190,35 @@ namespace Vigie.Views.Pages
             try
             {
                 var identity = await Task.Run(() => FileForensics.ReadIdentity(path), ct);
-                if (id != _runId) return;
+                if (id != _runId)
+                {
+                    return;
+                }
                 FillIdentity(identity);
 
                 _ = FillSide(path, id, ct);
 
                 pe = await Task.Run(() => FileForensics.ParsePe(path, ct), ct);
-                if (id != _runId) return;
+                if (id != _runId)
+                {
+                    return;
+                }
                 type = await Task.Run(() => FileForensics.Identify(path, pe), ct);
-                if (id != _runId) return;
+                if (id != _runId)
+                {
+                    return;
+                }
                 FillType(type);
-                if (pe != null) FillPe(pe);
+                if (pe != null)
+                {
+                    FillPe(pe);
+                }
 
                 var sig = await FileForensics.ReadSignature(path, pe, type.Family, ct);
-                if (id != _runId) return;
+                if (id != _runId)
+                {
+                    return;
+                }
                 FillSignature(sig);
             }
             catch (OperationCanceledException) { }
@@ -196,24 +235,44 @@ namespace Vigie.Views.Pages
                 Journal.Note("Autopsie : volet en échec", ex.ToString(), JournalLevel.Warning);
             }
 
-            try { await byteTask; }
+            try
+            {
+                await byteTask;
+            }
             catch (OperationCanceledException) { }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                if (id == _runId) PassText.Text = "Lecture interrompue : " + ex.Message;
+                if (id == _runId)
+                {
+                    PassText.Text = "Lecture interrompue : " + ex.Message;
+                }
             }
 
-            if (id != _runId) return;
+            if (id != _runId)
+            {
+                return;
+            }
             _tick.Stop();
             PushPass(true);
             StopBtn.Visibility = Visibility.Collapsed;
-            if (TypeName.Text.EndsWith("…")) TypeName.Text = "Non identifié";
+            if (TypeName.Text.EndsWith("…", StringComparison.Ordinal))
+            {
+                TypeName.Text = "Non identifié";
+            }
             foreach (var host in new Panel[] { SigRows, ZoneRows, LockRows })
-                if (host.Children.Count == 1 && host.Children[0] is TextBlock pending && pending.Text.EndsWith("…")) pending.Text = "Non lu.";
+            {
+                if (host.Children.Count == 1 && host.Children[0] is TextBlock pending && pending.Text.EndsWith("…", StringComparison.Ordinal))
+                {
+                    pending.Text = "Non lu.";
+                }
+            }
 
             if (pass.Sha256 == null)
             {
-                if (ct.IsCancellationRequested) PassText.Text = "Interrompu à " + Fmt.Size(pass.BytesDone);
+                if (ct.IsCancellationRequested)
+                {
+                    PassText.Text = "Interrompu à " + Fmt.Size(pass.BytesDone);
+                }
                 Hash(null, null, null);
             }
             else
@@ -232,7 +291,10 @@ namespace Vigie.Views.Pages
             try
             {
                 var (streams, zone) = await Task.Run(() => (FileForensics.ListStreams(path), FileForensics.ReadZone(path)), ct);
-                if (id != _runId) return;
+                if (id != _runId)
+                {
+                    return;
+                }
                 FillZone(streams, zone);
                 await FillLocks(path, id, ct);
             }
@@ -246,11 +308,20 @@ namespace Vigie.Views.Pages
         private async Task FillLocks(string path, int id, CancellationToken ct)
         {
             var locks = await Task.Run(() => FileForensics.WhoLocks(path), ct);
-            if (id != _runId) return;
+            if (id != _runId)
+            {
+                return;
+            }
             LockRows.Children.Clear();
             LockBtn.Visibility = locks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (locks.Count == 0) Note(LockRows, "Aucun processus ne le retient.");
-            foreach (var l in locks) Note(LockRows, l.Label, "T.Body");
+            if (locks.Count == 0)
+            {
+                Note(LockRows, "Aucun processus ne le retient.");
+            }
+            foreach (var l in locks)
+            {
+                Note(LockRows, l.Label, "T.Body");
+            }
         }
 
         private void ResetReport(string path)
@@ -290,11 +361,20 @@ namespace Vigie.Views.Pages
         private void PushPass(bool final)
         {
             var p = _pass;
-            if (p == null) return;
+            if (p == null)
+            {
+                return;
+            }
             Bytes.SetData(p.Entropy, p.BlocksDone, p.BlockSize, p.Total, p.Histogram);
-            if (p.Total <= 0) return;
+            if (p.Total <= 0)
+            {
+                return;
+            }
             PassBar.Value = (double)p.BytesDone / p.Total;
-            if (final) return;
+            if (final)
+            {
+                return;
+            }
             var rate = p.BytesDone / Math.Max(.05, _clock.Elapsed.TotalSeconds);
             PassText.Text = Fmt.Size(p.BytesDone) + " / " + Fmt.Size(p.Total) + " · " + Fmt.Rate(rate);
         }
@@ -315,7 +395,9 @@ namespace Vigie.Views.Pages
             Add(IdentityRows, "Nom d'origine", id.OriginalName);
             Add(IdentityRows, "Copyright", id.Copyright);
             if (id.Created > id.Modified.AddSeconds(2))
+            {
                 Note(IdentityRows, "Créé après sa dernière modification : fichier copié ou dates retouchées.");
+            }
         }
 
         private void FillType(TypeReport t)
@@ -326,8 +408,14 @@ namespace Vigie.Views.Pages
             var soft = t.Level == HintLevel.Bad ? "B.BadSoft" : t.Level == HintLevel.Warn ? "B.WarnSoft" : "B.AccentSoft";
             TypeChip.SetResourceReference(Border.BackgroundProperty, soft);
             TypeName.SetResourceReference(TextBlock.ForegroundProperty, key);
-            if (t.Level == HintLevel.Info) TypeMsg.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
-            else TypeMsg.SetResourceReference(TextBlock.ForegroundProperty, key);
+            if (t.Level == HintLevel.Info)
+            {
+                TypeMsg.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
+            }
+            else
+            {
+                TypeMsg.SetResourceReference(TextBlock.ForegroundProperty, key);
+            }
         }
 
         private void FillPe(PeReport pe)
@@ -358,8 +446,14 @@ namespace Vigie.Views.Pages
             var funcs = pe.Imports.Sum(i => i.Functions.Count);
             ImportTitle.Text = "IMPORTS · " + pe.Imports.Count + " DLL · " + funcs + " FONCTIONS";
             DllList.ItemsSource = pe.Imports.OrderByDescending(i => i.Suspicious).ThenBy(i => i.Dll, StringComparer.OrdinalIgnoreCase).ToList();
-            if (DllList.Items.Count > 0) DllList.SelectedIndex = 0;
-            else FnList.ItemsSource = new[] { "Aucun import déclaré" };
+            if (DllList.Items.Count > 0)
+            {
+                DllList.SelectedIndex = 0;
+            }
+            else
+            {
+                FnList.ItemsSource = new[] { "Aucun import déclaré" };
+            }
 
             Bytes.SetMarks(pe.Sections.Where(s => s.RawSize > 0).Select(s => new ByteMap.Mark { Label = s.Name, Offset = s.RawOffset, Size = s.RawSize }).ToList());
             PeCard.Visibility = Visibility.Visible;
@@ -368,8 +462,10 @@ namespace Vigie.Views.Pages
         private void OnDllPick(object s, SelectionChangedEventArgs e)
         {
             if (DllList.SelectedItem is PeImport i)
+            {
                 FnList.ItemsSource = i.Functions.OrderByDescending(FileForensics.IsSuspect).ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
                     .Select(f => FileForensics.IsSuspect(f) ? "! " + f : f).ToList();
+            }
         }
 
         private void FillSignature(SignatureReport r)
@@ -387,9 +483,18 @@ namespace Vigie.Views.Pages
             Add(SigRows, "Type", r.Kind);
             Add(SigRows, "Signé le", r.SignedAt);
             Add(SigRows, "Horodaté par", r.TimeStamper);
-            if (r.Thumbprint?.Length > 0) Add(SigRows, "Empreinte", r.Thumbprint, true);
-            if (!string.IsNullOrEmpty(r.Detail) && r.Status != "Signature valide") Note(SigRows, r.Detail);
-            else if (r.Status == "Signature valide" && r.TimeStamper == null) Note(SigRows, "Pas de contre-signature d'horodatage : la signature expirera avec le certificat.");
+            if (r.Thumbprint?.Length > 0)
+            {
+                Add(SigRows, "Empreinte", r.Thumbprint, true);
+            }
+            if (!string.IsNullOrEmpty(r.Detail) && r.Status != "Signature valide")
+            {
+                Note(SigRows, r.Detail);
+            }
+            else if (r.Status == "Signature valide" && r.TimeStamper == null)
+            {
+                Note(SigRows, "Pas de contre-signature d'horodatage : la signature expirera avec le certificat.");
+            }
         }
 
         private void FillZone(List<StreamEntry> streams, ZoneReport z)
@@ -398,24 +503,48 @@ namespace Vigie.Views.Pages
             if (z != null)
             {
                 var r = Add(ZoneRows, "Zone", z.ZoneName + (z.ZoneId >= 0 ? " (ZoneId " + z.ZoneId + ")" : ""));
-                if (r != null && z.ZoneId >= 3) r.SetResourceReference(TextBlock.ForegroundProperty, "B.Warn");
+                if (r != null && z.ZoneId >= 3)
+                {
+                    r.SetResourceReference(TextBlock.ForegroundProperty, "B.Warn");
+                }
                 Add(ZoneRows, "Téléchargé depuis", z.HostUrl, true);
                 Add(ZoneRows, "Page d'origine", z.ReferrerUrl, true);
-                if (z.HostUrl == null && z.ReferrerUrl == null) Note(ZoneRows, "Le marquage ne précise pas d'adresse.");
+                if (z.HostUrl == null && z.ReferrerUrl == null)
+                {
+                    Note(ZoneRows, "Le marquage ne précise pas d'adresse.");
+                }
             }
-            else Note(ZoneRows, "Pas de marque de provenance (Zone.Identifier).");
+            else
+            {
+                Note(ZoneRows, "Pas de marque de provenance (Zone.Identifier).");
+            }
 
             var others = streams.Where(s => !s.Name.Equals("Zone.Identifier", StringComparison.OrdinalIgnoreCase)).ToList();
-            foreach (var s in others) Add(ZoneRows, "Flux caché", s.Name + " · " + s.SizeText, true);
-            if (others.Count > 0) Note(ZoneRows, "Un flux alternatif n'apparaît ni dans l'Explorateur ni dans la taille du fichier.");
-            else Note(ZoneRows, "Aucun autre flux NTFS.");
+            foreach (var s in others)
+            {
+                Add(ZoneRows, "Flux caché", s.Name + " · " + s.SizeText, true);
+            }
+            if (others.Count > 0)
+            {
+                Note(ZoneRows, "Un flux alternatif n'apparaît ni dans l'Explorateur ni dans la taille du fichier.");
+            }
+            else
+            {
+                Note(ZoneRows, "Aucun autre flux NTFS.");
+            }
         }
 
         private void Hash(string md5, string sha1, string sha256)
         {
             HashRows.Children.Clear();
-            if (md5 == null) { Note(HashRows, "Calcul interrompu."); return; }
-            HashRow("MD5", md5); HashRow("SHA-1", sha1); HashRow("SHA-256", sha256);
+            if (md5 == null)
+            {
+                Note(HashRows, "Calcul interrompu.");
+                return;
+            }
+            HashRow("MD5", md5);
+            HashRow("SHA-1", sha1);
+            HashRow("SHA-256", sha256);
         }
 
         private void HashRow(string label, string value)
@@ -436,26 +565,41 @@ namespace Vigie.Views.Pages
             b.Padding = new Thickness(6);
             b.Click += (s, e) => Copy(value, label + " copié.");
             Grid.SetColumn(b, 2);
-            g.Children.Add(l); g.Children.Add(v); g.Children.Add(b);
+            g.Children.Add(l);
+            g.Children.Add(v);
+            g.Children.Add(b);
             HashRows.Children.Add(g);
         }
 
         private static void Copy(string text, string msg)
         {
-            try { Clipboard.SetText(text); Toast.Show(msg, ToastKind.Success); }
-            catch (System.Runtime.InteropServices.COMException) { Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn); }
+            try
+            {
+                Clipboard.SetText(text);
+                Toast.Show(msg, ToastKind.Success);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                Toast.Show("Presse-papiers occupé, réessayez.", ToastKind.Warn);
+            }
         }
 
         private void OnVirusTotal(object s, RoutedEventArgs e)
         {
-            if (_sha256 == null) return;
+            if (_sha256 == null)
+            {
+                return;
+            }
             try
             {
                 // Seule l'empreinte part dans l'URL, et seulement sur ce clic.
                 Process.Start(new ProcessStartInfo("https://www.virustotal.com/gui/file/" + _sha256) { UseShellExecute = true });
                 Journal.Note("VirusTotal ouvert", "Empreinte seule : " + _sha256);
             }
-            catch (Exception ex) { Toast.Show("Navigateur introuvable : " + ex.Message, ToastKind.Warn); }
+            catch (Exception ex)
+            {
+                Toast.Show("Navigateur introuvable : " + ex.Message, ToastKind.Warn);
+            }
         }
 
         // ---------- Réputation en ligne ----------
@@ -502,9 +646,11 @@ namespace Vigie.Views.Pages
 
         private async void OnIntel(object s, RoutedEventArgs e)
         {
-            if (!await Gate.Pass(Feature.FileReputation)) return;
             var hash = _sha256;
-            if (hash == null) return;
+            if (hash == null)
+            {
+                return;
+            }
             var chosen = ThreatIntel.Sources.Where(x => _sourceChecks[x.Id].IsChecked == true).ToList();
             if (chosen.Count == 0)
             {
@@ -522,15 +668,24 @@ namespace Vigie.Views.Pages
                 await Task.WhenAll(chosen.Select(async src =>
                 {
                     var r = await ThreatIntel.Lookup(src, hash, cts.Token);
-                    if (id != _runId) return;
+                    if (id != _runId)
+                    {
+                        return;
+                    }
                     _results.Add(r);
                     ShowIntel();
                 }));
-                if (id == _runId) SetIntelBusy(false);
+                if (id == _runId)
+                {
+                    SetIntelBusy(false);
+                }
             }
             catch (OperationCanceledException)
             {
-                if (id == _runId) SetIntelBusy(false, "Recherche interrompue.");
+                if (id == _runId)
+                {
+                    SetIntelBusy(false, "Recherche interrompue.");
+                }
             }
         }
 
@@ -538,14 +693,19 @@ namespace Vigie.Views.Pages
         {
             IntelRows.Children.Clear();
             foreach (var r in ThreatIntel.Sources.Select(x => _results.FirstOrDefault(y => y.Source == x)).Where(x => x != null))
+            {
                 IntelRows.Children.Add(IntelRow(r));
+            }
             IntelSummary.Text = ThreatIntel.Summary(_results);
             IntelSummary.Visibility = _results.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var vt = _results.FirstOrDefault(x => x.Source == ThreatIntel.VirusTotal);
             var offer = vt != null && vt.State == IntelState.Unknown && _path != null && File.Exists(_path);
             UploadRow.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;
-            if (!offer) return;
+            if (!offer)
+            {
+                return;
+            }
             var fits = new FileInfo(_path).Length <= ThreatIntel.MaxUpload;
             UploadBtn.Visibility = fits ? Visibility.Visible : Visibility.Collapsed;
             UploadNote.Text = fits
@@ -613,8 +773,14 @@ namespace Vigie.Views.Pages
             }
             box.Children.Add(g);
 
-            if (!string.IsNullOrEmpty(r.Detail)) Note(box, r.Detail);
-            if (r.Names.Count > 0) Note(box, "Noms connus : " + string.Join(", ", r.Names.Take(6)) + (r.Names.Count > 6 ? "…" : ""));
+            if (!string.IsNullOrEmpty(r.Detail))
+            {
+                Note(box, r.Detail);
+            }
+            if (r.Names.Count > 0)
+            {
+                Note(box, "Noms connus : " + string.Join(", ", r.Names.Take(6)) + (r.Names.Count > 6 ? "…" : ""));
+            }
             if (r.Hits.Count > 0)
             {
                 var hits = new TextBlock { Text = string.Join("\n", r.Hits), Visibility = Visibility.Collapsed };
@@ -634,24 +800,38 @@ namespace Vigie.Views.Pages
 
         private static void OpenUrl(string url)
         {
-            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception ex) { Toast.Show("Navigateur introuvable : " + ex.Message, ToastKind.Warn); }
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Navigateur introuvable : " + ex.Message, ToastKind.Warn);
+            }
         }
 
         private async void OnUpload(object s, RoutedEventArgs e)
         {
-            if (!await Gate.Pass(Feature.FileReputation)) return;
             var path = _path;
             var hash = _sha256;
-            if (path == null || hash == null || !File.Exists(path)) return;
+            if (path == null || hash == null || !File.Exists(path))
+            {
+                return;
+            }
             var size = new FileInfo(path).Length;
-            if (size > ThreatIntel.MaxUpload) return;
+            if (size > ThreatIntel.MaxUpload)
+            {
+                return;
+            }
             var go = await Dlg.Confirm("Envoyer ce fichier à VirusTotal",
                 "« " + Path.GetFileName(path) + " » (" + Fmt.Size(size) + ") va quitter ce poste.\n\n" +
                 "Il deviendra accessible à des tiers : les abonnés de VirusTotal peuvent le télécharger, et l'envoi ne se retire pas.\n\n" +
                 "N'envoyez jamais un document interne, confidentiel ou personnel. Le nom du fichier n'est pas transmis, son contenu si.",
                 "Envoyer quand même", Risk.Danger);
-            if (!go || path != _path) return;
+            if (!go || path != _path)
+            {
+                return;
+            }
 
             var id = _runId;
             var cts = _intel = new CancellationTokenSource();
@@ -661,9 +841,15 @@ namespace Vigie.Views.Pages
             {
                 var r = await ThreatIntel.UploadToVirusTotal(path, hash, t => Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (id == _runId) SetIntelBusy(true, t);
+                    if (id == _runId)
+                    {
+                        SetIntelBusy(true, t);
+                    }
                 })), cts.Token);
-                if (id != _runId) return;
+                if (id != _runId)
+                {
+                    return;
+                }
                 _results.RemoveAll(x => x.Source == ThreatIntel.VirusTotal);
                 _results.Add(r);
                 ShowIntel();
@@ -672,7 +858,10 @@ namespace Vigie.Views.Pages
             catch (OperationCanceledException)
             {
                 // L'envoi peut déjà être parti : le dire plutôt que laisser croire qu'il est annulé.
-                if (id == _runId) SetIntelBusy(false, "Suivi interrompu. Si l'envoi était terminé, le fichier reste chez VirusTotal.");
+                if (id == _runId)
+                {
+                    SetIntelBusy(false, "Suivi interrompu. Si l'envoi était terminé, le fichier reste chez VirusTotal.");
+                }
             }
         }
 
@@ -738,17 +927,26 @@ namespace Vigie.Views.Pages
                 var save = KeyButton("Btn.Primary", "Enregistrer");
                 var test = KeyButton("Btn", "Tester");
                 var forget = KeyButton("Btn.Ghost", "Oublier");
-                row.Children.Add(save); row.Children.Add(test); row.Children.Add(forget);
+                row.Children.Add(save);
+                row.Children.Add(test);
+                row.Children.Add(forget);
                 body.Children.Add(row);
 
                 save.Click += (s, e) =>
                 {
                     var key = input.Password.Length > 0 ? input.Password : ApiVault.Get(src.Id);
-                    if (key == null) { Toast.Show("Collez d'abord une clé.", ToastKind.Warn); return; }
+                    if (key == null)
+                    {
+                        Toast.Show("Collez d'abord une clé.", ToastKind.Warn);
+                        return;
+                    }
                     var wanted = remember.IsChecked == true;
                     var err = ApiVault.Set(src.Id, key, wanted);
                     input.Clear();
-                    if (err != null) Toast.Show(err, ToastKind.Warn);
+                    if (err != null)
+                    {
+                        Toast.Show(err, ToastKind.Warn);
+                    }
                     else
                     {
                         Toast.Show("Clé enregistrée.", ToastKind.Success);
@@ -766,11 +964,17 @@ namespace Vigie.Views.Pages
                         var r = await ThreatIntel.TestKey(src, CancellationToken.None);
                         state.Text = r.State == IntelState.NoDetection ? r.Detail : ThreatIntel.Label(r.State) + " : " + r.Detail;
                     }
-                    finally { test.IsEnabled = true; }
+                    finally
+                    {
+                        test.IsEnabled = true;
+                    }
                 };
                 forget.Click += async (s, e) =>
                 {
-                    if (!await Dlg.Confirm("Oublier cette clé", "La clé " + src.Name + " sera retirée de la mémoire et de ce compte.", "Oublier", Risk.Caution)) return;
+                    if (!await Dlg.Confirm("Oublier cette clé", "La clé " + src.Name + " sera retirée de la mémoire et de ce compte.", "Oublier", Risk.Caution))
+                    {
+                        return;
+                    }
                     ApiVault.Forget(src.Id);
                     input.Clear();
                     remember.IsChecked = false;
@@ -797,19 +1001,38 @@ namespace Vigie.Views.Pages
             var p = _pass;
             var info = p.StringCount.ToString("N0") + " chaînes de 6 caractères ou plus";
             info += " · " + p.Urls.Count + " URL · " + p.Ips.Count + " IP · " + p.Paths.Count + " chemins";
-            if (p.StringsCapped) info += " · limité aux premiers " + Fmt.Size(p.StringsLimit);
-            if (p.Strings.Count < p.StringCount) info += " · liste plafonnée à " + p.Strings.Count + " uniques";
+            if (p.StringsCapped)
+            {
+                info += " · limité aux premiers " + Fmt.Size(p.StringsLimit);
+            }
+            if (p.Strings.Count < p.StringCount)
+            {
+                info += " · liste plafonnée à " + p.Strings.Count + " uniques";
+            }
             StrInfo.Text = info;
             ShowStrings();
         }
 
-        private void OnStringsMode(object s, RoutedEventArgs e) { if (IsLoaded) ShowStrings(); }
+        private void OnStringsMode(object s, RoutedEventArgs e)
+        {
+            if (IsLoaded)
+            {
+                ShowStrings();
+            }
+        }
 
         private void ShowStrings()
         {
             var p = _pass;
-            if (p == null || p.Sha256 == null) return;
-            if (StrAll.IsChecked == true) { StrList.ItemsSource = p.Strings; return; }
+            if (p == null || p.Sha256 == null)
+            {
+                return;
+            }
+            if (StrAll.IsChecked == true)
+            {
+                StrList.ItemsSource = p.Strings;
+                return;
+            }
             var l = p.Urls.Concat(p.Ips).Concat(p.Paths).ToList();
             StrList.ItemsSource = l.Count > 0 ? l : new List<string> { "Aucune URL, IP ou chemin dans ce fichier." };
         }
@@ -817,19 +1040,28 @@ namespace Vigie.Views.Pages
         private void OnCopyStrings(object s, RoutedEventArgs e)
         {
             var t = string.Join(Environment.NewLine, StrList.SelectedItems.Cast<object>().Select(x => x.ToString()));
-            if (t.Length > 0) Copy(t, "Chaînes copiées.");
+            if (t.Length > 0)
+            {
+                Copy(t, "Chaînes copiées.");
+            }
         }
 
         private void OnGoSystem(object s, RoutedEventArgs e) => Nav.Go("system");
 
         private void OnRecheckLocks(object s, RoutedEventArgs e)
         {
-            if (_path != null) _ = FillLocks(_path, _runId, CancellationToken.None);
+            if (_path != null)
+            {
+                _ = FillLocks(_path, _runId, CancellationToken.None);
+            }
         }
 
         private TextBlock Add(Panel host, string key, string value, bool mono = false)
         {
-            if (string.IsNullOrWhiteSpace(value)) return null;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
             var g = new Grid { Margin = new Thickness(0, 0, 0, 5) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(116) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
@@ -841,7 +1073,8 @@ namespace Vigie.Views.Pages
             v.TextWrapping = TextWrapping.Wrap;
             v.FontSize = mono ? 11.5 : 12.5;
             Grid.SetColumn(v, 1);
-            g.Children.Add(k); g.Children.Add(v);
+            g.Children.Add(k);
+            g.Children.Add(v);
             host.Children.Add(g);
             return v;
         }
@@ -862,20 +1095,37 @@ namespace Vigie.Views.Pages
         private async Task PickRoot()
         {
             string p = null;
-            try { p = FolderPicker.Pick("Dossier où chercher les doublons", Hwnd(), DupRoot.Text.Trim()); }
+            try
+            {
+                p = FolderPicker.Pick("Dossier où chercher les doublons", Hwnd(), DupRoot.Text.Trim());
+            }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException || ex is InvalidCastException)
             {
                 p = await Dlg.Prompt("Dossier à examiner", "Chemin complet", DupRoot.Text);
             }
-            if (!string.IsNullOrWhiteSpace(p)) DupRoot.Text = p.Trim();
+            if (!string.IsNullOrWhiteSpace(p))
+            {
+                DupRoot.Text = p.Trim();
+            }
         }
 
         private async void OnDupStart(object s, RoutedEventArgs e)
         {
             var root = DupRoot.Text.Trim();
-            if (root.Length == 0) { await PickRoot(); root = DupRoot.Text.Trim(); }
-            if (root.Length == 0) return;
-            if (!Directory.Exists(root)) { Toast.Show("Dossier introuvable.", ToastKind.Warn); return; }
+            if (root.Length == 0)
+            {
+                await PickRoot();
+                root = DupRoot.Text.Trim();
+            }
+            if (root.Length == 0)
+            {
+                return;
+            }
+            if (!Directory.Exists(root))
+            {
+                Toast.Show("Dossier introuvable.", ToastKind.Warn);
+                return;
+            }
 
             _dup = new CancellationTokenSource();
             var ct = _dup.Token;
@@ -901,13 +1151,19 @@ namespace Vigie.Views.Pages
                 {
                     lock (ui)
                     {
-                        if (sw.ElapsedMilliseconds - last < 120) return;
+                        if (sw.ElapsedMilliseconds - last < 120)
+                        {
+                            return;
+                        }
                         last = sw.ElapsedMilliseconds;
                     }
                     ui.BeginInvoke(new Action(() =>
                     {
                         DupBar.IsIndeterminate = p.Ratio < 0;
-                        if (p.Ratio >= 0) DupBar.Value = p.Ratio;
+                        if (p.Ratio >= 0)
+                        {
+                            DupBar.Value = p.Ratio;
+                        }
                         DupText.Text = "Passe " + p.Pass + " sur 3 : " + p.Text;
                     }));
                 }, ct);
@@ -940,15 +1196,29 @@ namespace Vigie.Views.Pages
             {
                 _rows.Add(new DupRow { IsHeader = true, Group = g, Text = g.Files.Count + " copies de " + Fmt.Size(g.Size) + " · " + g.Hash.Substring(0, 16) + "…", Right = Fmt.Size(g.Recoverable) + " récupérables" });
                 foreach (var f in g.Files.OrderByDescending(x => x.Modified))
+                {
                     _rows.Add(new DupRow { Group = g, File = f, Text = f.Path, Right = f.Modified.ToString("d MMM yyyy HH:mm"), Changed = UpdateDupButtons });
+                }
             }
             DupList.ItemsSource = _rows;
 
             var notes = new List<string>();
-            if (r.Denied > 0) notes.Add(r.Denied + " dossiers refusés");
-            if (r.Unreadable > 0) notes.Add(r.Unreadable + " fichiers illisibles");
-            if (r.HardLinks > 0) notes.Add(r.HardLinks + " liens durs écartés");
-            if (r.Canceled) notes.Insert(0, "interrompu");
+            if (r.Denied > 0)
+            {
+                notes.Add(r.Denied + " dossiers refusés");
+            }
+            if (r.Unreadable > 0)
+            {
+                notes.Add(r.Unreadable + " fichiers illisibles");
+            }
+            if (r.HardLinks > 0)
+            {
+                notes.Add(r.HardLinks + " liens durs écartés");
+            }
+            if (r.Canceled)
+            {
+                notes.Insert(0, "interrompu");
+            }
             if (r.Groups.Count == 0)
             {
                 DupEmptyTitle.Text = r.Canceled ? "Recherche interrompue" : "Aucun doublon";
@@ -977,13 +1247,22 @@ namespace Vigie.Views.Pages
             foreach (var g in _rows.Where(x => !x.IsHeader).GroupBy(x => x.Group))
             {
                 var keep = g.OrderByDescending(x => x.File.Modified).ThenBy(x => x.File.Path.Length).First();
-                foreach (var r in g) r.Selected = r != keep;
+                foreach (var r in g)
+                {
+                    r.Selected = r != keep;
+                }
             }
         }
 
         private void OnClearSel(object s, RoutedEventArgs e)
         {
-            foreach (var r in _rows) if (!r.IsHeader) r.Selected = false;
+            foreach (var r in _rows)
+            {
+                if (!r.IsHeader)
+                {
+                    r.Selected = false;
+                }
+            }
         }
 
         private async void OnDupRecycle(object s, RoutedEventArgs e)
@@ -1009,16 +1288,30 @@ namespace Vigie.Views.Pages
                         && DiskScanner.Forbidden(r.File.Path) == null && r.File.Path.Length < 260;
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is PathTooLongException) { }
-                if (ok) usable.Add(r); else changed++;
+                if (ok)
+                {
+                    usable.Add(r);
+                }
+                else
+                {
+                    changed++;
+                }
             }
-            if (usable.Count == 0) { Toast.Show("Fichiers modifiés, protégés ou chemins trop longs depuis la recherche.", ToastKind.Warn); return; }
+            if (usable.Count == 0)
+            {
+                Toast.Show("Fichiers modifiés, protégés ou chemins trop longs depuis la recherche.", ToastKind.Warn);
+                return;
+            }
 
             var bytes = usable.Sum(x => x.File.Size);
             var msg = usable.Count + " fichiers (" + Fmt.Size(bytes) + ") iront à la Corbeille.\n\n" +
                 string.Join("\n", usable.Take(6).Select(x => x.File.Path)) + (usable.Count > 6 ? "\n… et " + (usable.Count - 6) + " autres" : "") +
                 (changed > 0 ? "\n\n" + changed + " écartés : modifiés, protégés ou chemin trop long." : "") +
                 "\n\nSi Windows ne peut pas les recycler, il demandera avant de les détruire.";
-            if (!await Dlg.Confirm("Supprimer les doublons", msg, "Mettre à la Corbeille", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Supprimer les doublons", msg, "Mettre à la Corbeille", Risk.Danger))
+            {
+                return;
+            }
 
             try
             {
@@ -1029,7 +1322,10 @@ namespace Vigie.Views.Pages
                 Journal.Note("Doublons mis à la Corbeille", gone.Count + " fichiers, " + Fmt.Size(freed) + "\n" + string.Join("\n", gone), left.Count > 0 ? JournalLevel.Warning : JournalLevel.Success);
                 Toast.Show(gone.Count + " fichiers à la Corbeille" + (left.Count > 0 ? ", " + left.Count + " restés en place." : "."), left.Count > 0 ? ToastKind.Warn : ToastKind.Success);
 
-                foreach (var g in _rows.Where(x => x.IsHeader).Select(x => x.Group)) g.Files.RemoveAll(f => gone.Contains(f.Path));
+                foreach (var g in _rows.Where(x => x.IsHeader).Select(x => x.Group))
+                {
+                    g.Files.RemoveAll(f => gone.Contains(f.Path));
+                }
                 var result = new FileForensics.DupResult { Groups = _rows.Where(x => x.IsHeader).Select(x => x.Group).Where(g => g.Files.Count > 1).ToList() };
                 ShowDuplicates(result);
             }

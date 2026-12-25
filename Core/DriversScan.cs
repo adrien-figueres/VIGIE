@@ -28,7 +28,11 @@ namespace Vigie.Core
             var reports = new List<DeviceReport>();
             foreach (var d in inv.Devices)
             {
-                if (!analyzer.NeedsCatalog(d)) { reports.Add(await analyzer.AnalyzeAsync(d, NoOffers, ct).ConfigureAwait(false)); continue; }
+                if (!analyzer.NeedsCatalog(d))
+                {
+                    reports.Add(await analyzer.AnalyzeAsync(d, NoOffers, ct).ConfigureAwait(false));
+                    continue;
+                }
                 var r = new DeviceReport(d) { State = UpdateState.NotChecked };
                 r.Evidence.Add("Vérification en ligne pas encore lancée.");
                 reports.Add(r);
@@ -38,7 +42,9 @@ namespace Vigie.Core
             sources.Add(new SourceReport(WindowsUpdateName, SourceState.Waiting, "Interrogé par « Vérifier en ligne »."));
             sources.Add(new SourceReport(CatalogName, SourceState.Waiting, "Interrogé par « Vérifier en ligne »."));
             if (inv.Devices.Any(AmdDriverCheck.AppliesTo))
+            {
                 sources.Add(new SourceReport(AmdDriverCheck.SourceName, SourceState.Waiting, "Interrogé par « Vérifier en ligne »."));
+            }
             return Snapshot(inv.System, reports, inv.Store, sources);
         }
 
@@ -57,9 +63,11 @@ namespace Vigie.Core
             var reports = new ConcurrentDictionary<string, DeviceReport>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var d in devices)
+            {
                 reports[d.InstanceId] = analyzer.NeedsCatalog(d)
                     ? new DeviceReport(d) { State = UpdateState.Pending }
                     : await analyzer.AnalyzeAsync(d, NoOffers, ct).ConfigureAwait(false);
+            }
 
             var radeons = devices.Where(AmdDriverCheck.AppliesTo).ToList();
 
@@ -68,7 +76,10 @@ namespace Vigie.Core
                 new SourceReport(WindowsUpdateName, SourceState.Running, "Recherche en cours."),
                 new SourceReport(CatalogName, SourceState.Running, "Vérification en cours."),
             };
-            if (radeons.Count > 0) running.Add(new SourceReport(AmdDriverCheck.SourceName, SourceState.Running, "En attente du Catalogue."));
+            if (radeons.Count > 0)
+            {
+                running.Add(new SourceReport(AmdDriverCheck.SourceName, SourceState.Running, "En attente du Catalogue."));
+            }
             inventoryReady?.Report(Snapshot(system, reports.Values, inv.Store, running));
 
             IReadOnlyList<WindowsUpdateDriver> offers = NoOffers;
@@ -84,7 +95,9 @@ namespace Vigie.Core
                 var found = await SearchWindowsUpdateAsync(sources, ct).ConfigureAwait(false);
                 Volatile.Write(ref offers, found);
                 foreach (var d in devices.Where(d => DriverAnalyzer.FindWindowsUpdate(d, found) != null))
+                {
                     Publish(await analyzer.AnalyzeAsync(d, found, ct).ConfigureAwait(false));
+                }
             }
 
             var windowsUpdateTask = SearchWindowsUpdate();
@@ -92,10 +105,15 @@ namespace Vigie.Core
             await CheckCatalogAsync(analyzer, catalog, devices, () => Volatile.Read(ref offers), Publish, progress, ct).ConfigureAwait(false);
 
             if (!windowsUpdateTask.IsCompleted)
+            {
                 progress.Report(new DriverScanProgress(100, "Catalogue terminé, attente de la réponse de Windows Update…"));
+            }
             await windowsUpdateTask.ConfigureAwait(false);
 
-            foreach (var report in UnlinkedUpdates(devices, offers)) Publish(report);
+            foreach (var report in UnlinkedUpdates(devices, offers))
+            {
+                Publish(report);
+            }
 
             sources.Add(DescribeCatalog(reports.Values, catalog));
 
@@ -107,8 +125,10 @@ namespace Vigie.Core
 
             var blocked = BlockedManufacturers(system, devices);
             if (blocked.Count > 0)
+            {
                 sources.Add(new SourceReport("Sites " + string.Join(" et ", blocked), SourceState.Partial,
                     "Ces sites refusent les accès automatisés : leurs versions ne sont pas comparées. Boutons vers leurs pages officielles."));
+            }
 
             progress.Report(new DriverScanProgress(100, "Analyse terminée."));
             return Snapshot(system, reports.Values, inv.Store, sources);
@@ -159,18 +179,30 @@ namespace Vigie.Core
                     publish(AmdDriverCheck.Apply(reports[d.InstanceId], releases, AmdDriverCheck.InstalledVersion(d), page));
                     compared++;
                 }
-                catch (ManufacturerException ex) { failures.Add(ex.Message); }
+                catch (ManufacturerException ex)
+                {
+                    failures.Add(ex.Message);
+                }
             }
 
-            if (failures.Count == 0) return new SourceReport(AmdDriverCheck.SourceName, SourceState.Ok, compared + " carte(s) graphique(s) comparée(s).");
+            if (failures.Count == 0)
+            {
+                return new SourceReport(AmdDriverCheck.SourceName, SourceState.Ok, compared + " carte(s) graphique(s) comparée(s).");
+            }
             return new SourceReport(AmdDriverCheck.SourceName, compared == 0 ? SourceState.Failed : SourceState.Partial, string.Join(" ", failures));
         }
 
         private static List<string> BlockedManufacturers(SystemSummary system, List<DeviceInfo> devices)
         {
             var names = new List<string>();
-            if (system.BoardManufacturer.IndexOf("Micro-Star", StringComparison.OrdinalIgnoreCase) >= 0) names.Add("MSI");
-            if (devices.Any(d => d.IsPresent && HardwareIds.PciVendorName(d) == "Intel")) names.Add("Intel");
+            if (system.BoardManufacturer.IndexOf("Micro-Star", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                names.Add("MSI");
+            }
+            if (devices.Any(d => d.IsPresent && HardwareIds.PciVendorName(d) == "Intel"))
+            {
+                names.Add("Intel");
+            }
             return names;
         }
 
@@ -204,7 +236,10 @@ namespace Vigie.Core
                 })).ConfigureAwait(false);
 
                 pending = results.Where(r => r.State == UpdateState.Deferred).Select(r => r.Device).ToList();
-                if (pending.Count == 0 || retry >= MaxThrottleRetries) return;
+                if (pending.Count == 0 || retry >= MaxThrottleRetries)
+                {
+                    return;
+                }
 
                 progress.Report(new DriverScanProgress(-1, "Microsoft limite les recherches : " + pending.Count + " appareil(s) reporté(s), nouvel essai dans une minute."));
                 await Task.Delay(ThrottleRetryDelay, ct).ConfigureAwait(false);
@@ -218,7 +253,10 @@ namespace Vigie.Core
             {
                 var packages = await DriverStoreReader.ReadAsync(ct).ConfigureAwait(false);
                 var byInf = new Dictionary<string, DriverStorePackage>(StringComparer.OrdinalIgnoreCase);
-                foreach (var p in packages) byInf[p.PublishedName] = p;
+                foreach (var p in packages)
+                {
+                    byInf[p.PublishedName] = p;
+                }
 
                 foreach (var d in devices)
                 {
@@ -227,7 +265,10 @@ namespace Vigie.Core
                         package.DeviceCount++;
                         d.Signer = package.Signer;
                     }
-                    else if (d.IsInboxDriver) d.Signer = "Microsoft Windows";
+                    else if (d.IsInboxDriver)
+                    {
+                        d.Signer = "Microsoft Windows";
+                    }
                 }
 
                 sources.Add(new SourceReport("Magasin de pilotes", SourceState.Ok, packages.Count + " paquets tiers."));
@@ -287,7 +328,10 @@ namespace Vigie.Core
             var stale = catalog.StaleHits > 0 ? ", " + catalog.StaleHits + " réponses anciennes réutilisées" : "";
             var requests = catalog.RequestCount + " requêtes, " + catalog.CacheHits + " réponses du cache" + stale;
 
-            if (unresolved == 0) return new SourceReport(CatalogName, SourceState.Ok, answered + " appareils vérifiés, " + requests + ".");
+            if (unresolved == 0)
+            {
+                return new SourceReport(CatalogName, SourceState.Ok, answered + " appareils vérifiés, " + requests + ".");
+            }
 
             var state = answered == 0 ? SourceState.Failed : SourceState.Partial;
             return new SourceReport(CatalogName, state, unresolved + " appareil(s) non vérifié(s) sur " + (answered + unresolved) + ", " + requests + ". Relancez dans quelques minutes.");

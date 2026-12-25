@@ -26,9 +26,14 @@ namespace Vigie.Core.Connect
         public static SerialTransport Open(ConnEntry e)
         {
             var name = e.Opt("com").Trim().ToUpperInvariant();
-            if (!IsPortName(name)) throw new ArgumentException("Port série refusé : COM1, COM3…");
+            if (!IsPortName(name))
+            {
+                throw new ArgumentException("Port série refusé : COM1, COM3…");
+            }
             if (!int.TryParse(e.Opt("baud", "115200"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var baud) || baud < 50 || baud > 4000000)
+            {
                 throw new ArgumentException("Débit refusé.");
+            }
 
             var port = new SerialPort(name, baud)
             {

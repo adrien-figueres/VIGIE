@@ -27,7 +27,12 @@ namespace Vigie.Core
         public JournalLevel Level
         {
             get => _level;
-            set { _level = value; Raise(nameof(Level)); Raise(nameof(IsRunning)); }
+            set
+            {
+                _level = value;
+                Raise(nameof(Level));
+                Raise(nameof(IsRunning));
+            }
         }
 
         public bool IsRunning => _level == JournalLevel.Running;
@@ -35,12 +40,22 @@ namespace Vigie.Core
         public bool Expanded
         {
             get => _expanded;
-            set { _expanded = value; Raise(nameof(Expanded)); }
+            set
+            {
+                _expanded = value;
+                Raise(nameof(Expanded));
+            }
         }
 
         public string Output
         {
-            get { lock (_out) return _out.ToString(); }
+            get
+            {
+                lock (_out)
+                {
+                    return _out.ToString();
+                }
+            }
         }
 
         public void Append(string line)
@@ -48,7 +63,10 @@ namespace Vigie.Core
             lock (_out)
             {
                 // Plafond : une sortie de plusieurs Mo figerait le TextBox sans rien apporter.
-                if (_out.Length > 400_000) _out.Remove(0, 100_000);
+                if (_out.Length > 400_000)
+                {
+                    _out.Remove(0, 100_000);
+                }
                 _out.AppendLine(line);
             }
             _dirty = true;
@@ -56,7 +74,10 @@ namespace Vigie.Core
 
         internal void FlushIfDirty()
         {
-            if (!_dirty) return;
+            if (!_dirty)
+            {
+                return;
+            }
             _dirty = false;
             Raise(nameof(Output));
         }
@@ -79,7 +100,13 @@ namespace Vigie.Core
         private static DispatcherTimer MakeTimer()
         {
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
-            t.Tick += (s, e) => { foreach (var x in Entries.Where(x => x.IsRunning || x.Expanded)) x.FlushIfDirty(); };
+            t.Tick += (s, e) =>
+            {
+                foreach (var x in Entries.Where(x => x.IsRunning || x.Expanded))
+                {
+                    x.FlushIfDirty();
+                }
+            };
             t.Start();
             return t;
         }
@@ -88,16 +115,33 @@ namespace Vigie.Core
         public static JournalEntry Begin(string title, bool cancellable = false, bool reveal = true)
         {
             var e = new JournalEntry { Title = title, Level = JournalLevel.Running };
-            if (cancellable) e.Cancel = new CancellationTokenSource();
-            OnUi(() => { Entries.Insert(0, e); if (reveal) Started?.Invoke(e); });
+            if (cancellable)
+            {
+                e.Cancel = new CancellationTokenSource();
+            }
+            OnUi(() =>
+            {
+                Entries.Insert(0, e);
+                if (reveal)
+                {
+                    Started?.Invoke(e);
+                }
+            });
             return e;
         }
 
         public static void Note(string title, string detail = null, JournalLevel level = JournalLevel.Info)
         {
             var e = new JournalEntry { Title = title, Level = level };
-            if (!string.IsNullOrEmpty(detail)) e.Append(detail);
-            OnUi(() => { Entries.Insert(0, e); e.FlushIfDirty(); });
+            if (!string.IsNullOrEmpty(detail))
+            {
+                e.Append(detail);
+            }
+            OnUi(() =>
+            {
+                Entries.Insert(0, e);
+                e.FlushIfDirty();
+            });
         }
 
         public static string ExportText()
@@ -107,7 +151,10 @@ namespace Vigie.Core
             {
                 sb.AppendLine($"[{e.Time:yyyy-MM-dd HH:mm:ss}] [{e.Level}] {e.Title}");
                 var o = e.Output;
-                if (o.Length > 0) sb.AppendLine(o);
+                if (o.Length > 0)
+                {
+                    sb.AppendLine(o);
+                }
             }
             return sb.ToString();
         }
@@ -115,8 +162,14 @@ namespace Vigie.Core
         private static void OnUi(Action a)
         {
             var d = Application.Current?.Dispatcher;
-            if (d == null || d.CheckAccess()) a();
-            else d.BeginInvoke(a);
+            if (d == null || d.CheckAccess())
+            {
+                a();
+            }
+            else
+            {
+                d.BeginInvoke(a);
+            }
         }
     }
 }

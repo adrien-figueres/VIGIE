@@ -28,7 +28,10 @@ namespace Vigie.Core.Virt
         public static string HostName(string vmName)
         {
             var name = Regex.Replace((vmName ?? "").ToLowerInvariant(), "[^a-z0-9-]+", "-").Trim('-');
-            if (name.Length > 40) name = name.Substring(0, 40).Trim('-');
+            if (name.Length > 40)
+            {
+                name = name.Substring(0, 40).Trim('-');
+            }
             return name.Length == 0 ? "vm" : name;
         }
 
@@ -36,10 +39,15 @@ namespace Vigie.Core.Virt
         /// <param name="keyboard">Disposition XKB de la console (« fr »), ou null pour garder celle de l'image, QWERTY US.</param>
         public static string UserData(string vmName, string accountKeyLine, string hostPrivate, string hostPublic, string keyboard = null)
         {
-            if (keyboard != null && !KeyboardRx.IsMatch(keyboard)) throw new ArgumentException("Disposition de clavier refusée.");
+            if (keyboard != null && !KeyboardRx.IsMatch(keyboard))
+            {
+                throw new ArgumentException("Disposition de clavier refusée.");
+            }
             hostPrivate = (hostPrivate ?? "").Replace("\r", "");
             if (!PrivateKeyRx.IsMatch(hostPrivate) || !PublicKeyRx.IsMatch(hostPublic ?? "") || (accountKeyLine ?? "").IndexOfAny(new[] { '"', '\n', '\r', '\\' }) >= 0)
+            {
                 throw new ArgumentException("Clé refusée pour le premier démarrage.");
+            }
 
             var b = new StringBuilder();
             b.Append("#cloud-config\n");
@@ -59,7 +67,10 @@ namespace Vigie.Core.Virt
             b.Append("ssh_genkeytypes: []\n");
             b.Append("ssh_keys:\n");
             b.Append("  ed25519_private: |\n");
-            foreach (var line in hostPrivate.TrimEnd('\n').Split('\n')) b.Append("    ").Append(line).Append('\n');
+            foreach (var line in hostPrivate.TrimEnd('\n').Split('\n'))
+            {
+                b.Append("    ").Append(line).Append('\n');
+            }
             b.Append("  ed25519_public: ").Append(hostPublic).Append('\n');
             // Sans son disque, cloud-init croirait à une nouvelle machine et remplacerait la clé d'hôte. Ce fichier est aussi le signal que le premier démarrage est fini.
             if (keyboard != null)
@@ -70,7 +81,9 @@ namespace Vigie.Core.Virt
             }
             b.Append("runcmd:\n");
             if (keyboard != null)
+            {
                 b.Append("  - [sh, -c, \"localectl set-keymap ").Append(keyboard).Append(" 2>/dev/null || true; command -v setupcon >/dev/null && setupcon -k --force 2>/dev/null || true\"]\n");
+            }
             b.Append("  - touch ").Append(DoneFile).Append('\n');
             b.Append("  - sync\n");
             return b.ToString();
@@ -91,7 +104,10 @@ namespace Vigie.Core.Virt
             {
                 foreach (var f in files)
                 {
-                    if (f.Key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) throw new ArgumentException("Nom de fichier refusé.");
+                    if (f.Key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    {
+                        throw new ArgumentException("Nom de fichier refusé.");
+                    }
                     File.WriteAllText(Path.Combine(work, f.Key), f.Value, new UTF8Encoding(false));
                 }
                 var image = Activator.CreateInstance(Type.GetTypeFromProgID("IMAPI2FS.MsftFileSystemImage", true));
@@ -109,11 +125,17 @@ namespace Vigie.Core.Virt
                     {
                         stream.Read(buffer, buffer.Length, read);
                         var n = Marshal.ReadInt32(read);
-                        if (n <= 0) break;
+                        if (n <= 0)
+                        {
+                            break;
+                        }
                         output.Write(buffer, 0, n);
                     }
                 }
-                finally { Marshal.FreeCoTaskMem(read); }
+                finally
+                {
+                    Marshal.FreeCoTaskMem(read);
+                }
             }
             catch (Exception ex) when (ex is TargetInvocationException || ex is COMException)
             {
@@ -121,8 +143,14 @@ namespace Vigie.Core.Virt
             }
             finally
             {
-                try { Directory.Delete(work, true); }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Journal.Note("Dossier de premier démarrage à effacer", work, JournalLevel.Warning); }
+                try
+                {
+                    Directory.Delete(work, true);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    Journal.Note("Dossier de premier démarrage à effacer", work, JournalLevel.Warning);
+                }
             }
         }
 

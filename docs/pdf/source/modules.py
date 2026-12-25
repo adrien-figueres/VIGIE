@@ -3,21 +3,15 @@ import json, os, sys
 from vdoc import *
 
 ORDER = ["socle", "home", "triage", "arsenal", "debloat", "clean", "disks", "files", "network", "system",
-         "virt", "security", "firewall", "events", "account", "settings", "domain"]
+         "virt", "security", "firewall", "events", "settings", "domain"]
 SRC = os.path.join(os.path.dirname(__file__), "contenus")
 OUT = sys.argv[1]
 FOOT = "Vigie 1.1.0  ·  Documentation technique des modules  ·  novembre 2026"
 
 
-def plan_color(plan):
-    p = plan.lower()
-    return GOOD if p.startswith("gratuite") and "pro" not in p else ACCENT2 if p in ("pro", "ad windows hosting") else TEAL
-
-
 def build(num, m):
     name = f"{num:02d}-{m['id']}.pdf"
     chips = [("MODULE " + f"{num:02d}" if m["id"] != "socle" else "TRANSVERSE", NAVY2),
-             ("Offre : " + m.get("plan", "—"), plan_color(m.get("plan", ""))),
              (f"{len(m.get('files', []))} fichiers clés", colors.HexColor("#334155"))]
     doc = Doc(os.path.join(OUT, name), m["title"], "Documentation du module" if m["id"] != "socle" else "Documentation transverse",
               m.get("tagline", ""), chips, FOOT)

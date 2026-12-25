@@ -2,7 +2,6 @@
  "id": "clean",
  "title": "Nettoyage",
  "tagline": "Récupérer de l'espace, effacer les traces d'usage",
- "plan": "Gratuite",
  "summary": "Le Nettoyage mesure puis supprime les fichiers jetables de Windows et des applications (temporaires, caches, rapports d'erreurs, vidages, Corbeille) et, sur demande, les traces d'usage (documents récents, historique Exécuter, historique et cookies des navigateurs, presse-papiers, cache DNS). Chaque cible est d'abord mesurée, puis cochée ou non, et le total récupérable s'affiche avant toute suppression. La suppression passe par une confirmation et est tracée ligne à ligne dans la Boîte noire. Il s'adresse à l'utilisateur qui manque d'espace et au technicien qui doit effacer les traces d'une intervention.",
  "fundamentals": [
   {"title": "Fichiers temporaires et caches", "text": "Windows et les applications écrivent des fichiers de travail dans %TEMP% (AppData\\Local\\Temp du compte) et C:\\Windows\\Temp, ainsi que des caches reconstruits à la demande : miniatures et icônes de l'Explorateur (thumbcache_*.db, iconcache_*.db), shaders DirectX (D3DSCache) et caches des pilotes AMD, NVIDIA et Intel, INetCache, cache du client Bureau à distance. Les navigateurs Chromium (Chrome, Edge, Brave, Opera, Vivaldi) gardent dans chaque profil des dossiers comme Cache, Code Cache ou GPUCache ; Firefox utilise cache2, startupCache, thumbnails et shader-cache. Les supprimer libère de la place, au prix d'une reconstruction ultérieure."},

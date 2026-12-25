@@ -46,9 +46,13 @@ namespace Vigie.Core.Ad
         {
             server = string.IsNullOrWhiteSpace(server) ? null : server.Trim();
             if (server != null && !AdNames.IsDnsName(server) && !IsIPv4(server))
+            {
                 throw new ArgumentException("Nom de serveur invalide : un nom DNS ou une adresse IP est attendu.");
+            }
             if (!string.IsNullOrEmpty(user) && (user.Length > 256 || user.Any(char.IsControl)))
+            {
                 throw new ArgumentException("Nom de compte invalide.");
+            }
 
             var s = new AdSession(server, string.IsNullOrEmpty(user) ? null : user, string.IsNullOrEmpty(user) ? null : password);
             try
@@ -90,7 +94,11 @@ namespace Vigie.Core.Ad
             {
                 foreach (SearchResult r in results)
                 {
-                    if (list.Count >= MaxObjects) { Truncated = true; break; }
+                    if (list.Count >= MaxObjects)
+                    {
+                        Truncated = true;
+                        break;
+                    }
                     list.Add(r.Properties);
                 }
             }
@@ -101,14 +109,34 @@ namespace Vigie.Core.Ad
 
         private static int I(ResultPropertyCollection p, string name)
         {
-            if (!p.Contains(name) || p[name].Count == 0) return 0;
-            try { return Convert.ToInt32(p[name][0]); } catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is InvalidCastException) { return 0; }
+            if (!p.Contains(name) || p[name].Count == 0)
+            {
+                return 0;
+            }
+            try
+            {
+                return Convert.ToInt32(p[name][0]);
+            }
+            catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is InvalidCastException)
+            {
+                return 0;
+            }
         }
 
         private static long L(ResultPropertyCollection p, string name)
         {
-            if (!p.Contains(name) || p[name].Count == 0) return 0;
-            try { return Convert.ToInt64(p[name][0]); } catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is InvalidCastException) { return 0; }
+            if (!p.Contains(name) || p[name].Count == 0)
+            {
+                return 0;
+            }
+            try
+            {
+                return Convert.ToInt64(p[name][0]);
+            }
+            catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is InvalidCastException)
+            {
+                return 0;
+            }
         }
 
         private static DateTime? FileTime(long v) => v <= 0 || v == long.MaxValue ? (DateTime?)null : DateTime.FromFileTimeUtc(v).ToLocalTime();
@@ -118,7 +146,13 @@ namespace Vigie.Core.Ad
         private static List<string> All(ResultPropertyCollection p, string name)
         {
             var list = new List<string>();
-            if (p.Contains(name)) foreach (var v in p[name]) list.Add(Convert.ToString(v));
+            if (p.Contains(name))
+            {
+                foreach (var v in p[name])
+                {
+                    list.Add(Convert.ToString(v));
+                }
+            }
             return list;
         }
 
@@ -139,7 +173,10 @@ namespace Vigie.Core.Ad
                 // Le contrôleur qui a répondu sert ensuite pour tout : lectures et écritures voient le même état.
                 d.Server = AdNames.IsDnsName(host) ? host : _server;
             }
-            if (string.IsNullOrEmpty(d.Dn)) throw new InvalidOperationException("Le serveur n'a pas annoncé de domaine.");
+            if (string.IsNullOrEmpty(d.Dn))
+            {
+                throw new InvalidOperationException("Le serveur n'a pas annoncé de domaine.");
+            }
             d.DnsName = AdNames.DnsOf(d.Dn);
             Domain = d;
 
@@ -169,13 +206,21 @@ namespace Vigie.Core.Ad
             ReadSites(d);
             ReadControllers(d);
             foreach (var t in Search("CN=System," + d.Dn, "(objectClass=trustedDomain)", SearchScope.OneLevel, "trustPartner", "trustDirection", "trustType", "trustAttributes"))
+            {
                 d.Trusts.Add(new AdTrust { Partner = S(t, "trustpartner"), Direction = AdText.TrustDirection(I(t, "trustdirection")), Type = AdText.TrustType(I(t, "trusttype"), I(t, "trustattributes")) });
+            }
         }
 
         private string OwnerOf(string dn)
         {
-            try { return Owner(S(Search(dn, "(objectClass=*)", SearchScope.Base, "fSMORoleOwner").FirstOrDefault(), "fsmoroleowner")); }
-            catch (DirectoryServicesCOMException) { return null; }
+            try
+            {
+                return Owner(S(Search(dn, "(objectClass=*)", SearchScope.Base, "fSMORoleOwner").FirstOrDefault(), "fsmoroleowner"));
+            }
+            catch (DirectoryServicesCOMException)
+            {
+                return null;
+            }
         }
 
         /// <summary>Le propriétaire d'un rôle est l'objet « NTDS Settings » d'un serveur : son parent porte le nom du contrôleur.</summary>
@@ -185,14 +230,20 @@ namespace Vigie.Core.Ad
         {
             var sitesDn = "CN=Sites," + d.ConfigDn;
             foreach (var p in Search(sitesDn, "(objectClass=site)", SearchScope.OneLevel, "name", "distinguishedName"))
+            {
                 d.Sites.Add(new AdSite { Name = S(p, "name"), Dn = S(p, "distinguishedname") });
+            }
             foreach (var p in Search("CN=Subnets," + sitesDn, "(objectClass=subnet)", SearchScope.OneLevel, "name", "siteObject"))
+            {
                 d.Sites.FirstOrDefault(s => string.Equals(s.Dn, S(p, "siteobject"), StringComparison.OrdinalIgnoreCase))?.Subnets.Add(S(p, "name"));
+            }
             foreach (var p in Search("CN=Inter-Site Transports," + sitesDn, "(objectClass=siteLink)", SearchScope.Subtree, "name", "cost", "replInterval", "siteList"))
             {
                 var text = S(p, "name") + " (coût " + I(p, "cost") + ", toutes les " + I(p, "replinterval") + " min)";
                 foreach (var site in All(p, "sitelist"))
+                {
                     d.Sites.FirstOrDefault(s => string.Equals(s.Dn, site, StringComparison.OrdinalIgnoreCase))?.Links.Add(text);
+                }
             }
         }
 
@@ -201,24 +252,34 @@ namespace Vigie.Core.Ad
             // Les serveurs de la configuration portent le site et le catalogue global ; les comptes d'ordinateur, l'OS et le RODC.
             var gc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in Search("CN=Sites," + d.ConfigDn, "(&(objectClass=nTDSDSA)(options:1.2.840.113556.1.4.803:=1))", SearchScope.Subtree, "distinguishedName"))
+            {
                 gc.Add(AdNames.Leaf(AdNames.Parent(S(p, "distinguishedname"))));
+            }
             var siteOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in Search("CN=Sites," + d.ConfigDn, "(objectClass=server)", SearchScope.Subtree, "name", "distinguishedName"))
+            {
                 siteOf[S(p, "name") ?? ""] = AdNames.Leaf(AdNames.Parent(AdNames.Parent(S(p, "distinguishedname"))));
+            }
 
             foreach (var p in Search(d.Dn, "(&(objectCategory=computer)(userAccountControl:1.2.840.113556.1.4.803:=8192))", SearchScope.Subtree,
                 "name", "dNSHostName", "operatingSystem", "operatingSystemVersion", "userAccountControl"))
+            {
                 d.Controllers.Add(Controller(p, gc, siteOf, false));
+            }
             foreach (var p in Search(d.Dn, "(&(objectCategory=computer)(userAccountControl:1.2.840.113556.1.4.803:=67108864))", SearchScope.Subtree,
                 "name", "dNSHostName", "operatingSystem", "operatingSystemVersion", "userAccountControl"))
+            {
                 d.Controllers.Add(Controller(p, gc, siteOf, true));
+            }
 
             foreach (var c in d.Controllers)
             {
                 try
                 {
                     if (AdNames.IsDnsName(c.DnsName))
+                    {
                         c.Addresses = string.Join(", ", Dns.GetHostAddresses(c.DnsName).Select(a => a.ToString()));
+                    }
                 }
                 catch (System.Net.Sockets.SocketException)
                 {
@@ -257,7 +318,10 @@ namespace Vigie.Core.Ad
                 "operatingSystem", "dNSHostName", "managedBy", "gPLink", "gPOptions"))
             {
                 var dn = S(p, "distinguishedname");
-                if (dn == null) continue;
+                if (dn == null)
+                {
+                    continue;
+                }
                 var o = new AdObject
                 {
                     Kind = KindOf(All(p, "objectclass")),
@@ -284,7 +348,10 @@ namespace Vigie.Core.Ad
                 };
                 // Un verrouillage expire seul après sa durée : au-delà, l'horodatage reste mais le compte est libre.
                 var locked = FileTime(L(p, "lockouttime"));
-                if (locked.HasValue && (lockout == TimeSpan.Zero || locked.Value + lockout > DateTime.Now)) o.LockedSince = locked;
+                if (locked.HasValue && (lockout == TimeSpan.Zero || locked.Value + lockout > DateTime.Now))
+                {
+                    o.LockedSince = locked;
+                }
                 list.Add(o);
             }
             return list;
@@ -292,12 +359,30 @@ namespace Vigie.Core.Ad
 
         private static AdKind KindOf(List<string> classes)
         {
-            if (classes.Contains("computer")) return AdKind.Computer;
-            if (classes.Contains("group")) return AdKind.Group;
-            if (classes.Contains("contact")) return AdKind.Contact;
-            if (classes.Contains("user")) return AdKind.User;
-            if (classes.Contains("organizationalUnit")) return AdKind.Unit;
-            if (classes.Contains("container") || classes.Contains("builtinDomain")) return AdKind.Container;
+            if (classes.Contains("computer"))
+            {
+                return AdKind.Computer;
+            }
+            if (classes.Contains("group"))
+            {
+                return AdKind.Group;
+            }
+            if (classes.Contains("contact"))
+            {
+                return AdKind.Contact;
+            }
+            if (classes.Contains("user"))
+            {
+                return AdKind.User;
+            }
+            if (classes.Contains("organizationalUnit"))
+            {
+                return AdKind.Unit;
+            }
+            if (classes.Contains("container") || classes.Contains("builtinDomain"))
+            {
+                return AdKind.Container;
+            }
             return AdKind.Other;
         }
 
@@ -315,7 +400,12 @@ namespace Vigie.Core.Ad
             try
             {
                 foreach (var p in Search("CN=SOM,CN=WMIPolicy,CN=System," + Domain.Dn, "(objectClass=msWMI-Som)", SearchScope.OneLevel, "msWMI-ID", "msWMI-Name"))
-                    if (S(p, "mswmi-id") is string id) filters[id] = S(p, "mswmi-name");
+                {
+                    if (S(p, "mswmi-id") is string id)
+                    {
+                        filters[id] = S(p, "mswmi-name");
+                    }
+                }
             }
             catch (DirectoryServicesCOMException) { }
 
@@ -323,7 +413,10 @@ namespace Vigie.Core.Ad
                 "name", "displayName", "distinguishedName", "versionNumber", "flags", "whenChanged", "gPCWQLFilter"))
             {
                 var guid = S(p, "name");
-                if (!AdNames.IsGpoGuid(guid)) continue;
+                if (!AdNames.IsGpoGuid(guid))
+                {
+                    continue;
+                }
                 var wql = S(p, "gpcwqlfilter");
                 var m = wql == null ? null : Regex.Match(wql, @"\{[0-9A-Fa-f\-]{36}\}");
                 gpos[guid] = new AdGpo
@@ -341,17 +434,26 @@ namespace Vigie.Core.Ad
             // Liens : domaine et UO déjà lus, puis sites dans la configuration.
             var holders = containers.Where(c => !string.IsNullOrEmpty(c.GpLink)).Select(c => (c.Dn, c.GpLink)).ToList();
             var dom = Search(Domain.Dn, "(objectClass=*)", SearchScope.Base, "gPLink").FirstOrDefault();
-            if (dom != null && S(dom, "gplink") is string dl) holders.Add((Domain.Dn, dl));
+            if (dom != null && S(dom, "gplink") is string dl)
+            {
+                holders.Add((Domain.Dn, dl));
+            }
             foreach (var p in Search("CN=Sites," + Domain.ConfigDn, "(&(objectClass=site)(gPLink=*))", SearchScope.OneLevel, "distinguishedName", "gPLink"))
+            {
                 holders.Add((S(p, "distinguishedname"), S(p, "gplink")));
+            }
 
             foreach (var (dn, link) in holders)
+            {
                 foreach (Match m in GpLinkItem.Matches(link))
+                {
                     if (gpos.TryGetValue(m.Groups[1].Value, out var g))
                     {
                         var opt = int.Parse(m.Groups[2].Value);
                         g.Links.Add(new AdGpoLink { TargetDn = dn, Target = AdNames.Readable(dn), Disabled = (opt & 1) != 0, Enforced = (opt & 2) != 0 });
                     }
+                }
+            }
             return gpos.Values.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         });
 
@@ -361,9 +463,13 @@ namespace Vigie.Core.Ad
             // Host est un nom DNS ou une IPv4 contrôlés à l'ouverture, ou le nom annoncé par le contrôleur, revérifié ici.
             var host = Host;
             if (!AdNames.IsGpoGuid(guid) || !(AdNames.IsDnsName(host) || IsIPv4(host)) || !AdNames.IsDnsName(Domain.DnsName))
+            {
                 throw new ArgumentException("Stratégie ou domaine invalide.");
+            }
             using (SmbShare.Open(@"\\" + host + @"\SYSVOL", _user, _password))
+            {
                 return GpoFiles.Read(@"\\" + host + @"\SYSVOL\" + Domain.DnsName + @"\Policies\" + guid);
+            }
         });
     }
 }

@@ -28,8 +28,14 @@ namespace Vigie.Core
 
         private static Encoding GetOem()
         {
-            try { return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
-            catch { return Encoding.UTF8; }
+            try
+            {
+                return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+            }
+            catch
+            {
+                return Encoding.UTF8;
+            }
         }
 
         public static string System32(string file) => Path.Combine(Environment.SystemDirectory, file);
@@ -42,7 +48,10 @@ namespace Vigie.Core
         /// </summary>
         public static string Locate(string tool)
         {
-            if (tool.IndexOfAny(new[] { ':', '\\', '/' }) >= 0) return tool;
+            if (tool.IndexOfAny(new[] { ':', '\\', '/' }) >= 0)
+            {
+                return tool;
+            }
             var dirs = new[]
             {
                 Environment.SystemDirectory,
@@ -79,14 +88,26 @@ namespace Vigie.Core
                     using var p = new Process { StartInfo = psi };
                     p.OutputDataReceived += (s, e) =>
                     {
-                        if (e.Data == null) return;
-                        lock (so) so.AppendLine(e.Data);
+                        if (e.Data == null)
+                        {
+                            return;
+                        }
+                        lock (so)
+                        {
+                            so.AppendLine(e.Data);
+                        }
                         onLine?.Invoke(e.Data);
                     };
                     p.ErrorDataReceived += (s, e) =>
                     {
-                        if (e.Data == null) return;
-                        lock (se) se.AppendLine(e.Data);
+                        if (e.Data == null)
+                        {
+                            return;
+                        }
+                        lock (se)
+                        {
+                            se.AppendLine(e.Data);
+                        }
                         onLine?.Invoke(e.Data);
                     };
                     p.Start();
@@ -94,7 +115,9 @@ namespace Vigie.Core
                     p.BeginErrorReadLine();
 
                     using (ct.Register(() => KillTree(p)))
+                    {
                         p.WaitForExit();
+                    }
 
                     result.Canceled = ct.IsCancellationRequested;
                     result.Code = p.ExitCode;
@@ -164,9 +187,14 @@ namespace Vigie.Core
 
         public IEnumerable<Row> Rows(string k)
         {
-            if (this[k] is Dictionary<string, object> one) return new[] { new Row(one) };
+            if (this[k] is Dictionary<string, object> one)
+            {
+                return new[] { new Row(one) };
+            }
             if (this[k] is IEnumerable e && !(this[k] is string))
+            {
                 return e.OfType<Dictionary<string, object>>().Select(x => new Row(x));
+            }
             return Enumerable.Empty<Row>();
         }
     }
@@ -181,13 +209,21 @@ namespace Vigie.Core
         public static List<Row> ToRows(string json)
         {
             var rows = new List<Row>();
-            if (string.IsNullOrWhiteSpace(json)) return rows;
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return rows;
+            }
             try
             {
                 var o = New().DeserializeObject(json.Trim());
-                if (o is Dictionary<string, object> d) rows.Add(new Row(d));
+                if (o is Dictionary<string, object> d)
+                {
+                    rows.Add(new Row(d));
+                }
                 else if (o is IEnumerable e)
+                {
                     rows.AddRange(e.OfType<Dictionary<string, object>>().Select(x => new Row(x)));
+                }
             }
             catch { }
             return rows;
@@ -195,8 +231,14 @@ namespace Vigie.Core
 
         public static string[] Strings(object o)
         {
-            if (o is string s) return new[] { s };
-            if (o is IEnumerable e) return e.Cast<object>().Where(x => x != null).Select(x => x.ToString()).ToArray();
+            if (o is string s)
+            {
+                return new[] { s };
+            }
+            if (o is IEnumerable e)
+            {
+                return e.Cast<object>().Where(x => x != null).Select(x => x.ToString()).ToArray();
+            }
             return new string[0];
         }
     }

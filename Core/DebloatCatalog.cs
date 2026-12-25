@@ -113,19 +113,25 @@ namespace Vigie.Core
 
         public static bool IsProtected(string name, bool nonRemovable, bool framework, bool resource, string signature)
         {
-            if (nonRemovable || framework || resource) return true;
-            if (string.Equals(signature, "System", StringComparison.OrdinalIgnoreCase)) return true;
+            if (nonRemovable || framework || resource)
+            {
+                return true;
+            }
+            if (string.Equals(signature, "System", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
             return Protected.Any(p => Matches(p, name));
         }
 
         private static bool Matches(string pattern, string name)
-            => pattern.EndsWith("*")
+            => pattern.EndsWith("*", StringComparison.Ordinal)
                 ? name.StartsWith(pattern.Substring(0, pattern.Length - 1), StringComparison.OrdinalIgnoreCase)
                 : string.Equals(pattern, name, StringComparison.OrdinalIgnoreCase);
 
         public static AppInfo Find(string name)
-            => Apps.FirstOrDefault(a => !a.Pattern.EndsWith("*") && string.Equals(a.Pattern, name, StringComparison.OrdinalIgnoreCase))
-               ?? Apps.FirstOrDefault(a => a.Pattern.EndsWith("*") && Matches(a.Pattern, name));
+            => Apps.FirstOrDefault(a => !a.Pattern.EndsWith("*", StringComparison.Ordinal) && string.Equals(a.Pattern, name, StringComparison.OrdinalIgnoreCase))
+               ?? Apps.FirstOrDefault(a => a.Pattern.EndsWith("*", StringComparison.Ordinal) && Matches(a.Pattern, name));
 
         private static AppInfo R(string p, string n, string d, bool light = true) => new AppInfo { Pattern = p, Name = n, Desc = d, Class = AppClass.Remove, Light = light };
         private static AppInfo O(string p, string n, string d) => new AppInfo { Pattern = p, Name = n, Desc = d, Class = AppClass.Optional };
@@ -286,8 +292,16 @@ namespace Vigie.Core
         private static Tweak T(string id, string group, int level, string title, string desc, params RegValue[] values)
             => new Tweak { Id = id, Group = group, Level = level, Title = title, Desc = desc, Values = values };
 
-        private static Tweak Ex(Tweak t) { t.Restart = TweakRestart.Explorer; return t; }
-        private static Tweak Boot(Tweak t) { t.Restart = TweakRestart.Reboot; return t; }
+        private static Tweak Ex(Tweak t)
+        {
+            t.Restart = TweakRestart.Explorer;
+            return t;
+        }
+        private static Tweak Boot(Tweak t)
+        {
+            t.Restart = TweakRestart.Reboot;
+            return t;
+        }
 
         private static Tweak Tasks(string id, int level, string title, string desc, params string[] tasks)
             => new Tweak { Id = id, Group = GroupTelemetry, Level = level, Title = title, Desc = desc, Tasks = tasks };
@@ -695,14 +709,23 @@ namespace Vigie.Core
                 using var k = b.OpenSubKey(v.Path);
                 return k?.GetValue(v.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             }
-            catch { return null; }
+            catch
+            {
+                return null;
+            }
         }
 
         private static bool IsOn(RegValue v)
         {
             var cur = Read(v);
-            if (cur == null) return false;
-            if (v.Kind == RegistryValueKind.String) return string.Equals(cur.ToString(), v.On?.ToString(), StringComparison.Ordinal);
+            if (cur == null)
+            {
+                return false;
+            }
+            if (v.Kind == RegistryValueKind.String)
+            {
+                return string.Equals(cur.ToString(), v.On?.ToString(), StringComparison.Ordinal);
+            }
             return cur is int i && v.On is int on && i == on;
         }
 
@@ -711,7 +734,10 @@ namespace Vigie.Core
             if (t.Tasks.Length > 0)
             {
                 var known = t.Tasks.Where(taskStates.ContainsKey).ToList();
-                if (known.Count == 0) return TweakState.Unknown;
+                if (known.Count == 0)
+                {
+                    return TweakState.Unknown;
+                }
                 var off = known.Count(x => taskStates[x] == "Disabled");
                 return off == known.Count ? TweakState.Applied : off > 0 ? TweakState.Partial : TweakState.Default;
             }
@@ -737,7 +763,10 @@ namespace Vigie.Core
                             using var k = b.CreateSubKey(v.Path, true);
                             k.SetValue(v.Name, v.On, v.Kind);
                         }
-                        else if (v.DeleteKey != null) b.DeleteSubKeyTree(v.DeleteKey, false);
+                        else if (v.DeleteKey != null)
+                        {
+                            b.DeleteSubKeyTree(v.DeleteKey, false);
+                        }
                         else if (v.Off != null)
                         {
                             using var k = b.CreateSubKey(v.Path, true);
@@ -763,7 +792,10 @@ namespace Vigie.Core
             {
                 var r = await Sh.Ps(script).ConfigureAwait(true);
                 log.Append(r.Out).Append(r.Err);
-                if (!r.Ok) ok = false;
+                if (!r.Ok)
+                {
+                    ok = false;
+                }
             }
 
             Journal.Note((apply ? "Réglage appliqué : " : "Réglage rétabli : ") + t.Title, log.ToString().TrimEnd(),
@@ -773,7 +805,10 @@ namespace Vigie.Core
 
         private static string TaskScript(Tweak t, bool apply)
         {
-            if (t.Tasks.Length == 0) return null;
+            if (t.Tasks.Length == 0)
+            {
+                return null;
+            }
             var verb = apply ? "Disable-ScheduledTask" : "Enable-ScheduledTask";
             var list = string.Join(",", t.Tasks.Select(DebloatCatalog.PsQuote));
             return "$fail=0;foreach($t in @(" + list + ")){ $i=$t.LastIndexOf('\\'); $x=Get-ScheduledTask -TaskPath $t.Substring(0,$i+1) -TaskName $t.Substring($i+1) -ErrorAction SilentlyContinue;" +
@@ -787,7 +822,10 @@ namespace Vigie.Core
             var all = DebloatCatalog.Tweaks.SelectMany(t => t.Tasks).ToList();
             var folders = all.Select(t => t.Substring(0, t.LastIndexOf('\\') + 1)).Distinct().Select(DebloatCatalog.PsQuote);
             var rows = await Sh.PsRows("foreach($p in @(" + string.Join(",", folders) + ")){ Get-ScheduledTask -TaskPath $p -ErrorAction SilentlyContinue | Select-Object TaskPath,TaskName,@{n='S';e={\"$($_.State)\"}} }").ConfigureAwait(false);
-            foreach (var r in rows) map[r.S("TaskPath") + r.S("TaskName")] = r.S("S");
+            foreach (var r in rows)
+            {
+                map[r.S("TaskPath") + r.S("TaskName")] = r.S("S");
+            }
             return map;
         }
     }
@@ -807,11 +845,23 @@ namespace Vigie.Core
         {
             try
             {
-                if (!WTSQuerySessionInformationW(IntPtr.Zero, -1, WTSUserName, out var p, out _)) return null;
-                try { return Marshal.PtrToStringUni(p); }
-                finally { WTSFreeMemory(p); }
+                if (!WTSQuerySessionInformationW(IntPtr.Zero, -1, WTSUserName, out var p, out _))
+                {
+                    return null;
+                }
+                try
+                {
+                    return Marshal.PtrToStringUni(p);
+                }
+                finally
+                {
+                    WTSFreeMemory(p);
+                }
             }
-            catch { return null; }
+            catch
+            {
+                return null;
+            }
         }
 
         public static bool OtherAccount(out string sessionUser)

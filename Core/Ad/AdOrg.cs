@@ -62,18 +62,30 @@ namespace Vigie.Core.Ad
             // Les postes : géré par, puis session ouverte, puis nom.
             var byDn = org.Users.ToDictionary(u => u.Dn, StringComparer.OrdinalIgnoreCase);
             var bySam = new Dictionary<string, AdObject>(StringComparer.OrdinalIgnoreCase);
-            foreach (var u in org.Users) if (!string.IsNullOrEmpty(u.Sam) && !bySam.ContainsKey(u.Sam)) bySam[u.Sam] = u;
+            foreach (var u in org.Users)
+            {
+                if (!string.IsNullOrEmpty(u.Sam) && !bySam.ContainsKey(u.Sam))
+                {
+                    bySam[u.Sam] = u;
+                }
+            }
             var named = org.Users.Where(u => u.Sam != null && u.Sam.Length >= 4).OrderByDescending(u => u.Sam.Length).ToList();
 
             foreach (var pc in org.Computers)
             {
                 AdObject owner = null;
                 var link = PcLink.Owner;
-                if (pc.ManagedBy != null) byDn.TryGetValue(pc.ManagedBy, out owner);
+                if (pc.ManagedBy != null)
+                {
+                    byDn.TryGetValue(pc.ManagedBy, out owner);
+                }
                 if (owner == null)
                 {
                     var sam = AdPresence.SessionSam(sessionOf?.Invoke(pc));
-                    if (sam != null && bySam.TryGetValue(sam, out owner)) link = PcLink.Session;
+                    if (sam != null && bySam.TryGetValue(sam, out owner))
+                    {
+                        link = PcLink.Session;
+                    }
                 }
                 if (owner == null)
                 {
@@ -82,9 +94,16 @@ namespace Vigie.Core.Ad
                 }
 
                 var entry = new OrgPc { Pc = pc, Link = link };
-                if (owner == null) { org.Orphans.Add(entry); continue; }
+                if (owner == null)
+                {
+                    org.Orphans.Add(entry);
+                    continue;
+                }
                 org.OwnerOf[pc.Dn] = owner;
-                if (!org.PcsOf.TryGetValue(owner.Dn, out var list)) org.PcsOf[owner.Dn] = list = new List<OrgPc>();
+                if (!org.PcsOf.TryGetValue(owner.Dn, out var list))
+                {
+                    org.PcsOf[owner.Dn] = list = new List<OrgPc>();
+                }
                 list.Add(entry);
             }
 
@@ -98,20 +117,31 @@ namespace Vigie.Core.Ad
                 var any = false;
                 foreach (var g in u.MemberOf)
                 {
-                    if (!groups.TryGetValue(g, out var group)) continue;
+                    if (!groups.TryGetValue(g, out var group))
+                    {
+                        continue;
+                    }
                     any = true;
                     if (!members.TryGetValue(g, out var og))
+                    {
                         members[g] = og = new OrgGroup { Group = group, Title = group.Name, BuiltIn = AdNames.IsUnder(group.Dn, defaultUsers) };
+                    }
                     og.Users.Add(u);
                 }
-                if (!any) loose.Users.Add(u);
+                if (!any)
+                {
+                    loose.Users.Add(u);
+                }
             }
 
             // Les groupes créés par l'administrateur d'abord, les groupes par défaut du conteneur Users ensuite.
             org.Groups = members.Values
                 .OrderBy(g => g.BuiltIn)
                 .ThenBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
-            if (loose.Users.Count > 0) org.Groups.Add(loose);
+            if (loose.Users.Count > 0)
+            {
+                org.Groups.Add(loose);
+            }
             return org;
         }
     }

@@ -56,7 +56,13 @@ namespace Vigie.Views.Pages
             bar.Children.Add(tools);
             _path.Margin = new Thickness(0, 0, 6, 0);
             _path.ToolTip = "Chemin : Entrée pour y aller";
-            _path.KeyDown += (s, e) => { if (e.Key == Key.Enter) _ = Navigate(_path.Text.Trim()); };
+            _path.KeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Enter)
+                {
+                    _ = Navigate(_path.Text.Trim());
+                }
+            };
             Children.Add(bar);
 
             SetRow(_tree, 1);
@@ -99,7 +105,10 @@ namespace Vigie.Views.Pages
 
         public async Task Start()
         {
-            if (_fs != null || _busy) return;
+            if (_fs != null || _busy)
+            {
+                return;
+            }
             _busy = true;
             _idle.Visibility = Visibility.Collapsed;
             Say("Connexion…");
@@ -114,9 +123,15 @@ namespace Vigie.Views.Pages
                 _fs = null;
                 _idle.Visibility = Visibility.Visible;
                 Say(SshLaunch.Explain(ex.Message) ?? ex.Message, true);
-                if (ex.Message.Contains("HAS CHANGED")) Alert(ex.Message);
+                if (ex.Message.Contains("HAS CHANGED"))
+                {
+                    Alert(ex.Message);
+                }
             }
-            finally { _busy = false; }
+            finally
+            {
+                _busy = false;
+            }
         }
 
         /// <summary>Empreinte changée : la plus grave des alertes, tracée et montrée même si l'onglet n'est pas au premier plan.</summary>
@@ -130,7 +145,10 @@ namespace Vigie.Views.Pages
 
         private async Task Navigate(string path)
         {
-            if (_fs == null || string.IsNullOrEmpty(path)) return;
+            if (_fs == null || string.IsNullOrEmpty(path))
+            {
+                return;
+            }
             Say("Lecture de " + path + "…");
             try
             {
@@ -138,7 +156,10 @@ namespace Vigie.Views.Pages
                 _root = path;
                 _path.Text = path;
                 _tree.Items.Clear();
-                foreach (var i in Sorted(items)) _tree.Items.Add(Node(i));
+                foreach (var i in Sorted(items))
+                {
+                    _tree.Items.Add(Node(i));
+                }
                 Say(items.Count == 0 ? "Dossier vide." : items.Count + " éléments");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException)
@@ -155,7 +176,10 @@ namespace Vigie.Views.Pages
             var head = new StackPanel { Orientation = Orientation.Horizontal };
             head.Children.Add(new TextBlock { Text = item.Glyph, Style = Style("T.Icon"), FontSize = 13, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
             head.Children.Add(new TextBlock { Text = item.Name, Style = Style("T.Body"), VerticalAlignment = VerticalAlignment.Center });
-            if (!item.Dir) head.Children.Add(new TextBlock { Text = item.SizeText, Style = Style("T.Label"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            if (!item.Dir)
+            {
+                head.Children.Add(new TextBlock { Text = item.SizeText, Style = Style("T.Label"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            }
             var node = new TreeViewItem { Header = head, Tag = item, ToolTip = item.Path + (item.Perms != null ? "\n" + item.Perms : "") + (item.Modified != null ? "\n" + item.ModifiedText : "") };
             if (item.Dir)
             {
@@ -170,12 +194,18 @@ namespace Vigie.Views.Pages
         {
             var node = (TreeViewItem)sender;
             e.Handled = true;
-            if (!(node.Tag is RemoteItem item) || node.Items.Count != 1 || ((TreeViewItem)node.Items[0]).Tag != null) return;
+            if (!(node.Tag is RemoteItem item) || node.Items.Count != 1 || ((TreeViewItem)node.Items[0]).Tag != null)
+            {
+                return;
+            }
             try
             {
                 var items = await _fs.List(item.Path);
                 node.Items.Clear();
-                foreach (var i in Sorted(items)) node.Items.Add(Node(i));
+                foreach (var i in Sorted(items))
+                {
+                    node.Items.Add(Node(i));
+                }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
@@ -187,11 +217,20 @@ namespace Vigie.Views.Pages
         private void OnDouble(object sender, MouseButtonEventArgs e)
         {
             var item = Selected;
-            if (item == null || item.Dir) return;
+            if (item == null || item.Dir)
+            {
+                return;
+            }
             e.Handled = true;
             // Un texte s'ouvre dans l'éditeur, le reste se télécharge : le menu offre les deux dans tous les cas.
-            if (Syntax.LooksText(item.Name) && item.Size <= RemoteEditor.MaxSize) _ = Edit(item);
-            else _ = Download(item);
+            if (Syntax.LooksText(item.Name) && item.Size <= RemoteEditor.MaxSize)
+            {
+                _ = Edit(item);
+            }
+            else
+            {
+                _ = Download(item);
+            }
         }
 
         private ContextMenu Menu()
@@ -200,7 +239,13 @@ namespace Vigie.Views.Pages
             MenuItem I(string text, Action<RemoteItem> act)
             {
                 var mi = new MenuItem { Header = text };
-                mi.Click += (s, e) => { if (Selected is RemoteItem it) act(it); };
+                mi.Click += (s, e) =>
+                {
+                    if (Selected is RemoteItem it)
+                    {
+                        act(it);
+                    }
+                };
                 m.Items.Add(mi);
                 return mi;
             }
@@ -209,7 +254,14 @@ namespace Vigie.Views.Pages
             I("Ouvrir ce dossier ici", it => _ = Navigate(it.Dir ? it.Path : _fs.Parent(it.Path)));
             I("Renommer…", it => _ = Rename(it));
             I("Nouveau dossier…", it => _ = NewFolder(it.Dir ? it.Path : _fs.Parent(it.Path)));
-            I("Copier le chemin", it => { try { Clipboard.SetText(it.Path); } catch (System.Runtime.InteropServices.COMException) { } });
+            I("Copier le chemin", it =>
+            {
+                try
+                {
+                    Clipboard.SetText(it.Path);
+                }
+                catch (System.Runtime.InteropServices.COMException) { }
+            });
             m.Items.Add(new Separator());
             I("Supprimer…", it => _ = Delete(it));
             return m;
@@ -219,17 +271,37 @@ namespace Vigie.Views.Pages
 
         private async Task Edit(RemoteItem item)
         {
-            if (_fs == null || item == null) return;
-            if (item.Dir) { Say("Choisissez un fichier à modifier.", true); return; }
+            if (_fs == null || item == null)
+            {
+                return;
+            }
+            if (item.Dir)
+            {
+                Say("Choisissez un fichier à modifier.", true);
+                return;
+            }
             Say("Ouverture de " + item.Name + "…");
             var error = await RemoteEditor.Edit(_fs, item);
-            if (error != null) Say(error, true);
-            else Say(item.Name + " ouvert dans l'éditeur.");
+            if (error != null)
+            {
+                Say(error, true);
+            }
+            else
+            {
+                Say(item.Name + " ouvert dans l'éditeur.");
+            }
         }
 
         private async Task Download(RemoteItem item)
         {
-            if (_fs == null || item == null || item.Dir) { if (item?.Dir == true) Say("Seuls les fichiers se téléchargent un par un.", true); return; }
+            if (_fs == null || item == null || item.Dir)
+            {
+                if (item?.Dir == true)
+                {
+                    Say("Seuls les fichiers se téléchargent un par un.", true);
+                }
+                return;
+            }
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
                 FileName = RemoteNames.LocalName(item.Name),
@@ -238,27 +310,46 @@ namespace Vigie.Views.Pages
                 // Le nom vient du serveur : pas d'extension ajoutée ni ôtée sans le montrer.
                 AddExtension = false,
             };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true)
+            {
+                return;
+            }
             await Transfer("Téléchargement de " + item.Name, item.Size, (p, ct) => _fs.Download(item, dlg.FileName, p, ct));
         }
 
         private async Task PickUpload()
         {
-            if (_fs == null || _root == null) return;
+            if (_fs == null || _root == null)
+            {
+                return;
+            }
             var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true)
+            {
+                return;
+            }
             await Upload(dlg.FileNames, Selected?.Dir == true ? Selected.Path : _root);
         }
 
         private async void OnDrop(object sender, DragEventArgs e)
         {
-            if (_fs == null || !e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+            if (_fs == null || !e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                return;
+            }
             var files = ((string[])e.Data.GetData(DataFormats.FileDrop)).Where(File.Exists).ToArray();
             var target = (e.OriginalSource as DependencyObject)?.ParentOf<TreeViewItem>()?.Tag as RemoteItem;
             var dir = target == null ? _root : target.Dir ? target.Path : _fs.Parent(target.Path);
             e.Handled = true;
-            if (files.Length == 0) { Say("Seuls les fichiers s'envoient, pas les dossiers.", true); return; }
-            if (!await Dlg.Confirm("Envoyer " + files.Length + " fichier(s)", "Vers " + dir + " sur " + _fs.Title + ". Un fichier du même nom sera remplacé.", "Envoyer", Risk.Caution)) return;
+            if (files.Length == 0)
+            {
+                Say("Seuls les fichiers s'envoient, pas les dossiers.", true);
+                return;
+            }
+            if (!await Dlg.Confirm("Envoyer " + files.Length + " fichier(s)", "Vers " + dir + " sur " + _fs.Title + ". Un fichier du même nom sera remplacé.", "Envoyer", Risk.Caution))
+            {
+                return;
+            }
             await Upload(files, dir);
         }
 
@@ -267,14 +358,21 @@ namespace Vigie.Views.Pages
             foreach (var f in files)
             {
                 var len = new FileInfo(f).Length;
-                if (!await Transfer("Envoi de " + Path.GetFileName(f), len, async (p, ct) => { await _fs.Upload(f, dir, p, ct); })) break;
+                if (!await Transfer("Envoi de " + Path.GetFileName(f), len, async (p, ct) => { await _fs.Upload(f, dir, p, ct); }))
+                {
+                    break;
+                }
             }
             await Navigate(_root);
         }
 
         private async Task<bool> Transfer(string title, long total, Func<IProgress<long>, CancellationToken, Task> run)
         {
-            if (_transfer != null) { Say("Un transfert est déjà en cours.", true); return false; }
+            if (_transfer != null)
+            {
+                Say("Un transfert est déjà en cours.", true);
+                return false;
+            }
             _transfer = new CancellationTokenSource();
             _cancel.Visibility = Visibility.Visible;
             var progress = new Progress<long>(done => Say(title + " : " + Fmt.Size(done) + (total > 0 ? " sur " + Fmt.Size(total) : "")));
@@ -286,7 +384,11 @@ namespace Vigie.Views.Pages
                 Journal.Note(title, _fs.Title, JournalLevel.Success);
                 return true;
             }
-            catch (OperationCanceledException) { Say(title + " : interrompu.", true); return false; }
+            catch (OperationCanceledException)
+            {
+                Say(title + " : interrompu.", true);
+                return false;
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException)
             {
                 Say(title + " : " + ex.Message, true);
@@ -302,31 +404,60 @@ namespace Vigie.Views.Pages
 
         private async Task NewFolder(string parent)
         {
-            if (_fs == null || parent == null) return;
+            if (_fs == null || parent == null)
+            {
+                return;
+            }
             var name = await Dlg.Prompt("Nouveau dossier", "Nom du dossier dans " + parent, "");
-            if (string.IsNullOrWhiteSpace(name)) return;
-            try { await _fs.MakeDir(parent, name.Trim()); await Navigate(_root); }
-            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException) { Say(ex.Message, true); }
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return;
+            }
+            try
+            {
+                await _fs.MakeDir(parent, name.Trim());
+                await Navigate(_root);
+            }
+            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
+            {
+                Say(ex.Message, true);
+            }
         }
 
         private async Task Rename(RemoteItem item)
         {
             var name = await Dlg.Prompt("Renommer", "Nouveau nom", item.Name);
-            if (string.IsNullOrWhiteSpace(name) || name.Trim() == item.Name) return;
-            try { await _fs.Rename(item, name.Trim()); await Navigate(_root); }
-            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException) { Say(ex.Message, true); }
+            if (string.IsNullOrWhiteSpace(name) || name.Trim() == item.Name)
+            {
+                return;
+            }
+            try
+            {
+                await _fs.Rename(item, name.Trim());
+                await Navigate(_root);
+            }
+            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
+            {
+                Say(ex.Message, true);
+            }
         }
 
         private async Task Delete(RemoteItem item)
         {
-            if (!await Dlg.Confirm("Supprimer " + item.Name, (item.Dir ? "Dossier vide seulement. " : "") + item.Path + " sur " + _fs.Title + " sera supprimé définitivement.", "Supprimer", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Supprimer " + item.Name, (item.Dir ? "Dossier vide seulement. " : "") + item.Path + " sur " + _fs.Title + " sera supprimé définitivement.", "Supprimer", Risk.Danger))
+            {
+                return;
+            }
             try
             {
                 await _fs.Delete(item);
                 Journal.Note("Suppression distante", _fs.Title + " : " + item.Path, JournalLevel.Success);
                 await Navigate(_root);
             }
-            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException) { Say(ex.Message, true); }
+            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
+            {
+                Say(ex.Message, true);
+            }
         }
 
         public void Close()
@@ -341,7 +472,10 @@ namespace Vigie.Views.Pages
     {
         public static T ParentOf<T>(this DependencyObject d) where T : DependencyObject
         {
-            while (d != null && !(d is T)) d = d is System.Windows.Media.Visual || d is System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            while (d != null && !(d is T))
+            {
+                d = d is System.Windows.Media.Visual || d is System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            }
             return d as T;
         }
     }

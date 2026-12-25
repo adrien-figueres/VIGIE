@@ -75,6 +75,7 @@
                             <Button x:Name="RemoveBtn" Content="Supprimer" Style="{StaticResource Btn.Danger}" Margin="3,0,0,0" Click="OnRemove" />
                         </UniformGrid>
                         <Button x:Name="PkgBtn" Content="Paquets" Style="{StaticResource Btn}" Margin="0,6,0,0" ToolTip="Installer, retirer et mettre à jour les paquets d'une VM Linux en marche, par SSH." Click="OnPackages" />
+                        <Button x:Name="TuneBtn" Content="Réglages" Style="{StaticResource Btn}" Margin="0,6,0,0" ToolTip="Processeurs, threads, mémoire et résolution de la VM, à chaud quand Hyper-V le permet." Click="OnTune" />
                     </StackPanel>
 
                     <StackPanel x:Name="Snaps" Grid.Row="3" Margin="2,10,2,2" IsEnabled="False">
@@ -105,12 +106,9 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ListBox x:Name="ScreenTabs" SelectionChanged="OnScreenPicked" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <!-- Les boutons passent sous les onglets quand la fenêtre est étroite, au lieu de les écraser. -->
+                        <WrapPanel Margin="0,0,0,2">
+                            <ListBox x:Name="ScreenTabs" Margin="0,0,8,4" SelectionChanged="OnScreenPicked" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Orientation="Horizontal" />
@@ -132,12 +130,14 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
                                 <Button x:Name="SideBtn" Content="Côte à côte" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Affiche tous les écrans ouverts en mosaïque, ou un seul à la fois." Click="OnSideBySide" />
                                 <Button x:Name="PasteBtn" Content="Coller dans la VM" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnPasteToVm" MouseRightButtonUp="OnPasteKeyboard"
                                         ToolTip="Tape dans la VM de l'écran choisi le texte copié sur cet ordinateur, selon le clavier de la VM (clic droit pour le changer). Marche avec tout système, même sans session ouverte." />
                                 <Button x:Name="EnhancedBtn" Content="Presse-papiers partagé" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnEnhanced"
                                         ToolTip="Session améliorée : copier-coller dans les deux sens. L'invité doit la gérer (Windows, ou Linux avec xrdp) et demande son compte." />
+                                <Button x:Name="ResolutionBtn" Content="Résolution" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnResolution"
+                                        ToolTip="Change la résolution de l'écran choisi : tout de suite avec le presse-papiers partagé, en redémarrant la VM sinon." />
                                 <Button Content="Ctrl+Alt+Suppr" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Envoie la combinaison à la VM de l'écran choisi." Click="OnCtrlAltDel" />
                                 <Button Content="Fermer l'écran" Style="{StaticResource Btn}" Margin="0,0,8,0" ToolTip="Ferme l'écran choisi. La VM continue de tourner." Click="OnCloseScreen" />
                                 <Button x:Name="DetachBtn" Content="Détacher" Style="{StaticResource Btn}" Margin="0,0,8,0" Click="OnDetach"
@@ -145,7 +145,7 @@
                                 <Button Content="Plein écran" Style="{StaticResource Btn}" Click="OnFullScreen"
                                         ToolTip="Affiche l'écran choisi en plein écran. Pour en sortir : la barre en haut de l'écran, ou Ctrl+Alt+Pause." />
                             </StackPanel>
-                        </Grid>
+                        </WrapPanel>
                         <!-- Les cases restent dans cette grille : un écran natif ne supporte pas d'être déplacé d'un parent à l'autre. -->
                         <Grid x:Name="ScreenHost" Grid.Row="1" />
                     </Grid>
@@ -156,6 +156,7 @@
                     </StackPanel>
                     <pages:VmWizard x:Name="Wizard" Visibility="Collapsed" Created="OnWizardCreated" Closed="OnWizardClosed" />
                     <pages:PkgPanel x:Name="Packages" Visibility="Collapsed" Closed="OnPackagesClosed" AccountWanted="OnPackagesAccount" />
+                    <pages:VmSettingsPanel x:Name="Tuning" Visibility="Collapsed" Closed="OnTuningClosed" />
                 </Grid>
             </Border>
         </Grid>

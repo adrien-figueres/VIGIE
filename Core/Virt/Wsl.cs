@@ -63,7 +63,10 @@ namespace Vigie.Core.Virt
 
         internal static string CheckName(string name)
         {
-            if (!IsValidName(name)) throw new ArgumentException("Nom de distribution refusé : " + name);
+            if (!IsValidName(name))
+            {
+                throw new ArgumentException("Nom de distribution refusé : " + name);
+            }
             return name;
         }
 
@@ -71,7 +74,9 @@ namespace Vigie.Core.Virt
         internal static string CheckPath(string path)
         {
             if (string.IsNullOrWhiteSpace(path) || !Regex.IsMatch(path, @"^[A-Za-z]:\\") || path.IndexOfAny(new[] { '"', '\r', '\n' }) >= 0)
+            {
                 throw new ArgumentException("Chemin refusé : indiquez un chemin local complet, par exemple D:\\WSL\\Ubuntu.");
+            }
             // Un antislash final échapperait le guillemet fermant.
             return "\"" + path.TrimEnd('\\') + (path.TrimEnd('\\').Length == 2 ? "\\\\" : "") + "\"";
         }
@@ -98,11 +103,23 @@ namespace Vigie.Core.Virt
         /// <summary>Séparé des sondes pour rester testable. InstallState : 1 activée, 2 désactivée, 3 ou 0 absente.</summary>
         internal static WslState Classify(int linux, int platform, bool store, bool inbox, bool activated)
         {
-            if (activated) return WslState.RebootRequired;
+            if (activated)
+            {
+                return WslState.RebootRequired;
+            }
             // Sans la plateforme de machine virtuelle, toute distribution WSL 2, celles du catalogue comprises, refuse de démarrer.
-            if ((store || (inbox && linux == 1)) && platform != 2) return WslState.Ready;
-            if (linux == 1 && platform != 2 && !store && !inbox) return WslState.RebootRequired;
-            if (linux != 1 && linux != 2 && !store) return WslState.NotOffered;
+            if ((store || (inbox && linux == 1)) && platform != 2)
+            {
+                return WslState.Ready;
+            }
+            if (linux == 1 && platform != 2 && !store && !inbox)
+            {
+                return WslState.RebootRequired;
+            }
+            if (linux != 1 && linux != 2 && !store)
+            {
+                return WslState.NotOffered;
+            }
             return WslState.Disabled;
         }
 
@@ -124,21 +141,30 @@ namespace Vigie.Core.Virt
         public static async Task<List<WslDistro>> List(bool fresh = false)
         {
             var t = _listing;
-            if (fresh || t == null || t.IsCompleted) _listing = t = ReadList();
+            if (fresh || t == null || t.IsCompleted)
+            {
+                _listing = t = ReadList();
+            }
             return new List<WslDistro>(await t.ConfigureAwait(false));
         }
 
         private static async Task<List<WslDistro>> ReadList()
         {
             var list = new List<WslDistro>();
-            if (!Available) return list;
+            if (!Available)
+            {
+                return list;
+            }
             using var limit = new System.Threading.CancellationTokenSource(30000);
             // Les deux lectures partent ensemble : wsl.exe met souvent plus d'une seconde à répondre.
             var allTask = Run("--list --verbose", null, limit.Token);
             var runningTask = Run("--list --running --quiet", null, limit.Token);
             await Task.WhenAll(allTask, runningTask).ConfigureAwait(false);
             var all = allTask.Result;
-            if (all.Code != 0 || all.Canceled) return list;
+            if (all.Code != 0 || all.Canceled)
+            {
+                return list;
+            }
             var running = runningTask.Result;
             var up = new HashSet<string>(Lines(running.Out), StringComparer.OrdinalIgnoreCase);
             var disks = DiskSizes();
@@ -146,7 +172,10 @@ namespace Vigie.Core.Virt
             foreach (var row in Lines(all.Out))
             {
                 var m = RowRx.Match(row);
-                if (!m.Success) continue;
+                if (!m.Success)
+                {
+                    continue;
+                }
                 var name = m.Groups[2].Value;
                 list.Add(new WslDistro
                 {
@@ -163,14 +192,17 @@ namespace Vigie.Core.Virt
         private static Task<List<WslOnline>> _online;
 
         /// <summary>
-        /// Distributions proposées par Microsoft, lues une fois par session : un premier appel dès l'ouverture de la page rend le catalogue instantané.
+        /// Distributions proposées par Microsoft, lues une fois par session, à l'ouverture de l'assistant d'installation.
         /// Vide si le catalogue n'est pas joignable, et alors relu au prochain appel.
         /// </summary>
         public static Task<List<WslOnline>> Online()
         {
             var t = _online;
             // Annulée (wsl.exe resté muet 30 s) ou en échec, la tâche n'a pas de Result lisible : on relit.
-            if (t == null || (t.IsCompleted && (t.Status != TaskStatus.RanToCompletion || t.Result.Count == 0))) _online = t = ReadOnline();
+            if (t == null || (t.IsCompleted && (t.Status != TaskStatus.RanToCompletion || t.Result.Count == 0)))
+            {
+                _online = t = ReadOnline();
+            }
             return t;
         }
 
@@ -181,7 +213,10 @@ namespace Vigie.Core.Virt
             {
                 using var cts = new System.Threading.CancellationTokenSource(10000);
                 var list = ParseOnline(await IsoFetcher.ReadText(Hangar.Manifest, cts.Token).ConfigureAwait(false));
-                if (list.Count > 0) return list;
+                if (list.Count > 0)
+                {
+                    return list;
+                }
             }
             // Réseau, refus ou JSON inattendu : quelle que soit la panne du manifeste, wsl.exe reste le recours.
             catch (Exception) { }
@@ -189,8 +224,14 @@ namespace Vigie.Core.Virt
             // Sur un poste où WSL n'est pas installé, wsl.exe peut attendre une touche qui ne viendra jamais.
             using var limit = new System.Threading.CancellationTokenSource(30000);
             ShResult r;
-            try { r = await Run("--list --online", null, limit.Token).ConfigureAwait(false); }
-            catch (OperationCanceledException) { return new List<WslOnline>(); } // la page affiche « catalogue injoignable »
+            try
+            {
+                r = await Run("--list --online", null, limit.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return new List<WslOnline>();
+            } // la page affiche « catalogue injoignable »
             return Lines(r.Out)
                 .SkipWhile(l => !l.StartsWith("NAME", StringComparison.Ordinal))
                 .Skip(1)
@@ -204,7 +245,10 @@ namespace Vigie.Core.Virt
         internal static List<WslOnline> ParseOnline(string json)
         {
             var root = Json.ToRows(json).FirstOrDefault();
-            if (root == null) return new List<WslOnline>();
+            if (root == null)
+            {
+                return new List<WslOnline>();
+            }
             var arm = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64;
             var modern = (root["ModernDistributions"] as Dictionary<string, object>)?.Values.OfType<System.Collections.IEnumerable>()
                 .SelectMany(f => f.OfType<Dictionary<string, object>>()).Select(d => new Row(d))
@@ -228,15 +272,24 @@ namespace Vigie.Core.Virt
             try
             {
                 using var root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
-                if (root == null) return sizes;
+                if (root == null)
+                {
+                    return sizes;
+                }
                 foreach (var id in root.GetSubKeyNames())
                 {
                     using var k = root.OpenSubKey(id);
                     var name = k?.GetValue("DistributionName") as string;
                     var path = k?.GetValue("BasePath") as string;
-                    if (name == null || path == null) continue;
+                    if (name == null || path == null)
+                    {
+                        continue;
+                    }
                     var vhd = Path.Combine(path.Replace(@"\\?\", ""), (k.GetValue("VhdFileName") as string) ?? "ext4.vhdx");
-                    if (File.Exists(vhd)) sizes[name] = new FileInfo(vhd).Length;
+                    if (File.Exists(vhd))
+                    {
+                        sizes[name] = new FileInfo(vhd).Length;
+                    }
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is ArgumentException) { }
@@ -248,11 +301,17 @@ namespace Vigie.Core.Virt
         private static T FromKey<T>(string name, Func<RegistryKey, T> read)
         {
             using var root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
-            if (root == null) return default;
+            if (root == null)
+            {
+                return default;
+            }
             foreach (var id in root.GetSubKeyNames())
             {
                 using var k = root.OpenSubKey(id);
-                if (string.Equals(k?.GetValue("DistributionName") as string, name, StringComparison.OrdinalIgnoreCase)) return read(k);
+                if (string.Equals(k?.GetValue("DistributionName") as string, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return read(k);
+                }
             }
             return default;
         }
@@ -263,7 +322,10 @@ namespace Vigie.Core.Virt
         public static async Task<string> DefaultUser(string name)
         {
             var uid = FromKey<int?>(name, k => k.GetValue("DefaultUid") as int?);
-            if (uid == null || uid == 0) return null;
+            if (uid == null || uid == 0)
+            {
+                return null;
+            }
             var r = await Sh.Run(Exe, "-d " + CheckName(name) + " -u root -- cat /etc/passwd", null, default, new UTF8Encoding(false)).ConfigureAwait(false);
             return Lines(r.Out).Select(l => l.Split(':')).Where(f => f.Length > 2 && f[2] == uid.ToString() && UserRx.IsMatch(f[0])).Select(f => f[0]).FirstOrDefault();
         }
@@ -289,7 +351,10 @@ namespace Vigie.Core.Virt
             e.Append("wsl " + args);
             var r = await Run(args, e.Append, e.Cancel.Token);
             e.Level = r.Ok ? JournalLevel.Success : r.Canceled ? JournalLevel.Warning : JournalLevel.Error;
-            if (!r.Ok && !r.Canceled) Toast.Show(title + " : échec, voir la Boîte noire.", ToastKind.Error);
+            if (!r.Ok && !r.Canceled)
+            {
+                Toast.Show(title + " : échec, voir la Boîte noire.", ToastKind.Error);
+            }
             return r.Ok;
         }
 
@@ -298,14 +363,20 @@ namespace Vigie.Core.Virt
         {
             var r = await Run(args);
             Journal.Note(title, "wsl " + args + "\n" + r.Out + r.Err, r.Ok ? JournalLevel.Success : JournalLevel.Error);
-            if (!r.Ok) Toast.Show(title + " : échec, voir la Boîte noire.", ToastKind.Error);
+            if (!r.Ok)
+            {
+                Toast.Show(title + " : échec, voir la Boîte noire.", ToastKind.Error);
+            }
             return r.Ok;
         }
 
         public static Task<bool> Install(string name, string folder)
         {
             var args = "--install " + CheckName(name) + " --no-launch";
-            if (!string.IsNullOrWhiteSpace(folder)) args += " --location " + CheckPath(folder);
+            if (!string.IsNullOrWhiteSpace(folder))
+            {
+                args += " --location " + CheckPath(folder);
+            }
             return Tracked("Installation WSL : " + name, args);
         }
 
@@ -313,7 +384,10 @@ namespace Vigie.Core.Virt
         public static Task<ShResult> InstallLogged(string name, string folder, Action<string> log, System.Threading.CancellationToken ct)
         {
             var args = "--install " + CheckName(name) + " --no-launch";
-            if (!string.IsNullOrWhiteSpace(folder)) args += " --location " + CheckPath(folder);
+            if (!string.IsNullOrWhiteSpace(folder))
+            {
+                args += " --location " + CheckPath(folder);
+            }
             log("wsl " + args);
             return Run(args, log, ct);
         }
@@ -321,9 +395,19 @@ namespace Vigie.Core.Virt
         /// <summary>Chemin refusé, ou null : pour qu'une saisie soit contrôlée avant la mise en place.</summary>
         public static string FolderProblem(string folder)
         {
-            if (string.IsNullOrWhiteSpace(folder)) return null;
-            try { CheckPath(folder); return null; }
-            catch (ArgumentException ex) { return ex.Message; }
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return null;
+            }
+            try
+            {
+                CheckPath(folder);
+                return null;
+            }
+            catch (ArgumentException ex)
+            {
+                return ex.Message;
+            }
         }
 
         /// <summary>Installe depuis une image gardée : plusieurs distributions peuvent naître du même fichier.</summary>

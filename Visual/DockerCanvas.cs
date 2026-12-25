@@ -71,7 +71,10 @@ namespace Vigie.Visual
 
         public void Select(string key)
         {
-            if (_selected == key) return;
+            if (_selected == key)
+            {
+                return;
+            }
             _selected = key;
             InvalidateVisual();
             SelectionChanged?.Invoke(key);
@@ -86,7 +89,10 @@ namespace Vigie.Visual
 
         private void DoFit()
         {
-            if (_world.IsEmpty || _world.Width < 1 || ActualWidth < 1) return;
+            if (_world.IsEmpty || _world.Width < 1 || ActualWidth < 1)
+            {
+                return;
+            }
             var box = _world;
             box.Inflate(20, 20);
             _zoom = Math.Max(0.35, Math.Min(1.1, Math.Min(ActualWidth / box.Width, ActualHeight / box.Height)));
@@ -98,14 +104,20 @@ namespace Vigie.Visual
 
         private Brush Res(string key)
         {
-            if (!_brushes.TryGetValue(key, out var b)) _brushes[key] = b = TryFindResource(key) as Brush ?? Brushes.Gray;
+            if (!_brushes.TryGetValue(key, out var b))
+            {
+                _brushes[key] = b = TryFindResource(key) as Brush ?? Brushes.Gray;
+            }
             return b;
         }
 
         private Brush Solid(string key)
         {
             var id = key + "#";
-            if (_brushes.TryGetValue(id, out var b)) return b;
+            if (_brushes.TryGetValue(id, out var b))
+            {
+                return b;
+            }
             var c = (Res(key) as SolidColorBrush)?.Color ?? Colors.Gray;
             b = new SolidColorBrush(Color.FromArgb(255, c.R, c.G, c.B));
             b.Freeze();
@@ -155,7 +167,10 @@ namespace Vigie.Visual
             foreach (var link in _shared)
             {
                 var lanes = link.Lanes.Where(_lanes.ContainsKey).Select(k => _lanes[k]).ToList();
-                if (lanes.Count < 2) continue;
+                if (lanes.Count < 2)
+                {
+                    continue;
+                }
                 DrawShared(dc, link, lanes, y);
                 world.Union(new Rect(lanes.Min(l => l.X), y - 14, 1, 30));
                 y += 34;
@@ -178,7 +193,10 @@ namespace Vigie.Visual
             var groups = e.SameAs != null ? new List<IGrouping<string, DContainer>>() : e.Boxes.OrderBy(b => b.Project == null).ThenBy(b => b.Project).ThenBy(b => b.Name).GroupBy(b => b.Project).ToList();
             var top = HeadH + 12 + buses.Count * LegendRow + 10;
             var height = top + groups.Sum(g => (g.Key != null ? ProjH : 0) + g.Count() * (CardH + CardGap)) + 12;
-            if (!e.Read || e.SameAs != null || e.Boxes.Count == 0) height = Math.Max(height, HeadH + 70);
+            if (!e.Read || e.SameAs != null || e.Boxes.Count == 0)
+            {
+                height = Math.Max(height, HeadH + 70);
+            }
 
             var lane = new Rect(x, 0, width, height);
             dc.DrawRoundedRectangle(Res("B.Panel"), new Pen(Res("B.Stroke"), 1), lane, 14, 14);
@@ -194,7 +212,9 @@ namespace Vigie.Visual
             var line = e.SameAs != null ? "Même moteur que " + e.SameAs : e.Summary;
             dc.DrawText(Text(line, 11, Solid("B.Dim"), width - 60), new Point(x + 44, 28));
             if (e.Read && e.SameAs == null)
+            {
                 dc.DrawText(Text(e.Ref.KindText + (e.Cpus > 0 ? " · " + e.Cpus + " CPU" : "") + (e.MemTotal > 0 ? " · " + Fmt.Size(e.MemTotal) : "") + (e.Swarm ? " · Swarm" : ""), 10.5, Solid("B.Dim"), width - 60), new Point(x + 44, 43));
+            }
             _hits.Add(new Hit { Key = key, R = head });
 
             if (!e.Read || e.SameAs != null)
@@ -207,7 +227,10 @@ namespace Vigie.Visual
                 dc.DrawText(Text(why, 11.5, Solid("B.Dim"), width - 28), new Point(x + 14, HeadH + 18));
                 return lane;
             }
-            if (e.Boxes.Count == 0) dc.DrawText(Text("Aucun conteneur.", 11.5, Solid("B.Dim"), width - 28), new Point(x + 14, top));
+            if (e.Boxes.Count == 0)
+            {
+                dc.DrawText(Text("Aucun conteneur.", 11.5, Solid("B.Dim"), width - 28), new Point(x + 14, top));
+            }
 
             // Légende des réseaux : chaque bus part de sa ligne, aucun ne croise le texte d'un autre.
             var busX = new Dictionary<string, double>();
@@ -223,7 +246,10 @@ namespace Vigie.Visual
                 dc.DrawText(t, new Point(bx + 9, by - 7));
                 _hits.Add(new Hit { Key = nk, R = new Rect(bx - 6, by - 8, t.Width + 18, 16) });
                 var last = TapBottom(e, groups, n.Name, top);
-                if (last > by) dc.DrawLine(new Pen(Bus(i), _selected == nk ? 3 : 2), new Point(bx, by), new Point(bx, last));
+                if (last > by)
+                {
+                    dc.DrawLine(new Pen(Bus(i), _selected == nk ? 3 : 2), new Point(bx, by), new Point(bx, last));
+                }
                 dc.DrawEllipse(Bus(i), null, new Point(bx, by), 4, 4);
             }
 
@@ -253,10 +279,16 @@ namespace Vigie.Visual
             double y = top, last = 0;
             foreach (var g in groups)
             {
-                if (g.Key != null) y += ProjH;
+                if (g.Key != null)
+                {
+                    y += ProjH;
+                }
                 foreach (var b in g)
                 {
-                    if (b.Nets.Contains(net)) last = y + CardH / 2;
+                    if (b.Nets.Contains(net))
+                    {
+                        last = y + CardH / 2;
+                    }
                     y += CardH + CardGap;
                 }
             }
@@ -268,7 +300,10 @@ namespace Vigie.Visual
             var mid = r.Y + r.Height / 2;
             for (var i = 0; i < buses.Count; i++)
             {
-                if (!b.Nets.Contains(buses[i].Name)) continue;
+                if (!b.Nets.Contains(buses[i].Name))
+                {
+                    continue;
+                }
                 var bx = busX[buses[i].Name];
                 dc.DrawLine(new Pen(Bus(i), 1.5), new Point(bx, mid), new Point(r.X, mid));
                 dc.DrawEllipse(Bus(i), null, new Point(bx, mid), 3.5, 3.5);
@@ -281,7 +316,7 @@ namespace Vigie.Visual
             var state = b.Running ? "B.Good" : b.Paused ? "B.Warn" : "B.Dim";
             // Logo de l'image quand on la reconnaît : l'état passe alors en pastille sur son coin.
             var logoKey = Logo.ForImage(b.Image);
-            var logo = Logo.Ready(logoKey, InvalidateVisual);
+            var logo = Logo.Get(logoKey);
             var textX = r.X + 24;
             if (logo != null)
             {
@@ -290,7 +325,10 @@ namespace Vigie.Visual
                 dc.DrawEllipse(Solid(state), new Pen(Res("B.PanelHi"), 2), new Point(tile.Right - 1, tile.Bottom - 1), 4.5, 4.5);
                 textX = r.X + 44;
             }
-            else dc.DrawEllipse(Solid(state), null, new Point(r.X + 13, r.Y + 15), 4, 4);
+            else
+            {
+                dc.DrawEllipse(Solid(state), null, new Point(r.X + 13, r.Y + 15), 4, 4);
+            }
 
             var ports = PortChips(b.Ports).Take(2).ToList();
             var portsW = 0.0;
@@ -375,7 +413,10 @@ namespace Vigie.Visual
         {
             _moved = false;
             var key = HitAt(World(at));
-            if (key != null) Select(key);
+            if (key != null)
+            {
+                Select(key);
+            }
             else
             {
                 _panning = true;
@@ -394,7 +435,10 @@ namespace Vigie.Visual
                 return;
             }
             var key = HitAt(World(at));
-            if (key == _hover) return;
+            if (key == _hover)
+            {
+                return;
+            }
             _hover = key;
             Cursor = key != null ? Cursors.Hand : Cursors.Arrow;
             InvalidateVisual();
@@ -402,7 +446,10 @@ namespace Vigie.Visual
 
         internal void Release()
         {
-            if (_panning && !_moved) Select(null);
+            if (_panning && !_moved)
+            {
+                Select(null);
+            }
             _panning = false;
         }
 

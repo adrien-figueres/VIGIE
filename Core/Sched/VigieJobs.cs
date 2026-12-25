@@ -8,7 +8,6 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Core.Sched
 {
@@ -77,7 +76,10 @@ namespace Vigie.Core.Sched
         /// <summary>Identifiant du travail si l'action lance Vigie.exe avec --tache=, sinon null.</summary>
         public static string JobOf(ActSpec a)
         {
-            if (!Path.GetFileName(a.Program.Trim().Trim('"')).Equals("Vigie.exe", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!Path.GetFileName(a.Program.Trim().Trim('"')).Equals("Vigie.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
             var arg = a.Args.Split(' ').FirstOrDefault(x => x.StartsWith(Arg, StringComparison.Ordinal));
             var id = arg?.Substring(Arg.Length);
             return Find(id) != null ? id : null;
@@ -86,8 +88,14 @@ namespace Vigie.Core.Sched
         /// <summary>La tâche vise un autre Vigie.exe que celui-ci : copie portable déplacée ou ancienne version.</summary>
         public static bool Elsewhere(ActSpec a)
         {
-            try { return !string.Equals(Path.GetFullPath(Environment.ExpandEnvironmentVariables(a.Program.Trim().Trim('"'))), ExePath, StringComparison.OrdinalIgnoreCase); }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException) { return true; }
+            try
+            {
+                return !string.Equals(Path.GetFullPath(Environment.ExpandEnvironmentVariables(a.Program.Trim().Trim('"'))), ExePath, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                return true;
+            }
         }
 
         public static string Requested(string[] args)
@@ -100,24 +108,42 @@ namespace Vigie.Core.Sched
 
         public static List<JobRun> History()
         {
-            try { return File.Exists(HistoryPath) ? Json.Read<List<JobRun>>(File.ReadAllText(HistoryPath, Encoding.UTF8)) ?? new List<JobRun>() : new List<JobRun>(); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException) { return new List<JobRun>(); }
+            try
+            {
+                return File.Exists(HistoryPath) ? Json.Read<List<JobRun>>(File.ReadAllText(HistoryPath, Encoding.UTF8)) ?? new List<JobRun>() : new List<JobRun>();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException)
+            {
+                return new List<JobRun>();
+            }
         }
 
         public static string FullPath(string relative)
         {
             // L'historique est un fichier modifiable : seul un nom simple de journaux\ est suivi.
             var parts = (relative ?? "").Split('\\');
-            if (parts.Length != 2 || parts[0] != "journaux") return null;
-            if (parts[1].Length == 0 || parts[1].StartsWith(".") || parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
-            if (!parts[1].EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) return null;
+            if (parts.Length != 2 || parts[0] != "journaux")
+            {
+                return null;
+            }
+            if (parts[1].Length == 0 || parts[1].StartsWith(".", StringComparison.Ordinal) || parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                return null;
+            }
+            if (!parts[1].EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
             var full = Path.Combine(Dir, parts[0], parts[1]);
             return File.Exists(full) ? full : null;
         }
 
         private static void Record(JobRun run)
         {
-            if (!Settings.Writable) return;
+            if (!Settings.Writable)
+            {
+                return;
+            }
             // Deux tâches peuvent finir ensemble : on retente tant que l'autre écrit.
             for (var i = 0; i < 20; i++)
             {
@@ -129,47 +155,73 @@ namespace Vigie.Core.Sched
                     using (var r = new StreamReader(f, Encoding.UTF8, true, 4096, true))
                     {
                         var text = r.ReadToEnd();
-                        try { list = text.Length > 0 ? Json.Read<List<JobRun>>(text) ?? new List<JobRun>() : new List<JobRun>(); }
-                        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { list = new List<JobRun>(); }
+                        try
+                        {
+                            list = text.Length > 0 ? Json.Read<List<JobRun>>(text) ?? new List<JobRun>() : new List<JobRun>();
+                        }
+                        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
+                        {
+                            list = new List<JobRun>();
+                        }
                     }
                     list.Insert(0, run);
-                    if (list.Count > KeepRuns) list.RemoveRange(KeepRuns, list.Count - KeepRuns);
+                    if (list.Count > KeepRuns)
+                    {
+                        list.RemoveRange(KeepRuns, list.Count - KeepRuns);
+                    }
                     var bytes = new UTF8Encoding(false).GetBytes(Json.Write(list));
                     f.SetLength(0);
                     f.Write(bytes, 0, bytes.Length);
                     return;
                 }
-                catch (IOException) { Thread.Sleep(250); }
-                catch (UnauthorizedAccessException) { return; }
+                catch (IOException)
+                {
+                    Thread.Sleep(250);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return;
+                }
             }
         }
 
         public static void ClearHistory()
         {
-            try { if (File.Exists(HistoryPath)) File.Delete(HistoryPath); }
+            try
+            {
+                if (File.Exists(HistoryPath))
+                {
+                    File.Delete(HistoryPath);
+                }
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
 
         // ---------- Exécution ----------
 
-        /// <summary>Passage sans fenêtre. Jamais d'accès au serveur de licence : l'offre vient du jeton gardé, comme à l'ouverture de session.</summary>
+        /// <summary>Passage sans fenêtre, lancé par une tâche planifiée.</summary>
         public static async Task RunHeadless(string id, bool notify)
         {
             var job = Find(id);
             var run = new JobRun { When = DateTime.Now, Job = id ?? "?" };
             var log = new StringBuilder();
-            void Log(string line) { lock (log) log.AppendLine(DateTime.Now.ToString("HH:mm:ss") + "  " + line); }
+            void Log(string line)
+            {
+                lock (log)
+                {
+                    log.AppendLine(DateTime.Now.ToString("HH:mm:ss") + "  " + line);
+                }
+            }
             try
             {
-                if (job == null) { run.Level = 2; run.Summary = "Travail inconnu : " + id; }
-                else if (!Entitlements.Allows(job.Module))
+                if (job == null)
                 {
                     run.Level = 2;
-                    run.Summary = "Offre Pro requise. Si vous l'avez, ouvrez Vigie connecté : le jeton gardé a plus de 7 jours.";
+                    run.Summary = "Travail inconnu : " + id;
                 }
                 else
                 {
-                    Log("Vigie " + Assembly.GetEntryAssembly().GetName().Version + ", " + job.Title + (Elevation.IsAdmin ? ", élevé" : ", sans élévation") + ", compte " + Environment.UserName);
+                    Log("Vigie " + VersionVigie.Texte + ", " + job.Title + (Elevation.IsAdmin ? ", élevé" : ", sans élévation") + ", compte " + Environment.UserName);
                     using var cts = new CancellationTokenSource(TimeSpan.FromHours(4));
                     await Execute(job, run, Log, cts.Token);
                 }
@@ -183,7 +235,10 @@ namespace Vigie.Core.Sched
             Log("Fin : " + run.Summary);
             run.Log = SaveLog(run, log.ToString());
             Record(run);
-            if (notify) await Notify(run);
+            if (notify)
+            {
+                await Notify(run);
+            }
         }
 
         private static async Task Execute(VigieJob job, JobRun run, Action<string> log, CancellationToken ct)
@@ -197,8 +252,17 @@ namespace Vigie.Core.Sched
                     var skipped = new List<string>();
                     foreach (var t in CleanCatalog.All.Where(t => t.Default && t.Risk == Risk.Safe && t.Warning == null))
                     {
-                        if (t.Admin && !Elevation.IsAdmin) { log("Sauté (élévation requise) : " + t.Title); continue; }
-                        if (t.Running) { log("Sauté (programme ouvert) : " + t.Title); skipped.Add(t.Title); continue; }
+                        if (t.Admin && !Elevation.IsAdmin)
+                        {
+                            log("Sauté (élévation requise) : " + t.Title);
+                            continue;
+                        }
+                        if (t.Running)
+                        {
+                            log("Sauté (programme ouvert) : " + t.Title);
+                            skipped.Add(t.Title);
+                            continue;
+                        }
                         log("Nettoyage : " + t.Title);
                         var s = await Task.Run(() => CleanEngine.Clean(t, ctx, log, ct));
                         total.Add(s);
@@ -211,12 +275,20 @@ namespace Vigie.Core.Sched
                 {
                     var engine = new DefenderEngine();
                     var state = await engine.State();
-                    if (!state.Ready) { run.Level = 2; run.Summary = "Defender indisponible : " + state.Text; return; }
+                    if (!state.Ready)
+                    {
+                        run.Level = 2;
+                        run.Summary = "Defender indisponible : " + state.Text;
+                        return;
+                    }
                     var target = new ScanTarget { Kind = ScanKind.Quick };
                     var r = new ScanOutcome { Engine = engine, Target = target };
                     await engine.Run(target, new ScanOptions { UpdateFirst = true }, r, log, _ => { }, ct);
                     r.End = DateTime.Now;
-                    foreach (var f in r.Findings) log("Signalé : " + f.Name + " · " + f.Path + " · " + f.Line);
+                    foreach (var f in r.Findings)
+                    {
+                        log("Signalé : " + f.Name + " · " + f.Path + " · " + f.Line);
+                    }
                     run.Level = r.Failed || r.Canceled ? 2 : r.Findings.Count > 0 ? 1 : 0;
                     run.Summary = r.Title + (r.Findings.Count > 0 ? " : " + string.Join(", ", r.Findings.Select(f => f.Name).Distinct().Take(3)) : "") + (r.Extra.Length > 0 ? " " + r.Extra : "") + (r.Error.Length > 0 ? " " + r.Error : "");
                     break;
@@ -224,7 +296,10 @@ namespace Vigie.Core.Sched
                 case "audit":
                 {
                     var rep = await SecurityAudit.Run(ct);
-                    foreach (var i in rep.Priorities(10)) log(SecurityAudit.Label(i.Status) + " : " + i.Title + " · " + i.Finding);
+                    foreach (var i in rep.Priorities(10))
+                    {
+                        log(SecurityAudit.Label(i.Status) + " : " + i.Title + " · " + i.Finding);
+                    }
                     run.Level = rep.Score < 0 ? 2 : rep.Bad > 0 ? 1 : 0;
                     run.Summary = rep.Score < 0 ? "Audit impossible : aucun contrôle noté." : "Score " + rep.Score + "/100 : " + rep.Bad + " en défaut, " + rep.Warn + " à revoir, " + rep.NeedAdmin + " non vérifiables sans élévation.";
                     break;
@@ -232,7 +307,10 @@ namespace Vigie.Core.Sched
                 case "sante":
                 {
                     await Health.Refresh();
-                    foreach (var s in Health.Signals) log(s.Level + " : " + s.Title + (string.IsNullOrEmpty(s.Detail) ? "" : " · " + s.Detail));
+                    foreach (var s in Health.Signals)
+                    {
+                        log(s.Level + " : " + s.Title + (string.IsNullOrEmpty(s.Detail) ? "" : " · " + s.Detail));
+                    }
                     var bad = Health.Signals.Count(s => s.Level == SignalLevel.Bad);
                     var warn = Health.Signals.Count(s => s.Level == SignalLevel.Warn);
                     run.Level = bad > 0 ? 1 : 0;
@@ -244,17 +322,26 @@ namespace Vigie.Core.Sched
 
         private static string SaveLog(JobRun run, string text)
         {
-            if (!Settings.Writable) return null;
+            if (!Settings.Writable)
+            {
+                return null;
+            }
             try
             {
                 var dir = Path.Combine(Dir, "journaux");
                 Directory.CreateDirectory(dir);
                 var name = run.When.ToString("yyyyMMdd-HHmmss") + "-" + run.Job + ".txt";
                 File.WriteAllText(Path.Combine(dir, name), text, new UTF8Encoding(true));
-                foreach (var old in new DirectoryInfo(dir).GetFiles("*.txt").OrderByDescending(f => f.Name).Skip(KeepLogs)) old.Delete();
+                foreach (var old in new DirectoryInfo(dir).GetFiles("*.txt").OrderByDescending(f => f.Name).Skip(KeepLogs))
+                {
+                    old.Delete();
+                }
                 return "journaux\\" + name;
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         // Une bulle de la zone de notification, sans fenêtre : sous SYSTEM ou sans session, elle ne s'affiche simplement pas.
@@ -281,7 +368,11 @@ namespace Vigie.Core.Sched
         public static void Open(string relative)
         {
             var full = FullPath(relative);
-            if (full == null) { Toast.Show("Fichier introuvable : il a peut-être été supprimé.", ToastKind.Warn); return; }
+            if (full == null)
+            {
+                Toast.Show("Fichier introuvable : il a peut-être été supprimé.", ToastKind.Warn);
+                return;
+            }
             Process.Start(new ProcessStartInfo(Sh.Explorer, SchedText.Quote(full)) { UseShellExecute = false });
         }
     }

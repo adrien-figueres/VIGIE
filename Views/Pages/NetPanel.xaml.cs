@@ -10,7 +10,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using Vigie.Visual;
 
@@ -72,11 +71,26 @@ namespace Vigie.Views.Pages
             LogonToggle.IsEnabled = on || blocked == null;
 
             var lines = new List<string>();
-            if (blocked != null) lines.Add(blocked);
-            else if (registered != null && !on) lines.Add("Réglée pour une autre copie de Vigie : " + registered + ". La cocher ici la reprend.");
-            else if (on && LogonRestore.MutedByWindows) lines.Add("Coupée dans les applications de démarrage de Windows : à réactiver là-bas.");
-            else lines.Add("Windows efface les réseaux NAT à chaque redémarrage. Cette option les recrée sans ouvrir Vigie, par une entrée de démarrage de votre compte, retirée en décochant. Une VM lancée par l'hôte avant votre ouverture de session ne trouvera pas son réseau.");
-            if (LogonRestore.LastRun is string last) lines.Add("Dernier passage, le " + last);
+            if (blocked != null)
+            {
+                lines.Add(blocked);
+            }
+            else if (registered != null && !on)
+            {
+                lines.Add("Réglée pour une autre copie de Vigie : " + registered + ". La cocher ici la reprend.");
+            }
+            else if (on && LogonRestore.MutedByWindows)
+            {
+                lines.Add("Coupée dans les applications de démarrage de Windows : à réactiver là-bas.");
+            }
+            else
+            {
+                lines.Add("Windows efface les réseaux NAT à chaque redémarrage. Cette option les recrée sans ouvrir Vigie, par une entrée de démarrage de votre compte, retirée en décochant. Une VM lancée par l'hôte avant votre ouverture de session ne trouvera pas son réseau.");
+            }
+            if (LogonRestore.LastRun is string last)
+            {
+                lines.Add("Dernier passage, le " + last);
+            }
             LogonNote.Text = string.Join("\n", lines);
         }
 
@@ -84,14 +98,23 @@ namespace Vigie.Views.Pages
         {
             var on = LogonToggle.IsChecked == true;
             var error = on ? LogonRestore.Enable() : LogonRestore.Disable();
-            if (error != null) Toast.Show(error, ToastKind.Warn);
-            else Journal.Note(on ? "Recréation des réseaux à l'ouverture de session activée" : "Recréation des réseaux à l'ouverture de session retirée");
+            if (error != null)
+            {
+                Toast.Show(error, ToastKind.Warn);
+            }
+            else
+            {
+                Journal.Note(on ? "Recréation des réseaux à l'ouverture de session activée" : "Recréation des réseaux à l'ouverture de session retirée");
+            }
             ShowLogon();
         }
 
         public async Task Refresh()
         {
-            if (_reading || _applying) return;
+            if (_reading || _applying)
+            {
+                return;
+            }
             _reading = true;
             try
             {
@@ -104,7 +127,10 @@ namespace Vigie.Views.Pages
                     return;
                 }
 
-                if (!_loaded) ShowLoading();
+                if (!_loaded)
+                {
+                    ShowLoading();
+                }
                 var snap = await VmNet.Read();
                 // Les dernières lectures Docker et SSH servent tout de suite : le schéma ne les attend pas.
                 Merge(snap);
@@ -113,7 +139,10 @@ namespace Vigie.Views.Pages
                 PruneDraft();
                 Rebuild();
             }
-            finally { _reading = false; }
+            finally
+            {
+                _reading = false;
+            }
             _ = ReadDockerLater();
         }
 
@@ -127,19 +156,37 @@ namespace Vigie.Views.Pages
         private void Merge(NetSnapshot snap)
         {
             snap.HostDocker = _hostDocker;
-            foreach (var pair in _guests) snap.Guests[pair.Key] = pair.Value;
-            foreach (var pair in _guestNets) snap.GuestNets[pair.Key] = pair.Value;
+            foreach (var pair in _guests)
+            {
+                snap.Guests[pair.Key] = pair.Value;
+            }
+            foreach (var pair in _guestNets)
+            {
+                snap.GuestNets[pair.Key] = pair.Value;
+            }
         }
 
         /// <summary>docker.exe et SSH peuvent prendre plusieurs secondes par machine : lus après l'affichage, ils complètent le schéma à leur arrivée.</summary>
         private async Task ReadDockerLater()
         {
-            if (_dockerReading) return;
+            if (_dockerReading)
+            {
+                return;
+            }
             _dockerReading = true;
             bool read;
-            try { read = await ReadDocker(_snap); }
-            finally { _dockerReading = false; }
-            if (!read || _applying) return;
+            try
+            {
+                read = await ReadDocker(_snap);
+            }
+            finally
+            {
+                _dockerReading = false;
+            }
+            if (!read || _applying)
+            {
+                return;
+            }
             Merge(_snap);
             Rebuild();
         }
@@ -170,7 +217,10 @@ namespace Vigie.Views.Pages
         {
             var ip = snap.Nics.Where(n => n.Vm == vm).Select(n => n.Ip).FirstOrDefault(i => i != null);
             _guestRead[vm] = DateTime.UtcNow;
-            if (ip == null) return;
+            if (ip == null)
+            {
+                return;
+            }
             _guests[vm] = await DockerProbe.Guest(ip, VmNet.SshUser(vm), VmKeys.Options(vm));
         }
 
@@ -180,9 +230,18 @@ namespace Vigie.Views.Pages
             _draft.AddLinks.RemoveAll(a => _snap.Vms.All(v => v.Id != a.Key));
             _draft.RemoveNics.RemoveWhere(id => _snap.Nics.All(n => n.Id != id));
             _draft.DeleteNets.RemoveWhere(id => _snap.Nets.All(n => n.Id != id));
-            foreach (var key in _draft.Containers.Keys.Where(k => _snap.Nics.All(n => n.Id != k)).ToList()) _draft.Containers.Remove(key);
-            foreach (var key in _draft.NicEdits.Keys.Where(k => _snap.Nics.All(n => n.Id != k)).ToList()) _draft.NicEdits.Remove(key);
-            foreach (var key in _draft.GuestIps.Keys.Where(k => _snap.Nics.All(n => n.Id != k)).ToList()) _draft.GuestIps.Remove(key);
+            foreach (var key in _draft.Containers.Keys.Where(k => _snap.Nics.All(n => n.Id != k)).ToList())
+            {
+                _draft.Containers.Remove(key);
+            }
+            foreach (var key in _draft.NicEdits.Keys.Where(k => _snap.Nics.All(n => n.Id != k)).ToList())
+            {
+                _draft.NicEdits.Remove(key);
+            }
+            foreach (var key in _draft.GuestIps.Keys.Where(k => _snap.Nics.All(n => n.Id != k)).ToList())
+            {
+                _draft.GuestIps.Remove(key);
+            }
             _draft.RemoveForwards.RemoveWhere(k => _snap.Forwards.All(f => f.Key != k));
             _draft.AddForwards.RemoveAll(f => f.Vm != null && _snap.Vms.All(v => v.Id != f.Vm));
         }
@@ -202,20 +261,29 @@ namespace Vigie.Views.Pages
             var edges = new List<NetEdge>();
 
             var i = 0;
-            foreach (var vm in _snap.Vms) nodes.Add(VmNode(vm, links, new Point(i++ * 228, 0)));
+            foreach (var vm in _snap.Vms)
+            {
+                nodes.Add(VmNode(vm, links, new Point(i++ * 228, 0)));
+            }
 
             // Le Default Switch et les autres commutateurs restent discrets tant qu'aucune VM ne s'en sert et qu'il y a mieux à montrer.
             var shown = NetPlanner.AllNets(_snap, _draft).Where(n => n.Managed || _draft.NewNets.Contains(n) || links.Any(l => l.Net == n.Id) || n.Kind == NetKind.External || n.Name == "Default Switch").ToList();
             i = 0;
             var depth = nodes.Count == 0 ? 0 : nodes.Max(n => n.Height) + 90;
-            foreach (var net in shown) nodes.Add(NetNodeFor(net, new Point(i++ * 240, depth)));
+            foreach (var net in shown)
+            {
+                nodes.Add(NetNodeFor(net, new Point(i++ * 240, depth)));
+            }
 
             var host = HostNode(new Point(0, depth + 150));
             nodes.Add(host);
 
             foreach (var l in links)
             {
-                if (nodes.All(n => n.Key != "net:" + l.Net)) continue;
+                if (nodes.All(n => n.Key != "net:" + l.Net))
+                {
+                    continue;
+                }
                 var running = Vm(l.Vm)?.Running == true;
                 edges.Add(new NetEdge
                 {
@@ -274,7 +342,10 @@ namespace Vigie.Views.Pages
                 if (d?.Read == true)
                 {
                     n.Boxes = d.Boxes.Take(MaxBoxesShown).Select(b => b.Name).ToList();
-                    if (d.Boxes.Count > MaxBoxesShown) n.Boxes[MaxBoxesShown - 1] = "+ " + (d.Boxes.Count - MaxBoxesShown + 1) + " autres";
+                    if (d.Boxes.Count > MaxBoxesShown)
+                    {
+                        n.Boxes[MaxBoxesShown - 1] = "+ " + (d.Boxes.Count - MaxBoxesShown + 1) + " autres";
+                    }
                 }
             }
             return n;
@@ -306,7 +377,10 @@ namespace Vigie.Views.Pages
                 n.HasDocker = true;
                 n.DockerLine = d.Summary;
                 n.Boxes = d.Boxes.Take(MaxBoxesShown).Select(b => b.Name).ToList();
-                if (d.Boxes.Count > MaxBoxesShown) n.Boxes[MaxBoxesShown - 1] = "+ " + (d.Boxes.Count - MaxBoxesShown + 1) + " autres";
+                if (d.Boxes.Count > MaxBoxesShown)
+                {
+                    n.Boxes[MaxBoxesShown - 1] = "+ " + (d.Boxes.Count - MaxBoxesShown + 1) + " autres";
+                }
             }
             return n;
         }
@@ -332,18 +406,33 @@ namespace Vigie.Views.Pages
         private string FreeName(string stem)
         {
             var used = NetPlanner.AllNets(_snap, _draft).Select(n => n.Name).ToList();
-            if (!used.Contains(stem)) return stem;
+            if (!used.Contains(stem))
+            {
+                return stem;
+            }
             for (var i = 2; ; i++)
-                if (!used.Contains(stem + " " + i)) return stem + " " + i;
+            {
+                if (!used.Contains(stem + " " + i))
+                {
+                    return stem + " " + i;
+                }
+            }
         }
 
         private async void OnAdd(NetKind kind, string stem)
         {
             var name = await Dlg.Prompt("Nouveau réseau", "Nom du réseau", FreeName(stem));
-            if (name == null) return;
+            if (name == null)
+            {
+                return;
+            }
             name = name.Trim();
             var error = CheckName(name);
-            if (error != null) { Toast.Show(error, ToastKind.Error); return; }
+            if (error != null)
+            {
+                Toast.Show(error, ToastKind.Error);
+                return;
+            }
             var net = NewNet(kind, name);
             Changed();
             Canvas.Select("net:" + net.Id);
@@ -351,7 +440,10 @@ namespace Vigie.Views.Pages
 
         private string CheckName(string name)
         {
-            if (!HyperV.IsValidLabel(name) || name.EndsWith(".") || name.EndsWith(" ")) return "Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.";
+            if (!HyperV.IsValidLabel(name) || name.EndsWith(".", StringComparison.Ordinal) || name.EndsWith(" ", StringComparison.Ordinal))
+            {
+                return "Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.";
+            }
             return NetPlanner.AllNets(_snap, _draft).Any(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)) ? "Ce nom est déjà pris." : null;
         }
 
@@ -360,9 +452,16 @@ namespace Vigie.Views.Pages
 
         private void OnLinkAll(object s, RoutedEventArgs e)
         {
-            if (_snap.Vms.Count < 2) { Toast.Show("Il faut au moins deux VM.", ToastKind.Warn); return; }
+            if (_snap.Vms.Count < 2)
+            {
+                Toast.Show("Il faut au moins deux VM.", ToastKind.Warn);
+                return;
+            }
             var net = NewNet(NetKind.Nat, FreeName("Réseau des VM"));
-            foreach (var vm in _snap.Vms) Link(vm.Id, net.Id);
+            foreach (var vm in _snap.Vms)
+            {
+                Link(vm.Id, net.Id);
+            }
             Changed();
             Canvas.Select("net:" + net.Id);
         }
@@ -371,8 +470,14 @@ namespace Vigie.Views.Pages
         {
             var links = NetPlanner.Links(_snap, _draft).Where(l => l.Vm == vm && l.Net == net).ToList();
             var removed = links.FirstOrDefault(l => l.Removing && l.Nic != null && _draft.RemoveNics.Contains(l.Nic.Id));
-            if (removed != null) _draft.RemoveNics.Remove(removed.Nic.Id);
-            else if (links.Count == 0) _draft.AddLinks.Add(new KeyValuePair<Guid, Guid>(vm, net));
+            if (removed != null)
+            {
+                _draft.RemoveNics.Remove(removed.Nic.Id);
+            }
+            else if (links.Count == 0)
+            {
+                _draft.AddLinks.Add(new KeyValuePair<Guid, Guid>(vm, net));
+            }
         }
 
         private void OnLinkDrawn(NetNode a, NetNode b)
@@ -380,16 +485,26 @@ namespace Vigie.Views.Pages
             if (a.Shape == NodeShape.Host || b.Shape == NodeShape.Host)
             {
                 var other = a.Shape == NodeShape.Host ? b : a;
-                if (other.Shape != NodeShape.Net || !(Net(IdOf(other.Key)) is NetInfo n)) return;
+                if (other.Shape != NodeShape.Net || !(Net(IdOf(other.Key)) is NetInfo n))
+                {
+                    return;
+                }
                 if (n.Kind == NetKind.Nat && !_draft.NewNets.Contains(n))
                 {
                     Canvas.Select(other.Key);
                     Toast.Show("Choisissez une VM et ses ports dans le panneau de droite pour l'ouvrir au réseau local.", ToastKind.Info);
                 }
-                else Toast.Show(n.Kind == NetKind.External ? "Ce pont est déjà sur le réseau local." : "Seul un réseau NAT appliqué s'ouvre au réseau local, port par port.", ToastKind.Info);
+                else
+                {
+                    Toast.Show(n.Kind == NetKind.External ? "Ce pont est déjà sur le réseau local." : "Seul un réseau NAT appliqué s'ouvre au réseau local, port par port.", ToastKind.Info);
+                }
                 return;
             }
-            if (a.Shape == NodeShape.Net && b.Shape == NodeShape.Net) { Toast.Show("Deux réseaux ne se relient pas directement : une VM routeur peut le faire.", ToastKind.Warn); return; }
+            if (a.Shape == NodeShape.Net && b.Shape == NodeShape.Net)
+            {
+                Toast.Show("Deux réseaux ne se relient pas directement : une VM routeur peut le faire.", ToastKind.Warn);
+                return;
+            }
 
             if (a.Shape == NodeShape.Vm && b.Shape == NodeShape.Vm)
             {
@@ -410,12 +525,22 @@ namespace Vigie.Views.Pages
             var links = NetPlanner.Links(_snap, _draft).Where(l => !l.Removing).ToList();
             var ofA = links.Where(l => l.Vm == a).Select(l => l.Net).ToList();
             var ofB = links.Where(l => l.Vm == b).Select(l => l.Net).ToList();
-            if (ofA.Intersect(ofB).Any()) { Toast.Show("Ces VM partagent déjà un réseau.", ToastKind.Info); return; }
+            if (ofA.Intersect(ofB).Any())
+            {
+                Toast.Show("Ces VM partagent déjà un réseau.", ToastKind.Info);
+                return;
+            }
 
             bool Own(Guid id) => Net(id) is NetInfo n && (n.Managed || _draft.NewNets.Contains(n));
             var shared = ofA.Where(Own).Select(x => (Guid?)x).FirstOrDefault();
-            if (shared != null) Link(b, shared.Value);
-            else if ((shared = ofB.Where(Own).Select(x => (Guid?)x).FirstOrDefault()) != null) Link(a, shared.Value);
+            if (shared != null)
+            {
+                Link(b, shared.Value);
+            }
+            else if ((shared = ofB.Where(Own).Select(x => (Guid?)x).FirstOrDefault()) != null)
+            {
+                Link(a, shared.Value);
+            }
             else
             {
                 var net = NewNet(NetKind.Nat, FreeName("Réseau des VM"));
@@ -428,9 +553,12 @@ namespace Vigie.Views.Pages
         private void DeleteSelected()
         {
             var key = Canvas.Selected;
-            if (key == null) return;
+            if (key == null)
+            {
+                return;
+            }
 
-            if (key.StartsWith("net:"))
+            if (key.StartsWith("net:", StringComparison.Ordinal))
             {
                 var id = IdOf(key);
                 var net = Net(id);
@@ -439,20 +567,33 @@ namespace Vigie.Views.Pages
                     _draft.NewNets.Remove(net);
                     _draft.AddLinks.RemoveAll(a => a.Value == id);
                 }
-                else if (net?.Managed == true) _draft.DeleteNets.Add(id);
-                else { Toast.Show("Ce réseau n'a pas été créé par Vigie : il reste en place.", ToastKind.Warn); return; }
+                else if (net?.Managed == true)
+                {
+                    _draft.DeleteNets.Add(id);
+                }
+                else
+                {
+                    Toast.Show("Ce réseau n'a pas été créé par Vigie : il reste en place.", ToastKind.Warn);
+                    return;
+                }
             }
-            else if (key.StartsWith("add:"))
+            else if (key.StartsWith("add:", StringComparison.Ordinal))
             {
                 var parts = key.Substring(4).Split('|');
                 _draft.AddLinks.RemoveAll(a => a.Key == Guid.Parse(parts[0]) && a.Value == Guid.Parse(parts[1]));
             }
-            else if (key.StartsWith("nic:"))
+            else if (key.StartsWith("nic:", StringComparison.Ordinal))
             {
                 var id = key.Substring(4);
-                if (!_draft.RemoveNics.Add(id)) _draft.RemoveNics.Remove(id);
+                if (!_draft.RemoveNics.Add(id))
+                {
+                    _draft.RemoveNics.Remove(id);
+                }
             }
-            else return;
+            else
+            {
+                return;
+            }
 
             Canvas.Select(null);
             Changed();
@@ -490,31 +631,56 @@ namespace Vigie.Views.Pages
             foreach (var x in steps)
             {
                 b.AppendLine((x.Kind == StepKind.Manual ? "À faire dans la VM : " : x.Kind == StepKind.Elevated ? "• [UAC] " : "• ") + x.Title);
-                if (x.Kind == StepKind.Hcn) b.AppendLine("    Réseau ICS de Windows, plage " + x.Subnet);
-                else if (x.Kind == StepKind.Guest) b.AppendLine("    Par SSH, détaché, retour automatique à l'ancienne configuration sans confirmation sous " + GuestNet.GuardSeconds / 60 + " min");
-                else if (x.Kind == StepKind.Elevated) b.AppendLine("    " + x.Script.TrimEnd().Replace("\n", "\n    "));
-                else if (x.Script != null) b.AppendLine("    " + x.Script);
+                if (x.Kind == StepKind.Hcn)
+                {
+                    b.AppendLine("    Réseau ICS de Windows, plage " + x.Subnet);
+                }
+                else if (x.Kind == StepKind.Guest)
+                {
+                    b.AppendLine("    Par SSH, détaché, retour automatique à l'ancienne configuration sans confirmation sous " + GuestNet.GuardSeconds / 60 + " min");
+                }
+                else if (x.Kind == StepKind.Elevated)
+                {
+                    b.AppendLine("    " + x.Script.TrimEnd().Replace("\n", "\n    "));
+                }
+                else if (x.Script != null)
+                {
+                    b.AppendLine("    " + x.Script);
+                }
             }
             return b.ToString();
         }
 
         private async void OnApply(object s, RoutedEventArgs e)
         {
-            if (!await Gate.Pass(Feature.HyperV)) return;
             var steps = NetPlanner.Build(_snap, _draft);
-            if (steps.Count == 0) return;
+            if (steps.Count == 0)
+            {
+                return;
+            }
             if (!Settings.Writable && _draft.NewNets.Any(n => n.Kind == NetKind.Nat))
+            {
                 Toast.Show("Mode Fantôme : Vigie ne pourra pas recréer ce réseau après un redémarrage de Windows.", ToastKind.Warn);
+            }
             var uac = steps.Any(x => x.Kind == StepKind.Elevated) ? " Les étapes [UAC] passent par une demande d'élévation, regroupée quand elles se suivent." : "";
             if (!await Dlg.Confirm("Appliquer le schéma", "Vigie va exécuter ces opérations, dans cet ordre. Une VM changée de réseau perd ses connexions en cours." + uac + "\n\n" + Describe(steps), "Appliquer", Risk.Caution))
+            {
                 return;
+            }
 
             _applying = true;
             UpdateApply();
             var manual = steps.Where(x => x.Kind == StepKind.Manual).Select(x => x.Script).ToList();
             bool ok;
-            try { ok = await VmNet.Apply(_snap, _draft, steps, title => Summary?.Invoke("En cours : " + title)); }
-            catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); ok = false; }
+            try
+            {
+                ok = await VmNet.Apply(_snap, _draft, steps, title => Summary?.Invoke("En cours : " + title));
+            }
+            catch (ArgumentException ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+                ok = false;
+            }
             _applying = false;
 
             // Un échec laisse des étapes faites : le schéma relu dit lesquelles, et le brouillon restant ne serait plus exact.
@@ -523,19 +689,31 @@ namespace Vigie.Views.Pages
             _guestNetRead.Clear();
             _guestNets.Clear();
             await Refresh();
-            if (!ok) return;
+            if (!ok)
+            {
+                return;
+            }
             if (manual.Count > 0)
             {
                 Copy(string.Join(Environment.NewLine, manual));
                 Toast.Show("Schéma appliqué. Commandes à lancer dans la VM copiées.", ToastKind.Warn);
             }
-            else Toast.Show("Schéma appliqué.", ToastKind.Success);
+            else
+            {
+                Toast.Show("Schéma appliqué.", ToastKind.Success);
+            }
         }
 
         private static void Copy(string text)
         {
-            try { Clipboard.SetText(text); }
-            catch (COMException) { Toast.Show("Presse-papiers occupé : réessayez.", ToastKind.Warn); }
+            try
+            {
+                Clipboard.SetText(text);
+            }
+            catch (COMException)
+            {
+                Toast.Show("Presse-papiers occupé : réessayez.", ToastKind.Warn);
+            }
         }
 
         // ---------- Détail ----------
@@ -572,13 +750,28 @@ namespace Vigie.Views.Pages
         private void ShowDetail()
         {
             // Une saisie en cours ne doit pas disparaître à la relecture périodique.
-            if (Detail.IsKeyboardFocusWithin) return;
+            if (Detail.IsKeyboardFocusWithin)
+            {
+                return;
+            }
             Detail.Children.Clear();
             var key = Canvas.Selected;
-            if (key == "host") ShowHost();
-            else if (key != null && key.StartsWith("vm:") && Vm(IdOf(key)) is VmInfo vm) ShowVm(vm);
-            else if (key != null && key.StartsWith("net:") && Net(IdOf(key)) is NetInfo net) ShowNet(net);
-            else if (key != null && NetPlanner.Links(_snap, _draft).FirstOrDefault(l => l.Key == key) is NetLink link) ShowLink(link);
+            if (key == "host")
+            {
+                ShowHost();
+            }
+            else if (key != null && key.StartsWith("vm:", StringComparison.Ordinal) && Vm(IdOf(key)) is VmInfo vm)
+            {
+                ShowVm(vm);
+            }
+            else if (key != null && key.StartsWith("net:", StringComparison.Ordinal) && Net(IdOf(key)) is NetInfo net)
+            {
+                ShowNet(net);
+            }
+            else if (key != null && NetPlanner.Links(_snap, _draft).FirstOrDefault(l => l.Key == key) is NetLink link)
+            {
+                ShowLink(link);
+            }
             else
             {
                 Detail.Children.Add(Head("Réseau des VM"));
@@ -591,8 +784,10 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Head(vm.Name));
             Detail.Children.Add(Row("État", vm.StateText));
             foreach (var nic in _snap.Nics.Where(n => n.Vm == vm.Id))
+            {
                 Detail.Children.Add(Row(nic.Name, (Net(nic.Switch ?? Guid.Empty)?.Name ?? "Débranchée") + (nic.Ip != null ? " · " + nic.Ip : "")
                     + (nic.Vlan > 0 ? " · VLAN " + nic.Vlan : "") + (nic.MaxMbps > 0 ? " · " + nic.MaxMbps + " Mbit/s max" : "")));
+            }
             AddCards(vm);
             AddForwards(f => f.Vm == vm.Id, _snap.Nics.Where(n => n.Vm == vm.Id && Net(n.Switch ?? Guid.Empty)?.Kind == NetKind.Nat).ToList());
 
@@ -615,8 +810,14 @@ namespace Vigie.Views.Pages
             if (guest != null)
             {
                 Detail.Children.Add(Note(guest.Summary));
-                foreach (var b in guest.Boxes.Take(8)) Detail.Children.Add(Row(b.Name, b.Image));
-                foreach (var n in guest.Nets.Where(n => n.Subnets.Count > 0)) Detail.Children.Add(Row(n.Name, n.Driver + " · " + string.Join(", ", n.Subnets)));
+                foreach (var b in guest.Boxes.Take(8))
+                {
+                    Detail.Children.Add(Row(b.Name, b.Image));
+                }
+                foreach (var n in guest.Nets.Where(n => n.Subnets.Count > 0))
+                {
+                    Detail.Children.Add(Row(n.Name, n.Driver + " · " + string.Join(", ", n.Subnets)));
+                }
             }
 
             Detail.Children.Add(Note("Compte SSH de la VM", "T.Label", 12));
@@ -625,13 +826,23 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Knob("Lire Docker dans la VM", async (s, e) =>
             {
                 var name = user.Text.Trim();
-                if (!DockerProbe.IsValidUser(name)) { Toast.Show("Compte refusé : lettres, chiffres, point, tiret et souligné.", ToastKind.Error); return; }
+                if (!DockerProbe.IsValidUser(name))
+                {
+                    Toast.Show("Compte refusé : lettres, chiffres, point, tiret et souligné.", ToastKind.Error);
+                    return;
+                }
                 VmNet.VmEntry(vm.Id).SshUser = name;
                 VmNet.Save();
                 ((Button)s).IsEnabled = false;
-                if (_snap.Nics.All(n => n.Vm != vm.Id || n.Ip == null)) Toast.Show("Aucune adresse connue pour cette VM.", ToastKind.Warn);
+                if (_snap.Nics.All(n => n.Vm != vm.Id || n.Ip == null))
+                {
+                    Toast.Show("Aucune adresse connue pour cette VM.", ToastKind.Warn);
+                }
                 await ReadGuest(_snap, vm.Id);
-                foreach (var pair in _guests) _snap.Guests[pair.Key] = pair.Value;
+                foreach (var pair in _guests)
+                {
+                    _snap.Guests[pair.Key] = pair.Value;
+                }
                 Keyboard.ClearFocus();
                 Rebuild();
             }));
@@ -644,42 +855,68 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Row("Type", net.KindText));
             Detail.Children.Add(Row("Adresses", net.Dhcp ? "Automatiques (DHCP de Windows)" : net.Kind == NetKind.External ? "Celles du réseau physique" : "À saisir dans les VM"));
 
-            if (fresh && net.Kind == NetKind.External) AddBridgeChoice(net);
+            if (fresh && net.Kind == NetKind.External)
+            {
+                AddBridgeChoice(net);
+            }
             else if (fresh)
             {
                 Detail.Children.Add(Note("Plage", "T.Label", 10));
                 var box = new TextBox { Text = net.Subnet?.ToString(), Margin = new Thickness(0, 4, 0, 0) };
                 box.LostKeyboardFocus += (s, e) =>
                 {
-                    if (Cidr.TryParse(box.Text, out var c) && c.Bits >= 16 && c.Bits <= 29 && c.IsPrivateRange) net.Subnet = c;
-                    else Toast.Show("Plage refusée : adresses privées, de /16 à /29.", ToastKind.Error);
+                    if (Cidr.TryParse(box.Text, out var c) && c.Bits >= 16 && c.Bits <= 29 && c.IsPrivateRange)
+                    {
+                        net.Subnet = c;
+                    }
+                    else
+                    {
+                        Toast.Show("Plage refusée : adresses privées, de /16 à /29.", ToastKind.Error);
+                    }
                     Rebuild();
                 };
                 Detail.Children.Add(box);
             }
-            else if (net.Subnet != null) Detail.Children.Add(Row("Plage", net.Subnet.ToString()));
+            else if (net.Subnet != null)
+            {
+                Detail.Children.Add(Row("Plage", net.Subnet.ToString()));
+            }
 
             var members = NetPlanner.Links(_snap, _draft).Where(l => l.Net == net.Id).ToList();
             if (members.Count > 0)
             {
                 Detail.Children.Add(Note("Machines", "T.Label", 10));
-                foreach (var l in members) Detail.Children.Add(Row(Vm(l.Vm)?.Name, l.Removing ? "Retrait prévu" : l.Adding ? "À brancher" : l.Nic?.Ip ?? "Pas d'adresse vue"));
+                foreach (var l in members)
+                {
+                    Detail.Children.Add(Row(Vm(l.Vm)?.Name, l.Removing ? "Retrait prévu" : l.Adding ? "À brancher" : l.Nic?.Ip ?? "Pas d'adresse vue"));
+                }
             }
 
             if (net.Kind == NetKind.Nat && !fresh && net.Subnet is Cidr range)
+            {
                 AddForwards(f => Cidr.TryParseIp(f.To, out var ip) && range.Contains(ip), members.Where(l => l.Nic != null && !l.Removing).Select(l => l.Nic).ToList());
+            }
 
             if (net.Kind == NetKind.Private && members.Count > 0)
+            {
                 Detail.Children.Add(Knob("Copier la fiche d'adresses", (s, e) =>
                 {
                     Copy(NetPlanner.AddressSheet(_snap, _draft, net));
                     Toast.Show("Fiche copiée.", ToastKind.Success);
                 }));
-            if (fresh || net.Managed) Detail.Children.Add(Knob(_draft.DeleteNets.Contains(net.Id) ? "Conserver ce réseau" : "Supprimer ce réseau", (s, e) =>
+            }
+            if (fresh || net.Managed)
             {
-                if (!_draft.DeleteNets.Remove(net.Id)) { DeleteSelected(); return; }
-                Changed();
-            }, "Btn.Danger"));
+                Detail.Children.Add(Knob(_draft.DeleteNets.Contains(net.Id) ? "Conserver ce réseau" : "Supprimer ce réseau", (s, e) =>
+                {
+                    if (!_draft.DeleteNets.Remove(net.Id))
+                    {
+                        DeleteSelected();
+                        return;
+                    }
+                    Changed();
+                }, "Btn.Danger"));
+            }
         }
 
         private void ShowLink(NetLink link)
@@ -693,14 +930,23 @@ namespace Vigie.Views.Pages
                 Detail.Children.Add(Row("MAC", link.Nic.Mac));
                 Detail.Children.Add(Row("Adresse", link.Nic.Ip ?? "Pas encore vue"));
             }
-            else Detail.Children.Add(Note("Ce lien sera créé à l'application."));
+            else
+            {
+                Detail.Children.Add(Note("Ce lien sera créé à l'application."));
+            }
 
             if (link.Nic != null && !link.Removing)
             {
                 AddNicSettings(link);
-                if (net != null && net.Kind != NetKind.External || link.Nic.Ip != null) AddGuestIp(link);
+                if (net != null && net.Kind != NetKind.External || link.Nic.Ip != null)
+                {
+                    AddGuestIp(link);
+                }
             }
-            if (_snap.HasDocker(link.Vm)) AddContainerChoice(link);
+            if (_snap.HasDocker(link.Vm))
+            {
+                AddContainerChoice(link);
+            }
 
             Detail.Children.Add(Knob(link.Removing ? "Conserver ce lien" : "Retirer ce lien", (s, e) => DeleteSelected(), "Btn.Danger"));
         }
@@ -721,8 +967,14 @@ namespace Vigie.Views.Pages
             };
             box.Click += (s, e) =>
             {
-                if (box.IsChecked == link.Nic.Spoofing) _draft.Containers.Remove(link.Nic.Id);
-                else _draft.Containers[link.Nic.Id] = box.IsChecked == true;
+                if (box.IsChecked == link.Nic.Spoofing)
+                {
+                    _draft.Containers.Remove(link.Nic.Id);
+                }
+                else
+                {
+                    _draft.Containers[link.Nic.Id] = box.IsChecked == true;
+                }
                 Changed();
             };
             Detail.Children.Add(box);
@@ -734,23 +986,35 @@ namespace Vigie.Views.Pages
             var d = _snap.HostDocker;
             Detail.Children.Add(Head("Hôte Windows"));
             Detail.Children.Add(Row("Docker", d.Summary));
-            foreach (var a in _snap.Adapters) Detail.Children.Add(Row(a.Bridged ? "Pont" : "Carte", a.Text));
+            foreach (var a in _snap.Adapters)
+            {
+                Detail.Children.Add(Row(a.Bridged ? "Pont" : "Carte", a.Text));
+            }
             AddForwards(f => true, _snap.Nics.Where(n => Net(n.Switch ?? Guid.Empty)?.Kind == NetKind.Nat).ToList());
-            if (!d.Read) return;
+            if (!d.Read)
+            {
+                return;
+            }
 
             var gateways = _snap.Nets.Where(n => n.HostOnIt && n.Subnet != null).Select(n => n.Subnet.Value.Gateway).ToList();
             var open = d.Boxes.SelectMany(b => DockerProbe.OpenPorts(b).Select(p => new { b.Name, Port = p })).ToList();
             if (open.Count > 0 && gateways.Count > 0)
             {
                 Detail.Children.Add(Note("Conteneurs joignables depuis les VM", "T.Label", 12));
-                foreach (var o in open) Detail.Children.Add(Row(o.Name, gateways[0] + ":" + o.Port));
+                foreach (var o in open)
+                {
+                    Detail.Children.Add(Row(o.Name, gateways[0] + ":" + o.Port));
+                }
                 Detail.Children.Add(Note("Adresse de l'hôte vue depuis le réseau, le pare-feu de Windows peut filtrer. Les ports liés à 127.0.0.1 restent invisibles des VM."));
             }
             var ranges = d.Nets.Where(n => n.Subnets.Count > 0).ToList();
             if (ranges.Count > 0)
             {
                 Detail.Children.Add(Note("Réseaux Docker, écartés des plages proposées", "T.Label", 12));
-                foreach (var n in ranges) Detail.Children.Add(Row(n.Name, string.Join(", ", n.Subnets)));
+                foreach (var n in ranges)
+                {
+                    Detail.Children.Add(Row(n.Name, string.Join(", ", n.Subnets)));
+                }
             }
         }
 
@@ -761,16 +1025,23 @@ namespace Vigie.Views.Pages
             Findings.Children.Clear();
             var list = NetPlanner.Analyze(_snap, _draft).OrderByDescending(f => f.Level).ToList();
             foreach (var step in NetPlanner.Build(_snap, _draft).Where(x => x.Blocked != null))
+            {
                 list.Insert(0, new Finding { Level = FindingLevel.Block, Title = step.Title, Text = step.Blocked });
+            }
             foreach (var step in NetPlanner.Build(_snap, _draft).Where(x => x.Kind == StepKind.Manual))
+            {
                 list.Add(new Finding { Level = FindingLevel.Info, Title = step.Title, Text = "SSH indisponible : commande à lancer dans la VM, copiée après application.\n" + step.Script });
+            }
 
             if (list.Count == 0)
             {
                 Findings.Children.Add(Note("Rien à signaler."));
                 return;
             }
-            foreach (var f in list) Findings.Children.Add(Card(f));
+            foreach (var f in list)
+            {
+                Findings.Children.Add(Card(f));
+            }
         }
 
         private UIElement Card(Finding f)

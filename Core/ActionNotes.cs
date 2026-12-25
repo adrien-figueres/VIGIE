@@ -10,9 +10,18 @@ namespace Vigie.Core
     {
         public static string Impact(ToolAction a)
         {
-            if (Notes.TryGetValue(a.Id, out var n)) return n;
-            if (a.Kind == ActKind.Launch) return "Ouvre l'outil Windows. Vigie ne change rien par lui-même ; ce que vous y faites n'est pas tracé dans la Boîte noire.";
-            if (a.Risk == Risk.Safe) return "Lecture seule : affiche des informations, rien n'est modifié sur la machine.";
+            if (Notes.TryGetValue(a.Id, out var n))
+            {
+                return n;
+            }
+            if (a.Kind == ActKind.Launch)
+            {
+                return "Ouvre l'outil Windows. Vigie ne change rien par lui-même ; ce que vous y faites n'est pas tracé dans la Boîte noire.";
+            }
+            if (a.Risk == Risk.Safe)
+            {
+                return "Lecture seule : affiche des informations, rien n'est modifié sur la machine.";
+            }
             return a.Risk == Risk.Danger
                 ? "Action sensible : elle modifie la machine et peut interrompre le travail en cours. Vérifiez le moment choisi."
                 : "Modifie la configuration de la machine. La commande exécutée reste visible dans la Boîte noire.";

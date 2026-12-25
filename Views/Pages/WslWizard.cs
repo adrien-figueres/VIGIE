@@ -53,7 +53,7 @@ namespace Vigie.Views.Pages
             _online = all.Where(o => !_installed.Contains(o.Name)).ToList();
 #if DEBUG
             // Banc d'essai : « --wizard-distro=Debian » choisit une petite distribution plutôt qu'Ubuntu.
-            var want = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--wizard-distro="))?.Substring(16);
+            var want = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--wizard-distro=", StringComparison.Ordinal))?.Substring(16);
             _pick ??= _online.FirstOrDefault(o => string.Equals(o.Name, want, StringComparison.OrdinalIgnoreCase));
 #endif
             _pick ??= _online.FirstOrDefault(o => o.Name.StartsWith("Ubuntu", StringComparison.OrdinalIgnoreCase)) ?? _online.FirstOrDefault();
@@ -77,8 +77,16 @@ namespace Vigie.Views.Pages
         private UIElement DistroPage()
         {
             var p = new StackPanel();
-            if (_loading) { p.Children.Add(Note("Lecture du catalogue Microsoft…", "T.Body", 0)); return p; }
-            if (_online.Count == 0) { p.Children.Add(Note("Catalogue injoignable, ou toutes ses distributions sont déjà installées. Vérifiez la connexion Internet puis rouvrez l'assistant.", "T.Body", 0)); return p; }
+            if (_loading)
+            {
+                p.Children.Add(Note("Lecture du catalogue Microsoft…", "T.Body", 0));
+                return p;
+            }
+            if (_online.Count == 0)
+            {
+                p.Children.Add(Note("Catalogue injoignable, ou toutes ses distributions sont déjà installées. Vérifiez la connexion Internet puis rouvrez l'assistant.", "T.Body", 0));
+                return p;
+            }
             p.Children.Add(Note(_online.Count + " distributions proposées" + (_installed.Count > 0 ? ", celles déjà installées sont masquées." : "."), "T.Label", 0));
             foreach (var o in _online)
             {
@@ -90,7 +98,15 @@ namespace Vigie.Views.Pages
                 g.Children.Add(t);
                 var r = new RadioButton { GroupName = "distro", IsChecked = o == _pick, Content = g, Cursor = System.Windows.Input.Cursors.Hand };
                 var pick = o;
-                r.Checked += (s, e) => { _pick = pick; if (_custom) _folder = Suggest(); Later(); };
+                r.Checked += (s, e) =>
+                {
+                    _pick = pick;
+                    if (_custom)
+                    {
+                        _folder = Suggest();
+                    }
+                    Later();
+                };
                 p.Children.Add(Card(r, o == _pick));
             }
             return p;
@@ -98,9 +114,18 @@ namespace Vigie.Views.Pages
 
         private string CheckDistro()
         {
-            if (_loading) return "Le catalogue est encore en lecture.";
-            if (_pick == null) return "Choisissez une distribution.";
-            if (!Wsl.IsValidName(_pick.Name)) return "Nom de distribution refusé.";
+            if (_loading)
+            {
+                return "Le catalogue est encore en lecture.";
+            }
+            if (_pick == null)
+            {
+                return "Choisissez une distribution.";
+            }
+            if (!Wsl.IsValidName(_pick.Name))
+            {
+                return "Nom de distribution refusé.";
+            }
             return null;
         }
 
@@ -117,10 +142,22 @@ namespace Vigie.Views.Pages
         {
             var p = new StackPanel();
             var def = new RadioButton { GroupName = "where", IsChecked = !_custom, Content = Choice("Emplacement par défaut de WSL", "Dans votre profil, sur le disque système. Simple, mais le disque C: se remplit avec la distribution.") };
-            def.Checked += (s, e) => { _custom = false; Later(); };
+            def.Checked += (s, e) =>
+            {
+                _custom = false;
+                Later();
+            };
             p.Children.Add(Card(def, !_custom));
             var own = new RadioButton { GroupName = "where", IsChecked = _custom, Content = Choice("Dossier choisi", "Conseillé si un autre disque a plus de place.") };
-            own.Checked += (s, e) => { _custom = true; if (string.IsNullOrEmpty(_folder)) _folder = Suggest(); Later(); };
+            own.Checked += (s, e) =>
+            {
+                _custom = true;
+                if (string.IsNullOrEmpty(_folder))
+                {
+                    _folder = Suggest();
+                }
+                Later();
+            };
             p.Children.Add(Card(own, _custom));
             if (_custom)
             {
@@ -134,7 +171,10 @@ namespace Vigie.Views.Pages
                 browse.Click += (s, e) =>
                 {
                     using var d = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = Directory.Exists(_folder) ? _folder : Path.GetPathRoot(_folder ?? "C:\\") };
-                    if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK) box.Text = Path.Combine(d.SelectedPath, _pick?.Name ?? "Distribution");
+                    if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                    {
+                        box.Text = Path.Combine(d.SelectedPath, _pick?.Name ?? "Distribution");
+                    }
                 };
                 Grid.SetColumn(browse, 1);
                 g.Children.Add(browse);
@@ -158,21 +198,39 @@ namespace Vigie.Views.Pages
             try
             {
                 var root = Path.GetPathRoot(folder ?? "");
-                if (string.IsNullOrEmpty(root)) return null;
+                if (string.IsNullOrEmpty(root))
+                {
+                    return null;
+                }
                 var d = new DriveInfo(root);
                 return d.IsReady ? Fmt.Size(d.AvailableFreeSpace) : null;
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException) { return null; }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         private string CheckFolder()
         {
-            if (!_custom) return null;
+            if (!_custom)
+            {
+                return null;
+            }
             _folder = (_folder ?? "").Trim().TrimEnd('\\');
-            if (_folder.Length == 0) return "Indiquez le dossier, ou gardez l'emplacement par défaut.";
+            if (_folder.Length == 0)
+            {
+                return "Indiquez le dossier, ou gardez l'emplacement par défaut.";
+            }
             var bad = Wsl.FolderProblem(_folder);
-            if (bad != null) return bad;
-            if (Directory.Exists(_folder) && Directory.EnumerateFileSystemEntries(_folder).Any()) return "Ce dossier n'est pas vide : choisissez-en un nouveau, WSL y crée son disque virtuel.";
+            if (bad != null)
+            {
+                return bad;
+            }
+            if (Directory.Exists(_folder) && Directory.EnumerateFileSystemEntries(_folder).Any())
+            {
+                return "Ce dossier n'est pas vide : choisissez-en un nouveau, WSL y crée son disque virtuel.";
+            }
             return null;
         }
 
@@ -231,10 +289,19 @@ namespace Vigie.Views.Pages
                     Hint = "WSL activé sur ce poste, nom encore libre.",
                     Run = async r =>
                     {
-                        if (!Wsl.WritesAllowed) return "Mode Fantôme actif : Vigie n'écrit rien.";
+                        if (!Wsl.WritesAllowed)
+                        {
+                            return "Mode Fantôme actif : Vigie n'écrit rien.";
+                        }
                         var state = await Wsl.Diagnose();
-                        if (state != WslState.Ready) return state == WslState.RebootRequired ? "WSL attend un redémarrage de Windows." : "WSL n'est pas activé : activez-le depuis l'onglet Sous-systèmes WSL.";
-                        if ((await Wsl.List(fresh: true)).Any(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase))) return name + " est déjà installée.";
+                        if (state != WslState.Ready)
+                        {
+                            return state == WslState.RebootRequired ? "WSL attend un redémarrage de Windows." : "WSL n'est pas activé : activez-le depuis l'onglet Sous-systèmes WSL.";
+                        }
+                        if ((await Wsl.List(fresh: true)).Any(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            return name + " est déjà installée.";
+                        }
                         r.Log("WSL prêt.");
                         return null;
                     }
@@ -246,11 +313,21 @@ namespace Vigie.Views.Pages
                     Run = async r =>
                     {
                         // Reprise : une installation finie lors d'une tentative précédente n'est pas refaite.
-                        if ((await Wsl.List(fresh: true)).Any(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase))) { r.Log(name + " est déjà installée."); return null; }
-                        if (folder != null) Directory.CreateDirectory(Path.GetDirectoryName(folder) ?? folder);
+                        if ((await Wsl.List(fresh: true)).Any(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            r.Log(name + " est déjà installée.");
+                            return null;
+                        }
+                        if (folder != null)
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(folder) ?? folder);
+                        }
                         var res = await Wsl.InstallLogged(name, folder, r.Log, r.Ct);
                         r.Ct.ThrowIfCancellationRequested();
-                        if (!res.Ok) return "WSL a refusé l'installation" + (res.Code != 0 ? " (code " + res.Code + ")" : "") + ", voir la Boîte noire.";
+                        if (!res.Ok)
+                        {
+                            return "WSL a refusé l'installation" + (res.Code != 0 ? " (code " + res.Code + ")" : "") + ", voir la Boîte noire.";
+                        }
                         return null;
                     }
                 },
@@ -261,7 +338,10 @@ namespace Vigie.Views.Pages
                     Run = async r =>
                     {
                         var d = (await Wsl.List(fresh: true)).FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-                        if (d == null) return name + " n'apparaît pas dans la liste de WSL.";
+                        if (d == null)
+                        {
+                            return name + " n'apparaît pas dans la liste de WSL.";
+                        }
                         Installed = d.Name;
                         r.Log(d.Name + " installée, WSL " + d.Version + (d.DiskBytes > 0 ? ", disque de " + Fmt.Size(d.DiskBytes) : "") + ".");
                         return null;
@@ -269,12 +349,14 @@ namespace Vigie.Views.Pages
                 }
             };
             if (_makeDefault)
+            {
                 tasks.Add(new WizardTask
                 {
                     Title = "En faire la distribution par défaut",
                     Hint = "wsl --set-default " + name,
                     Run = async r => await Wsl.SetDefault(name) ? null : "WSL a refusé, voir la Boîte noire."
                 });
+            }
             return tasks;
         }
     }

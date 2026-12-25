@@ -34,7 +34,10 @@ namespace Vigie.Core.Embed
         private const int DWMWA_CLOAKED = 14;
 
         [StructLayout(LayoutKind.Sequential)]
-        public struct RECT { public int Left, Top, Right, Bottom; }
+        public struct RECT
+        {
+            public int Left, Top, Right, Bottom;
+        }
 
         public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
 
@@ -79,14 +82,23 @@ namespace Vigie.Core.Embed
         public static long GetLong(IntPtr h, int i) => (IntPtr.Size == 8 ? GetWindowLongPtr64(h, i) : GetWindowLong32(h, i)).ToInt64();
         public static void SetLong(IntPtr h, int i, long v)
         {
-            if (IntPtr.Size == 8) SetWindowLongPtr64(h, i, new IntPtr(v));
-            else SetWindowLong32(h, i, new IntPtr(unchecked((int)v)));
+            if (IntPtr.Size == 8)
+            {
+                SetWindowLongPtr64(h, i, new IntPtr(v));
+            }
+            else
+            {
+                SetWindowLong32(h, i, new IntPtr(unchecked((int)v)));
+            }
         }
 
         public static string Text(IntPtr h)
         {
             var n = GetWindowTextLength(h);
-            if (n <= 0) return "";
+            if (n <= 0)
+            {
+                return "";
+            }
             var sb = new StringBuilder(n + 1);
             GetWindowText(h, sb, sb.Capacity);
             return sb.ToString();
@@ -103,14 +115,20 @@ namespace Vigie.Core.Embed
         public static string ImagePath(int pid)
         {
             var p = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
-            if (p == IntPtr.Zero) return null;
+            if (p == IntPtr.Zero)
+            {
+                return null;
+            }
             try
             {
                 var sb = new StringBuilder(1024);
                 var size = sb.Capacity;
                 return QueryFullProcessImageName(p, 0, sb, ref size) ? sb.ToString(0, size) : null;
             }
-            finally { CloseHandle(p); }
+            finally
+            {
+                CloseHandle(p);
+            }
         }
 
         private static bool Cloaked(IntPtr h) => DwmGetWindowAttribute(h, DWMWA_CLOAKED, out var v, 4) == 0 && v != 0;
@@ -126,16 +144,34 @@ namespace Vigie.Core.Embed
             var paths = new Dictionary<int, string>();
             EnumWindows((h, _) =>
             {
-                if (!IsWindowVisible(h) || GetWindow(h, GW_OWNER) != IntPtr.Zero || Cloaked(h)) return true;
+                if (!IsWindowVisible(h) || GetWindow(h, GW_OWNER) != IntPtr.Zero || Cloaked(h))
+                {
+                    return true;
+                }
                 var ex = GetLong(h, GWL_EXSTYLE);
-                if ((ex & WS_EX_TOOLWINDOW) != 0 && (ex & WS_EX_APPWINDOW) == 0) return true;
+                if ((ex & WS_EX_TOOLWINDOW) != 0 && (ex & WS_EX_APPWINDOW) == 0)
+                {
+                    return true;
+                }
                 var title = Text(h);
-                if (title.Length == 0) return true;
+                if (title.Length == 0)
+                {
+                    return true;
+                }
                 GetWindowThreadProcessId(h, out var pid);
-                if (pid == self) return true;
+                if (pid == self)
+                {
+                    return true;
+                }
                 var cls = Class(h);
-                if (cls == "Progman" || cls == "Shell_TrayWnd" || cls == "WorkerW") return true;
-                if (!paths.TryGetValue(pid, out var path)) paths[pid] = path = ImagePath(pid);
+                if (cls == "Progman" || cls == "Shell_TrayWnd" || cls == "WorkerW")
+                {
+                    return true;
+                }
+                if (!paths.TryGetValue(pid, out var path))
+                {
+                    paths[pid] = path = ImagePath(pid);
+                }
                 list.Add(new TopWindow { Handle = h, Pid = pid, Title = title, ClassName = cls, ExePath = path });
                 return true;
             }, IntPtr.Zero);

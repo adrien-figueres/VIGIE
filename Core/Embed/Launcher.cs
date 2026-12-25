@@ -40,7 +40,10 @@ namespace Vigie.Core.Embed
                 if ((DateTime.UtcNow - started).TotalSeconds > (pid == 0 ? 8 : 4) && (pid == 0 || Exited(pid)))
                 {
                     var existing = WinApi.AppWindows().FirstOrDefault(w => Norm(w.ExePath) == exe);
-                    if (existing != null) return existing;
+                    if (existing != null)
+                    {
+                        return existing;
+                    }
                 }
             }
             return null;
@@ -63,7 +66,10 @@ namespace Vigie.Core.Embed
                 UseShellExecute = true,
                 WorkingDirectory = !string.IsNullOrEmpty(app.WorkDir) && Directory.Exists(app.WorkDir) ? app.WorkDir : Path.GetDirectoryName(app.Path)
             };
-            using (var p = Process.Start(psi)) return p?.Id ?? 0;
+            using (var p = Process.Start(psi))
+            {
+                return p?.Id ?? 0;
+            }
         }
 
         /// <summary>Lancement simple, hors de Vigie, avec les mêmes précautions de droits.</summary>
@@ -71,8 +77,17 @@ namespace Vigie.Core.Embed
 
         private static bool Exited(int pid)
         {
-            try { using (var p = Process.GetProcessById(pid)) return p.HasExited; }
-            catch { return true; }
+            try
+            {
+                using (var p = Process.GetProcessById(pid))
+                {
+                    return p.HasExited;
+                }
+            }
+            catch
+            {
+                return true;
+            }
         }
 
         private static string Name(string path) => string.IsNullOrEmpty(path) ? "" : Path.GetFileName(path).ToLowerInvariant();

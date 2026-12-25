@@ -81,7 +81,11 @@ namespace Vigie.Visual
                 var from = e.Changes.Count == 0 ? 0 : e.Changes.Min(c => c.Offset);
                 Invalidate(from);
             };
-            Box.SelectionChanged += (s, e) => { Redraw(); CaretMoved?.Invoke(); };
+            Box.SelectionChanged += (s, e) =>
+            {
+                Redraw();
+                CaretMoved?.Invoke();
+            };
             Box.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((s, e) => Redraw()));
             Box.SizeChanged += (s, e) => Redraw();
             Box.PreviewKeyDown += OnKey;
@@ -92,7 +96,11 @@ namespace Vigie.Visual
         public SyntaxLang Lang
         {
             get => _lang;
-            set { _lang = value ?? Syntax.Plain; Invalidate(0); }
+            set
+            {
+                _lang = value ?? Syntax.Plain;
+                Invalidate(0);
+            }
         }
 
         /// <summary>Ce qu'insère la touche Tab : des espaces ou une tabulation.</summary>
@@ -105,7 +113,13 @@ namespace Vigie.Visual
         public string Text
         {
             get => Box.Text;
-            set { Box.Text = value ?? ""; Box.CaretIndex = 0; Box.ScrollToHome(); Invalidate(0); }
+            set
+            {
+                Box.Text = value ?? "";
+                Box.CaretIndex = 0;
+                Box.ScrollToHome();
+                Invalidate(0);
+            }
         }
 
         public int CaretLine => Math.Max(0, Box.GetLineIndexFromCharacterIndex(Box.CaretIndex));
@@ -116,7 +130,10 @@ namespace Vigie.Visual
             _textDirty = true;
             Sync();
             var line = LineOf(offset);
-            if (_states.Count > line + 1) _states.RemoveRange(line + 1, _states.Count - line - 1);
+            if (_states.Count > line + 1)
+            {
+                _states.RemoveRange(line + 1, _states.Count - line - 1);
+            }
             Redraw();
         }
 
@@ -128,7 +145,10 @@ namespace Vigie.Visual
 
         private void Sync()
         {
-            if (!_textDirty) return;
+            if (!_textDirty)
+            {
+                return;
+            }
             _textDirty = false;
             _text = Box.Text;
             _starts.Clear();
@@ -136,8 +156,15 @@ namespace Vigie.Visual
             for (var i = 0; i < _text.Length; i++)
             {
                 var c = _text[i];
-                if (c == '\r' && i + 1 < _text.Length && _text[i + 1] == '\n') { i++; _starts.Add(i + 1); }
-                else if (c == '\n' || c == '\r') _starts.Add(i + 1);
+                if (c == '\r' && i + 1 < _text.Length && _text[i + 1] == '\n')
+                {
+                    i++;
+                    _starts.Add(i + 1);
+                }
+                else if (c == '\n' || c == '\r')
+                {
+                    _starts.Add(i + 1);
+                }
             }
         }
 
@@ -149,10 +176,16 @@ namespace Vigie.Visual
 
         private string LineText(int line)
         {
-            if (line < 0 || line >= _starts.Count) return "";
+            if (line < 0 || line >= _starts.Count)
+            {
+                return "";
+            }
             var start = _starts[line];
             var end = line + 1 < _starts.Count ? _starts[line + 1] : _text.Length;
-            while (end > start && (_text[end - 1] == '\n' || _text[end - 1] == '\r')) end--;
+            while (end > start && (_text[end - 1] == '\n' || _text[end - 1] == '\r'))
+            {
+                end--;
+            }
             return _text.Substring(start, end - start);
         }
 
@@ -161,7 +194,10 @@ namespace Vigie.Visual
         {
             Sync();
             var none = 0;
-            if (!_lang.HasBlocks) return _lang.Tokenize(text, ref none);
+            if (!_lang.HasBlocks)
+            {
+                return _lang.Tokenize(text, ref none);
+            }
             while (_states.Count <= line && _states.Count <= _starts.Count)
             {
                 var st = _states[_states.Count - 1];
@@ -181,8 +217,14 @@ namespace Vigie.Visual
             {
                 e.Handled = true;
                 var shift = mods.HasFlag(ModifierKeys.Shift);
-                if (shift || Box.SelectedText.IndexOf('\n') >= 0) Shift(!shift);
-                else Insert(_indent == "\t" ? "\t" : Pad());
+                if (shift || Box.SelectedText.IndexOf('\n') >= 0)
+                {
+                    Shift(!shift);
+                }
+                else
+                {
+                    Insert(_indent == "\t" ? "\t" : Pad());
+                }
             }
             else if (e.Key == Key.Enter && mods == ModifierKeys.None)
             {
@@ -193,7 +235,10 @@ namespace Vigie.Visual
                 var before = _text.Substring(start, caret - start);
                 var lead = new string(before.TakeWhile(c => c == ' ' || c == '\t').ToArray());
                 var trimmed = before.TrimEnd();
-                if (trimmed.Length > 0 && _lang.Opens.IndexOf(trimmed[trimmed.Length - 1]) >= 0) lead += _indent;
+                if (trimmed.Length > 0 && _lang.Opens.IndexOf(trimmed[trimmed.Length - 1]) >= 0)
+                {
+                    lead += _indent;
+                }
                 Insert("\n" + lead);
             }
             else if (e.Key == Key.Back && mods == ModifierKeys.None && Box.SelectionLength == 0 && _indent != "\t")
@@ -248,52 +293,82 @@ namespace Vigie.Visual
             var lines = block.Split('\n');
             for (var i = 0; i < lines.Length; i++)
             {
-                if (i == lines.Length - 1 && lines[i].Length == 0) break;
-                if (indent) lines[i] = lines[i].Trim().Length == 0 ? lines[i] : _indent + lines[i];
-                else if (lines[i].StartsWith("\t")) lines[i] = lines[i].Substring(1);
+                if (i == lines.Length - 1 && lines[i].Length == 0)
+                {
+                    break;
+                }
+                if (indent)
+                {
+                    lines[i] = lines[i].Trim().Length == 0 ? lines[i] : _indent + lines[i];
+                }
+                else if (lines[i].StartsWith("\t", StringComparison.Ordinal))
+                {
+                    lines[i] = lines[i].Substring(1);
+                }
                 else
                 {
                     var n = 0;
-                    while (n < lines[i].Length && n < Math.Max(1, _indent.Length) && lines[i][n] == ' ') n++;
+                    while (n < lines[i].Length && n < Math.Max(1, _indent.Length) && lines[i][n] == ' ')
+                    {
+                        n++;
+                    }
                     lines[i] = lines[i].Substring(n);
                 }
             }
             var result = string.Join("\n", lines);
             Box.Select(from, to - from);
             Box.SelectedText = result;
-            Box.Select(from, result.Length - (result.EndsWith("\n") ? 1 : 0));
+            Box.Select(from, result.Length - (result.EndsWith("\n", StringComparison.Ordinal) ? 1 : 0));
         }
 
         // ---------- Recherche ----------
 
         public bool Find(string what, bool backward = false)
         {
-            if (string.IsNullOrEmpty(what)) return false;
+            if (string.IsNullOrEmpty(what))
+            {
+                return false;
+            }
             var text = Box.Text;
             int at;
             if (backward)
             {
                 var from = Box.SelectionStart - 1;
                 at = from < 0 ? -1 : text.LastIndexOf(what, from, StringComparison.OrdinalIgnoreCase);
-                if (at < 0) at = text.LastIndexOf(what, StringComparison.OrdinalIgnoreCase);
+                if (at < 0)
+                {
+                    at = text.LastIndexOf(what, StringComparison.OrdinalIgnoreCase);
+                }
             }
             else
             {
                 var from = Math.Min(text.Length, Box.SelectionStart + Box.SelectionLength);
                 at = text.IndexOf(what, from, StringComparison.OrdinalIgnoreCase);
-                if (at < 0) at = text.IndexOf(what, StringComparison.OrdinalIgnoreCase);
+                if (at < 0)
+                {
+                    at = text.IndexOf(what, StringComparison.OrdinalIgnoreCase);
+                }
             }
-            if (at < 0) return false;
+            if (at < 0)
+            {
+                return false;
+            }
             Reveal(at, what.Length);
             return true;
         }
 
         public int Count(string what)
         {
-            if (string.IsNullOrEmpty(what)) return 0;
+            if (string.IsNullOrEmpty(what))
+            {
+                return 0;
+            }
             var text = Box.Text;
             var n = 0;
-            for (var i = text.IndexOf(what, StringComparison.OrdinalIgnoreCase); i >= 0; i = text.IndexOf(what, i + what.Length, StringComparison.OrdinalIgnoreCase)) n++;
+            for (var i = text.IndexOf(what, StringComparison.OrdinalIgnoreCase); i >= 0; i = text.IndexOf(what, i + what.Length, StringComparison.OrdinalIgnoreCase))
+            {
+                n++;
+            }
             return n;
         }
 
@@ -309,9 +384,15 @@ namespace Vigie.Visual
             Box.Focus();
             Box.Select(at, length);
             var line = Box.GetLineIndexFromCharacterIndex(at);
-            if (line >= 0) Box.ScrollToLine(line);
+            if (line >= 0)
+            {
+                Box.ScrollToLine(line);
+            }
             var rect = Box.GetRectFromCharacterIndex(at);
-            if (!rect.IsEmpty && (rect.Left < 0 || rect.Right > Box.ViewportWidth)) Box.ScrollToHorizontalOffset(Math.Max(0, Box.HorizontalOffset + rect.Left - Box.ViewportWidth / 3));
+            if (!rect.IsEmpty && (rect.Left < 0 || rect.Right > Box.ViewportWidth))
+            {
+                Box.ScrollToHorizontalOffset(Math.Max(0, Box.HorizontalOffset + rect.Left - Box.ViewportWidth / 3));
+            }
         }
 
         // ---------- Couleurs ----------
@@ -323,17 +404,39 @@ namespace Vigie.Visual
             string hex;
             switch (kind)
             {
-                case Tok.Comment: hex = light ? "#6B7688" : "#7D889A"; break;
-                case Tok.String: hex = light ? "#0B7F58" : "#6EE7B7"; break;
-                case Tok.Number: hex = light ? "#B45309" : "#FDBA74"; break;
-                case Tok.Keyword: hex = light ? "#7A2FC2" : "#C58AF9"; break;
-                case Tok.Type: hex = light ? "#0B7F8E" : "#2FD6FF"; break;
-                case Tok.Key: hex = light ? "#1F4FD0" : "#93C0FF"; break;
-                case Tok.Constant: hex = light ? "#C2410C" : "#FB923C"; break;
-                case Tok.Variable: hex = light ? "#C4233F" : "#FF8591"; break;
-                case Tok.Tag: hex = light ? "#1F4FD0" : "#5B9DFF"; break;
-                case Tok.Attr: hex = light ? "#8F5E12" : "#FDE68A"; break;
-                case Tok.Section: hex = light ? "#7A2FC2" : "#DDB8FF"; break;
+                case Tok.Comment:
+                    hex = light ? "#6B7688" : "#7D889A";
+                    break;
+                case Tok.String:
+                    hex = light ? "#0B7F58" : "#6EE7B7";
+                    break;
+                case Tok.Number:
+                    hex = light ? "#B45309" : "#FDBA74";
+                    break;
+                case Tok.Keyword:
+                    hex = light ? "#7A2FC2" : "#C58AF9";
+                    break;
+                case Tok.Type:
+                    hex = light ? "#0B7F8E" : "#2FD6FF";
+                    break;
+                case Tok.Key:
+                    hex = light ? "#1F4FD0" : "#93C0FF";
+                    break;
+                case Tok.Constant:
+                    hex = light ? "#C2410C" : "#FB923C";
+                    break;
+                case Tok.Variable:
+                    hex = light ? "#C4233F" : "#FF8591";
+                    break;
+                case Tok.Tag:
+                    hex = light ? "#1F4FD0" : "#5B9DFF";
+                    break;
+                case Tok.Attr:
+                    hex = light ? "#8F5E12" : "#FDE68A";
+                    break;
+                case Tok.Section:
+                    hex = light ? "#7A2FC2" : "#DDB8FF";
+                    break;
                 case Tok.Heading: return ThemeManager.Brush(t.Accent);
                 case Tok.Punct: return ThemeManager.Brush(t.Dim);
                 case Tok.Error: case Tok.Removed: return ThemeManager.Brush(t.Bad);
@@ -350,7 +453,10 @@ namespace Vigie.Visual
         internal Rect Viewport()
         {
             var sv = Box.Template?.FindName("PART_ContentHost", Box) as ScrollViewer;
-            if (sv == null) return new Rect(0, 0, Box.ActualWidth, Box.ActualHeight);
+            if (sv == null)
+            {
+                return new Rect(0, 0, Box.ActualWidth, Box.ActualHeight);
+            }
             var o = sv.TranslatePoint(new Point(0, 0), Box);
             return new Rect(o.X, o.Y, Math.Max(0, sv.ViewportWidth), Math.Max(0, sv.ViewportHeight));
         }
@@ -360,31 +466,52 @@ namespace Vigie.Visual
         {
             var first = Box.GetFirstVisibleLineIndex();
             var last = Box.GetLastVisibleLineIndex();
-            if (first < 0 || last < first) yield break;
+            if (first < 0 || last < first)
+            {
+                yield break;
+            }
             for (var l = first; l <= last; l++)
             {
                 var start = Box.GetCharacterIndexFromLineIndex(l);
-                if (start < 0) continue;
+                if (start < 0)
+                {
+                    continue;
+                }
                 var r = Box.GetRectFromCharacterIndex(start);
-                if (r.IsEmpty) continue;
+                if (r.IsEmpty)
+                {
+                    continue;
+                }
                 yield return (l, start, r.Top);
             }
         }
 
         internal string ViewText => _text;
 
-        internal int LineCount { get { Sync(); return _starts.Count; } }
+        internal int LineCount { get
+        {
+            Sync();
+            return _starts.Count;
+        } }
 
         private sealed class Layer : FrameworkElement
         {
             private readonly CodeEditor _ed;
-            public Layer(CodeEditor ed) { _ed = ed; IsHitTestVisible = false; ClipToBounds = true; }
+            public Layer(CodeEditor ed)
+            {
+                _ed = ed;
+                IsHitTestVisible = false;
+                ClipToBounds = true;
+            }
 
             protected override void OnRender(DrawingContext dc)
             {
                 var ed = _ed;
                 var box = ed.Box;
-                if (box.ActualWidth < 1) return;
+                if (box.ActualWidth < 1)
+                {
+                    return;
+                }
                 ed.Sync();
                 var text = ed._text;
                 var view = ed.Viewport();
@@ -396,9 +523,14 @@ namespace Vigie.Visual
                 foreach (var (line, start, top) in ed.VisibleLines())
                 {
                     if (line == caretLine && box.SelectionLength == 0)
+                    {
                         dc.DrawRectangle(ThemeManager.Brush(ThemeManager.Current.Text, .05), null, new Rect(view.Left, top, view.Width, lineHeight));
+                    }
                     var content = Slice(text, start);
-                    if (content.Length == 0) continue;
+                    if (content.Length == 0)
+                    {
+                        continue;
+                    }
 
                     // Lignes très longues (JSON minifié…) : seul le morceau visible est mis en forme.
                     var a = 0;
@@ -408,7 +540,10 @@ namespace Vigie.Visual
                         var mid = top + lineHeight / 2;
                         a = Math.Max(0, box.GetCharacterIndexFromPoint(new Point(view.Left + 1, mid), true) - start - 2);
                         b = Math.Min(content.Length, box.GetCharacterIndexFromPoint(new Point(view.Right - 1, mid), true) - start + 3);
-                        if (b <= a) continue;
+                        if (b <= a)
+                        {
+                            continue;
+                        }
                     }
 
                     var spans = ed.Tokens(line, content);
@@ -417,21 +552,36 @@ namespace Vigie.Visual
                     {
                         var s0 = Math.Max(s.Start, a);
                         var s1 = Math.Min(s.Start + s.Length, b);
-                        if (s1 <= s0) continue;
-                        if (s0 > pos) Draw(dc, content, start, pos, s0, Tok.Text, top, dip);
+                        if (s1 <= s0)
+                        {
+                            continue;
+                        }
+                        if (s0 > pos)
+                        {
+                            Draw(dc, content, start, pos, s0, Tok.Text, top, dip);
+                        }
                         Draw(dc, content, start, s0, s1, s.Kind, top, dip);
                         pos = Math.Max(pos, s1);
                     }
-                    if (pos < b) Draw(dc, content, start, pos, b, Tok.Text, top, dip);
+                    if (pos < b)
+                    {
+                        Draw(dc, content, start, pos, b, Tok.Text, top, dip);
+                    }
                 }
                 dc.Pop();
             }
 
             private static string Slice(string text, int start)
             {
-                if (start >= text.Length) return "";
+                if (start >= text.Length)
+                {
+                    return "";
+                }
                 var end = start;
-                while (end < text.Length && text[end] != '\n' && text[end] != '\r') end++;
+                while (end < text.Length && text[end] != '\n' && text[end] != '\r')
+                {
+                    end++;
+                }
                 return text.Substring(start, end - start);
             }
 
@@ -442,17 +592,32 @@ namespace Vigie.Visual
                 var i = from;
                 while (i < to)
                 {
-                    while (i < to && (content[i] == '\t' || content[i] == ' ')) i++;
-                    if (i >= to) break;
+                    while (i < to && (content[i] == '\t' || content[i] == ' '))
+                    {
+                        i++;
+                    }
+                    if (i >= to)
+                    {
+                        break;
+                    }
                     var j = i;
-                    while (j < to && content[j] != '\t') j++;
+                    while (j < to && content[j] != '\t')
+                    {
+                        j++;
+                    }
                     var piece = content.Substring(i, j - i);
                     var r = _ed.Box.GetRectFromCharacterIndex(lineStart + i);
                     if (!r.IsEmpty)
                     {
                         var ft = new FormattedText(piece, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _ed.Face, FontSize, brush, null, TextFormattingMode.Display, dip);
-                        if (kind == Tok.Heading || kind == Tok.Section) ft.SetFontWeight(FontWeights.SemiBold);
-                        if (kind == Tok.Comment) ft.SetFontStyle(FontStyles.Italic);
+                        if (kind == Tok.Heading || kind == Tok.Section)
+                        {
+                            ft.SetFontWeight(FontWeights.SemiBold);
+                        }
+                        if (kind == Tok.Comment)
+                        {
+                            ft.SetFontStyle(FontStyles.Italic);
+                        }
                         dc.DrawText(ft, new Point(r.Left, top));
                     }
                     i = j;
@@ -463,7 +628,12 @@ namespace Vigie.Visual
         private sealed class Gutter : FrameworkElement
         {
             private readonly CodeEditor _ed;
-            public Gutter(CodeEditor ed) { _ed = ed; ClipToBounds = true; IsHitTestVisible = false; }
+            public Gutter(CodeEditor ed)
+            {
+                _ed = ed;
+                ClipToBounds = true;
+                IsHitTestVisible = false;
+            }
 
             private double DigitWidth()
             {
@@ -482,7 +652,10 @@ namespace Vigie.Visual
                 var t = ThemeManager.Current;
                 dc.DrawRectangle(ThemeManager.Brush(t.Text, .03), null, new Rect(0, 0, ActualWidth, ActualHeight));
                 dc.DrawRectangle(ThemeManager.Brush(t.Text, .08), null, new Rect(ActualWidth - 1, 0, 1, ActualHeight));
-                if (_ed.Box.ActualWidth < 1) return;
+                if (_ed.Box.ActualWidth < 1)
+                {
+                    return;
+                }
                 var view = _ed.Viewport();
                 dc.PushClip(new RectangleGeometry(new Rect(0, view.Top, ActualWidth, view.Height)));
                 var caret = _ed.Box.GetLineIndexFromCharacterIndex(_ed.Box.CaretIndex);
@@ -496,7 +669,10 @@ namespace Vigie.Visual
                 }
                 dc.Pop();
                 // La largeur suit le nombre de chiffres : 999 → 1000 lignes élargit la marge.
-                if (Math.Abs(MeasureOverride(Size.Empty).Width - ActualWidth) > .5) InvalidateMeasure();
+                if (Math.Abs(MeasureOverride(Size.Empty).Width - ActualWidth) > .5)
+                {
+                    InvalidateMeasure();
+                }
             }
         }
     }

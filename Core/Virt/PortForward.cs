@@ -39,9 +39,17 @@ namespace Vigie.Core.Virt
             try
             {
                 using var k = Registry.LocalMachine.OpenSubKey(Key);
-                if (k == null) return list;
+                if (k == null)
+                {
+                    return list;
+                }
                 foreach (var name in k.GetValueNames().Take(500))
-                    if (Parse(name, k.GetValue(name) as string) is PortForward f) list.Add(f);
+                {
+                    if (Parse(name, k.GetValue(name) as string) is PortForward f)
+                    {
+                        list.Add(f);
+                    }
+                }
             }
             catch (Exception ex) when (ex is SecurityException || ex is UnauthorizedAccessException || ex is System.IO.IOException) { }
             return list;
@@ -52,10 +60,19 @@ namespace Vigie.Core.Virt
         {
             var a = (name ?? "").Split('/');
             var b = (value ?? "").Split('/');
-            if (a.Length != 2 || b.Length != 2) return null;
+            if (a.Length != 2 || b.Length != 2)
+            {
+                return null;
+            }
             var listen = a[0] == "*" ? "0.0.0.0" : a[0];
-            if (!Cidr.TryParseIp(listen, out var l) || !Cidr.TryParseIp(b[0], out _)) return null;
-            if (!int.TryParse(a[1], out var p) || !int.TryParse(b[1], out var q) || !ValidPort(p) || !ValidPort(q)) return null;
+            if (!Cidr.TryParseIp(listen, out var l) || !Cidr.TryParseIp(b[0], out _))
+            {
+                return null;
+            }
+            if (!int.TryParse(a[1], out var p) || !int.TryParse(b[1], out var q) || !ValidPort(p) || !ValidPort(q))
+            {
+                return null;
+            }
             return new PortForward { Listen = l, Port = p, To = b[0], ToPort = q, RawListen = a[0] };
         }
 
@@ -71,21 +88,29 @@ namespace Vigie.Core.Virt
 
         public static string AddScript(PortForward f)
         {
-            if (!ValidPort(f.Port) || !ValidPort(f.ToPort) || !Cidr.TryParseIp(f.To, out _)) throw new ArgumentException("Redirection refusée.");
+            if (!ValidPort(f.Port) || !ValidPort(f.ToPort) || !Cidr.TryParseIp(f.To, out _))
+            {
+                throw new ArgumentException("Redirection refusée.");
+            }
             var listen = f.Lan ? "0.0.0.0" : "127.0.0.1";
             var s = "netsh interface portproxy delete v4tov4 listenport=" + f.Port + " listenaddress=" + listen + " | Out-Null\n" +
                     "netsh interface portproxy add v4tov4 listenport=" + f.Port + " listenaddress=" + listen + " connectport=" + f.ToPort + " connectaddress=" + f.To + " | Out-Null\n" +
                     "if ($LASTEXITCODE) { throw 'portproxy " + f.Port + "' }\n";
             if (f.Lan)
+            {
                 s += "if (-not (Get-NetFirewallRule -Name '" + RuleName(f.Port) + "' -ErrorAction SilentlyContinue)) { " +
                      "New-NetFirewallRule -Name '" + RuleName(f.Port) + "' -DisplayName 'Vigie : VM, port " + f.Port + "' -Group '" + RuleGroup + "' " +
                      "-Direction Inbound -Action Allow -Protocol TCP -LocalPort " + f.Port + " -RemoteAddress LocalSubnet -Profile Domain,Private | Out-Null }\n";
+            }
             return s;
         }
 
         public static string RemoveScript(PortForward f)
         {
-            if (!ValidPort(f.Port)) throw new ArgumentException("Port refusé.");
+            if (!ValidPort(f.Port))
+            {
+                throw new ArgumentException("Port refusé.");
+            }
             var listen = f.RawListen == "*" ? "" : " listenaddress=" + Cidr.Format(f.Listen);
             return "netsh interface portproxy delete v4tov4 listenport=" + f.Port + listen + " | Out-Null\n" +
                    "if ($LASTEXITCODE) { throw 'portproxy " + f.Port + " toujours en place' }\n" +

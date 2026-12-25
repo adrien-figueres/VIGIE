@@ -82,7 +82,10 @@ namespace Vigie.Views.Pages
             var exists = File.Exists(WslConfig.FilePath);
             FileHint.Text = WslConfig.FilePath + (exists ? "" : " (n'existe pas encore)") + ". Les autres réglages du fichier sont conservés ; l'original est gardé en .wslconfig.bak avant la première modification.";
             SaveBtn.IsEnabled = ApplyBtn.IsEnabled = Wsl.Available && Wsl.WritesAllowed;
-            if (!Wsl.WritesAllowed) FileHint.Text += "\nMode Fantôme actif : rien ne sera écrit.";
+            if (!Wsl.WritesAllowed)
+            {
+                FileHint.Text += "\nMode Fantôme actif : rien ne sera écrit.";
+            }
             ShowUsage(l);
         }
 
@@ -144,7 +147,10 @@ namespace Vigie.Views.Pages
 
         private void OnSave(object s, RoutedEventArgs e)
         {
-            if (!Save()) return;
+            if (!Save())
+            {
+                return;
+            }
             Toast.Show("Réglages enregistrés. Ils prendront effet au prochain démarrage de WSL.", ToastKind.Success);
             Reload();
         }
@@ -154,9 +160,17 @@ namespace Vigie.Views.Pages
             if (!await Dlg.Confirm("Redémarrer WSL",
                     "Toutes les distributions seront arrêtées, y compris celle de Docker Desktop : terminaux et conteneurs en cours seront interrompus.",
                     "Enregistrer et redémarrer", Risk.Caution))
+            {
                 return;
-            if (!Save()) return;
-            if (await Wsl.StopAll()) Toast.Show("Réglages appliqués : WSL redémarrera avec eux à la prochaine distribution lancée.", ToastKind.Success);
+            }
+            if (!Save())
+            {
+                return;
+            }
+            if (await Wsl.StopAll())
+            {
+                Toast.Show("Réglages appliqués : WSL redémarrera avec eux à la prochaine distribution lancée.", ToastKind.Success);
+            }
             await Task.Delay(1500); // vmmemWSL met un instant à disparaître
             Reload();
         }

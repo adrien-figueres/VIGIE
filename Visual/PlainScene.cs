@@ -54,8 +54,12 @@ namespace Vigie.Visual
                 {
                     var dot = ThemeManager.Brush(ink, _t.Light ? .10 : .08);
                     for (double y = 12; y < H; y += 24)
+                    {
                         for (double x = 12; x < W; x += 24)
+                        {
                             dc.DrawEllipse(dot, null, new Point(x, y), 1.2, 1.2);
+                        }
+                    }
                     break;
                 }
                 case "grille":
@@ -65,9 +69,15 @@ namespace Vigie.Visual
                     fine.Freeze();
                     bold.Freeze();
                     var i = 0;
-                    for (double x = .5; x < W; x += 28, i++) dc.DrawLine(i % 5 == 0 ? bold : fine, new Point(x, 0), new Point(x, H));
+                    for (double x = .5; x < W; x += 28, i++)
+                    {
+                        dc.DrawLine(i % 5 == 0 ? bold : fine, new Point(x, 0), new Point(x, H));
+                    }
                     i = 0;
-                    for (double y = .5; y < H; y += 28, i++) dc.DrawLine(i % 5 == 0 ? bold : fine, new Point(0, y), new Point(W, y));
+                    for (double y = .5; y < H; y += 28, i++)
+                    {
+                        dc.DrawLine(i % 5 == 0 ? bold : fine, new Point(0, y), new Point(W, y));
+                    }
                     break;
                 }
             }

@@ -30,29 +30,50 @@ namespace Vigie.Core
     {
         private readonly long[] _parts;
 
-        private DriverVersion(long[] parts, string text) { _parts = parts; Text = text; }
+        private DriverVersion(long[] parts, string text)
+        {
+            _parts = parts;
+            Text = text;
+        }
 
         public string Text { get; }
 
         public static DriverVersion TryParse(string text)
         {
-            if (string.IsNullOrWhiteSpace(text)) return null;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
             var trimmed = text.Trim();
             var tokens = trimmed.Split('.');
-            if (tokens.Length < 2 || tokens.Length > 4) return null;
+            if (tokens.Length < 2 || tokens.Length > 4)
+            {
+                return null;
+            }
             var parts = new long[4];
             for (var i = 0; i < tokens.Length; i++)
-                if (!long.TryParse(tokens[i], NumberStyles.None, CultureInfo.InvariantCulture, out parts[i])) return null;
+            {
+                if (!long.TryParse(tokens[i], NumberStyles.None, CultureInfo.InvariantCulture, out parts[i]))
+                {
+                    return null;
+                }
+            }
             return new DriverVersion(parts, trimmed);
         }
 
         public int CompareTo(DriverVersion other)
         {
-            if (other is null) return 1;
+            if (other is null)
+            {
+                return 1;
+            }
             for (var i = 0; i < 4; i++)
             {
                 var c = _parts[i].CompareTo(other._parts[i]);
-                if (c != 0) return c;
+                if (c != 0)
+                {
+                    return c;
+                }
             }
             return 0;
         }
@@ -185,7 +206,12 @@ namespace Vigie.Core
 
     public sealed class SourceReport
     {
-        public SourceReport(string name, SourceState state, string detail) { Name = name; State = state; Detail = detail; }
+        public SourceReport(string name, SourceState state, string detail)
+        {
+            Name = name;
+            State = state;
+            Detail = detail;
+        }
 
         public string Name { get; }
         public SourceState State { get; }
@@ -204,7 +230,11 @@ namespace Vigie.Core
 
     public sealed class DriverScanProgress
     {
-        public DriverScanProgress(double percent, string message) { Percent = percent; Message = message; }
+        public DriverScanProgress(double percent, string message)
+        {
+            Percent = percent;
+            Message = message;
+        }
         public double Percent { get; }
         public string Message { get; }
     }
@@ -276,7 +306,10 @@ namespace Vigie.Core
             IsDownloading = true;
             CanCancelDownload = canCancel;
             IsDownloadSizeUnknown = percent < 0;
-            if (percent >= 0) DownloadPercent = percent;
+            if (percent >= 0)
+            {
+                DownloadPercent = percent;
+            }
             DownloadStatus = status;
             Changed();
         }

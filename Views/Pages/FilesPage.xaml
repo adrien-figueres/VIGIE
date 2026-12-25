@@ -126,12 +126,7 @@
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                             <Button x:Name="IntelStop" Style="{StaticResource Btn.Danger}" Content="Interrompre" Padding="10,4" FontSize="12" Margin="0,0,6,0" Visibility="Collapsed" Click="OnIntelStop" />
                                             <Button Style="{StaticResource Btn.Ghost}" Content="Clés API…" Padding="10,4" FontSize="12" Margin="0,0,6,0" Click="OnGoKeys" />
-                                            <Button x:Name="IntelBtn" Style="{StaticResource Btn.Primary}" Padding="10,4" FontSize="12" IsEnabled="False" Click="OnIntel">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="Chercher cette empreinte" VerticalAlignment="Center" />
-                                                    <v:LockMark Feature="FileReputation" Margin="6,0,0,0" />
-                                                </StackPanel>
-                                            </Button>
+                                            <Button x:Name="IntelBtn" Style="{StaticResource Btn.Primary}" Padding="10,4" FontSize="12" IsEnabled="False" Click="OnIntel" Content="Chercher cette empreinte" />
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock Style="{StaticResource T.Sub}" FontSize="12" Text="Seule l'empreinte SHA-256 quitte le poste, et seulement à votre clic. Le fichier reste ici." />
@@ -145,12 +140,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock x:Name="UploadNote" Style="{StaticResource T.Sub}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                        <Button x:Name="UploadBtn" Grid.Column="1" Style="{StaticResource Btn.Danger}" Padding="10,4" FontSize="12" Margin="10,0,0,0" Click="OnUpload">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Envoyer à VirusTotal…" VerticalAlignment="Center" />
-                                                <v:LockMark Feature="FileReputation" Margin="6,0,0,0" />
-                                            </StackPanel>
-                                        </Button>
+                                        <Button x:Name="UploadBtn" Grid.Column="1" Style="{StaticResource Btn.Danger}" Padding="10,4" FontSize="12" Margin="10,0,0,0" Click="OnUpload" Content="Envoyer à VirusTotal…" />
                                     </Grid>
                                 </StackPanel>
                             </Border>

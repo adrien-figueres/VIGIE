@@ -56,7 +56,10 @@ namespace Vigie.Core.Ad
 
         public static Presence Get(string host)
         {
-            if (string.IsNullOrEmpty(host)) return null;
+            if (string.IsNullOrEmpty(host))
+            {
+                return null;
+            }
             Map.TryGetValue(host, out var p);
             return p;
         }
@@ -72,15 +75,27 @@ namespace Vigie.Core.Ad
                 await gate.WaitAsync(ct).ConfigureAwait(false);
                 try
                 {
-                    if (ct.IsCancellationRequested) return;
+                    if (ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
                     await Probe(h).ConfigureAwait(false);
                     Notify();
-                    if (ReadSessions) _ = ReadSession(h);
+                    if (ReadSessions)
+                    {
+                        _ = ReadSession(h);
+                    }
                 }
                 catch (Exception ex) when (!(ex is OperationCanceledException)) { }
-                finally { gate.Release(); }
+                finally
+                {
+                    gate.Release();
+                }
             }).ToList();
-            try { await Task.WhenAll(jobs).ConfigureAwait(false); }
+            try
+            {
+                await Task.WhenAll(jobs).ConfigureAwait(false);
+            }
             catch (OperationCanceledException) { }
         }
 
@@ -102,7 +117,11 @@ namespace Vigie.Core.Ad
                 using (var ping = new Ping())
                 {
                     var r = await ping.SendPingAsync(ip, 900).ConfigureAwait(false);
-                    if (r.Status == IPStatus.Success) { Set(p, Reach.Online, ip.ToString(), (int)r.RoundtripTime, "ping", now); return; }
+                    if (r.Status == IPStatus.Success)
+                    {
+                        Set(p, Reach.Online, ip.ToString(), (int)r.RoundtripTime, "ping", now);
+                        return;
+                    }
                 }
             }
             catch (PingException) { }
@@ -110,33 +129,60 @@ namespace Vigie.Core.Ad
 
             var sw = Stopwatch.StartNew();
             var open = await FirstOpen(ip).ConfigureAwait(false);
-            if (open > 0) Set(p, Reach.Online, ip.ToString(), (int)sw.ElapsedMilliseconds, "port " + open, now);
-            else Set(p, Reach.Offline, ip.ToString(), -1, "aucune réponse", now);
+            if (open > 0)
+            {
+                Set(p, Reach.Online, ip.ToString(), (int)sw.ElapsedMilliseconds, "port " + open, now);
+            }
+            else
+            {
+                Set(p, Reach.Offline, ip.ToString(), -1, "aucune réponse", now);
+            }
         }
 
         private static void Set(Presence p, Reach state, string ip, int ms, string via, DateTime now)
         {
-            if (p.State != state) p.Since = now;
+            if (p.State != state)
+            {
+                p.Since = now;
+            }
             p.State = state;
-            if (ip != null) p.Ip = ip;
+            if (ip != null)
+            {
+                p.Ip = ip;
+            }
             p.Ms = ms;
             p.Via = via;
             p.Checked = now;
-            if (state == Reach.Online) p.LastSeen = now;
-            else p.Session = null;
+            if (state == Reach.Online)
+            {
+                p.LastSeen = now;
+            }
+            else
+            {
+                p.Session = null;
+            }
         }
 
         private static async Task<IPAddress> Resolve(string host)
         {
-            if (IPAddress.TryParse(host, out var literal)) return literal;
+            if (IPAddress.TryParse(host, out var literal))
+            {
+                return literal;
+            }
             try
             {
                 var lookup = Dns.GetHostAddressesAsync(host);
-                if (await Task.WhenAny(lookup, Task.Delay(2500)).ConfigureAwait(false) != lookup) return null;
+                if (await Task.WhenAny(lookup, Task.Delay(2500)).ConfigureAwait(false) != lookup)
+                {
+                    return null;
+                }
                 var all = await lookup.ConfigureAwait(false);
                 return all.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? all.FirstOrDefault();
             }
-            catch (SocketException) { return null; }
+            catch (SocketException)
+            {
+                return null;
+            }
         }
 
         /// <summary>Premier port qui accepte la connexion, 0 si aucun en moins d'une seconde.</summary>
@@ -149,18 +195,30 @@ namespace Vigie.Core.Ad
                     try
                     {
                         var connect = c.ConnectAsync(ip, port);
-                        if (await Task.WhenAny(connect, Task.Delay(900)).ConfigureAwait(false) != connect) return 0;
+                        if (await Task.WhenAny(connect, Task.Delay(900)).ConfigureAwait(false) != connect)
+                        {
+                            return 0;
+                        }
                         await connect.ConfigureAwait(false);
                         return c.Connected ? port : 0;
                     }
-                    catch (SocketException) { return 0; }
-                    catch (ObjectDisposedException) { return 0; }
+                    catch (SocketException)
+                    {
+                        return 0;
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        return 0;
+                    }
                 }
             }).ToList();
             while (tries.Count > 0)
             {
                 var done = await Task.WhenAny(tries).ConfigureAwait(false);
-                if (done.Result > 0) return done.Result;
+                if (done.Result > 0)
+                {
+                    return done.Result;
+                }
                 tries.Remove(done);
             }
             return 0;
@@ -173,9 +231,16 @@ namespace Vigie.Core.Ad
         private static async Task ReadSession(string host)
         {
             var p = Get(host);
-            if (p == null || p.State != Reach.Online || DateTime.Now - p.SessionRead < SessionEvery) return;
+            if (p == null || p.State != Reach.Online || DateTime.Now - p.SessionRead < SessionEvery)
+            {
+                return;
+            }
             p.SessionRead = DateTime.Now;
-            if (!await Wmi.WaitAsync(0).ConfigureAwait(false)) { p.SessionRead = DateTime.MinValue; return; }
+            if (!await Wmi.WaitAsync(0).ConfigureAwait(false))
+            {
+                p.SessionRead = DateTime.MinValue;
+                return;
+            }
             try
             {
                 var read = Task.Run(() =>
@@ -185,32 +250,62 @@ namespace Vigie.Core.Ad
                     scope.Connect();
                     using (var s = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT UserName FROM Win32_ComputerSystem"), new EnumerationOptions { Timeout = TimeSpan.FromSeconds(4) }))
                     using (var results = s.Get())
+                    {
                         foreach (ManagementObject o in results)
-                            using (o) return o["UserName"] as string;
+                        {
+                            using (o)
+                            {
+                                return o["UserName"] as string;
+                            }
+                        }
+                    }
                     return null;
                 });
-                if (await Task.WhenAny(read, Task.Delay(6000)).ConfigureAwait(false) != read) return;
+                if (await Task.WhenAny(read, Task.Delay(6000)).ConfigureAwait(false) != read)
+                {
+                    return;
+                }
                 var user = await read.ConfigureAwait(false);
-                if (user != null && (user.Length > 300 || user.Any(char.IsControl))) user = null;
-                if (p.Session != user) { p.Session = user; Notify(); }
+                if (user != null && (user.Length > 300 || user.Any(char.IsControl)))
+                {
+                    user = null;
+                }
+                if (p.Session != user)
+                {
+                    p.Session = user;
+                    Notify();
+                }
             }
             catch (Exception ex) when (ex is ManagementException || ex is UnauthorizedAccessException || ex is System.Runtime.InteropServices.COMException) { }
-            finally { Wmi.Release(); }
+            finally
+            {
+                Wmi.Release();
+            }
         }
 
         /// <summary>Compte (sans domaine) d'une session « DOMAINE\compte ».</summary>
         public static string SessionSam(string session)
         {
-            if (string.IsNullOrEmpty(session)) return null;
+            if (string.IsNullOrEmpty(session))
+            {
+                return null;
+            }
             var i = session.LastIndexOf('\\');
             return i >= 0 ? session.Substring(i + 1) : session;
         }
 
         private static void Notify()
         {
-            if (Interlocked.Exchange(ref _pending, 1) == 1) return;
+            if (Interlocked.Exchange(ref _pending, 1) == 1)
+            {
+                return;
+            }
             var d = Application.Current?.Dispatcher;
-            if (d == null) { _pending = 0; return; }
+            if (d == null)
+            {
+                _pending = 0;
+                return;
+            }
             Task.Delay(200).ContinueWith(_ => d.BeginInvoke(new Action(() =>
             {
                 _pending = 0;

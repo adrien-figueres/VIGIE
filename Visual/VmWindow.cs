@@ -36,7 +36,11 @@ namespace Vigie.Visual
             StartPosition = FormStartPosition.Manual;
             Bounds = _normal = normal;
             MinimumSize = new Size(480, 360);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception ex) when (ex is ArgumentException || ex is System.IO.IOException) { }
+            try
+            {
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is System.IO.IOException) { }
 
             _bar = new FlowLayoutPanel
             {
@@ -90,13 +94,19 @@ namespace Vigie.Visual
         {
             Controls.Remove(body);
             body.Dock = DockStyle.None;
-            if (_body == body) _body = null;
+            if (_body == body)
+            {
+                _body = null;
+            }
         }
 
         /// <summary>Plein écran sur ce moniteur, sans bordure, barre affichée seulement quand la souris touche le haut de l'écran.</summary>
         public void SetFull(bool on, Screen screen)
         {
-            if (on == Full) return;
+            if (on == Full)
+            {
+                return;
+            }
             Full = on;
             SuspendLayout();
             if (on)
@@ -134,7 +144,10 @@ namespace Vigie.Visual
             var b = Bounds;
             if (!_bar.Visible)
             {
-                if (p.Y > b.Top + 2 || p.X < b.Left || p.X >= b.Right || !ContainsFocus) return;
+                if (p.Y > b.Top + 2 || p.X < b.Left || p.X >= b.Right || !ContainsFocus)
+                {
+                    return;
+                }
                 _bar.Location = new Point((ClientSize.Width - _bar.PreferredSize.Width) / 2, 0);
                 _bar.Visible = true;
                 _bar.BringToFront();
@@ -142,7 +155,10 @@ namespace Vigie.Visual
             }
             var keep = RectangleToScreen(_bar.Bounds);
             keep.Inflate(24, 24);
-            if (!keep.Contains(p)) _bar.Visible = false;
+            if (!keep.Contains(p))
+            {
+                _bar.Visible = false;
+            }
         }
 
         public void CloseNow()
@@ -174,7 +190,10 @@ namespace Vigie.Visual
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _hover.Dispose();
+            if (disposing)
+            {
+                _hover.Dispose();
+            }
             base.Dispose(disposing);
         }
     }

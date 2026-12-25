@@ -8,7 +8,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Term;
 using Vigie.Core.Virt;
 using Vigie.Visual;
@@ -48,7 +47,10 @@ namespace Vigie.Views.Pages
             Apps.Summary += text =>
             {
                 _appsSummary = text;
-                if (HubTab && _deployView == 0) Sub.Text = text;
+                if (HubTab && _deployView == 0)
+                {
+                    Sub.Text = text;
+                }
             };
             Apps.OpenVm += id =>
             {
@@ -61,7 +63,10 @@ namespace Vigie.Views.Pages
             DeploySdn.Summary += text =>
             {
                 _sdnSummary = text;
-                if (HubTab && _deployView == 3) Sub.Text = text;
+                if (HubTab && _deployView == 3)
+                {
+                    Sub.Text = text;
+                }
             };
             Apps.OpenProject += folder =>
             {
@@ -71,32 +76,50 @@ namespace Vigie.Views.Pages
             Hub.Summary += text =>
             {
                 _hubSummary = text;
-                if (HubTab && _deployView == 1) Sub.Text = text;
+                if (HubTab && _deployView == 1)
+                {
+                    Sub.Text = text;
+                }
             };
             Vms.Summary += text =>
             {
                 _vmSummary = text;
-                if (VmTab) Sub.Text = text;
+                if (VmTab)
+                {
+                    Sub.Text = text;
+                }
             };
             Nets.Summary += text =>
             {
                 _netSummary = text;
-                if (NetTab) Sub.Text = text;
+                if (NetTab)
+                {
+                    Sub.Text = text;
+                }
             };
             Boxes.Summary += text =>
             {
                 _boxSummary = text;
-                if (BoxTab) Sub.Text = text;
+                if (BoxTab)
+                {
+                    Sub.Text = text;
+                }
             };
             Projects.Summary += text =>
             {
                 _projSummary = text;
-                if (HubTab && _deployView == 2) Sub.Text = text;
+                if (HubTab && _deployView == 2)
+                {
+                    Sub.Text = text;
+                }
             };
             Res.Summary += text =>
             {
                 _resSummary = text;
-                if (ResTab) Sub.Text = text;
+                if (ResTab)
+                {
+                    Sub.Text = text;
+                }
             };
             InstallBtn.IsEnabled = ImportBtn.IsEnabled = false;
             UpdateTermPane();
@@ -110,32 +133,73 @@ namespace Vigie.Views.Pages
             if (!_opened)
             {
                 _opened = true;
-                var tab = Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--tab="))?.Substring(6);
+                var tab = Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--tab=", StringComparison.Ordinal))?.Substring(6);
                 var index = Array.IndexOf(new[] { "deployer", "wsl", "vm", "reseau", "docker", "ressources" }, tab);
-                if (tab == "conteneurs") index = BoxIndex;
-                if (index > 0 && index < Sections.Items.Count) Sections.SelectedIndex = index;
-                if (tab == "hangar" || tab == "flotte") ShowFleet.IsChecked = true;
-                if (tab == "systemes") Apps.ShowSystems();
-                if (tab == "projets") ShowProjects.IsChecked = true;
+                if (tab == "conteneurs")
+                {
+                    index = BoxIndex;
+                }
+                if (index > 0 && index < Sections.Items.Count)
+                {
+                    Sections.SelectedIndex = index;
+                }
+                if (tab == "hangar" || tab == "flotte")
+                {
+                    ShowFleet.IsChecked = true;
+                }
+                if (tab == "systemes")
+                {
+                    Apps.ShowSystems();
+                }
+                if (tab == "projets")
+                {
+                    ShowProjects.IsChecked = true;
+                }
                 // Les réseaux SDN vivent dans Déployer, où ils s'ouvrent sur leur assistant.
-                if (tab == "sdn") ShowSdn.IsChecked = true;
+                if (tab == "sdn")
+                {
+                    ShowSdn.IsChecked = true;
+                }
                 // --app= ouvre l'assistant d'une application du catalogue.
-                var app = AppCatalog.Find(Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--app="))?.Substring(6));
-                if (app != null) Apps.Show(app);
+                var app = AppCatalog.Find(Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--app=", StringComparison.Ordinal))?.Substring(6));
+                if (app != null)
+                {
+                    Apps.Show(app);
+                }
 #if DEBUG
-                if (Environment.GetCommandLineArgs().Contains("--wizard=wsl")) _ = AutoWsl();
+                if (Environment.GetCommandLineArgs().Contains("--wizard=wsl"))
+                {
+                    _ = AutoWsl();
+                }
 #endif
             }
             // L'état d'Hyper-V sert à presque tous les onglets : on le lit dès l'entrée, une fois pour la session.
-            if (Entitlements.Allows(Feature.HyperV)) _ = HyperV.Ready();
+            _ = HyperV.Ready();
             _ = Refresh();
-            if (Wsl.Available) _ = Wsl.Online();
-            if (HubTab) ResumeDeploy();
-            if (VmTab) Vms.Resume();
-            else _ = Vms.Refresh();
-            if (NetTab) Nets.Resume();
-            if (BoxTab) Boxes.Resume();
-            if (ResTab) Res.Resume();
+            if (HubTab)
+            {
+                ResumeDeploy();
+            }
+            if (VmTab)
+            {
+                Vms.Resume();
+            }
+            else
+            {
+                _ = Vms.Refresh();
+            }
+            if (NetTab)
+            {
+                Nets.Resume();
+            }
+            if (BoxTab)
+            {
+                Boxes.Resume();
+            }
+            if (ResTab)
+            {
+                Res.Resume();
+            }
         }
 
         /// <summary>Les deux vues du Hangar (catalogue des systèmes, flotte) ouvrent les mêmes onglets.</summary>
@@ -176,31 +240,45 @@ namespace Vigie.Views.Pages
 
         private void ResumeDeploy()
         {
-            if (_deployView == 0) Apps.Resume();
-            else if (_deployView == 1) _ = Hub.Refresh();
-            else if (_deployView == 2) Projects.Resume();
-            else DeploySdn.Resume();
+            if (_deployView == 0)
+            {
+                Apps.Resume();
+            }
+            else if (_deployView == 1)
+            {
+                _ = Hub.Refresh();
+            }
+            else if (_deployView == 2)
+            {
+                Projects.Resume();
+            }
+            else
+            {
+                DeploySdn.Resume();
+            }
         }
 
         private void OnDeployView(object s, RoutedEventArgs e)
         {
-            if (Apps == null || Hub == null || Projects == null || DeploySdn == null) return;
-            // Les réseaux SDN reposent sur Hyper-V : sans l'offre, on revient où l'on était et on présente l'offre.
-            if (ShowSdn.IsChecked == true && !Entitlements.Allows(Feature.HyperV))
+            if (Apps == null || Hub == null || Projects == null || DeploySdn == null)
             {
-                (_deployView == 1 ? ShowFleet : _deployView == 2 ? ShowProjects : ShowApps).IsChecked = true;
-                _ = Gate.Pass(Feature.HyperV);
                 return;
             }
             var was = _deployView;
             _deployView = ShowFleet.IsChecked == true ? 1 : ShowProjects.IsChecked == true ? 2 : ShowSdn.IsChecked == true ? 3 : 0;
             // Comme les autres assistants de Déployer : choisir « Réseaux SDN » ouvre l'assistant pas à pas ; le fermer mène aux zones.
-            if (_deployView == 3 && was != 3) DeploySdn.ShowWizard();
+            if (_deployView == 3 && was != 3)
+            {
+                DeploySdn.ShowWizard();
+            }
             Apps.Visibility = _deployView == 0 ? Visibility.Visible : Visibility.Collapsed;
             Hub.Visibility = _deployView == 1 ? Visibility.Visible : Visibility.Collapsed;
             Projects.Visibility = _deployView == 2 ? Visibility.Visible : Visibility.Collapsed;
             DeploySdn.Visibility = _deployView == 3 ? Visibility.Visible : Visibility.Collapsed;
-            if (!HubTab) return;
+            if (!HubTab)
+            {
+                return;
+            }
             Sub.Text = DeploySummary;
             ResumeDeploy();
         }
@@ -215,24 +293,48 @@ namespace Vigie.Views.Pages
         private void OnSection(object s, SelectionChangedEventArgs e)
         {
             // Les listes internes font remonter leur propre SelectionChanged jusqu'ici.
-            if (e.OriginalSource != Sections) return;
-            if ((VmTab || NetTab) && !Entitlements.Allows(Feature.HyperV))
+            if (e.OriginalSource != Sections)
             {
-                Sections.SelectedIndex = 0;
-                _ = Gate.Pass(Feature.HyperV);
                 return;
             }
             WslTools.Visibility = WslTab ? Visibility.Visible : Visibility.Collapsed;
             Sub.Text = HubTab ? DeploySummary : VmTab ? _vmSummary : NetTab ? _netSummary : BoxTab ? _boxSummary : ResTab ? _resSummary : _wslSummary;
-            if (HubTab) ResumeDeploy();
-            if (VmTab) Vms.Resume();
-            else Vms.Suspend();
-            if (NetTab) Nets.Resume();
-            else Nets.Suspend();
-            if (BoxTab) Boxes.Resume();
-            else Boxes.Suspend();
-            if (ResTab) Res.Resume();
-            else Res.Suspend();
+            if (HubTab)
+            {
+                ResumeDeploy();
+            }
+            if (VmTab)
+            {
+                Vms.Resume();
+            }
+            else
+            {
+                Vms.Suspend();
+            }
+            if (NetTab)
+            {
+                Nets.Resume();
+            }
+            else
+            {
+                Nets.Suspend();
+            }
+            if (BoxTab)
+            {
+                Boxes.Resume();
+            }
+            else
+            {
+                Boxes.Suspend();
+            }
+            if (ResTab)
+            {
+                Res.Resume();
+            }
+            else
+            {
+                Res.Suspend();
+            }
         }
 
         private WslDistro Picked => Distros.SelectedItem as WslDistro;
@@ -241,12 +343,18 @@ namespace Vigie.Views.Pages
 
         private async Task Refresh()
         {
-            if (_loading) return;
+            if (_loading)
+            {
+                return;
+            }
             _loading = true;
             var keep = Picked?.Name;
             // Première lecture : l'anneau dit que la liste arrive, au lieu d'un cadre vide.
             WslLoad.Show(Distros.ItemsSource == null);
-            try { await ReadDistros(keep); }
+            try
+            {
+                await ReadDistros(keep);
+            }
             finally
             {
                 WslLoad.Show(false);
@@ -257,15 +365,24 @@ namespace Vigie.Views.Pages
         private async Task ReadDistros(string keep)
         {
             // Une fois prêt, WSL le reste pour la session : inutile de relire l'état à chaque action.
-            if (_wslState != WslState.Ready) _wslState = Wsl.Available ? await Wsl.Diagnose() : WslState.NotOffered;
+            if (_wslState != WslState.Ready)
+            {
+                _wslState = Wsl.Available ? await Wsl.Diagnose() : WslState.NotOffered;
+            }
             ShowWslState();
-            if (_wslState != WslState.Ready) return;
+            if (_wslState != WslState.Ready)
+            {
+                return;
+            }
 
             var list = await Wsl.List();
             Distros.ItemsSource = list;
             Distros.SelectedItem = list.FirstOrDefault(d => d.Name == keep) ?? list.FirstOrDefault();
             _wslSummary = list.Count + (list.Count > 1 ? " distributions" : " distribution") + ", " + list.Count(d => d.Running) + " en marche";
-            if (WslTab) Sub.Text = _wslSummary;
+            if (WslTab)
+            {
+                Sub.Text = _wslSummary;
+            }
             ListEmpty.Text = list.Count == 0 ? "Aucune distribution installée.\nInstallez-en une pour commencer." : "";
             ListEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -284,12 +401,21 @@ namespace Vigie.Views.Pages
             ShotMode.Holds++;
             try
             {
-                for (var i = 0; i < 40 && !InstallBtn.IsEnabled; i++) await Task.Delay(500);
+                for (var i = 0; i < 40 && !InstallBtn.IsEnabled; i++)
+                {
+                    await Task.Delay(500);
+                }
                 OpenWslWizard();
                 await Task.Delay(4000);
-                if (WslWizardHost.Content is StepWizard w) await w.Autopilot("wsl");
+                if (WslWizardHost.Content is StepWizard w)
+                {
+                    await w.Autopilot("wsl");
+                }
             }
-            finally { ShotMode.Holds--; }
+            finally
+            {
+                ShotMode.Holds--;
+            }
         }
 #endif
 
@@ -317,20 +443,31 @@ namespace Vigie.Views.Pages
                     WslCardText.Text = "WSL sera prêt au prochain démarrage de Windows.";
                     break;
             }
-            if (ready) return;
+            if (ready)
+            {
+                return;
+            }
             _wslSummary = "WSL non disponible";
-            if (WslTab) Sub.Text = _wslSummary;
+            if (WslTab)
+            {
+                Sub.Text = _wslSummary;
+            }
         }
 
         private async void OnEnableWsl(object s, RoutedEventArgs e)
         {
-            if (_enabling) return;
+            if (_enabling)
+            {
+                return;
+            }
             var script = VirtElevation.WslScript;
             if (!await Dlg.Confirm("Activer WSL",
                     "Windows va activer le Sous-système Windows pour Linux et la Plateforme de machine virtuelle, ce qui peut prendre quelques minutes. " +
                     "La virtualisation doit être autorisée dans le BIOS/UEFI pour les distributions WSL 2.\n\nScript exécuté :\n" + script,
                     "Continuer", Risk.Caution))
+            {
                 return;
+            }
 
             _enabling = true;
             WslActBtn.IsEnabled = false;
@@ -342,7 +479,10 @@ namespace Vigie.Views.Pages
             _enabling = false;
             WslActBtn.IsEnabled = true;
 
-            if (result == ElevatedResult.RebootRequired) Wsl.ActivatedThisRun = true;
+            if (result == ElevatedResult.RebootRequired)
+            {
+                Wsl.ActivatedThisRun = true;
+            }
             Toast.Show(result switch
             {
                 ElevatedResult.Refused => "Validation refusée : rien n'a été modifié.",
@@ -357,7 +497,10 @@ namespace Vigie.Views.Pages
         {
             var d = Picked;
             Actions.IsEnabled = d != null;
-            if (d == null) return;
+            if (d == null)
+            {
+                return;
+            }
             OpenBtn.IsEnabled = Wsl.TerminalAvailable;
             OpenBtn.ToolTip = Wsl.TerminalAvailable ? null : "Terminal intégré indisponible : Windows 10 1809 ou plus récent requis.";
             StopBtn.IsEnabled = d.Running;
@@ -370,10 +513,15 @@ namespace Vigie.Views.Pages
         private async void OnStop(object s, RoutedEventArgs e)
         {
             var d = Picked;
-            if (d == null) return;
+            if (d == null)
+            {
+                return;
+            }
             if (_tabs.Any(t => t.Alive && t.Name == d.Name)
                 && !await Dlg.Confirm("Arrêter " + d.Name, "Des terminaux sont ouverts sur cette distribution. Ils seront fermés et ce qu'ils exécutent sera interrompu.", "Arrêter", Risk.Caution))
+            {
                 return;
+            }
             await Wsl.Stop(d.Name);
             await Refresh();
         }
@@ -381,14 +529,19 @@ namespace Vigie.Views.Pages
         private async void OnStopAll(object s, RoutedEventArgs e)
         {
             if (!await Dlg.Confirm("Tout arrêter", "Arrêter WSL et toutes ses distributions, y compris celles utilisées par d'autres applications comme Docker Desktop ?", "Tout arrêter", Risk.Caution))
+            {
                 return;
+            }
             await Wsl.StopAll();
             await Refresh();
         }
 
         private async void OnDefault(object s, RoutedEventArgs e)
         {
-            if (Picked == null) return;
+            if (Picked == null)
+            {
+                return;
+            }
             await Wsl.SetDefault(Picked.Name);
             await Refresh();
         }
@@ -396,28 +549,56 @@ namespace Vigie.Views.Pages
         private async void OnExport(object s, RoutedEventArgs e)
         {
             var d = Picked;
-            if (d == null || !AllowWrites()) return;
+            if (d == null || !AllowWrites())
+            {
+                return;
+            }
             var dlg = new SaveFileDialog { Title = "Exporter " + d.Name, FileName = d.Name + ".tar", Filter = "Archive tar|*.tar" };
-            if (dlg.ShowDialog() != true) return;
+            if (dlg.ShowDialog() != true)
+            {
+                return;
+            }
             await Guarded(async () =>
             {
-                if (await Wsl.Export(d.Name, dlg.FileName)) Toast.Show("Export terminé.", ToastKind.Success);
+                if (await Wsl.Export(d.Name, dlg.FileName))
+                {
+                    Toast.Show("Export terminé.", ToastKind.Success);
+                }
             });
         }
 
         private async void OnImport(object s, RoutedEventArgs e)
         {
-            if (!AllowWrites()) return;
+            if (!AllowWrites())
+            {
+                return;
+            }
             var dlg = new OpenFileDialog { Title = "Importer une distribution", Filter = "Archive de distribution|*.tar;*.tar.gz;*.tgz|Tous les fichiers|*.*" };
-            if (dlg.ShowDialog() != true) return;
+            if (dlg.ShowDialog() != true)
+            {
+                return;
+            }
             var name = await Dlg.Prompt("Importer", "Nom de la nouvelle distribution");
-            if (name == null) return;
-            if (!Wsl.IsValidName(name.Trim())) { Toast.Show("Nom refusé : lettres, chiffres, point, tiret et souligné uniquement.", ToastKind.Error); return; }
+            if (name == null)
+            {
+                return;
+            }
+            if (!Wsl.IsValidName(name.Trim()))
+            {
+                Toast.Show("Nom refusé : lettres, chiffres, point, tiret et souligné uniquement.", ToastKind.Error);
+                return;
+            }
             var folder = await Dlg.Prompt("Importer", "Dossier d'installation, chemin complet", @"D:\WSL\" + name.Trim());
-            if (folder == null) return;
+            if (folder == null)
+            {
+                return;
+            }
             await Guarded(async () =>
             {
-                if (await Wsl.Import(name.Trim(), folder.Trim(), dlg.FileName)) Toast.Show(name.Trim() + " importée.", ToastKind.Success);
+                if (await Wsl.Import(name.Trim(), folder.Trim(), dlg.FileName))
+                {
+                    Toast.Show(name.Trim() + " importée.", ToastKind.Success);
+                }
                 await Refresh();
             });
         }
@@ -425,21 +606,37 @@ namespace Vigie.Views.Pages
         private async void OnRemove(object s, RoutedEventArgs e)
         {
             var d = Picked;
-            if (d == null || d.Managed) return;
+            if (d == null || d.Managed)
+            {
+                return;
+            }
             var typed = await Dlg.Prompt("Supprimer " + d.Name,
                 "Tous les fichiers de cette distribution seront détruits définitivement, sans corbeille. Saisissez son nom pour confirmer.");
-            if (typed == null) return;
-            if (typed.Trim() != d.Name) { Toast.Show("Nom différent : rien n'a été supprimé.", ToastKind.Warn); return; }
+            if (typed == null)
+            {
+                return;
+            }
+            if (typed.Trim() != d.Name)
+            {
+                Toast.Show("Nom différent : rien n'a été supprimé.", ToastKind.Warn);
+                return;
+            }
             await Guarded(async () =>
             {
-                if (await Wsl.Remove(d.Name)) Toast.Show(d.Name + " supprimée.", ToastKind.Success);
+                if (await Wsl.Remove(d.Name))
+                {
+                    Toast.Show(d.Name + " supprimée.", ToastKind.Success);
+                }
                 await Refresh();
             });
         }
 
         private static bool AllowWrites()
         {
-            if (Wsl.WritesAllowed) return true;
+            if (Wsl.WritesAllowed)
+            {
+                return true;
+            }
             Toast.Show("Mode Fantôme actif : Vigie n'écrit rien sur le disque, cette action est désactivée.", ToastKind.Warn);
             return false;
         }
@@ -447,15 +644,24 @@ namespace Vigie.Views.Pages
         /// <summary>Un nom ou un chemin refusé doit se lire comme un message, pas comme une erreur interne.</summary>
         private static async Task Guarded(Func<Task> action)
         {
-            try { await action(); }
-            catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); }
+            try
+            {
+                await action();
+            }
+            catch (ArgumentException ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
         }
 
         // ---------- Catalogue ----------
 
         private void OnShowCatalog(object s, RoutedEventArgs e)
         {
-            if (AllowWrites()) OpenWslWizard();
+            if (AllowWrites())
+            {
+                OpenWslWizard();
+            }
         }
 
         private void OpenWslWizard()
@@ -470,7 +676,10 @@ namespace Vigie.Views.Pages
                 InstallBtn.IsEnabled = ImportBtn.IsEnabled = true;
                 _ = Refresh();
                 // Le premier lancement demande de créer le compte Linux : il doit se faire dans un vrai terminal.
-                if (w.Installed != null && w.OpenTerminal && Wsl.TerminalAvailable) OpenTerminal(w.Installed);
+                if (w.Installed != null && w.OpenTerminal && Wsl.TerminalAvailable)
+                {
+                    OpenTerminal(w.Installed);
+                }
             };
             WslWizardHost.Content = w.View;
             WslWizardHost.Visibility = Visibility.Visible;
@@ -483,7 +692,10 @@ namespace Vigie.Views.Pages
         private async void OnPackages(object s, RoutedEventArgs e)
         {
             var d = Picked;
-            if (d == null || d.Managed) return;
+            if (d == null || d.Managed)
+            {
+                return;
+            }
             TermPane.Visibility = TermEmpty.Visibility = Visibility.Collapsed;
             Packages.Visibility = Visibility.Visible;
             await Packages.Open(new WslTarget(d.Name));
@@ -500,19 +712,32 @@ namespace Vigie.Views.Pages
 
         private void OnOpen(object s, RoutedEventArgs e)
         {
-            if (Picked != null) OpenTerminal(Picked.Name);
+            if (Picked != null)
+            {
+                OpenTerminal(Picked.Name);
+            }
         }
 
         private void OnDistroOpen(object s, MouseButtonEventArgs e)
         {
-            if (Picked != null && Wsl.TerminalAvailable) OpenTerminal(Picked.Name);
+            if (Picked != null && Wsl.TerminalAvailable)
+            {
+                OpenTerminal(Picked.Name);
+            }
         }
 
         internal void OpenTerminal(string name)
         {
-            if (!Wsl.TerminalAvailable) { Toast.Show("Terminal intégré indisponible sur ce système.", ToastKind.Warn); return; }
+            if (!Wsl.TerminalAvailable)
+            {
+                Toast.Show("Terminal intégré indisponible sur ce système.", ToastKind.Warn);
+                return;
+            }
             TermSession session;
-            try { session = Wsl.OpenTerminal(name, 100, 30); }
+            try
+            {
+                session = Wsl.OpenTerminal(name, 100, 30);
+            }
             catch (Exception ex) when (ex is Win32Exception || ex is ArgumentException)
             {
                 Journal.Note("Terminal " + name + " impossible", ex.ToString(), JournalLevel.Error);
@@ -542,21 +767,35 @@ namespace Vigie.Views.Pages
 
         private void OnTabPicked(object s, SelectionChangedEventArgs e)
         {
-            foreach (var t in _tabs) t.View.Visibility = t == Tabs.SelectedItem ? Visibility.Visible : Visibility.Collapsed;
-            if (Tabs.SelectedItem is TermTab tab) Dispatcher.BeginInvoke(new Action(() => tab.View.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+            foreach (var t in _tabs)
+            {
+                t.View.Visibility = t == Tabs.SelectedItem ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (Tabs.SelectedItem is TermTab tab)
+            {
+                Dispatcher.BeginInvoke(new Action(() => tab.View.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+            }
         }
 
         private async void OnCloseTab(object s, RoutedEventArgs e)
         {
-            if (!(((FrameworkElement)s).DataContext is TermTab tab)) return;
-            if (tab.Alive && !await Dlg.Confirm("Fermer le terminal", "Ce qui s'exécute dans ce terminal sera interrompu.", "Fermer", Risk.Caution))
+            if (!(((FrameworkElement)s).DataContext is TermTab tab))
+            {
                 return;
+            }
+            if (tab.Alive && !await Dlg.Confirm("Fermer le terminal", "Ce qui s'exécute dans ce terminal sera interrompu.", "Fermer", Risk.Caution))
+            {
+                return;
+            }
             var index = _tabs.IndexOf(tab);
             tab.View.Detach();
             tab.Session.Dispose();
             TermHost.Children.Remove(tab.View);
             _tabs.Remove(tab);
-            if (_tabs.Count > 0) Tabs.SelectedIndex = Math.Min(index, _tabs.Count - 1);
+            if (_tabs.Count > 0)
+            {
+                Tabs.SelectedIndex = Math.Min(index, _tabs.Count - 1);
+            }
             UpdateTermPane();
         }
 
@@ -565,7 +804,10 @@ namespace Vigie.Views.Pages
             var has = _tabs.Count > 0;
             TermPane.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
             TermEmpty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
-            if (!Wsl.TerminalAvailable) TermHint.Text = "Le terminal intégré demande WSL et Windows 10 1809 ou plus récent.";
+            if (!Wsl.TerminalAvailable)
+            {
+                TermHint.Text = "Le terminal intégré demande WSL et Windows 10 1809 ou plus récent.";
+            }
         }
     }
 }

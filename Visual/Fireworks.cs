@@ -36,14 +36,21 @@ namespace Vigie.Visual
         {
             IsHitTestVisible = false;
             _palette = new[] { accent, accent2, Color.FromRgb(0xFF, 0xD1, 0x66), Color.FromRgb(0xFF, 0x6B, 0x9A), Color.FromRgb(0x7D, 0xD3, 0xFC), Colors.White };
-            Loaded += (s, e) => { _clock.Start(); CompositionTarget.Rendering += Tick; };
+            Loaded += (s, e) =>
+            {
+                _clock.Start();
+                CompositionTarget.Rendering += Tick;
+            };
             Unloaded += (s, e) => CompositionTarget.Rendering -= Tick;
         }
 
         /// <summary>Lance le spectacle par-dessus <paramref name="host"/>, puis se retire.</summary>
         public static void Play(Panel host, Color accent, Color accent2)
         {
-            if (host == null) return;
+            if (host == null)
+            {
+                return;
+            }
             var f = new Fireworks(accent, accent2);
             if (host is Grid g)
             {
@@ -61,7 +68,10 @@ namespace Vigie.Visual
             _last = now;
             var w = ActualWidth;
             var h = ActualHeight;
-            if (w <= 0 || h <= 0) return;
+            if (w <= 0 || h <= 0)
+            {
+                return;
+            }
 
             // Les fusées partent en cascade sur la première moitié du spectacle.
             if (_launched < Rockets && now >= _nextRocket)
@@ -82,7 +92,11 @@ namespace Vigie.Visual
                 var s = _sparks[i];
                 s.Age += dt;
                 s.Vy += (s.Rocket ? RocketGravity : Gravity * .45) * dt;
-                if (!s.Rocket) { s.Vx *= 1 - 1.2 * dt; s.Vy *= 1 - 1.2 * dt; }
+                if (!s.Rocket)
+                {
+                    s.Vx *= 1 - 1.2 * dt;
+                    s.Vy *= 1 - 1.2 * dt;
+                }
                 s.X += s.Vx * dt;
                 s.Y += s.Vy * dt;
                 if (s.Rocket && s.Vy >= -20)
@@ -90,7 +104,10 @@ namespace Vigie.Visual
                     Explode(s);
                     _sparks.RemoveAt(i);
                 }
-                else if (s.Age >= s.Life) _sparks.RemoveAt(i);
+                else if (s.Age >= s.Life)
+                {
+                    _sparks.RemoveAt(i);
+                }
             }
 
             InvalidateVisual();
@@ -128,7 +145,9 @@ namespace Vigie.Visual
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(70 * fade), c.R, c.G, c.B)), null, new Point(s.X, s.Y), s.Size * 2.6, s.Size * 2.6);
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(255 * fade), c.R, c.G, c.B)), null, new Point(s.X, s.Y), s.Size, s.Size);
                 if (s.Rocket)
+                {
                     dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(120, c.R, c.G, c.B)), 2), new Point(s.X, s.Y), new Point(s.X - s.Vx * .04, s.Y - s.Vy * .04));
+                }
             }
         }
     }

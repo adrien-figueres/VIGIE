@@ -32,13 +32,23 @@ namespace Vigie.Views
 
         private void OnState(object s, EventArgs e)
         {
-            if (_win.WindowState != WindowState.Minimized) { _restore = _win.WindowState; return; }
-            if (!Settings.Current.MinimizeToTray || Hidden) return;
+            if (_win.WindowState != WindowState.Minimized)
+            {
+                _restore = _win.WindowState;
+                return;
+            }
+            if (!Settings.Current.MinimizeToTray || Hidden)
+            {
+                return;
+            }
             Make();
             _icon.Visible = true;
             Hidden = true;
             _win.Hide();
-            if (_told) return;
+            if (_told)
+            {
+                return;
+            }
             // Une seule bulle par lancement : sans elle, on croirait Vigie fermé.
             _told = true;
             _icon.ShowBalloonTip(4000, "Vigie continue de tourner", "Cliquez sur la chouette pour le rouvrir. La croix de la fenêtre ferme vraiment Vigie.", Forms.ToolTipIcon.Info);
@@ -47,9 +57,15 @@ namespace Vigie.Views
         /// <summary>Rend la fenêtre telle qu'elle était avant d'être réduite, au premier plan.</summary>
         public void Restore()
         {
-            if (!Hidden) return;
+            if (!Hidden)
+            {
+                return;
+            }
             Hidden = false;
-            if (_icon != null) _icon.Visible = false;
+            if (_icon != null)
+            {
+                _icon.Visible = false;
+            }
             _win.Show();
             _win.WindowState = _restore;
             _win.Activate();
@@ -57,10 +73,19 @@ namespace Vigie.Views
 
         private void Make()
         {
-            if (_icon != null) return;
+            if (_icon != null)
+            {
+                return;
+            }
             System.Drawing.Icon art;
-            try { art = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetEntryAssembly().Location); }
-            catch (ArgumentException) { art = System.Drawing.SystemIcons.Application; }
+            try
+            {
+                art = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetEntryAssembly().Location);
+            }
+            catch (ArgumentException)
+            {
+                art = System.Drawing.SystemIcons.Application;
+            }
 
             var menu = new Forms.ContextMenuStrip();
             var open = new Forms.ToolStripMenuItem("Ouvrir Vigie") { Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold) };
@@ -74,26 +99,43 @@ namespace Vigie.Views
             menu.Items.Add(Go("Boîte noire", () => _win.OpenBlackbox()));
             menu.Items.Add(new Forms.ToolStripSeparator());
             var quit = new Forms.ToolStripMenuItem("Quitter Vigie");
-            quit.Click += (s, e) => { Restore(); _win.Close(); };
+            quit.Click += (s, e) =>
+            {
+                Restore();
+                _win.Close();
+            };
             menu.Items.Add(quit);
             menu.Opening += (s, e) => _load.Text = "CPU " + Fmt.Pct(Telemetry.Cpu) + " · RAM " + Fmt.Pct(Telemetry.Ram);
 
             var tip = "Vigie · " + Environment.MachineName;
             _icon = new Forms.NotifyIcon { Icon = art, Text = tip.Length > 63 ? tip.Substring(0, 63) : tip, ContextMenuStrip = menu };
-            _icon.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) Restore(); };
+            _icon.MouseClick += (s, e) =>
+            {
+                if (e.Button == Forms.MouseButtons.Left)
+                {
+                    Restore();
+                }
+            };
             _icon.BalloonTipClicked += (s, e) => Restore();
         }
 
         private Forms.ToolStripMenuItem Go(string text, Action run)
         {
             var item = new Forms.ToolStripMenuItem(text);
-            item.Click += (s, e) => { Restore(); run(); };
+            item.Click += (s, e) =>
+            {
+                Restore();
+                run();
+            };
             return item;
         }
 
         public void Dispose()
         {
-            if (_icon == null) return;
+            if (_icon == null)
+            {
+                return;
+            }
             _icon.Visible = false;
             _icon.ContextMenuStrip?.Dispose();
             _icon.Dispose();

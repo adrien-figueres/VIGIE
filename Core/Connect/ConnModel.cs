@@ -286,8 +286,14 @@ namespace Vigie.Core.Connect
         /// <summary>Nom DNS ou adresse IP. Le tiret initial est refusé : ssh et d'autres le prendraient pour une option.</summary>
         public static bool IsHost(string s)
         {
-            if (string.IsNullOrEmpty(s) || s.Length > 253) return false;
-            if (IPAddress.TryParse(s, out var ip)) return s.IndexOf('%') < 0 || ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+            if (string.IsNullOrEmpty(s) || s.Length > 253)
+            {
+                return false;
+            }
+            if (IPAddress.TryParse(s, out var ip))
+            {
+                return s.IndexOf('%') < 0 || ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+            }
             return HostRx.IsMatch(s);
         }
 
@@ -299,14 +305,29 @@ namespace Vigie.Core.Connect
         public static string Validate(ConnEntry e)
         {
             var info = ConnCatalog.Info(e.Kind);
-            if (string.IsNullOrWhiteSpace(e.Name)) return "Donnez un nom à la session.";
-            if (info.Fields.Any(f => f.Key == ConnKeys.Host) && e.Vm == null && !IsHost(e.Host)) return "Hôte refusé : nom DNS ou adresse IP, sans espace ni tiret initial.";
-            if (info.Fields.Any(f => f.Key == ConnKeys.Port) && !IsPort(e.Port)) return "Port entre 1 et 65535.";
-            if (!string.IsNullOrEmpty(e.User) && !IsUser(e.User)) return "Compte refusé : lettres, chiffres, point, tiret, souligné et @.";
+            if (string.IsNullOrWhiteSpace(e.Name))
+            {
+                return "Donnez un nom à la session.";
+            }
+            if (info.Fields.Any(f => f.Key == ConnKeys.Host) && e.Vm == null && !IsHost(e.Host))
+            {
+                return "Hôte refusé : nom DNS ou adresse IP, sans espace ni tiret initial.";
+            }
+            if (info.Fields.Any(f => f.Key == ConnKeys.Port) && !IsPort(e.Port))
+            {
+                return "Port entre 1 et 65535.";
+            }
+            if (!string.IsNullOrEmpty(e.User) && !IsUser(e.User))
+            {
+                return "Compte refusé : lettres, chiffres, point, tiret, souligné et @.";
+            }
             foreach (var f in info.Fields.Where(f => f.Type == FieldType.Int))
             {
                 var v = e.Int(f.Key, int.Parse(f.Default ?? "0", CultureInfo.InvariantCulture));
-                if (v < f.Min || v > f.Max) return f.Label + " : entre " + f.Min + " et " + f.Max + ".";
+                if (v < f.Min || v > f.Max)
+                {
+                    return f.Label + " : entre " + f.Min + " et " + f.Max + ".";
+                }
             }
             return null;
         }
@@ -373,13 +394,22 @@ namespace Vigie.Core.Connect
         {
             var name = remote ?? "";
             var cut = Math.Max(name.LastIndexOf('/'), name.LastIndexOf('\\'));
-            if (cut >= 0) name = name.Substring(cut + 1);
+            if (cut >= 0)
+            {
+                name = name.Substring(cut + 1);
+            }
             var invalid = System.IO.Path.GetInvalidFileNameChars();
             var chars = name.Select(c => c < 0x20 || invalid.Contains(c) || c == ':' ? '_' : c).ToArray();
             name = new string(chars).Trim().TrimEnd('.', ' ');
-            if (name.Length == 0 || name == "." || name == "..") name = "fichier";
+            if (name.Length == 0 || name == "." || name == "..")
+            {
+                name = "fichier";
+            }
             var stem = name.Split('.')[0];
-            if (Reserved.Contains(stem)) name = "_" + name;
+            if (Reserved.Contains(stem))
+            {
+                name = "_" + name;
+            }
             return name.Length > 200 ? name.Substring(0, 200) : name;
         }
     }

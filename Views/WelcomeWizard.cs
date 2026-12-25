@@ -12,7 +12,6 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Vigie.Core;
 using Vigie.Core.Ad;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using Vigie.Views.Pages;
 using static Vigie.Views.Pages.PanelKit;
@@ -20,7 +19,7 @@ using static Vigie.Views.Pages.PanelKit;
 namespace Vigie.Views
 {
     /// <summary>
-    /// Assistant de bienvenue, posé par-dessus la fenêtre au premier lancement : thème, mode, droits, dossiers, offres.
+    /// Assistant de bienvenue, posé par-dessus la fenêtre au premier lancement : thème, mode, droits, dossiers.
     /// Chaque choix est appliqué et enregistré dès qu'il est fait : une relance élevée au milieu reprend là où l'on en était
     /// (argument --setup=N), et fermer l'assistant ne perd rien de ce qui a déjà été choisi.
     /// </summary>
@@ -28,8 +27,8 @@ namespace Vigie.Views
     {
         public const string ResumeArg = "--setup=";
 
-        private static readonly string[] Titles = { "Bienvenue", "Thème", "Mode", "Droits", "Dossiers", "Licence" };
-        private static readonly string[] Glyphs = { "", "", "", "", "", "" };
+        private static readonly string[] Titles = { "Bienvenue", "Thème", "Mode", "Droits", "Dossiers" };
+        private static readonly string[] Glyphs = { "", "", "", "", "" };
 
         private readonly StackPanel _rail = new StackPanel();
         private readonly ContentControl _page = new ContentControl();
@@ -111,9 +110,15 @@ namespace Vigie.Views
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             // Pas de « Passer » au premier lancement : l'assistant se mène jusqu'au bout. Relancé depuis les Réglages, il se ferme.
             _skip = new Button { Content = "Fermer", Style = PanelKit.Style("Btn.Ghost"), Margin = new Thickness(0, 0, 8, 0), Visibility = replay ? Visibility.Visible : Visibility.Collapsed };
-            _skip.Click += (s, e) => Finish(null);
+            _skip.Click += (s, e) => Finish();
             _back = new Button { Content = "Précédent", Style = PanelKit.Style("Btn"), Margin = new Thickness(0, 0, 8, 0) };
-            _back.Click += (s, e) => { if (_at > 0) Show(_at - 1); };
+            _back.Click += (s, e) =>
+            {
+                if (_at > 0)
+                {
+                    Show(_at - 1);
+                }
+            };
             _next = new Button { Content = "Suivant", Style = PanelKit.Style("Btn.Primary"), MinWidth = 150 };
             _next.Click += (s, e) => Next();
             buttons.Children.Add(_skip);
@@ -144,8 +149,14 @@ namespace Vigie.Views
             _scroll.FocusVisualStyle = null;
             KeyDown += (s, e) =>
             {
-                if (e.Key == Key.Escape && _replay) Finish(null);
-                else if (e.Key == Key.Enter && !(Keyboard.FocusedElement is TextBox)) Next();
+                if (e.Key == Key.Escape && _replay)
+                {
+                    Finish();
+                }
+                else if (e.Key == Key.Enter && !(Keyboard.FocusedElement is TextBox))
+                {
+                    Next();
+                }
             };
             Loaded += (s, e) => Focus();
             // Le thème change sous nos yeux : les pinceaux lus en dur (dégradés du rail) suivent.
@@ -170,11 +181,18 @@ namespace Vigie.Views
         {
             var moved = i != _at;
             _at = i;
-            if (!_replay && i + 1 > Settings.Current.SetupStep) { Settings.Current.SetupStep = i + 1; Settings.Save(); }
+            if (!_replay && i + 1 > Settings.Current.SetupStep)
+            {
+                Settings.Current.SetupStep = i + 1;
+                Settings.Save();
+            }
             DrawRail();
             var content = Build(i);
             _page.Content = content;
-            if (moved) _scroll.ScrollToTop();
+            if (moved)
+            {
+                _scroll.ScrollToTop();
+            }
             _back.Visibility = i <= 1 ? Visibility.Collapsed : Visibility.Visible;
             _next.Content = i == 0 ? "Commencer" : i == Titles.Length - 1 ? "C'est parti !" : "Suivant : " + Titles[i + 1];
             _next.IsEnabled = i != 0 || _loaded || _replay;
@@ -199,44 +217,87 @@ namespace Vigie.Views
 
         private void Next()
         {
-            if (!_next.IsEnabled) return;
+            if (!_next.IsEnabled)
+            {
+                return;
+            }
             var bad = Validate(_at);
-            if (bad != null) { Hint(bad); Toast.Show(bad, ToastKind.Warn); return; }
-            if (_at == 4) SaveFolders();
-            if (_at < Titles.Length - 1) Show(_at + 1);
-            else Finish(null, true);
+            if (bad != null)
+            {
+                Hint(bad);
+                Toast.Show(bad, ToastKind.Warn);
+                return;
+            }
+            if (_at == 4)
+            {
+                SaveFolders();
+            }
+            if (_at < Titles.Length - 1)
+            {
+                Show(_at + 1);
+            }
+            else
+            {
+                Finish(true);
+            }
         }
 
         private string Validate(int i)
         {
-            if (i == 2 && (!Nav.ModeChosen || Nav.Mode == AppMode.Domaine && !AdCompat.Ok)) return "Choisissez un mode pour continuer.";
+            if (i == 2 && (!Nav.ModeChosen || Nav.Mode == AppMode.Domaine && !AdCompat.Ok))
+            {
+                return "Choisissez un mode pour continuer.";
+            }
             if (i == 4)
+            {
                 foreach (var f in _folders)
                 {
                     var bad = f.Check(f.Box.Text.Trim().TrimEnd('\\'));
-                    if (bad != null) return f.Title + " : " + bad;
+                    if (bad != null)
+                    {
+                        return f.Title + " : " + bad;
+                    }
                 }
+            }
             return null;
         }
 
         /// <summary>Ferme l'assistant. Sans mode choisi, Vigie part en Poste de travail, le mode le plus courant.</summary>
-        private void Finish(string page, bool party = false)
+        private void Finish(bool party = false)
         {
-            if (!Nav.ModeChosen || Nav.Mode == AppMode.Domaine && !AdCompat.Ok) Nav.SetMode(AppMode.Poste);
-            if (_at == 4 && Validate(4) == null) SaveFolders();
-            if (!_replay) { Settings.Current.SetupDone = true; Settings.Current.SetupStep = 0; }
+            if (!Nav.ModeChosen || Nav.Mode == AppMode.Domaine && !AdCompat.Ok)
+            {
+                Nav.SetMode(AppMode.Poste);
+            }
+            if (_at == 4 && Validate(4) == null)
+            {
+                SaveFolders();
+            }
+            if (!_replay)
+            {
+                Settings.Current.SetupDone = true;
+                Settings.Current.SetupStep = 0;
+            }
             Settings.Save();
             ThemeManager.Changed -= Redraw;
-            if (Calm) Close();
+            if (Calm)
+            {
+                Close();
+            }
             else
             {
                 var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
                 fade.Completed += (s, e) => Close();
                 BeginAnimation(OpacityProperty, fade);
             }
-            if (party && !Calm && Parent is Panel host) Vigie.Visual.Fireworks.Play(host, ThemeManager.Current.Accent, ThemeManager.Current.Accent2);
-            if (page != null) Nav.Go(page);
-            if (!_replay) Toast.Show("Vigie est prêt. Bonne visite !", ToastKind.Success);
+            if (party && !Calm && Parent is Panel host)
+            {
+                Vigie.Visual.Fireworks.Play(host, ThemeManager.Current.Accent, ThemeManager.Current.Accent2);
+            }
+            if (!_replay)
+            {
+                Toast.Show("Vigie est prêt. Bonne visite !", ToastKind.Success);
+            }
         }
 
         private void Close() => (Parent as Panel)?.Children.Remove(this);
@@ -294,8 +355,7 @@ namespace Vigie.Views
                 case 1: return ThemePage();
                 case 2: return ModePage();
                 case 3: return AdminPage();
-                case 4: return FoldersPage();
-                default: return OffersPage();
+                default: return FoldersPage();
             }
         }
 
@@ -311,7 +371,10 @@ namespace Vigie.Views
             t.TextTrimming = TextTrimming.None;
             t.Margin = new Thickness(0, 4, 0, 0);
             p.Children.Add(t);
-            if (text != null) p.Children.Add(Note(text, "T.Sub", 6));
+            if (text != null)
+            {
+                p.Children.Add(Note(text, "T.Sub", 6));
+            }
             return p;
         }
 
@@ -338,7 +401,7 @@ namespace Vigie.Views
             hello.SetResourceReference(TextBlock.FontFamilyProperty, "FontUi");
             hello.Inlines.Add(new System.Windows.Documents.Run("Bienvenue") { Foreground = B("B.Text") });
             p.Children.Add(hello);
-            p.Children.Add(Note("Merci d'avoir choisi Vigie, la tour de contrôle de votre poste Windows. En cinq étapes rapides, "
+            p.Children.Add(Note("Merci d'avoir choisi Vigie, la tour de contrôle de votre poste Windows. En quatre étapes rapides, "
                 + "réglez son apparence, son mode, ses droits et l'emplacement de tout ce qu'il crée.", "T.Body", 10));
 
             var status = Note("Chargement de VIGIE en cours…", "T.Sub", 34);
@@ -360,22 +423,42 @@ namespace Vigie.Views
             cards.Children.Add(FeatureTile("", "Sécurité", "Audit, pare-feu et réputation des fichiers, expliqués."));
             p.Children.Add(cards);
 
-            if (_loaded) { status.Text = "Vigie est prêt."; return p; }
+            if (_loaded)
+            {
+                status.Text = "Vigie est prêt.";
+                return p;
+            }
 
-            // Le chargement réel (réglages, licence, thème) est déjà fait : la barre laisse le temps de lire, sans faire attendre.
-            string[] lines = { "Lecture des réglages…", "Vérification de la licence…", "Préparation des thèmes…", "Lecture de l'état du poste…", "Vigie est prêt." };
+            // Le chargement réel (réglages, thème) est déjà fait : la barre laisse le temps de lire, sans faire attendre.
+            string[] lines = { "Lecture des réglages…", "Préparation des thèmes…", "Lecture de l'état du poste…", "Vigie est prêt." };
             var k = 0;
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Calm ? 1 : 380) };
             timer.Tick += (s, e) =>
             {
-                if (k < lines.Length) status.Text = lines[k++];
-                if (k < lines.Length) return;
+                if (k < lines.Length)
+                {
+                    status.Text = lines[k++];
+                }
+                if (k < lines.Length)
+                {
+                    return;
+                }
                 timer.Stop();
                 _loaded = true;
-                if (_at == 0) { _next.IsEnabled = true; _next.Focus(); }
+                if (_at == 0)
+                {
+                    _next.IsEnabled = true;
+                    _next.Focus();
+                }
             };
-            if (Calm) scale.ScaleX = 1;
-            else scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(380 * lines.Length)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+            if (Calm)
+            {
+                scale.ScaleX = 1;
+            }
+            else
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(380 * lines.Length)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+            }
             timer.Start();
             return p;
         }
@@ -396,56 +479,65 @@ namespace Vigie.Views
 
         private UIElement ThemePage()
         {
-            var all = Entitlements.Allows(Feature.AllThemes);
             var p = Page(Step(1), "Choisissez votre thème",
-                "Cinq thèmes fixes sont offerts à tous : ils ne coûtent rien à la machine, même sur un poste déjà à genoux. Cliquez pour l'appliquer, l'effet est immédiat.");
+                "Les thèmes fixes ne coûtent rien à la machine, même sur un poste déjà à genoux. Cliquez pour l'appliquer, l'effet est immédiat.");
             var free = new UniformGrid { Columns = 3, Margin = new Thickness(0, 16, 0, 0) };
-            foreach (var t in ThemeManager.All.Where(t => t.Free)) free.Children.Add(ThemeCard(t, true));
+            foreach (var t in ThemeManager.All.Where(t => t.IsStill))
+            {
+                free.Children.Add(ThemeCard(t));
+            }
             p.Children.Add(free);
 
             var head = new DockPanel { Margin = new Thickness(0, 18, 0, 0) };
             head.Children.Add(new TextBlock { Text = "Thèmes animés", Style = PanelKit.Style("T.H2"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
-            if (!all) head.Children.Add(Badge("Pro", "B.Gradient", "B.OnAccent", new Thickness(8, 0, 0, 0)));
             p.Children.Add(head);
-            p.Children.Add(Note(all ? "Votre offre les comprend : survolez une vignette pour l'animer."
-                : "Des scènes vivantes qui réagissent à la charge du poste, avec l'offre Pro. Survolez pour les voir bouger.", "T.Sub", 2));
+            p.Children.Add(Note("Des scènes vivantes qui réagissent à la charge du poste. Survolez pour les voir bouger.", "T.Sub", 2));
             var live = new UniformGrid { Columns = 5, Margin = new Thickness(0, 10, 0, 0) };
-            foreach (var t in ThemeManager.All.Where(t => !t.Free)) live.Children.Add(ThemeCard(t, all));
+            foreach (var t in ThemeManager.All.Where(t => !t.IsStill))
+            {
+                live.Children.Add(ThemeCard(t));
+            }
             p.Children.Add(live);
             return p;
         }
 
-        private UIElement ThemeCard(ThemeDef t, bool usable)
+        private UIElement ThemeCard(ThemeDef t)
         {
             var current = ThemeManager.Current.Id == t.Id;
-            var big = t.Free;
+            var big = t.IsStill;
             var preview = new Grid { Height = big ? 92 : 56 };
             preview.Children.Add(new Vigie.Visual.LivingBackground { ThemeOverride = t.Id });
             // Pastilles des deux accents : on voit la couleur des boutons avant même de cliquer.
             var swatch = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8) };
             foreach (var c in new[] { t.Accent, t.Accent2 })
+            {
                 swatch.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 4, 0), Background = ThemeManager.Brush(c), BorderBrush = ThemeManager.Brush(Colors.White, .5), BorderThickness = new Thickness(1) });
-            if (big) preview.Children.Add(swatch);
-            if (current) preview.Children.Add(Badge("", "B.Accent", "B.OnAccent", new Thickness(0, 8, 8, 0), true, HorizontalAlignment.Right));
-            else if (!usable) preview.Children.Add(new Vigie.Visual.LockMark { Feature = Feature.AllThemes, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0) });
+            }
+            if (big)
+            {
+                preview.Children.Add(swatch);
+            }
+            if (current)
+            {
+                preview.Children.Add(Badge("", "B.Accent", "B.OnAccent", new Thickness(0, 8, 8, 0), true, HorizontalAlignment.Right));
+            }
 
             var clip = new Border { Child = preview, CornerRadius = new CornerRadius(10, 10, 0, 0), ClipToBounds = true };
             var text = new StackPanel { Margin = new Thickness(10, 7, 10, 9) };
             text.Children.Add(new TextBlock { Text = t.Name, Style = PanelKit.Style("T.H2"), FontSize = big ? 13.5 : 12 });
-            if (big) text.Children.Add(new TextBlock { Text = t.Tagline, Style = PanelKit.Style("T.Sub"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (big)
+            {
+                text.Children.Add(new TextBlock { Text = t.Tagline, Style = PanelKit.Style("T.Sub"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
+            }
             var stack = new StackPanel { Children = { clip, text } };
             var card = new Border
             {
                 Child = stack, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(current ? 2 : 1),
                 Background = B("B.Panel"), BorderBrush = B(current ? "B.Accent" : "B.Stroke"), Margin = new Thickness(0, 0, 10, 10)
             };
-            card.ToolTip = usable ? t.Tagline : t.Tagline + " · offre Pro";
-            if (usable)
-            {
-                card.Cursor = Cursors.Hand;
-                card.MouseLeftButtonUp += (s, e) => Gate.PickTheme(t.Id);
-            }
-            else card.Opacity = .9;
+            card.ToolTip = t.Tagline;
+            card.Cursor = Cursors.Hand;
+            card.MouseLeftButtonUp += (s, e) => ThemeManager.Pick(t.Id);
             return card;
         }
 
@@ -474,7 +566,10 @@ namespace Vigie.Views
                 using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions");
                 return k?.GetValue("ProductType") as string ?? "WinNT";
             }
-            catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is IOException) { return "WinNT"; }
+            catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is IOException)
+            {
+                return "WinNT";
+            }
         }
 
         private UIElement ModePage()
@@ -483,26 +578,26 @@ namespace Vigie.Views
             var dc = type.Equals("LanmanNt", StringComparison.OrdinalIgnoreCase);
             var server = dc || type.Equals("ServerNT", StringComparison.OrdinalIgnoreCase);
             // Un seul mode possible sur ce poste : il est choisi d'office, la page reste affichée pour expliquer pourquoi.
-            if (!AdCompat.Ok && (!Nav.ModeChosen || Nav.Mode == AppMode.Domaine)) Nav.SetMode(AppMode.Poste);
+            if (!AdCompat.Ok && (!Nav.ModeChosen || Nav.Mode == AppMode.Domaine))
+            {
+                Nav.SetMode(AppMode.Poste);
+            }
             var p = Page(Step(2), "Comment exécuter Vigie ?",
-                "Le même Vigie, la même licence et les mêmes réglages : seul l'ensemble de modules affichés change. Le bouton de mode, en haut à gauche, permet de basculer à tout moment.");
+                "Le même Vigie et les mêmes réglages : seul l'ensemble de modules affichés change. Le bouton de mode, en haut à gauche, permet de basculer à tout moment.");
             var cards = new UniformGrid { Columns = 2, Margin = new Thickness(0, 16, 0, 0) };
             cards.Children.Add(ModeCard(AppMode.Poste, "", "Poste de travail",
                 "Santé, diagnostic, nettoyage, disques, virtualisation, réseau et sécurité de cette machine.",
-                "Offres Gratuite et Pro", !server ? "Recommandé pour ce PC" : null, null));
-            cards.Children.Add(ModeCard(AppMode.Domaine, "", "AD Windows Hosting",
+                !server ? "Recommandé pour ce PC" : null, null));
+            cards.Children.Add(ModeCard(AppMode.Domaine, "", "Serveur Active Directory",
                 "Pour un Windows Server avec Active Directory : contrôleurs, comptes, groupes, UO, stratégies de groupe et scripts déployés sur les postes. "
                 + "Réseau, système, pare-feu, sécurité et journaux restent à portée.",
-                "Offre " + Entitlements.PlanName(PlanTier.Ad), dc ? "Contrôleur de domaine détecté" : server ? "Windows Server détecté" : null, AdCompat.Why));
+                dc ? "Contrôleur de domaine détecté" : server ? "Windows Server détecté" : null, AdCompat.Why));
             p.Children.Add(cards);
-            if (Nav.ModeChosen && Nav.Mode == AppMode.Domaine && AdCompat.Ok && !Entitlements.Allows(Feature.ActiveDirectory))
-                p.Children.Add(Info("", "Les modules du domaine s'ouvrent avec l'offre " + Entitlements.PlanName(PlanTier.Ad)
-                    + ". En attendant, vous pouvez parcourir le mode et repasser en Poste de travail quand vous voulez.", "B.AccentSoft"));
             return p;
         }
 
         /// <param name="blocked">Raison pour laquelle ce mode ne convient pas au poste, ou null. La carte est alors grisée.</param>
-        private Border ModeCard(AppMode mode, string glyph, string title, string text, string plan, string tip, string blocked)
+        private Border ModeCard(AppMode mode, string glyph, string title, string text, string tip, string blocked)
         {
             var picked = blocked == null && Nav.ModeChosen && Nav.Mode == mode;
             var s = new StackPanel();
@@ -513,18 +608,26 @@ namespace Vigie.Views
                 Child = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 20, Foreground = B(picked ? "B.OnAccent" : "B.Accent"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
             top.Children.Add(icon);
-            if (picked) top.Children.Add(Badge("Choisi", "B.Accent", "B.OnAccent", new Thickness(0), false, HorizontalAlignment.Right));
-            else if (blocked != null) top.Children.Add(Badge(AdCompat.Label, "B.Input", "B.Dim", new Thickness(0), false, HorizontalAlignment.Right));
-            else if (tip != null) top.Children.Add(Badge(tip, "B.GoodSoft", "B.Good", new Thickness(0), false, HorizontalAlignment.Right));
+            if (picked)
+            {
+                top.Children.Add(Badge("Choisi", "B.Accent", "B.OnAccent", new Thickness(0), false, HorizontalAlignment.Right));
+            }
+            else if (blocked != null)
+            {
+                top.Children.Add(Badge(AdCompat.Label, "B.Input", "B.Dim", new Thickness(0), false, HorizontalAlignment.Right));
+            }
+            else if (tip != null)
+            {
+                top.Children.Add(Badge(tip, "B.GoodSoft", "B.Good", new Thickness(0), false, HorizontalAlignment.Right));
+            }
             s.Children.Add(top);
             var h = new TextBlock { Text = title, Style = PanelKit.Style("T.H2"), FontSize = 17, Margin = new Thickness(0, 12, 0, 0) };
             s.Children.Add(h);
             s.Children.Add(Note(text, "T.Body", 6));
-            // L'offre dans une pastille aux couleurs du thème ; sur la carte choisie, déjà teintée, elle passe en accent plein.
-            var pill = picked ? Badge(plan, "B.Accent", "B.OnAccent", new Thickness(0, 12, 0, 0)) : Badge(plan, "B.AccentSoft", "B.Accent", new Thickness(0, 12, 0, 0));
-            pill.HorizontalAlignment = HorizontalAlignment.Left;
-            s.Children.Add(pill);
-            if (blocked != null) s.Children.Add(Note(blocked, "T.Label", 8));
+            if (blocked != null)
+            {
+                s.Children.Add(Note(blocked, "T.Label", 8));
+            }
             var card = new Border
             {
                 Child = s, Padding = new Thickness(18), CornerRadius = new CornerRadius(12), Cursor = blocked == null ? Cursors.Hand : Cursors.No,
@@ -537,9 +640,25 @@ namespace Vigie.Views
                 card.ToolTip = AdCompat.Label + " : " + blocked;
                 return card;
             }
-            card.MouseEnter += (a, e) => { if (!picked) card.Background = B("B.Hover"); };
-            card.MouseLeave += (a, e) => { if (!picked) card.Background = B("B.Panel"); };
-            card.MouseLeftButtonUp += (a, e) => { Nav.SetMode(mode); Show(_at, false); };
+            card.MouseEnter += (a, e) =>
+            {
+                if (!picked)
+                {
+                    card.Background = B("B.Hover");
+                }
+            };
+            card.MouseLeave += (a, e) =>
+            {
+                if (!picked)
+                {
+                    card.Background = B("B.Panel");
+                }
+            };
+            card.MouseLeftButtonUp += (a, e) =>
+            {
+                Nav.SetMode(mode);
+                Show(_at, false);
+            };
             return card;
         }
 
@@ -608,7 +727,11 @@ namespace Vigie.Views
                 IsChecked = Settings.Current.AlwaysAdmin,
                 ToolTip = "Windows affichera son invite de contrôle de compte à chaque lancement. Un refus ouvre Vigie normalement."
             };
-            always.Click += (s, e) => { Settings.Current.AlwaysAdmin = always.IsChecked == true; Settings.Save(); };
+            always.Click += (s, e) =>
+            {
+                Settings.Current.AlwaysAdmin = always.IsChecked == true;
+                Settings.Save();
+            };
             p.Children.Add(always);
 
             if (!ok)
@@ -622,12 +745,18 @@ namespace Vigie.Views
                     Content = label, Style = PanelKit.Style("Btn.Primary"), HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 18, 0, 4), Padding = new Thickness(20, 12, 20, 12),
                     ToolTip = "Windows demande l'accord, puis Vigie rouvre l'assistant à cette étape avec vos choix précédents."
                 };
-                if (!Calm) relaunch.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 0, Opacity = .5, Color = ThemeManager.Current.Accent };
+                if (!Calm)
+                {
+                    relaunch.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 0, Opacity = .5, Color = ThemeManager.Current.Accent };
+                }
                 relaunch.Click += (s, e) =>
                 {
                     Settings.Save();
                     // L'assistant reprend à cette page dans le Vigie élevé, pour constater le résultat.
-                    if (!Elevation.Relaunch(Nav.HomeId, ResumeArg + _at)) Hint("Élévation refusée : Vigie reste sans droits d'administrateur, vous pourrez l'élever plus tard.");
+                    if (!Elevation.Relaunch(Nav.HomeId, ResumeArg + _at))
+                    {
+                        Hint("Élévation refusée : Vigie reste sans droits d'administrateur, vous pourrez l'élever plus tard.");
+                    }
                 };
                 p.Children.Add(relaunch);
             }
@@ -653,16 +782,44 @@ namespace Vigie.Views
             _folders.Clear();
             var list = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
             Folder(list, keep, "vm", "", "Machines virtuelles Hyper-V", "Disques virtuels et configuration de chaque VM.",
-                () => { var c = Settings.Current.VmFolder; Settings.Current.VmFolder = null; var d = HyperV.DefaultFolder(); Settings.Current.VmFolder = c; return d; },
+                () =>
+                {
+                    var c = Settings.Current.VmFolder;
+                    Settings.Current.VmFolder = null;
+                    var d = HyperV.DefaultFolder();
+                    Settings.Current.VmFolder = c;
+                    return d;
+                },
                 () => HyperV.DefaultFolder(), HyperV.CheckFolder, v => Settings.Current.VmFolder = v);
             Folder(list, keep, "wsl", "", "Distributions WSL", "Un sous-dossier par distribution installée, avec son disque ext4.vhdx.",
-                () => { var c = Settings.Current.WslFolder; Settings.Current.WslFolder = null; var d = Hangar.WslRoot; Settings.Current.WslFolder = c; return d; },
+                () =>
+                {
+                    var c = Settings.Current.WslFolder;
+                    Settings.Current.WslFolder = null;
+                    var d = Hangar.WslRoot;
+                    Settings.Current.WslFolder = c;
+                    return d;
+                },
                 () => Hangar.WslRoot, HyperV.CheckFolder, v => Settings.Current.WslFolder = v);
             Folder(list, keep, "hangar", "", "Hangar : ISO, images et projets", "Images WSL et ISO vérifiées, points de retour, projets Docker Compose. Une clé USB convient.",
-                () => { var c = Settings.Current.HangarFolder; Settings.Current.HangarFolder = null; var d = Hangar.Folder; Settings.Current.HangarFolder = c; return d; },
+                () =>
+                {
+                    var c = Settings.Current.HangarFolder;
+                    Settings.Current.HangarFolder = null;
+                    var d = Hangar.Folder;
+                    Settings.Current.HangarFolder = c;
+                    return d;
+                },
                 () => Hangar.Folder, Hangar.CheckFolder, v => Settings.Current.HangarFolder = v);
             Folder(list, keep, "drivers", "", "Pilotes téléchargés", "Paquets Microsoft Update enregistrés et vérifiés, jamais installés sans vous.",
-                () => { var c = Settings.Current.DriversFolder; Settings.Current.DriversFolder = null; var d = DriverDownloader.DefaultRoot; Settings.Current.DriversFolder = c; return d; },
+                () =>
+                {
+                    var c = Settings.Current.DriversFolder;
+                    Settings.Current.DriversFolder = null;
+                    var d = DriverDownloader.DefaultRoot;
+                    Settings.Current.DriversFolder = c;
+                    return d;
+                },
                 () => DriverDownloader.DefaultRoot, Hangar.CheckFolder, v => Settings.Current.DriversFolder = v);
             p.Children.Add(list);
 
@@ -724,9 +881,18 @@ namespace Vigie.Views
             {
                 using var d = new System.Windows.Forms.FolderBrowserDialog { Description = title, ShowNewFolderButton = true };
                 var start = box.Text.Trim();
-                while (!string.IsNullOrEmpty(start) && !Directory.Exists(start)) start = Path.GetDirectoryName(start);
-                if (!string.IsNullOrEmpty(start)) d.SelectedPath = start;
-                if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK) box.Text = d.SelectedPath.TrimEnd('\\');
+                while (!string.IsNullOrEmpty(start) && !Directory.Exists(start))
+                {
+                    start = Path.GetDirectoryName(start);
+                }
+                if (!string.IsNullOrEmpty(start))
+                {
+                    d.SelectedPath = start;
+                }
+                if (d.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
+                    box.Text = d.SelectedPath.TrimEnd('\\');
+                }
             };
             Refresh();
             into.Children.Add(new Border { Style = PanelKit.Style("Tile"), Child = g, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(14, 12, 14, 12) });
@@ -737,11 +903,17 @@ namespace Vigie.Views
             try
             {
                 var root = Path.GetPathRoot(path);
-                if (string.IsNullOrEmpty(root)) return "";
+                if (string.IsNullOrEmpty(root))
+                {
+                    return "";
+                }
                 var d = new DriveInfo(root);
                 return d.IsReady ? Fmt.Size(d.AvailableFreeSpace) + " libres sur " + root.TrimEnd('\\') : "";
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException) { return ""; }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return "";
+            }
         }
 
         /// <summary>Un dossier laissé à sa valeur par défaut n'est pas enregistré : il suit alors Vigie si on le déplace.</summary>
@@ -753,86 +925,6 @@ namespace Vigie.Views
                 f.Save(string.Equals(v, f.Default.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ? null : v);
             }
             Settings.Save();
-        }
-
-        // ----- 5. Offres -----
-
-        private UIElement OffersPage()
-        {
-            var p = Page(Step(5), "Choisissez la licence qui vous ressemble",
-                "Vigie Gratuite suffit pour comprendre et soigner un poste. Pro et AD Windows Hosting se paient une seule fois, sans abonnement.");
-            var plan = LicenseManager.Plan;
-            var grid = new Grid { Margin = new Thickness(0, 18, 0, 0) };
-            var offers = Entitlements.Offers;
-            for (var i = 0; i < offers.Count; i++)
-            {
-                grid.ColumnDefinitions.Add(new ColumnDefinition());
-                var card = OfferCard(offers[i], offers[i].Tier == plan);
-                card.Margin = new Thickness(i == 0 ? 0 : 6, offers[i].Recommended ? 0 : 14, i == offers.Count - 1 ? 0 : 6, 0);
-                Grid.SetColumn(card, i);
-                grid.Children.Add(card);
-            }
-            p.Children.Add(grid);
-            p.Children.Add(Info("", Entitlements.Promise, "B.PanelHi"));
-            return p;
-        }
-
-        private Border OfferCard(PlanOffer o, bool mine)
-        {
-            var s = new StackPanel();
-            // Pastille au-dessus du nom : côte à côte, elles se marchent dessus dès que le nom est long.
-            var badge = mine ? Badge("Votre offre", "B.GoodSoft", "B.Good", new Thickness(0, 0, 0, 8))
-                : o.Recommended ? Badge("★ Recommandé", "B.Gradient", "B.OnAccent", new Thickness(0, 0, 0, 8)) : null;
-            if (badge != null)
-            {
-                badge.HorizontalAlignment = HorizontalAlignment.Left;
-                s.Children.Add(badge);
-            }
-            s.Children.Add(new TextBlock { Text = o.Name, Style = PanelKit.Style("T.H2"), FontSize = 16, TextWrapping = TextWrapping.Wrap });
-
-            var price = new TextBlock { Margin = new Thickness(0, 10, 0, 0) };
-            var amount = new System.Windows.Documents.Run(o.Price) { FontSize = 30, FontWeight = FontWeights.Bold };
-            if (o.Recommended) amount.Foreground = B("B.Gradient");
-            else amount.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "B.Text");
-            price.Inlines.Add(amount);
-            price.Inlines.Add(new System.Windows.Documents.Run(o.Tier == PlanTier.Free ? "  pour toujours" : "  une seule fois") { FontSize = 12, Foreground = B("B.Dim") });
-            price.SetResourceReference(TextBlock.FontFamilyProperty, "FontUi");
-            s.Children.Add(price);
-            s.Children.Add(Note(o.Tagline, "T.Sub", 4));
-
-            var sep = new Border { Height = 1, Margin = new Thickness(0, 12, 0, 10), Background = B("B.Stroke") };
-            s.Children.Add(sep);
-            foreach (var point in o.Points)
-            {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-                var check = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 11, Width = 20, Margin = new Thickness(0, 3, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-                check.Foreground = B(o.Recommended ? "B.Accent" : "B.Good");
-                row.Children.Add(check);
-                row.Children.Add(new TextBlock { Text = point, Style = PanelKit.Style("T.Body"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
-                s.Children.Add(row);
-            }
-
-            if (o.Tier != PlanTier.Free && !mine && o.Tier > LicenseManager.Plan)
-            {
-                var go = new Button { Content = "Découvrir " + o.Name, Style = PanelKit.Style(o.Recommended ? "Btn.Primary" : "Btn"), Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
-                go.Click += (a, e) => Finish("account");
-                s.Children.Add(go);
-            }
-
-            var card = new Border { Child = s, Padding = new Thickness(18), CornerRadius = new CornerRadius(14), Background = B(o.Recommended ? "B.AccentSoft" : "B.Panel") };
-            if (o.Recommended)
-            {
-                card.BorderThickness = new Thickness(2);
-                card.BorderBrush = B("B.Gradient");
-                if (!Calm)
-                    card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 26, ShadowDepth = 0, Opacity = .35, Color = ThemeManager.Current.Accent };
-            }
-            else
-            {
-                card.BorderThickness = new Thickness(1);
-                card.BorderBrush = B(mine ? "B.Good" : "B.Stroke");
-            }
-            return card;
         }
     }
 }

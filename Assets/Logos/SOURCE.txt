@@ -1,0 +1,3 @@
+Logos issus de dashboard-icons (https://github.com/homarr-labs/dashboard-icons), licence Apache 2.0,
+révision 83f32e08257b66fbd971ac8d7645f5b38d52e85d. Modification : réduits à 96 pixels.
+Les marques représentées appartiennent à leurs propriétaires.

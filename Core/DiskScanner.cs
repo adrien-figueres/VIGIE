@@ -32,13 +32,25 @@ namespace Vigie.Core
         {
             get
             {
-                if (IsRest) return Parent?.FullPath ?? Name;
-                if (Parent == null) return Name;
+                if (IsRest)
+                {
+                    return Parent?.FullPath ?? Name;
+                }
+                if (Parent == null)
+                {
+                    return Name;
+                }
                 var parts = new List<string>();
-                for (var n = this; n != null; n = n.Parent) parts.Add(n.Name);
+                for (var n = this; n != null; n = n.Parent)
+                {
+                    parts.Add(n.Name);
+                }
                 parts.Reverse();
                 var sb = new StringBuilder(parts[0].TrimEnd('\\'));
-                for (var i = 1; i < parts.Count; i++) sb.Append('\\').Append(parts[i]);
+                for (var i = 1; i < parts.Count; i++)
+                {
+                    sb.Append('\\').Append(parts[i]);
+                }
                 return sb.ToString();
             }
         }
@@ -47,10 +59,20 @@ namespace Vigie.Core
         {
             get
             {
-                if (Kinds == null) return Kind;
-                var best = ContentKind.Other; long max = -1;
+                if (Kinds == null)
+                {
+                    return Kind;
+                }
+                var best = ContentKind.Other;
+                long max = -1;
                 for (var i = 1; i < Kinds.Length; i++)
-                    if (Kinds[i] > max) { max = Kinds[i]; best = (ContentKind)i; }
+                {
+                    if (Kinds[i] > max)
+                    {
+                        max = Kinds[i];
+                        best = (ContentKind)i;
+                    }
+                }
                 return best;
             }
         }
@@ -93,7 +115,13 @@ namespace Vigie.Core
         private static Dictionary<string, ContentKind> BuildExt()
         {
             var d = new Dictionary<string, ContentKind>(StringComparer.OrdinalIgnoreCase);
-            void Add(ContentKind k, string list) { foreach (var e in list.Split(' ')) d[e] = k; }
+            void Add(ContentKind k, string list)
+            {
+                foreach (var e in list.Split(' '))
+                {
+                    d[e] = k;
+                }
+            }
             Add(ContentKind.Video, "mp4 mkv avi mov wmv webm m4v mpg mpeg ts m2ts flv vob 3gp ogv");
             Add(ContentKind.Image, "jpg jpeg png gif bmp tif tiff webp heic heif avif ico svg raw cr2 cr3 nef arw dng psd xcf");
             Add(ContentKind.Audio, "mp3 flac wav ogg opus m4a aac wma aiff ape mid midi");
@@ -107,9 +135,15 @@ namespace Vigie.Core
 
         public static ContentKind KindOf(string name, uint attrs = 0)
         {
-            if ((attrs & AttrSystem) != 0) return ContentKind.System;
+            if ((attrs & AttrSystem) != 0)
+            {
+                return ContentKind.System;
+            }
             var dot = name.LastIndexOf('.');
-            if (dot < 0 || dot == name.Length - 1) return ContentKind.Other;
+            if (dot < 0 || dot == name.Length - 1)
+            {
+                return ContentKind.Other;
+            }
             return ByExt.TryGetValue(name.Substring(dot + 1), out var k) ? k : ContentKind.Other;
         }
 
@@ -163,9 +197,18 @@ namespace Vigie.Core
             {
                 var t = new Thread(() =>
                 {
-                    try { Worker(shared, threads, ct); }
-                    catch (Exception ex) { Journal.Note("Scanner de disque", ex.Message, JournalLevel.Warning); }
-                    finally { done.Signal(); }
+                    try
+                    {
+                        Worker(shared, threads, ct);
+                    }
+                    catch (Exception ex)
+                    {
+                        Journal.Note("Scanner de disque", ex.Message, JournalLevel.Warning);
+                    }
+                    finally
+                    {
+                        done.Signal();
+                    }
                 }, 256 * 1024) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Vigie.Scan" };
                 t.Start();
             }
@@ -192,7 +235,10 @@ namespace Vigie.Core
                         Elapsed = DateTime.UtcNow - started, Canceled = ct.IsCancellationRequested
                     });
                 }
-                catch (Exception ex) { tcs.TrySetException(ex); }
+                catch (Exception ex)
+                {
+                    tcs.TrySetException(ex);
+                }
             }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Vigie.ScanEnd" };
             finisher.Start();
             return tcs.Task;
@@ -208,10 +254,19 @@ namespace Vigie.Core
                     s.Signal.Release();
                     return;
                 }
-                if (!s.Stack.TryPop(out var w)) continue;
-                try { Visit(s, w); }
+                if (!s.Stack.TryPop(out var w))
+                {
+                    continue;
+                }
+                try
+                {
+                    Visit(s, w);
+                }
                 catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is PathTooLongException) { }
-                if (Interlocked.Decrement(ref s.Pending) == 0) s.Signal.Release(threads);
+                if (Interlocked.Decrement(ref s.Pending) == 0)
+                {
+                    s.Signal.Release(threads);
+                }
             }
         }
 
@@ -225,30 +280,46 @@ namespace Vigie.Core
         {
             var node = w.Node;
             s.Current = w.Path;
-            var h = FindFirstFileExW(Long(w.Path) + (w.Path.EndsWith("\\") ? "*" : "\\*"), 1, out var d, 0, IntPtr.Zero, 2);
+            var h = FindFirstFileExW(Long(w.Path) + (w.Path.EndsWith("\\", StringComparison.Ordinal) ? "*" : "\\*"), 1, out var d, 0, IntPtr.Zero, 2);
             if (h == new IntPtr(-1))
             {
                 var err = Marshal.GetLastWin32Error();
-                if (err == 5 || err == 32 || err == 1920) { node.Denied = true; Interlocked.Increment(ref s.Denied); }
+                if (err == 5 || err == 32 || err == 1920)
+                {
+                    node.Denied = true;
+                    Interlocked.Increment(ref s.Denied);
+                }
                 return;
             }
 
             var keep = new List<DiskNode>();
             var fold = new Fold();
-            var dirs = 0L; var files = 0L; var bytes = 0L;
+            var dirs = 0L;
+            var files = 0L;
+            var bytes = 0L;
             try
             {
                 do
                 {
                     var name = new string((char*)d.Name);
-                    if (name == "." || name == "..") continue;
+                    if (name == "." || name == "..")
+                    {
+                        continue;
+                    }
 
                     if ((d.Attributes & AttrDir) != 0)
                     {
                         // Jonctions et liens symboliques : les suivre compterait deux fois, voire bouclerait.
-                        if ((d.Attributes & AttrReparse) != 0) { Interlocked.Increment(ref s.Reparse); continue; }
+                        if ((d.Attributes & AttrReparse) != 0)
+                        {
+                            Interlocked.Increment(ref s.Reparse);
+                            continue;
+                        }
                         var child = new DiskNode { Name = name, Parent = node, IsDir = true, Kind = ContentKind.Folder, Kinds = new long[KindCount] };
-                        if (node.Children == null) node.Children = new List<DiskNode>();
+                        if (node.Children == null)
+                        {
+                            node.Children = new List<DiskNode>();
+                        }
                         node.Children.Add(child);
                         dirs++;
                         Interlocked.Increment(ref s.Pending);
@@ -269,12 +340,20 @@ namespace Vigie.Core
                     node.Kinds[(int)kind] += size;
                     node.Size += size;
                     node.FileCount++;
-                    files++; bytes += size;
+                    files++;
+                    bytes += size;
                     keep.Add(new DiskNode { Name = name, Parent = node, Size = size, FileCount = 1, Kind = kind });
-                    if (keep.Count >= CompactAt) Compact(keep, fold);
-                } while (FindNextFileW(h, out d));
+                    if (keep.Count >= CompactAt)
+                    {
+                        Compact(keep, fold);
+                    }
+                }
+                while (FindNextFileW(h, out d));
             }
-            finally { FindClose(h); }
+            finally
+            {
+                FindClose(h);
+            }
 
             Compact(keep, fold);
             if (fold.Count > 0)
@@ -288,8 +367,14 @@ namespace Vigie.Core
             }
             if (keep.Count > 0)
             {
-                if (node.Children == null) node.Children = keep;
-                else node.Children.AddRange(keep);
+                if (node.Children == null)
+                {
+                    node.Children = keep;
+                }
+                else
+                {
+                    node.Children.AddRange(keep);
+                }
             }
             Interlocked.Add(ref s.Files, files);
             Interlocked.Add(ref s.Dirs, dirs);
@@ -298,13 +383,20 @@ namespace Vigie.Core
 
         private static void Compact(List<DiskNode> keep, Fold fold)
         {
-            if (keep.Count <= KeepSmall) return;
+            if (keep.Count <= KeepSmall)
+            {
+                return;
+            }
             keep.Sort((a, b) => b.Size.CompareTo(a.Size));
             for (var i = keep.Count - 1; i >= KeepSmall; i--)
             {
                 var n = keep[i];
-                if (i < KeepMax && n.Size >= NotableSize) break;
-                fold.Size += n.Size; fold.Count++;
+                if (i < KeepMax && n.Size >= NotableSize)
+                {
+                    break;
+                }
+                fold.Size += n.Size;
+                fold.Count++;
                 fold.Kinds[(int)n.Kind] += n.Size;
                 keep.RemoveAt(i);
             }
@@ -312,9 +404,16 @@ namespace Vigie.Core
 
         private static ContentKind Biggest(long[] kinds)
         {
-            var best = ContentKind.Other; long max = 0;
+            var best = ContentKind.Other;
+            long max = 0;
             for (var i = 1; i < kinds.Length; i++)
-                if (kinds[i] > max) { max = kinds[i]; best = (ContentKind)i; }
+            {
+                if (kinds[i] > max)
+                {
+                    max = kinds[i];
+                    best = (ContentKind)i;
+                }
+            }
             return best;
         }
 
@@ -325,19 +424,37 @@ namespace Vigie.Core
             for (var i = 0; i < order.Count; i++)
             {
                 var c = order[i].Children;
-                if (c == null) continue;
-                foreach (var x in c) if (x.IsDir) order.Add(x);
+                if (c == null)
+                {
+                    continue;
+                }
+                foreach (var x in c)
+                {
+                    if (x.IsDir)
+                    {
+                        order.Add(x);
+                    }
+                }
             }
             for (var i = order.Count - 1; i >= 0; i--)
             {
                 var n = order[i];
-                if (n.Children == null) continue;
+                if (n.Children == null)
+                {
+                    continue;
+                }
                 foreach (var c in n.Children)
                 {
-                    if (!c.IsDir) continue;
+                    if (!c.IsDir)
+                    {
+                        continue;
+                    }
                     n.Size += c.Size;
                     n.FileCount += c.FileCount;
-                    for (var k = 0; k < KindCount; k++) n.Kinds[k] += c.Kinds[k];
+                    for (var k = 0; k < KindCount; k++)
+                    {
+                        n.Kinds[k] += c.Kinds[k];
+                    }
                 }
                 n.Children.Sort((a, b) => b.Size.CompareTo(a.Size));
                 n.Children.TrimExcess();
@@ -357,13 +474,30 @@ namespace Vigie.Core
             while (stack.Count > 0)
             {
                 var n = stack.Pop();
-                if (n.Children == null) continue;
+                if (n.Children == null)
+                {
+                    continue;
+                }
                 foreach (var c in n.Children)
                 {
-                    if (c.IsDir) { stack.Push(c); continue; }
-                    if (c.IsRest) continue;
-                    if (heap.Count < count) heap.Add(c);
-                    else if (c.Size > heap.Min.Size) { heap.Remove(heap.Min); heap.Add(c); }
+                    if (c.IsDir)
+                    {
+                        stack.Push(c);
+                        continue;
+                    }
+                    if (c.IsRest)
+                    {
+                        continue;
+                    }
+                    if (heap.Count < count)
+                    {
+                        heap.Add(c);
+                    }
+                    else if (c.Size > heap.Min.Size)
+                    {
+                        heap.Remove(heap.Min);
+                        heap.Add(c);
+                    }
                 }
             }
             return heap.Reverse().ToList();
@@ -377,8 +511,17 @@ namespace Vigie.Core
             {
                 p.Size -= n.Size;
                 p.FileCount -= n.FileCount;
-                if (kinds != null) for (var k = 0; k < KindCount; k++) p.Kinds[k] -= kinds[k];
-                else p.Kinds[(int)n.Kind] -= n.Size;
+                if (kinds != null)
+                {
+                    for (var k = 0; k < KindCount; k++)
+                    {
+                        p.Kinds[k] -= kinds[k];
+                    }
+                }
+                else
+                {
+                    p.Kinds[(int)n.Kind] -= n.Size;
+                }
             }
             n.Parent?.Children?.Remove(n);
         }
@@ -391,11 +534,14 @@ namespace Vigie.Core
             while (stack.Count > 0 && !ct.IsCancellationRequested)
             {
                 var dir = stack.Pop();
-                var h = FindFirstFileExW(Long(dir) + (dir.EndsWith("\\") ? "*" : "\\*"), 1, out var d, 0, IntPtr.Zero, 2);
+                var h = FindFirstFileExW(Long(dir) + (dir.EndsWith("\\", StringComparison.Ordinal) ? "*" : "\\*"), 1, out var d, 0, IntPtr.Zero, 2);
                 if (h == new IntPtr(-1))
                 {
                     var err = Marshal.GetLastWin32Error();
-                    if (err == 5 || err == 32 || err == 1920) onDenied?.Invoke(dir);
+                    if (err == 5 || err == 32 || err == 1920)
+                    {
+                        onDenied?.Invoke(dir);
+                    }
                     continue;
                 }
                 try
@@ -403,15 +549,27 @@ namespace Vigie.Core
                     do
                     {
                         var name = new string((char*)d.Name);
-                        if (name == "." || name == "..") continue;
+                        if (name == "." || name == "..")
+                        {
+                            continue;
+                        }
                         var full = Join(dir, name);
                         if ((d.Attributes & AttrDir) != 0)
                         {
-                            if ((d.Attributes & AttrReparse) != 0) continue;
-                            if (skipDir == null || !skipDir(full)) stack.Push(full);
+                            if ((d.Attributes & AttrReparse) != 0)
+                            {
+                                continue;
+                            }
+                            if (skipDir == null || !skipDir(full))
+                            {
+                                stack.Push(full);
+                            }
                             continue;
                         }
-                        if ((d.Attributes & (AttrOffline | AttrRecallOpen | AttrRecallAccess)) != 0) continue;
+                        if ((d.Attributes & (AttrOffline | AttrRecallOpen | AttrRecallAccess)) != 0)
+                        {
+                            continue;
+                        }
                         onFile(new FoundFile
                         {
                             Path = full,
@@ -419,19 +577,29 @@ namespace Vigie.Core
                             Modified = DateTime.FromFileTimeUtc(((long)d.WriteHigh << 32) | d.WriteLow),
                             Attr = (FileAttributes)d.Attributes
                         });
-                    } while (!ct.IsCancellationRequested && FindNextFileW(h, out d));
+                    }
+                    while (!ct.IsCancellationRequested && FindNextFileW(h, out d));
                 }
-                finally { FindClose(h); }
+                finally
+                {
+                    FindClose(h);
+                }
             }
         }
 
-        private static string Join(string dir, string name) => dir.EndsWith("\\") ? dir + name : dir + "\\" + name;
+        private static string Join(string dir, string name) => dir.EndsWith("\\", StringComparison.Ordinal) ? dir + name : dir + "\\" + name;
 
         /// <summary>Préfixe \\?\ pour franchir la limite de 260 caractères.</summary>
         public static string Long(string path)
         {
-            if (path.StartsWith(@"\\?\")) return path;
-            if (path.StartsWith(@"\\")) return @"\\?\UNC\" + path.Substring(2);
+            if (path.StartsWith(@"\\?\", StringComparison.Ordinal))
+            {
+                return path;
+            }
+            if (path.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                return @"\\?\UNC\" + path.Substring(2);
+            }
             return @"\\?\" + path;
         }
 
@@ -446,15 +614,27 @@ namespace Vigie.Core
         public static string Forbidden(string path)
         {
             var p = (path ?? "").TrimEnd('\\');
-            if (p.Length <= 2) return "La racine d'un volume ne se supprime pas.";
+            if (p.Length <= 2)
+            {
+                return "La racine d'un volume ne se supprime pas.";
+            }
             var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\');
-            if (Under(p, win)) return "Ce chemin est sous " + win + ".";
+            if (Under(p, win))
+            {
+                return "Ce chemin est sous " + win + ".";
+            }
             foreach (var sf in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.CommonApplicationData })
             {
                 var x = Environment.GetFolderPath(sf).TrimEnd('\\');
-                if (x.Length > 0 && p.Equals(x, StringComparison.OrdinalIgnoreCase)) return "Ce dossier est essentiel à Windows.";
+                if (x.Length > 0 && p.Equals(x, StringComparison.OrdinalIgnoreCase))
+                {
+                    return "Ce dossier est essentiel à Windows.";
+                }
             }
-            if (Path.GetPathRoot(p + "\\").Length >= p.Length) return "La racine d'un volume ne se supprime pas.";
+            if (Path.GetPathRoot(p + "\\").Length >= p.Length)
+            {
+                return "La racine d'un volume ne se supprime pas.";
+            }
             return null;
         }
 
@@ -473,10 +653,15 @@ namespace Vigie.Core
                 try
                 {
                     for (var i = 0; i < paths.Count; i += 200)
+                    {
                         ShellDelete(paths.Skip(i).Take(200).ToList(), owner);
+                    }
                     tcs.TrySetResult(paths.Where(p => File.Exists(p) || Directory.Exists(p)).ToList());
                 }
-                catch (Exception ex) { tcs.TrySetException(ex); }
+                catch (Exception ex)
+                {
+                    tcs.TrySetException(ex);
+                }
             }) { IsBackground = true };
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
@@ -510,10 +695,16 @@ namespace Vigie.Core
         {
             const int Chunk = 1024 * 1024;
             const uint GENERIC_READ = 0x80000000, ShareAll = 7, OPEN_EXISTING = 3, NO_BUFFERING = 0x20000000, SEQUENTIAL = 0x08000000;
-            using var h = CreateFileW(path.StartsWith(@"\\.\") ? path : Long(path), GENERIC_READ, ShareAll, IntPtr.Zero, OPEN_EXISTING, NO_BUFFERING | SEQUENTIAL, IntPtr.Zero);
-            if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+            using var h = CreateFileW(path.StartsWith(@"\\.\", StringComparison.Ordinal) ? path : Long(path), GENERIC_READ, ShareAll, IntPtr.Zero, OPEN_EXISTING, NO_BUFFERING | SEQUENTIAL, IntPtr.Zero);
+            if (h.IsInvalid)
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
             var buf = VirtualAlloc(IntPtr.Zero, (UIntPtr)Chunk, 0x3000, 0x04);
-            if (buf == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (buf == IntPtr.Zero)
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
             try
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -523,16 +714,25 @@ namespace Vigie.Core
                     if (!ReadFile(h, buf, Chunk, out var read, IntPtr.Zero))
                     {
                         var err = Marshal.GetLastWin32Error();
-                        if (err == 38) break;
+                        if (err == 38)
+                        {
+                            break;
+                        }
                         throw new Win32Exception(err);
                     }
-                    if (read == 0) break;
+                    if (read == 0)
+                    {
+                        break;
+                    }
                     total += read;
                     onRate?.Invoke(total / Math.Max(.001, sw.Elapsed.TotalSeconds));
                 }
                 return total / Math.Max(.001, sw.Elapsed.TotalSeconds);
             }
-            finally { VirtualFree(buf, UIntPtr.Zero, 0x8000); }
+            finally
+            {
+                VirtualFree(buf, UIntPtr.Zero, 0x8000);
+            }
         }, ct);
 
         /// <summary>Trouve vite un gros fichier lisible par l'utilisateur courant. Null si rien en 3 s.</summary>
@@ -543,7 +743,10 @@ namespace Vigie.Core
             string hit = null;
             Walk(root, null, f =>
             {
-                if (hit != null || f.Size < min) return;
+                if (hit != null || f.Size < min)
+                {
+                    return;
+                }
                 try
                 {
                     using var s = new FileStream(Long(f.Path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

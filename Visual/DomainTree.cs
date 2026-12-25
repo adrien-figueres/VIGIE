@@ -77,8 +77,22 @@ namespace Vigie.Visual
                 ThemeManager.Changed += OnTheme;
                 StartPulse();
             };
-            Unloaded += (s, e) => { ThemeManager.Changed -= OnTheme; StopPulse(); };
-            IsVisibleChanged += (s, e) => { if (IsVisible) StartPulse(); else StopPulse(); };
+            Unloaded += (s, e) =>
+            {
+                ThemeManager.Changed -= OnTheme;
+                StopPulse();
+            };
+            IsVisibleChanged += (s, e) =>
+            {
+                if (IsVisible)
+                {
+                    StartPulse();
+                }
+                else
+                {
+                    StopPulse();
+                }
+            };
         }
 
         private void OnTheme()
@@ -91,7 +105,10 @@ namespace Vigie.Visual
         // Pulsation des postes en ligne : un halo qui s'élargit et s'efface, pris en charge par le moteur de composition.
         private void StartPulse()
         {
-            if (_pulse != null || Settings.Motion == 0 || !IsVisible) return;
+            if (_pulse != null || Settings.Motion == 0 || !IsVisible)
+            {
+                return;
+            }
             var t = TimeSpan.FromSeconds(1.8);
             _pulse = new DoubleAnimation(4.5, 12, t) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }.CreateClock();
             _halo = new SolidColorBrush(ThemeManager.Current.Good);
@@ -101,7 +118,10 @@ namespace Vigie.Visual
 
         private void StopPulse()
         {
-            if (_pulse == null) return;
+            if (_pulse == null)
+            {
+                return;
+            }
             _pulse.Controller?.Stop();
             _pulse = null;
             _halo?.BeginAnimation(Brush.OpacityProperty, null);
@@ -118,7 +138,10 @@ namespace Vigie.Visual
             var keep = _picked?.Key;
             Build();
             _picked = keep == null ? null : _items.FirstOrDefault(i => i.Key == keep);
-            if (first) _fitted = false;
+            if (first)
+            {
+                _fitted = false;
+            }
             InvalidateVisual();
         }
 
@@ -134,16 +157,25 @@ namespace Vigie.Visual
         /// <summary>La présence a changé : la disposition aussi, si l'on ne montre que les postes en ligne.</summary>
         public void Refresh()
         {
-            if (OnlineOnly) Build();
+            if (OnlineOnly)
+            {
+                Build();
+            }
             InvalidateVisual();
         }
 
         public void ExpandAll(bool open)
         {
-            if (_org == null) return;
+            if (_org == null)
+            {
+                return;
+            }
             _open.Clear();
             _shut.Clear();
-            foreach (var g in Columns()) (open ? _open : _shut).Add(g.Key);
+            foreach (var g in Columns())
+            {
+                (open ? _open : _shut).Add(g.Key);
+            }
             Build();
             InvalidateVisual();
         }
@@ -161,15 +193,24 @@ namespace Vigie.Visual
 
         private IEnumerable<(string Key, OrgGroup Group)> Columns()
         {
-            foreach (var g in _org.Groups) yield return (g.Group?.Dn ?? "~domain-users", g);
-            if (_org.Orphans.Count > 0) yield return ("~orphans", null);
+            foreach (var g in _org.Groups)
+            {
+                yield return (g.Group?.Dn ?? "~domain-users", g);
+            }
+            if (_org.Orphans.Count > 0)
+            {
+                yield return ("~orphans", null);
+            }
         }
 
         private void Build()
         {
             _items.Clear();
             _links.Clear();
-            if (_domain == null || _org == null) return;
+            if (_domain == null || _org == null)
+            {
+                return;
+            }
 
             // Colonnes d'abord : leur nombre fixe la largeur de l'arbre, et donc l'axe des cartes du sommet.
             var columns = new List<TreeItem>();
@@ -179,8 +220,14 @@ namespace Vigie.Visual
             {
                 var users = g == null ? new List<AdObject>() : g.Users.Where(u => Matches(u) || _org.Pcs(u).Any(p => Matches(p.Pc))).ToList();
                 var orphans = g == null ? _org.Orphans.Where(p => Matches(p.Pc) && PcShown(p)).ToList() : null;
-                if (_filter.Length > 0 && !Matches(g?.Title) && users.Count == 0 && (orphans == null || orphans.Count == 0)) continue;
-                if (g != null && Matches(g.Title) && users.Count == 0 && _filter.Length > 0) users = g.Users.ToList();
+                if (_filter.Length > 0 && !Matches(g?.Title) && users.Count == 0 && (orphans == null || orphans.Count == 0))
+                {
+                    continue;
+                }
+                if (g != null && Matches(g.Title) && users.Count == 0 && _filter.Length > 0)
+                {
+                    users = g.Users.ToList();
+                }
 
                 var hosts = g == null ? _org.Orphans.Select(p => p.Host).ToList() : g.Users.SelectMany(u => _org.Pcs(u)).Select(p => p.Host).ToList();
                 var head = new TreeItem
@@ -198,6 +245,7 @@ namespace Vigie.Visual
                 {
                     var y = HeadH + 14;
                     if (g != null)
+                    {
                         foreach (var u in users)
                         {
                             var user = new TreeItem { Kind = TreeKind.User, Key = key + "|" + u.Dn, Obj = u, Parent = head, Box = new Rect(x + 24, y, ColW - 24, UserH) };
@@ -212,7 +260,9 @@ namespace Vigie.Visual
                                 y += PcH + RowGap;
                             }
                         }
+                    }
                     else
+                    {
                         foreach (var pc in orphans)
                         {
                             var item = new TreeItem { Kind = TreeKind.Pc, Key = key + "|" + pc.Pc.Dn, Obj = pc.Pc, Pc = pc, Host = pc.Host, Parent = head, Box = new Rect(x + 24, y, ColW - 24, PcH) };
@@ -220,6 +270,7 @@ namespace Vigie.Visual
                             _links.Add((item, new[] { new Point(x + 12, HeadH), new Point(x + 12, y + PcH / 2), new Point(x + 24, y + PcH / 2) }));
                             y += PcH + RowGap;
                         }
+                    }
                 }
                 x += ColW + ColGap;
             }
@@ -249,11 +300,16 @@ namespace Vigie.Visual
 
             // Les colonnes descendent sous le sommet : on décale tout ce qui a été posé à y = 0.
             foreach (var it in _items.Where(i => i.Kind == TreeKind.Group || i.Kind == TreeKind.User || i.Kind == TreeKind.Pc))
+            {
                 it.Box = new Rect(it.Box.X, it.Box.Y + top, it.Box.Width, it.Box.Height);
+            }
             for (var i = 0; i < _links.Count; i++)
             {
                 var (child, path) = _links[i];
-                if (child.Kind == TreeKind.Forest) continue;
+                if (child.Kind == TreeKind.Forest)
+                {
+                    continue;
+                }
                 _links[i] = (child, path.Select(p => new Point(p.X, p.Y + top)).ToArray());
             }
             foreach (var c in columns)
@@ -272,7 +328,10 @@ namespace Vigie.Visual
 
         public void Fit()
         {
-            if (_world.Width <= 0 || ActualWidth <= 0) return;
+            if (_world.Width <= 0 || ActualWidth <= 0)
+            {
+                return;
+            }
             // Lisible avant tout : sous 72 %, on garde la taille et l'arbre se parcourt en glissant, centré sur la forêt.
             _scale = Math.Max(.72, Math.Min(1, (ActualWidth - 40) / _world.Width));
             _offset = new Vector((ActualWidth - _world.Width * _scale) / 2, 18);
@@ -294,7 +353,10 @@ namespace Vigie.Visual
         /// <summary>Amène une carte au centre de la vue et la choisit.</summary>
         public void Reveal(TreeItem item)
         {
-            if (item == null) return;
+            if (item == null)
+            {
+                return;
+            }
             var c = new Point(item.Box.X + item.Box.Width / 2, item.Box.Y + item.Box.Height / 2);
             _offset = new Vector(ActualWidth / 2 - c.X * _scale, ActualHeight / 3 - c.Y * _scale);
             Clamp();
@@ -305,7 +367,10 @@ namespace Vigie.Visual
         /// <summary>Première carte qui répond au filtre, dans l'ordre de lecture : poste, utilisateur, groupe.</summary>
         public TreeItem FirstMatch()
         {
-            if (_filter.Length == 0) return null;
+            if (_filter.Length == 0)
+            {
+                return null;
+            }
             return _items.FirstOrDefault(i => i.Kind == TreeKind.Pc && Matches(i.Obj))
                 ?? _items.FirstOrDefault(i => i.Kind == TreeKind.User && Matches(i.Obj))
                 ?? _items.FirstOrDefault(i => i.Kind == TreeKind.Group && Matches(i.Title));
@@ -327,7 +392,10 @@ namespace Vigie.Visual
         protected override void OnRenderSizeChanged(SizeChangedInfo info)
         {
             base.OnRenderSizeChanged(info);
-            if (!_fitted) Fit();
+            if (!_fitted)
+            {
+                Fit();
+            }
         }
 
         // ---------- Dessin ----------
@@ -352,8 +420,14 @@ namespace Vigie.Visual
         protected override void OnRender(DrawingContext dc)
         {
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-            if (_domain == null || ActualWidth < 50) return;
-            if (!_fitted) Fit();
+            if (_domain == null || ActualWidth < 50)
+            {
+                return;
+            }
+            if (!_fitted)
+            {
+                Fit();
+            }
             var k = Inks();
 
             dc.PushTransform(new MatrixTransform(_scale, 0, 0, _scale, _offset.X, _offset.Y));
@@ -361,30 +435,65 @@ namespace Vigie.Visual
             view.Inflate(40, 40);
 
             var lineage = new HashSet<TreeItem>();
-            for (var i = _picked ?? _hot; i != null; i = i.Parent) lineage.Add(i);
-            if (_hot != null) for (var i = _hot; i != null; i = i.Parent) lineage.Add(i);
+            for (var i = _picked ?? _hot; i != null; i = i.Parent)
+            {
+                lineage.Add(i);
+            }
+            if (_hot != null)
+            {
+                for (var i = _hot; i != null; i = i.Parent)
+                {
+                    lineage.Add(i);
+                }
+            }
 
             var pen = new Pen(ThemeManager.Brush(k.Line), 1.4) { LineJoin = PenLineJoin.Round };
             var hotPen = new Pen(ThemeManager.Brush(k.Accent), 2.2) { LineJoin = PenLineJoin.Round };
             foreach (var (child, path) in _links.Where(l => !lineage.Contains(l.child)))
-                if (Bounds(path).IntersectsWith(view)) Path(dc, pen, path);
+            {
+                if (Bounds(path).IntersectsWith(view))
+                {
+                    Path(dc, pen, path);
+                }
+            }
             foreach (var (child, path) in _links.Where(l => lineage.Contains(l.child)))
+            {
                 Path(dc, hotPen, path);
+            }
 
             foreach (var it in _items)
             {
-                if (!it.Box.IntersectsWith(view)) continue;
+                if (!it.Box.IntersectsWith(view))
+                {
+                    continue;
+                }
                 var dim = _filter.Length > 0 && !(it.Kind == TreeKind.Group ? Matches(it.Title) : it.Obj != null && Matches(it.Obj)) && it.Kind != TreeKind.Server && it.Kind != TreeKind.Forest;
-                if (dim) dc.PushOpacity(.42);
+                if (dim)
+                {
+                    dc.PushOpacity(.42);
+                }
                 switch (it.Kind)
                 {
-                    case TreeKind.Server: DrawServer(dc, it, k); break;
-                    case TreeKind.Forest: DrawForest(dc, it, k); break;
-                    case TreeKind.Group: DrawGroup(dc, it, k); break;
-                    case TreeKind.User: DrawUser(dc, it, k); break;
-                    case TreeKind.Pc: DrawPc(dc, it, k); break;
+                    case TreeKind.Server:
+                        DrawServer(dc, it, k);
+                        break;
+                    case TreeKind.Forest:
+                        DrawForest(dc, it, k);
+                        break;
+                    case TreeKind.Group:
+                        DrawGroup(dc, it, k);
+                        break;
+                    case TreeKind.User:
+                        DrawUser(dc, it, k);
+                        break;
+                    case TreeKind.Pc:
+                        DrawPc(dc, it, k);
+                        break;
                 }
-                if (dim) dc.Pop();
+                if (dim)
+                {
+                    dc.Pop();
+                }
             }
             dc.Pop();
             Overflow(dc, k);
@@ -399,8 +508,14 @@ namespace Vigie.Visual
             var heads = _items.Where(i => i.Kind == TreeKind.Group).ToList();
             var before = heads.Count(h => h.Box.Right - 40 < left);
             var after = heads.Count(h => h.Box.Left + 40 > right);
-            if (before > 0) Edge(dc, k, "‹ " + Groups(before), true);
-            if (after > 0) Edge(dc, k, Groups(after) + " ›", false);
+            if (before > 0)
+            {
+                Edge(dc, k, "‹ " + Groups(before), true);
+            }
+            if (after > 0)
+            {
+                Edge(dc, k, Groups(after) + " ›", false);
+            }
         }
 
         private static string Groups(int n) => n + (n > 1 ? " groupes" : " groupe");
@@ -411,7 +526,14 @@ namespace Vigie.Visual
             var box = new Rect(0, 0, f.Width + 20, 26);
             box.X = atLeft ? 10 : ActualWidth - box.Width - 10;
             box.Y = Math.Max(10, ActualHeight - 84);
-            if (atLeft) _edgeLeft = box; else _edgeRight = box;
+            if (atLeft)
+            {
+                _edgeLeft = box;
+            }
+            else
+            {
+                _edgeRight = box;
+            }
             dc.DrawRoundedRectangle(ThemeManager.Brush(k.Card, .94), new Pen(ThemeManager.Brush(k.Accent, .55), 1), box, 13, 13);
             dc.DrawText(f, new Point(box.X + 10, box.Y + (26 - f.Height) / 2));
         }
@@ -420,7 +542,10 @@ namespace Vigie.Visual
         {
             var picked = it == _picked;
             var hot = it == _hot;
-            if (picked) dc.DrawRoundedRectangle(ThemeManager.Brush(k.Accent, .16), null, Inflate(it.Box, 4), radius + 4, radius + 4);
+            if (picked)
+            {
+                dc.DrawRoundedRectangle(ThemeManager.Brush(k.Accent, .16), null, Inflate(it.Box, 4), radius + 4, radius + 4);
+            }
             var fill = tint.HasValue ? ThemeManager.Brush(ThemeManager.Mix(k.Card, tint.Value, .10)) : ThemeManager.Brush(k.Card);
             var stroke = new Pen(ThemeManager.Brush(picked ? k.Accent : hot ? ThemeManager.Mix(k.Stroke, k.Accent, .6) : k.Stroke), picked ? 1.6 : 1);
             dc.DrawRoundedRectangle(fill, stroke, it.Box, radius, radius);
@@ -435,9 +560,18 @@ namespace Vigie.Visual
             var p = AdPresence.Get(it.Host);
             Text(dc, it.Dc.Name, b.X + 70, b.Y + 13, 14, k.Text, true, b.Width - 104);
             var roles = new List<string>();
-            if (string.Equals(it.Dc.Name, _domain.PdcOwner, StringComparison.OrdinalIgnoreCase)) roles.Add("PDC");
-            if (it.Dc.GlobalCatalog) roles.Add("GC");
-            if (it.Dc.ReadOnly) roles.Add("RODC");
+            if (string.Equals(it.Dc.Name, _domain.PdcOwner, StringComparison.OrdinalIgnoreCase))
+            {
+                roles.Add("PDC");
+            }
+            if (it.Dc.GlobalCatalog)
+            {
+                roles.Add("GC");
+            }
+            if (it.Dc.ReadOnly)
+            {
+                roles.Add("RODC");
+            }
             Text(dc, "Contrôleur de domaine" + (roles.Count > 0 ? " · " + string.Join(" ", roles) : ""), b.X + 70, b.Y + 33, 11, k.Dim, false, b.Width - 84);
             Text(dc, p?.Ip ?? FirstAddress(it.Dc.Addresses) ?? "", b.X + 70, b.Y + 51, 11.5, k.Accent2, false, b.Width - 84, mono: true);
             Pill(dc, new Point(b.Right - 20, b.Y + 20), p, k);
@@ -476,7 +610,9 @@ namespace Vigie.Visual
             var gauge = new Rect(b.X + 62, b.Y + 49, b.Width - 112, 4);
             dc.DrawRoundedRectangle(ThemeManager.Brush(k.Stroke), null, gauge, 2, 2);
             if (it.Hosts.Count > 0 && online > 0)
+            {
                 dc.DrawRoundedRectangle(ThemeManager.Brush(k.Good), null, new Rect(gauge.X, gauge.Y, gauge.Width * online / it.Hosts.Count, 4), 2, 2);
+            }
             Text(dc, online + "/" + it.Hosts.Count, b.Right - 46, b.Y + 43, 10.5, k.Dim, false, 40, mono: true);
             Glyph(dc, it.Collapsed ? "" : "", new Point(b.Right - 22, b.Y + 22), 11, k.Dim);
         }
@@ -501,7 +637,10 @@ namespace Vigie.Visual
             Text(dc, (u.Sam ?? "") + (state != null ? " · " + state : "") + (pcs.Count > 0 ? " · " + pcs.Count + " poste(s)" : ""), b.X + 50, b.Y + 27, 11,
                 u.Locked ? k.Warn : k.Dim, false, b.Width - 60);
             var others = u.MemberOf.Count - 1;
-            if (others > 0) Chip(dc, "+" + others, new Point(b.Right - 10, b.Y + 10), k);
+            if (others > 0)
+            {
+                Chip(dc, "+" + others, new Point(b.Right - 10, b.Y + 10), k);
+            }
         }
 
         private void DrawPc(DrawingContext dc, TreeItem it, Ink k)
@@ -516,7 +655,10 @@ namespace Vigie.Visual
             var ip = MakeText(right, 11, online ? k.Accent : k.Dim, false, 120, mono: true);
             dc.DrawText(ip, new Point(b.Right - 10 - ip.Width, b.Y + 10));
             var session = it.Pc.Link == PcLink.Session || p?.Session != null;
-            if (session) Glyph(dc, "", new Point(b.Right - 20 - ip.Width, b.Y + b.Height / 2), 10, k.Good);
+            if (session)
+            {
+                Glyph(dc, "", new Point(b.Right - 20 - ip.Width, b.Y + b.Height / 2), 10, k.Good);
+            }
             Text(dc, it.Obj.Name, b.X + 48, b.Y + 9, 12, online ? k.Text : k.Dim, true, b.Width - 48 - ip.Width - (session ? 34 : 18));
         }
 
@@ -525,7 +667,10 @@ namespace Vigie.Visual
         {
             var state = p?.State ?? Reach.Unknown;
             var color = state == Reach.Online ? k.Good : state == Reach.Offline ? k.Bad : k.Dim;
-            if (state == Reach.Online && _pulse != null) dc.DrawEllipse(_halo, null, c, null, 4.5, _pulse, 4.5, _pulse);
+            if (state == Reach.Online && _pulse != null)
+            {
+                dc.DrawEllipse(_halo, null, c, null, 4.5, _pulse, 4.5, _pulse);
+            }
             dc.DrawEllipse(ThemeManager.Brush(color, state == Reach.Offline ? .75 : 1), new Pen(ThemeManager.Brush(k.Card), 1.5), c, 5, 5);
         }
 
@@ -550,7 +695,11 @@ namespace Vigie.Visual
                     var a = pts[i] - pts[i - 1];
                     var b = pts[i + 1] - pts[i];
                     var ra = Math.Min(r, Math.Min(a.Length, b.Length) / 2);
-                    if (ra < 1 || a.Length < 1 || b.Length < 1) { ctx.LineTo(pts[i], true, true); continue; }
+                    if (ra < 1 || a.Length < 1 || b.Length < 1)
+                    {
+                        ctx.LineTo(pts[i], true, true);
+                        continue;
+                    }
                     a.Normalize();
                     b.Normalize();
                     ctx.LineTo(pts[i] - a * ra, true, true);
@@ -565,17 +714,27 @@ namespace Vigie.Visual
         private static Rect Bounds(Point[] pts)
         {
             var r = new Rect(pts[0], pts[0]);
-            foreach (var p in pts) r.Union(p);
+            foreach (var p in pts)
+            {
+                r.Union(p);
+            }
             r.Inflate(2, 2);
             return r;
         }
 
-        private static Rect Inflate(Rect r, double by) { r.Inflate(by, by); return r; }
+        private static Rect Inflate(Rect r, double by)
+        {
+            r.Inflate(by, by);
+            return r;
+        }
 
         private static Color Hue(string seed, Ink k)
         {
             var h = 0;
-            foreach (var ch in seed ?? "") h = h * 31 + char.ToLowerInvariant(ch);
+            foreach (var ch in seed ?? "")
+            {
+                h = h * 31 + char.ToLowerInvariant(ch);
+            }
             var t = (h & 0xFF) / 255.0;
             return ThemeManager.Mix(ThemeManager.Mix(k.Accent, k.Accent2, t), Colors.Black, .12);
         }
@@ -583,7 +742,10 @@ namespace Vigie.Visual
         private static string Initials(string name)
         {
             var parts = (name ?? "?").Split(new[] { ' ', '.', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return "?";
+            if (parts.Length == 0)
+            {
+                return "?";
+            }
             var s = parts.Length == 1 ? parts[0].Substring(0, Math.Min(2, parts[0].Length)) : "" + parts[0][0] + parts[parts.Length - 1][0];
             return s.ToUpperInvariant();
         }
@@ -600,7 +762,10 @@ namespace Vigie.Visual
         private void Text(DrawingContext dc, string s, double x, double y, double size, Color color, bool semi, double maxWidth, bool mono = false, bool center = false)
         {
             var f = MakeText(s, size, color, semi, maxWidth, mono);
-            if (center) f.TextAlignment = TextAlignment.Center;
+            if (center)
+            {
+                f.TextAlignment = TextAlignment.Center;
+            }
             dc.DrawText(f, new Point(x, y));
         }
 
@@ -619,7 +784,13 @@ namespace Vigie.Visual
         private TreeItem HitTest(Point screen)
         {
             var w = ToWorld(screen);
-            for (var i = _items.Count - 1; i >= 0; i--) if (_items[i].Box.Contains(w)) return _items[i];
+            for (var i = _items.Count - 1; i >= 0; i--)
+            {
+                if (_items[i].Box.Contains(w))
+                {
+                    return _items[i];
+                }
+            }
             return null;
         }
 
@@ -642,7 +813,10 @@ namespace Vigie.Visual
             _dragFrom = e.GetPosition(this);
             _dragOffset = _offset;
             CaptureMouse();
-            if (e.ClickCount == 2 && HitTest(_dragFrom) is TreeItem g && g.Kind == TreeKind.Group && !OnChevron(g, _dragFrom)) Toggle(g);
+            if (e.ClickCount == 2 && HitTest(_dragFrom) is TreeItem g && g.Kind == TreeKind.Group && !OnChevron(g, _dragFrom))
+            {
+                Toggle(g);
+            }
         }
 
         private bool OnChevron(TreeItem group, Point screen)
@@ -658,7 +832,10 @@ namespace Vigie.Visual
             if (_dragging)
             {
                 var d = p - _dragFrom;
-                if (!_moved && d.Length < 4) return;
+                if (!_moved && d.Length < 4)
+                {
+                    return;
+                }
                 _moved = true;
                 _offset = _dragOffset + d;
                 Clamp();
@@ -669,7 +846,10 @@ namespace Vigie.Visual
             var hit = HitTest(p);
             Cursor = hit != null ? Cursors.Hand : null;
             ToolTip = hit == null ? null : Tip(hit);
-            if (hit == _hot) return;
+            if (hit == _hot)
+            {
+                return;
+            }
             _hot = hit;
             InvalidateVisual();
         }
@@ -677,14 +857,24 @@ namespace Vigie.Visual
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
-            if (!_dragging) return;
+            if (!_dragging)
+            {
+                return;
+            }
             _dragging = false;
             ReleaseMouseCapture();
             Cursor = null;
-            if (_moved) return;
+            if (_moved)
+            {
+                return;
+            }
             var hit = HitTest(e.GetPosition(this));
             // Le chevron d'un groupe le replie ou le déplie.
-            if (hit?.Kind == TreeKind.Group && OnChevron(hit, e.GetPosition(this))) { Toggle(hit); return; }
+            if (hit?.Kind == TreeKind.Group && OnChevron(hit, e.GetPosition(this)))
+            {
+                Toggle(hit);
+                return;
+            }
             _picked = hit;
             InvalidateVisual();
             Picked?.Invoke(hit);
@@ -693,7 +883,10 @@ namespace Vigie.Visual
         protected override void OnMouseLeave(MouseEventArgs e)
         {
             base.OnMouseLeave(e);
-            if (_hot == null) return;
+            if (_hot == null)
+            {
+                return;
+            }
             _hot = null;
             InvalidateVisual();
         }
@@ -701,11 +894,20 @@ namespace Vigie.Visual
         protected override void OnMouseWheel(MouseWheelEventArgs e)
         {
             base.OnMouseWheel(e);
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) Zoom(e.Delta > 0 ? 1.12 : 1 / 1.12, e.GetPosition(this));
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            {
+                Zoom(e.Delta > 0 ? 1.12 : 1 / 1.12, e.GetPosition(this));
+            }
             else
             {
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) _offset.X += e.Delta * .8;
-                else _offset.Y += e.Delta * .8;
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+                {
+                    _offset.X += e.Delta * .8;
+                }
+                else
+                {
+                    _offset.Y += e.Delta * .8;
+                }
                 Clamp();
                 InvalidateVisual();
             }
@@ -714,8 +916,16 @@ namespace Vigie.Visual
 
         public void Toggle(TreeItem group)
         {
-            if (group.Collapsed) { _shut.Remove(group.Key); _open.Add(group.Key); }
-            else { _open.Remove(group.Key); _shut.Add(group.Key); }
+            if (group.Collapsed)
+            {
+                _shut.Remove(group.Key);
+                _open.Add(group.Key);
+            }
+            else
+            {
+                _open.Remove(group.Key);
+                _shut.Add(group.Key);
+            }
             Build();
             _picked = _items.FirstOrDefault(i => i.Key == group.Key);
             InvalidateVisual();

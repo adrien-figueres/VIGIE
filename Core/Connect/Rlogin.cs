@@ -28,14 +28,26 @@ namespace Vigie.Core.Connect
 
         public static async Task<RloginTransport> Connect(string host, int port, string localUser, string remoteUser, string term, CancellationToken ct)
         {
-            if (!ConnCheck.IsHost(host)) throw new ArgumentException("Hôte refusé.");
-            if (!ConnCheck.IsPort(port)) throw new ArgumentException("Port refusé.");
+            if (!ConnCheck.IsHost(host))
+            {
+                throw new ArgumentException("Hôte refusé.");
+            }
+            if (!ConnCheck.IsPort(port))
+            {
+                throw new ArgumentException("Port refusé.");
+            }
             localUser = string.IsNullOrEmpty(localUser) ? LocalAccount() : localUser;
-            if (!ConnCheck.IsUser(localUser) || !ConnCheck.IsUser(remoteUser)) throw new ArgumentException("Compte refusé.");
+            if (!ConnCheck.IsUser(localUser) || !ConnCheck.IsUser(remoteUser))
+            {
+                throw new ArgumentException("Compte refusé.");
+            }
             term = term != null && TermRx.IsMatch(term) ? term : "xterm";
 
             var addresses = await Dns.GetHostAddressesAsync(host).ConfigureAwait(false);
-            if (addresses.Length == 0) throw new ArgumentException("Hôte introuvable.");
+            if (addresses.Length == 0)
+            {
+                throw new ArgumentException("Hôte introuvable.");
+            }
             var target = addresses[0];
             var socket = Bound(target.AddressFamily);
             try
@@ -55,7 +67,10 @@ namespace Vigie.Core.Connect
                 socket.Send(hello);
                 socket.ReceiveTimeout = 10000;
                 var ack = new byte[1];
-                if (socket.Receive(ack) != 1) throw new IOException("Le serveur a fermé la connexion.");
+                if (socket.Receive(ack) != 1)
+                {
+                    throw new IOException("Le serveur a fermé la connexion.");
+                }
                 socket.ReceiveTimeout = 0;
                 if (ack[0] != 0)
                 {
@@ -99,7 +114,10 @@ namespace Vigie.Core.Connect
                     s.Bind(new IPEndPoint(any, p));
                     return s;
                 }
-                catch (SocketException) { s.Dispose(); }
+                catch (SocketException)
+                {
+                    s.Dispose();
+                }
             }
             return new Socket(family, SocketType.Stream, ProtocolType.Tcp);
         }
@@ -112,8 +130,14 @@ namespace Vigie.Core.Connect
                 var read = new List<Socket> { _socket };
                 var urgent = new List<Socket> { _socket };
                 Socket.Select(read, null, urgent, -1);
-                if (urgent.Count > 0) Urgent();
-                if (read.Count > 0) return _socket.Receive(buf);
+                if (urgent.Count > 0)
+                {
+                    Urgent();
+                }
+                if (read.Count > 0)
+                {
+                    return _socket.Receive(buf);
+                }
             }
         }
 
@@ -121,8 +145,14 @@ namespace Vigie.Core.Connect
         {
             var b = new byte[1];
             int n;
-            try { n = _socket.Receive(b, 0, 1, SocketFlags.OutOfBand); }
-            catch (SocketException) { return; }
+            try
+            {
+                n = _socket.Receive(b, 0, 1, SocketFlags.OutOfBand);
+            }
+            catch (SocketException)
+            {
+                return;
+            }
             // 0x02 (vider), 0x10 et 0x20 (mode brut ou cuit) n'ont pas d'effet sur ce terminal.
             if (n == 1 && (b[0] & WindowRequest) != 0)
             {
@@ -140,7 +170,10 @@ namespace Vigie.Core.Connect
             {
                 _cols = cols;
                 _rows = rows;
-                if (_sizeWanted) SendSize();
+                if (_sizeWanted)
+                {
+                    SendSize();
+                }
             }
         }
 

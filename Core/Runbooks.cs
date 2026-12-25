@@ -40,9 +40,22 @@ namespace Vigie.Core
         public int Rank;                   // Priorité parmi les suspects de même statut
         public List<RunFix> Fixes = new List<RunFix>();
 
-        public CheckResult With(params RunFix[] f) { Fixes.AddRange(f); return this; }
-        public CheckResult Because(string cause, int rank = 0) { Cause = cause; Rank = rank; return this; }
-        public CheckResult Halt() { Stop = true; return this; }
+        public CheckResult With(params RunFix[] f)
+        {
+            Fixes.AddRange(f);
+            return this;
+        }
+        public CheckResult Because(string cause, int rank = 0)
+        {
+            Cause = cause;
+            Rank = rank;
+            return this;
+        }
+        public CheckResult Halt()
+        {
+            Stop = true;
+            return this;
+        }
     }
 
     public sealed class RunStep
@@ -129,7 +142,11 @@ namespace Vigie.Core
                     onStep?.Invoke(i, step);
                     continue;
                 }
-                if (ct.IsCancellationRequested) { res.Interrupted = true; break; }
+                if (ct.IsCancellationRequested)
+                {
+                    res.Interrupted = true;
+                    break;
+                }
 
                 step.Status = CheckStatus.Running;
                 onStep?.Invoke(i, step);
@@ -137,10 +154,26 @@ namespace Vigie.Core
                 var r = await Bounded(book.Checks[i], ctx, ct).ConfigureAwait(false);
                 sw.Stop();
                 // Le bilan mesure tout : une couche fautive y est un constat parmi d'autres, pas une raison de s'arrêter.
-                if (book.NoHalt) r.Stop = false;
+                if (book.NoHalt)
+                {
+                    r.Stop = false;
+                }
                 // Un registre se lit en une milliseconde : le rythme laisse à l'œil le temps de suivre le déroulé.
-                if (sw.ElapsedMilliseconds < paceMs) try { await Task.Delay(paceMs - (int)sw.ElapsedMilliseconds, ct).ConfigureAwait(false); } catch (TaskCanceledException) { }
-                if (ct.IsCancellationRequested) { step.Status = CheckStatus.Pending; res.Interrupted = true; onStep?.Invoke(i, step); break; }
+                if (sw.ElapsedMilliseconds < paceMs)
+                {
+                    try
+                    {
+                        await Task.Delay(paceMs - (int)sw.ElapsedMilliseconds, ct).ConfigureAwait(false);
+                    }
+                    catch (TaskCanceledException) { }
+                }
+                if (ct.IsCancellationRequested)
+                {
+                    step.Status = CheckStatus.Pending;
+                    res.Interrupted = true;
+                    onStep?.Invoke(i, step);
+                    break;
+                }
 
                 step.Took = sw.Elapsed;
                 step.Status = r.Status;
@@ -149,7 +182,10 @@ namespace Vigie.Core
                 step.NeedsAdmin = r.Status == CheckStatus.Unavailable && !Elevation.IsAdmin && r.Finding.Contains(NeedAdmin);
                 outcomes.Add(r);
                 onStep?.Invoke(i, step);
-                if (r.Stop) stopped = true;
+                if (r.Stop)
+                {
+                    stopped = true;
+                }
             }
 
             res.Ended = DateTime.Now;
@@ -161,7 +197,10 @@ namespace Vigie.Core
 
             Conclude(res, outcomes);
             Compare(res, Latest(id: book.Id));
-            lock (History) History.Add(res);
+            lock (History)
+            {
+                History.Add(res);
+            }
             Remember(res);
             HistoryChanged?.Invoke();
             Journal.Note("Diagnostic : " + book.Title, Summary(res),
@@ -185,8 +224,14 @@ namespace Vigie.Core
             var watchdog = Task.Delay(limit + TimeSpan.FromSeconds(1), ct);
             var done = await Task.WhenAny(probe, watchdog).ConfigureAwait(false);
             ctx.Ct = ct;
-            if (ct.IsCancellationRequested) return Na("Interrompu.");
-            if (done == probe && !(cts.IsCancellationRequested && probe.Result.Status == CheckStatus.Unavailable)) return probe.Result;
+            if (ct.IsCancellationRequested)
+            {
+                return Na("Interrompu.");
+            }
+            if (done == probe && !(cts.IsCancellationRequested && probe.Result.Status == CheckStatus.Unavailable))
+            {
+                return probe.Result;
+            }
             // La sonde continue peut-être en arrière-plan : on observe son exception pour qu'elle ne remonte pas plus tard.
             _ = probe.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             return Na("Pas de réponse en " + (int)limit.TotalSeconds + " s : contrôle abandonné. Le service interrogé (WMI, journaux, PowerShell) est peut-être figé ; relancer le parcours, ou redémarrer le poste si cela se répète.");
@@ -198,7 +243,10 @@ namespace Vigie.Core
             lock (History)
             {
                 var r = History.LastOrDefault(h => h.RunbookId == id);
-                if (r != null) return r;
+                if (r != null)
+                {
+                    return r;
+                }
             }
             return Archive().LastOrDefault(h => h.RunbookId == id);
         }
@@ -211,16 +259,32 @@ namespace Vigie.Core
         /// </summary>
         private static void Compare(RunbookResult now, RunbookResult before)
         {
-            if (before == null) return;
+            if (before == null)
+            {
+                return;
+            }
             int better = 0, worse = 0;
             foreach (var s in now.Steps)
             {
                 var p = before.Steps.FirstOrDefault(x => x.Title == s.Title);
-                if (p == null) continue;
+                if (p == null)
+                {
+                    continue;
+                }
                 int a = Severity(p.Status), b = Severity(s.Status);
-                if (a < 0 || b < 0 || a == b) continue;
+                if (a < 0 || b < 0 || a == b)
+                {
+                    continue;
+                }
                 s.Before = p.Status;
-                if (b < a) better++; else worse++;
+                if (b < a)
+                {
+                    better++;
+                }
+                else
+                {
+                    worse++;
+                }
             }
             var when = before.Ended.Date == DateTime.Today ? "à " + before.Ended.ToString("HH:mm") : "le " + before.Ended.ToString("dd/MM à HH:mm");
             now.Trend = better == 0 && worse == 0
@@ -230,10 +294,22 @@ namespace Vigie.Core
 
         private static async Task<CheckResult> Safe(Func<RunContext, Task<CheckResult>> probe, RunContext ctx)
         {
-            try { return await probe(ctx).ConfigureAwait(false); }
-            catch (UnauthorizedAccessException) { return Na(NeedAdmin); }
-            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.AccessDenied) { return Na(NeedAdmin); }
-            catch (Exception ex) { return Na("Contrôle impossible sur ce poste : " + ex.Message); }
+            try
+            {
+                return await probe(ctx).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Na(NeedAdmin);
+            }
+            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.AccessDenied)
+            {
+                return Na(NeedAdmin);
+            }
+            catch (Exception ex)
+            {
+                return Na("Contrôle impossible sur ce poste : " + ex.Message);
+            }
         }
 
         private static void Conclude(RunbookResult r, List<CheckResult> outs)
@@ -271,12 +347,20 @@ namespace Vigie.Core
                 r.Verdict = "Diagnostic incomplet : aucun contrôle n'a pu aboutir.";
                 r.Cause = "Sans élévation, ces mesures ne sont pas accessibles.";
             }
-            if (na > 0) r.Verdict += " " + na + " contrôle(s) indisponible(s).";
+            if (na > 0)
+            {
+                r.Verdict += " " + na + " contrôle(s) indisponible(s).";
+            }
 
             // Le contrôle le plus suspect d'abord : ses correctifs sont les plus pertinents.
             var seen = new HashSet<string>();
             foreach (var f in outs.OrderBy(o => o.Status == CheckStatus.Bad ? 0 : o.Status == CheckStatus.Warn ? 1 : 2).ThenByDescending(o => o.Rank).SelectMany(o => o.Fixes))
-                if ((f.Page != null || f.Action != null) && seen.Add(f.Key)) r.Fixes.Add(f);
+            {
+                if ((f.Page != null || f.Action != null) && seen.Add(f.Key))
+                {
+                    r.Fixes.Add(f);
+                }
+            }
         }
 
         private static string Lower(string s) => string.IsNullOrEmpty(s) ? "" : char.IsUpper(s[0]) && (s.Length < 2 || !char.IsUpper(s[1])) ? char.ToLower(s[0]) + s.Substring(1) : s;
@@ -284,8 +368,14 @@ namespace Vigie.Core
         private static string Summary(RunbookResult r)
         {
             var l = new List<string> { r.Verdict };
-            if (r.Cause != null) l.Add(r.Cause);
-            if (r.Trend != null) l.Add(r.Trend);
+            if (r.Cause != null)
+            {
+                l.Add(r.Cause);
+            }
+            if (r.Trend != null)
+            {
+                l.Add(r.Trend);
+            }
             l.AddRange(r.Steps.Select(s => "- [" + StatusLabel(s.Status) + "] " + s.Title + " : " + s.Finding + (s.Before.HasValue ? " (avant : " + StatusLabel(s.Before.Value) + ")" : "")));
             return string.Join(Environment.NewLine, l);
         }
@@ -449,21 +539,43 @@ namespace Vigie.Core
             stack.Push(path);
             while (stack.Count > 0)
             {
-                if (sw.Elapsed > budget) { partial = true; break; }
+                if (sw.Elapsed > budget)
+                {
+                    partial = true;
+                    break;
+                }
                 var d = stack.Pop();
                 try
                 {
                     var info = new DirectoryInfo(d);
-                    if (!info.Exists) continue;
+                    if (!info.Exists)
+                    {
+                        continue;
+                    }
                     foreach (var e in info.EnumerateFileSystemInfos())
                     {
-                        if ((e.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                        if (e is FileInfo f) total += f.Length;
-                        else stack.Push(e.FullName);
+                        if ((e.Attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            continue;
+                        }
+                        if (e is FileInfo f)
+                        {
+                            total += f.Length;
+                        }
+                        else
+                        {
+                            stack.Push(e.FullName);
+                        }
                     }
                 }
-                catch (UnauthorizedAccessException) { partial = true; }
-                catch (IOException) { partial = true; }
+                catch (UnauthorizedAccessException)
+                {
+                    partial = true;
+                }
+                catch (IOException)
+                {
+                    partial = true;
+                }
             }
             return total;
         }
@@ -489,7 +601,10 @@ namespace Vigie.Core
                 {
                     using var p = new Ping();
                     var r = await p.SendPingAsync(host, timeout).ConfigureAwait(false);
-                    if (r.Status == IPStatus.Success) return true;
+                    if (r.Status == IPStatus.Success)
+                    {
+                        return true;
+                    }
                 }
                 catch { }
             }
@@ -517,7 +632,10 @@ namespace Vigie.Core
             var samples = new List<double>();
             var total0 = SystemBusy();
             var sw = Stopwatch.StartNew();
-            for (var i = 0; i < 5; i++) await Task.Delay(1000, ctx.Ct).ConfigureAwait(false);
+            for (var i = 0; i < 5; i++)
+            {
+                await Task.Delay(1000, ctx.Ct).ConfigureAwait(false);
+            }
             sw.Stop();
             var load = Math.Max(0, Math.Min(1, (SystemBusy() - total0) / (sw.Elapsed.TotalMilliseconds * Environment.ProcessorCount)));
             ctx.Bag["cpu"] = load;
@@ -529,10 +647,16 @@ namespace Vigie.Core
             var share = top == null ? 0 : top.Ms / (sw.Elapsed.TotalMilliseconds * Environment.ProcessorCount);
             var who = top != null && share >= .05 ? " Le plus gourmand : " + top.Name + " (" + Fmt.Pct(share) + " de la capacité totale)." : "";
 
-            if (load >= .85) return Bad("Processeur à " + Fmt.Pct(load) + " en moyenne sur 5 s." + who)
-                .Because("le processeur est saturé" + (top != null ? " par " + top.Name : ""), 3).With(RunFix.Go("system", "Voir les processus"), RunFix.Act("resmon"));
-            if (load >= .55) return Warn("Processeur à " + Fmt.Pct(load) + " en moyenne sur 5 s." + who)
-                .Because("charge processeur soutenue" + (top != null ? ", surtout " + top.Name : ""), 1).With(RunFix.Go("system", "Voir les processus"));
+            if (load >= .85)
+            {
+                return Bad("Processeur à " + Fmt.Pct(load) + " en moyenne sur 5 s." + who)
+                    .Because("le processeur est saturé" + (top != null ? " par " + top.Name : ""), 3).With(RunFix.Go("system", "Voir les processus"), RunFix.Act("resmon"));
+            }
+            if (load >= .55)
+            {
+                return Warn("Processeur à " + Fmt.Pct(load) + " en moyenne sur 5 s." + who)
+                    .Because("charge processeur soutenue" + (top != null ? ", surtout " + top.Name : ""), 1).With(RunFix.Go("system", "Voir les processus"));
+            }
             return Ok("Processeur à " + Fmt.Pct(load) + " en moyenne sur 5 s, pas de saturation." + who);
         }
 
@@ -542,17 +666,29 @@ namespace Vigie.Core
             return (kernel + user - idle) / 10000.0;
         }
 
-        private sealed class ProcTime { public string Name; public double Ms; }
+        private sealed class ProcTime
+        {
+            public string Name;
+            public double Ms;
+        }
 
         private static Dictionary<int, ProcTime> ProcessTimes()
         {
             var d = new Dictionary<int, ProcTime>();
             foreach (var p in Process.GetProcesses())
+            {
                 using (p)
                 {
-                    try { if (p.Id != 0) d[p.Id] = new ProcTime { Name = p.ProcessName, Ms = p.TotalProcessorTime.TotalMilliseconds }; }
+                    try
+                    {
+                        if (p.Id != 0)
+                        {
+                            d[p.Id] = new ProcTime { Name = p.ProcessName, Ms = p.TotalProcessorTime.TotalMilliseconds };
+                        }
+                    }
                     catch { } // Processus protégés : leurs temps ne sont pas lisibles sans élévation.
                 }
+            }
             return d;
         }
 
@@ -562,24 +698,57 @@ namespace Vigie.Core
             var total = Convert.ToInt64(o["TotalVisibleMemorySize"]) * 1024;
             var free = Convert.ToInt64(o["FreePhysicalMemory"]) * 1024;
             var used = 1 - (double)free / total;
-            var top = Process.GetProcesses().Select(p => { using (p) { try { return new { p.ProcessName, p.WorkingSet64 }; } catch { return new { ProcessName = "", WorkingSet64 = 0L }; } } })
+            var top = Process.GetProcesses().Select(p =>
+            {
+                using (p)
+                {
+                    try
+                    {
+                        return new { p.ProcessName, p.WorkingSet64 };
+                    }
+                    catch
+                    {
+                        return new { ProcessName = "", WorkingSet64 = 0L };
+                    }
+                }
+            })
                 .GroupBy(p => p.ProcessName).Select(g => new { Name = g.Key, Size = g.Sum(x => x.WorkingSet64) }).OrderByDescending(p => p.Size).First();
             var msg = "RAM utilisée à " + Fmt.Pct(used) + " (" + Fmt.Size(total - free) + " sur " + Fmt.Size(total) + "). Le plus gros : " + top.Name + ", " + Fmt.Size(top.Size) + ".";
-            if (used >= .92) return Bad(msg).Because("la mémoire vive est saturée, Windows pagine sur le disque", 3).With(RunFix.Go("system", "Voir les processus"));
-            if (used >= .80) return Warn(msg).Because("mémoire vive proche de la saturation", 1).With(RunFix.Go("system", "Voir les processus"));
-            if (total < 6L * 1024 * 1024 * 1024) return Warn(msg + " Seulement " + Fmt.Size(total) + " installés : c'est peu pour Windows 10/11.").Because("mémoire vive installée faible");
+            if (used >= .92)
+            {
+                return Bad(msg).Because("la mémoire vive est saturée, Windows pagine sur le disque", 3).With(RunFix.Go("system", "Voir les processus"));
+            }
+            if (used >= .80)
+            {
+                return Warn(msg).Because("mémoire vive proche de la saturation", 1).With(RunFix.Go("system", "Voir les processus"));
+            }
+            if (total < 6L * 1024 * 1024 * 1024)
+            {
+                return Warn(msg + " Seulement " + Fmt.Size(total) + " installés : c'est peu pour Windows 10/11.").Because("mémoire vive installée faible");
+            }
             return Ok(msg);
         }
 
         private static CheckResult PageFile()
         {
             var l = Wmi("SELECT Name,CurrentUsage,PeakUsage,AllocatedBaseSize FROM Win32_PageFileUsage");
-            if (l.Count == 0) return Warn("Aucun fichier d'échange actif : une application gourmande peut planter faute de mémoire.").With(RunFix.Act("sysdm", "Performances > Mémoire virtuelle"));
+            if (l.Count == 0)
+            {
+                return Warn("Aucun fichier d'échange actif : une application gourmande peut planter faute de mémoire.").With(RunFix.Act("sysdm", "Performances > Mémoire virtuelle"));
+            }
             long used = 0, alloc = 0, peak = 0;
-            foreach (var p in l) { used += Convert.ToInt64(p["CurrentUsage"]); alloc += Convert.ToInt64(p["AllocatedBaseSize"]); peak += Convert.ToInt64(p["PeakUsage"]); }
+            foreach (var p in l)
+            {
+                used += Convert.ToInt64(p["CurrentUsage"]);
+                alloc += Convert.ToInt64(p["AllocatedBaseSize"]);
+                peak += Convert.ToInt64(p["PeakUsage"]);
+            }
             var r = alloc > 0 ? (double)used / alloc : 0;
             var msg = "Fichier d'échange utilisé à " + Fmt.Pct(r) + " (" + used + " Mo sur " + alloc + " Mo, pic à " + peak + " Mo).";
-            if (r >= .80) return Warn(msg).Because("le fichier d'échange est très sollicité, signe d'un manque de RAM", 1);
+            if (r >= .80)
+            {
+                return Warn(msg).Because("le fichier d'échange est très sollicité, signe d'un manque de RAM", 1);
+            }
             return Ok(msg);
         }
 
@@ -591,42 +760,81 @@ namespace Vigie.Core
             var a = await Task.Run(() => Wmi(q + name + "'").FirstOrDefault()).ConfigureAwait(false);
             await Task.Delay(3000, ctx.Ct).ConfigureAwait(false);
             var z = await Task.Run(() => Wmi(q + name + "'").FirstOrDefault()).ConfigureAwait(false);
-            if (a == null || z == null) return Na("Compteurs de disque indisponibles sur ce poste.");
+            if (a == null || z == null)
+            {
+                return Na("Compteurs de disque indisponibles sur ce poste.");
+            }
             var span = Convert.ToDouble(z["Timestamp_Sys100NS"]) - Convert.ToDouble(a["Timestamp_Sys100NS"]);
             var idle = Convert.ToDouble(z["PercentIdleTime"]) - Convert.ToDouble(a["PercentIdleTime"]);
             var b = span > 0 ? Math.Max(0, Math.Min(100, 100 - idle / span * 100)) : 0;
             var d = new DriveInfo(name);
             var free = (double)d.AvailableFreeSpace / d.TotalSize;
             var msg = name + " occupé à " + Math.Round(b) + " %, " + Fmt.Size(d.AvailableFreeSpace) + " libres (" + Fmt.Pct(free) + ").";
-            if (free < .05) return Bad(msg + " Moins de 5 % libres.").Because("le disque système est presque plein", 4).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
-            if (b >= 85) return Bad(msg).Because("le disque système est saturé d'accès", 3).With(RunFix.Act("resmon", "Onglet Disque"), RunFix.Go("disks", "Voir la santé des disques"));
-            if (free < .10) return Warn(msg + " Moins de 10 % libres.").Because("espace libre faible sur le disque système", 1).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
-            if (b >= 50) return Warn(msg).Because("disque système très sollicité", 1).With(RunFix.Act("resmon", "Onglet Disque"));
+            if (free < .05)
+            {
+                return Bad(msg + " Moins de 5 % libres.").Because("le disque système est presque plein", 4).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            }
+            if (b >= 85)
+            {
+                return Bad(msg).Because("le disque système est saturé d'accès", 3).With(RunFix.Act("resmon", "Onglet Disque"), RunFix.Go("disks", "Voir la santé des disques"));
+            }
+            if (free < .10)
+            {
+                return Warn(msg + " Moins de 10 % libres.").Because("espace libre faible sur le disque système", 1).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            }
+            if (b >= 50)
+            {
+                return Warn(msg).Because("disque système très sollicité", 1).With(RunFix.Act("resmon", "Onglet Disque"));
+            }
             return Ok(msg);
         }
 
         private static CheckResult Antivirus()
         {
             var names = Wmi("SELECT displayName FROM AntiVirusProduct", @"root\SecurityCenter2").Select(o => o["displayName"]?.ToString()).Where(n => !string.IsNullOrEmpty(n)).Distinct().ToList();
-            if (names.Count == 0) return Na("Le Centre de sécurité ne renvoie aucun antivirus (Windows Server ou service absent).");
+            if (names.Count == 0)
+            {
+                return Na("Le Centre de sécurité ne renvoie aucun antivirus (Windows Server ou service absent).");
+            }
             var third = names.Where(n => n.IndexOf("Windows Defender", StringComparison.OrdinalIgnoreCase) < 0 && n.IndexOf("Microsoft Defender", StringComparison.OrdinalIgnoreCase) < 0).ToList();
-            if (third.Count >= 2) return Bad("Plusieurs antivirus tiers actifs : " + string.Join(", ", third) + ". Leurs analyses se cumulent et se gênent.")
-                .Because("plusieurs antivirus se concurrencent", 2).With(RunFix.Act("appwiz", "En désinstaller un"));
+            if (third.Count >= 2)
+            {
+                return Bad("Plusieurs antivirus tiers actifs : " + string.Join(", ", third) + ". Leurs analyses se cumulent et se gênent.")
+                    .Because("plusieurs antivirus se concurrencent", 2).With(RunFix.Act("appwiz", "En désinstaller un"));
+            }
             return Ok(names.Count == 1 ? "Un seul antivirus : " + names[0] + "." : "Antivirus déclarés : " + string.Join(", ", names) + ".");
         }
 
         private static CheckResult BootTime()
         {
             List<EvLite> l;
-            try { l = EventRead.Query("Microsoft-Windows-Diagnostics-Performance/Operational", EventRead.XPath(null, null, null, new[] { 100 }), 5, false, true); }
-            catch (EventLogNotFoundException) { return Na("Le journal de performance du démarrage est absent sur ce poste."); }
-            catch (UnauthorizedAccessException) { return Na("Le journal de performance du démarrage n'est pas lisible. " + NeedAdmin); }
-            if (l.Count == 0) return Na(Elevation.IsAdmin ? "Aucune durée de démarrage enregistrée par Windows." : "Aucune durée lisible : ce journal est réservé aux administrateurs. " + NeedAdmin);
+            try
+            {
+                l = EventRead.Query("Microsoft-Windows-Diagnostics-Performance/Operational", EventRead.XPath(null, null, null, new[] { 100 }), 5, false, true);
+            }
+            catch (EventLogNotFoundException)
+            {
+                return Na("Le journal de performance du démarrage est absent sur ce poste.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Na("Le journal de performance du démarrage n'est pas lisible. " + NeedAdmin);
+            }
+            if (l.Count == 0)
+            {
+                return Na(Elevation.IsAdmin ? "Aucune durée de démarrage enregistrée par Windows." : "Aucune durée lisible : ce journal est réservé aux administrateurs. " + NeedAdmin);
+            }
             var last = long.TryParse(l[0].D("BootTime"), out var ms) ? ms / 1000.0 : 0;
             var avg = l.Select(e => long.TryParse(e.D("BootTime"), out var v) ? v / 1000.0 : 0).Where(v => v > 0).DefaultIfEmpty(0).Average();
             var msg = "Dernier démarrage : " + Math.Round(last) + " s, moyenne sur " + l.Count + " : " + Math.Round(avg) + " s.";
-            if (last >= 120) return Bad(msg).Because("démarrage très long, mesuré par Windows", 2).With(RunFix.Act("boot-time"), RunFix.Go("system", "Voir le démarrage"));
-            if (last >= 60) return Warn(msg).Because("démarrage long, mesuré par Windows", 1).With(RunFix.Go("system", "Voir le démarrage"));
+            if (last >= 120)
+            {
+                return Bad(msg).Because("démarrage très long, mesuré par Windows", 2).With(RunFix.Act("boot-time"), RunFix.Go("system", "Voir le démarrage"));
+            }
+            if (last >= 60)
+            {
+                return Warn(msg).Because("démarrage long, mesuré par Windows", 1).With(RunFix.Go("system", "Voir le démarrage"));
+            }
             return Ok(msg);
         }
 
@@ -636,13 +844,19 @@ namespace Vigie.Core
             void Read(RegistryKey hive, string run, string approved)
             {
                 using var k = hive.OpenSubKey(run);
-                if (k == null) return;
+                if (k == null)
+                {
+                    return;
+                }
                 using var a = hive.OpenSubKey(approved);
                 foreach (var n in k.GetValueNames())
                 {
                     // Le gestionnaire des tâches note la désactivation dans le premier octet (bit 0).
                     var off = a?.GetValue(n) is byte[] b && b.Length > 0 && (b[0] & 1) == 1;
-                    if (!off && n.Length > 0) names.Add(n);
+                    if (!off && n.Length > 0)
+                    {
+                        names.Add(n);
+                    }
                 }
             }
             const string run = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
@@ -651,11 +865,19 @@ namespace Vigie.Core
             Read(Registry.CurrentUser, run, ap);
             Read(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32");
             foreach (var dir in new[] { Environment.GetFolderPath(Environment.SpecialFolder.Startup), Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup) })
-                if (Directory.Exists(dir)) names.AddRange(Directory.GetFiles(dir).Where(f => !f.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileNameWithoutExtension));
+            {
+                if (Directory.Exists(dir))
+                {
+                    names.AddRange(Directory.GetFiles(dir).Where(f => !f.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileNameWithoutExtension));
+                }
+            }
 
             names = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var msg = names.Count + " programme(s) lancés à l'ouverture de session" + (names.Count > 0 ? " : " + string.Join(", ", names.Take(6)) + (names.Count > 6 ? "…" : "") : "") + ".";
-            if (names.Count >= 15) return Warn(msg).Because("trop de programmes au démarrage", 1).With(RunFix.Go("system", "Gérer le démarrage"));
+            if (names.Count >= 15)
+            {
+                return Warn(msg).Because("trop de programmes au démarrage", 1).With(RunFix.Go("system", "Gérer le démarrage"));
+            }
             return Ok(msg);
         }
 
@@ -663,14 +885,23 @@ namespace Vigie.Core
         {
             var r = await Sh.Run(Sh.System32("powercfg.exe"), "/getactivescheme", null, ctx.Ct).ConfigureAwait(false);
             var m = Regex.Match(r.Out, @"([0-9a-f]{8}-[0-9a-f-]{27})\s*\((.+)\)", RegexOptions.IgnoreCase);
-            if (!m.Success) return Na("Plan d'alimentation non lisible.");
+            if (!m.Success)
+            {
+                return Na("Plan d'alimentation non lisible.");
+            }
             var guid = m.Groups[1].Value.ToLowerInvariant();
             var name = m.Groups[2].Value.Trim();
             var t = FreqSample();
             var msg = "Plan « " + name + " »." + (t.perf > 0 ? " Fréquence à " + Math.Round(t.perf) + " % de la nominale." : "");
-            if (guid == "a1841308-3541-4fab-bc81-f71556f20b4a") return Warn(msg + " Le mode économie bride le processeur.").Because("plan d'alimentation Économies d'énergie", 1).With(RunFix.Act("powerplans"));
+            if (guid == "a1841308-3541-4fab-bc81-f71556f20b4a")
+            {
+                return Warn(msg + " Le mode économie bride le processeur.").Because("plan d'alimentation Économies d'énergie", 1).With(RunFix.Act("powerplans"));
+            }
             var load = ctx.Bag.TryGetValue("cpu", out var c) ? (double)c : 0;
-            if (load > .5 && t.perf > 0 && t.perf < 70) return Warn(msg + " Fréquence basse malgré la charge : bridage thermique ou énergétique probable.").Because("processeur bridé sous charge", 2).With(RunFix.Act("energy"));
+            if (load > .5 && t.perf > 0 && t.perf < 70)
+            {
+                return Warn(msg + " Fréquence basse malgré la charge : bridage thermique ou énergétique probable.").Because("processeur bridé sous charge", 2).With(RunFix.Act("energy"));
+            }
             return Ok(msg);
         }
 
@@ -681,7 +912,10 @@ namespace Vigie.Core
                 var o = Wmi("SELECT PercentProcessorPerformance,PercentPerformanceLimit FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'").FirstOrDefault();
                 return o == null ? (0, 0) : (Convert.ToDouble(o["PercentProcessorPerformance"]), Convert.ToDouble(o["PercentPerformanceLimit"]));
             }
-            catch { return (0, 0); }
+            catch
+            {
+                return (0, 0);
+            }
         }
 
         private static CheckResult Throttling()
@@ -689,11 +923,27 @@ namespace Vigie.Core
             var t = FreqSample();
             var msg = t.limit > 0 ? "Limite de performance à " + Math.Round(t.limit) + " %, fréquence à " + Math.Round(t.perf) + " % de la nominale." : "Compteurs de bridage indisponibles.";
             int events = 0;
-            try { events = EventRead.Count("System", EventRead.XPath(DateTime.Now.AddDays(-30), null, new[] { "Microsoft-Windows-Kernel-Processor-Power" }, new[] { 37 })); } catch { }
-            if (events > 0) msg += " " + events + " bridage(s) firmware en 30 jours (événement 37).";
-            if (t.limit == 0 && events == 0) return Na(msg);
-            if (t.limit > 0 && t.limit < 100) return Bad(msg).Because("le processeur est bridé en ce moment, chaleur ou alimentation", 3).With(RunFix.Act("energy"));
-            if (events >= 5) return Warn(msg).Because("bridages répétés du processeur par le firmware", 2).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
+            try
+            {
+                events = EventRead.Count("System", EventRead.XPath(DateTime.Now.AddDays(-30), null, new[] { "Microsoft-Windows-Kernel-Processor-Power" }, new[] { 37 }));
+            }
+            catch { }
+            if (events > 0)
+            {
+                msg += " " + events + " bridage(s) firmware en 30 jours (événement 37).";
+            }
+            if (t.limit == 0 && events == 0)
+            {
+                return Na(msg);
+            }
+            if (t.limit > 0 && t.limit < 100)
+            {
+                return Bad(msg).Because("le processeur est bridé en ce moment, chaleur ou alimentation", 3).With(RunFix.Act("energy"));
+            }
+            if (events >= 5)
+            {
+                return Warn(msg).Because("bridages répétés du processeur par le firmware", 2).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
+            }
             return Ok(msg);
         }
 
@@ -701,7 +951,10 @@ namespace Vigie.Core
         {
             var u = Telemetry.Uptime;
             var msg = "Allumé depuis " + Fmt.Span(u) + (PendingReboot() ? ", redémarrage en attente." : ".");
-            if (u.TotalDays >= 14) return Warn(msg).Because("session très longue : un redémarrage peut suffire", 1).With(RunFix.Act("reboot-now"));
+            if (u.TotalDays >= 14)
+            {
+                return Warn(msg).Because("session très longue : un redémarrage peut suffire", 1).With(RunFix.Act("reboot-now"));
+            }
             return Ok(msg);
         }
 
@@ -723,34 +976,54 @@ namespace Vigie.Core
         private static async Task<CheckResult> NetLink(RunContext ctx)
         {
             var main = MainAdapter();
-            if (main == null) return Na("Aucune carte active.");
+            if (main == null)
+            {
+                return Na("Aucune carte active.");
+            }
             var speed = main.Speed > 0 ? main.Speed >= 1000000000 ? (main.Speed / 1000000000.0).ToString("0.#") + " Gb/s" : (main.Speed / 1000000) + " Mb/s" : "débit inconnu";
             if (main.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
             {
                 var o = (await Sh.Run(Sh.System32("netsh.exe"), "wlan show interfaces", null, ctx.Ct).ConfigureAwait(false)).Out;
                 var m = Regex.Match(o, @"(\d{1,3})\s*%");
                 var sig = m.Success ? int.Parse(m.Groups[1].Value) : -1;
-                if (sig >= 0 && sig < 35) return Warn("Wi-Fi faible : signal à " + sig + " %, liaison " + speed + ".").Because("signal Wi-Fi faible", 2).With(RunFix.Act("wifi-iface"), RunFix.Act("wifi-networks"));
+                if (sig >= 0 && sig < 35)
+                {
+                    return Warn("Wi-Fi faible : signal à " + sig + " %, liaison " + speed + ".").Because("signal Wi-Fi faible", 2).With(RunFix.Act("wifi-iface"), RunFix.Act("wifi-networks"));
+                }
                 return Ok("Wi-Fi connecté" + (sig >= 0 ? ", signal à " + sig + " %" : "") + ", liaison " + speed + ".");
             }
-            if (main.Speed > 0 && main.Speed < 100000000) return Warn("Liaison filaire à seulement " + speed + " : câble ou port abîmé probable.").Because("liaison réseau négociée trop bas, câble suspect", 2);
+            if (main.Speed > 0 && main.Speed < 100000000)
+            {
+                return Warn("Liaison filaire à seulement " + speed + " : câble ou port abîmé probable.").Because("liaison réseau négociée trop bas, câble suspect", 2);
+            }
             return Ok("Liaison " + (main.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? "filaire" : main.NetworkInterfaceType.ToString()) + " à " + speed + ".");
         }
 
         private static CheckResult NetIp()
         {
             var main = MainAdapter();
-            if (main == null) return Na("Aucune carte active.");
+            if (main == null)
+            {
+                return Na("Aucune carte active.");
+            }
             var props = main.GetIPProperties();
             var ip = props.UnicastAddresses.FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
-            if (ip == null) return Bad("La carte n'a aucune adresse IPv4.").With(RunFix.Act("renew"), RunFix.Act("ipconfig"))
-                .Because("La carte est connectée mais n'a pas d'adresse : le problème est le DHCP.").Halt();
-            if (ip.ToString().StartsWith("169.254."))
+            if (ip == null)
+            {
+                return Bad("La carte n'a aucune adresse IPv4.").With(RunFix.Act("renew"), RunFix.Act("ipconfig"))
+                    .Because("La carte est connectée mais n'a pas d'adresse : le problème est le DHCP.").Halt();
+            }
+            if (ip.ToString().StartsWith("169.254.", StringComparison.Ordinal))
+            {
                 return Bad("Adresse APIPA " + ip + " : le serveur DHCP n'a pas répondu.").With(RunFix.Act("renew"), RunFix.Act("ipconfig"))
                     .Because("La carte est connectée mais le DHCP ne répond pas : le problème est l'attribution d'adresse.").Halt();
+            }
             var gw = props.GatewayAddresses.FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any))?.Address;
-            if (gw == null) return Bad("Adresse " + ip + " mais aucune passerelle configurée.").With(RunFix.Act("renew"), RunFix.Act("route"))
-                .Because("La carte a une adresse mais pas de passerelle : le poste ne peut pas sortir du réseau local.").Halt();
+            if (gw == null)
+            {
+                return Bad("Adresse " + ip + " mais aucune passerelle configurée.").With(RunFix.Act("renew"), RunFix.Act("route"))
+                    .Because("La carte a une adresse mais pas de passerelle : le poste ne peut pas sortir du réseau local.").Halt();
+            }
             return Ok("Adresse " + ip + (props.GetIPv4Properties()?.IsDhcpEnabled == true ? " (DHCP)" : " (statique)") + ", passerelle " + gw + ".");
         }
 
@@ -759,10 +1032,19 @@ namespace Vigie.Core
         private static async Task<CheckResult> NetGateway(RunContext ctx)
         {
             var gw = Gateway();
-            if (gw == null) return Na("Aucune passerelle à tester.");
-            if (await PingOk(gw.ToString()).ConfigureAwait(false)) return Ok("La passerelle " + gw + " répond au ping.");
+            if (gw == null)
+            {
+                return Na("Aucune passerelle à tester.");
+            }
+            if (await PingOk(gw.ToString()).ConfigureAwait(false))
+            {
+                return Ok("La passerelle " + gw + " répond au ping.");
+            }
             // Certains routeurs ignorent le ping : on ne conclut à une panne que si l'extérieur échoue aussi.
-            if (await PingOk("1.1.1.1").ConfigureAwait(false)) return Ok("La passerelle " + gw + " ignore le ping, mais Internet répond : elle filtre simplement l'ICMP.");
+            if (await PingOk("1.1.1.1").ConfigureAwait(false))
+            {
+                return Ok("La passerelle " + gw + " ignore le ping, mais Internet répond : elle filtre simplement l'ICMP.");
+            }
             return Bad("La passerelle " + gw + " ne répond pas.").With(RunFix.Act("arp"), RunFix.Act("renew"))
                 .Because("La carte a une adresse mais la passerelle ne répond pas : le problème est sur le réseau local, box ou commutateur.").Halt();
         }
@@ -772,7 +1054,10 @@ namespace Vigie.Core
             var a = await PingOk("1.1.1.1").ConfigureAwait(false);
             var b = a || await PingOk("8.8.8.8").ConfigureAwait(false);
             ctx.Bag["ping"] = a || b;
-            if (a || b) return Ok("Internet répond au ping par adresse IP (" + (a ? "1.1.1.1" : "8.8.8.8") + ").");
+            if (a || b)
+            {
+                return Ok("Internet répond au ping par adresse IP (" + (a ? "1.1.1.1" : "8.8.8.8") + ").");
+            }
             return Warn("Pas de réponse au ping vers 1.1.1.1 et 8.8.8.8. Certains réseaux bloquent le ping : le test HTTPS tranchera.")
                 .Because("la sortie Internet ne répond pas au ping", 1).With(RunFix.Act("tracert"));
         }
@@ -791,7 +1076,10 @@ namespace Vigie.Core
                 if (done == look && look.Status == TaskStatus.RanToCompletion && look.Result.Length > 0)
                 {
                     var msg = name + " résolu en " + sw.ElapsedMilliseconds + " ms via " + list + ".";
-                    if (sw.ElapsedMilliseconds > 1500) return Warn(msg + " C'est lent : chaque nouvelle page attend le DNS.").Because("résolution DNS lente", 2).With(RunFix.Act("flushdns"), RunFix.Go("network", "Ouvrir Réseau"));
+                    if (sw.ElapsedMilliseconds > 1500)
+                    {
+                        return Warn(msg + " C'est lent : chaque nouvelle page attend le DNS.").Because("résolution DNS lente", 2).With(RunFix.Act("flushdns"), RunFix.Go("network", "Ouvrir Réseau"));
+                    }
                     return Ok(msg);
                 }
             }
@@ -802,7 +1090,10 @@ namespace Vigie.Core
             var ping = ctx.Bag.TryGetValue("ping", out var p) && (bool)p;
             var r = Bad("Le DNS du poste ne répond pas (serveurs : " + list + ")." + (publicOk ? " Le résolveur public 1.1.1.1, lui, répond." : ""))
                 .With(RunFix.Act("flushdns"), RunFix.Act("nslookup"), RunFix.Act("hosts"), RunFix.Go("network", "Ouvrir Réseau"));
-            if (publicOk) return r.Because("Internet répond mais les serveurs DNS configurés (" + list + ") non : changer de serveur DNS ou redémarrer la box suffit en général.").Halt();
+            if (publicOk)
+            {
+                return r.Because("Internet répond mais les serveurs DNS configurés (" + list + ") non : changer de serveur DNS ou redémarrer la box suffit en général.").Halt();
+            }
             return r.Because(ping
                 ? "La carte, la passerelle et Internet répondent, le DNS non, même vers un résolveur public : un filtrage du port 53 est probable."
                 : "La carte et la passerelle répondent, le DNS non : le problème est le DNS, ou la sortie Internet.").Halt();
@@ -817,26 +1108,42 @@ namespace Vigie.Core
             var win = (await Sh.Run(Sh.System32("netsh.exe"), "winhttp show proxy", null, ctx.Ct).ConfigureAwait(false)).Out;
             var winProxy = Regex.IsMatch(win, @":\s*\S+:\d+");
             if (on || !string.IsNullOrEmpty(pac) || winProxy)
+            {
                 return Warn("Proxy configuré : " + (on ? srv : !string.IsNullOrEmpty(pac) ? pac : "WinHTTP") + ". À vérifier si le poste n'est pas sur un réseau d'entreprise.")
                     .Because("un proxy résiduel peut bloquer la sortie", 2).With(RunFix.Act("proxy"), RunFix.Act("proxy-reset"));
+            }
             return Ok("Aucun proxy configuré.");
         }
 
         private static async Task<CheckResult> NetHttps(RunContext ctx)
         {
             var (ok, code, date, err) = await Head("https://www.microsoft.com/", ctx.Ct).ConfigureAwait(false);
-            if (date.HasValue) ctx.Bag["skew"] = (DateTime.UtcNow - date.Value).TotalSeconds;
-            if (ok) return Ok("HTTPS fonctionne : www.microsoft.com répond (" + code + ").");
+            if (date.HasValue)
+            {
+                ctx.Bag["skew"] = (DateTime.UtcNow - date.Value).TotalSeconds;
+            }
+            if (ok)
+            {
+                return Ok("HTTPS fonctionne : www.microsoft.com répond (" + code + ").");
+            }
 
             // Un second site, hébergé ailleurs, sépare la panne d'un serveur d'un blocage de toute la sortie HTTPS.
             var (ok2, code2, date2, _) = await Head("https://www.cloudflare.com/", ctx.Ct).ConfigureAwait(false);
-            if (date2.HasValue) ctx.Bag["skew"] = (DateTime.UtcNow - date2.Value).TotalSeconds;
-            if (ok2) return Warn("www.microsoft.com échoue (" + err + ") mais www.cloudflare.com répond (" + code2 + ") : la sortie HTTPS fonctionne, un filtrage vise certains sites.")
-                .Because("un filtrage bloque certains sites, pas toute la sortie", 3).With(RunFix.Act("proxy"), RunFix.Act("hosts"));
+            if (date2.HasValue)
+            {
+                ctx.Bag["skew"] = (DateTime.UtcNow - date2.Value).TotalSeconds;
+            }
+            if (ok2)
+            {
+                return Warn("www.microsoft.com échoue (" + err + ") mais www.cloudflare.com répond (" + code2 + ") : la sortie HTTPS fonctionne, un filtrage vise certains sites.")
+                    .Because("un filtrage bloque certains sites, pas toute la sortie", 3).With(RunFix.Act("proxy"), RunFix.Act("hosts"));
+            }
 
             var r = Bad("HTTPS échoue : " + err).With(RunFix.Act("proxy"), RunFix.Act("portcheck"));
             if (err.IndexOf("certificat", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("trust", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("TLS", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
                 return r.Because("La connexion s'établit mais TLS échoue : vérifier l'heure du poste, l'antivirus et l'inspection HTTPS.").With(RunFix.Act("time-status")).Halt();
+            }
             return r.Because("Le DNS répond mais HTTPS non, sur deux hébergeurs différents : le trafic est bloqué, par un pare-feu, un proxy ou le fournisseur.").Halt();
         }
 
@@ -846,7 +1153,8 @@ namespace Vigie.Core
             {
                 try
                 {
-                    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288;
+                    // TLS 1.3 demandé en dur lèverait une exception sur .NET 4.7.2, et le contrôle conclurait à tort à un HTTPS bloqué.
+                    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                     var q = (HttpWebRequest)WebRequest.Create(url);
                     q.Method = "HEAD";
                     q.Timeout = 8000;
@@ -859,7 +1167,10 @@ namespace Vigie.Core
                 {
                     return (true, (int)a.StatusCode, HttpDate(a), "");
                 }
-                catch (Exception ex) { return (false, 0, (DateTime?)null, ex.InnerException?.Message ?? ex.Message); }
+                catch (Exception ex)
+                {
+                    return (false, 0, (DateTime?)null, ex.InnerException?.Message ?? ex.Message);
+                }
             }, ct).ConfigureAwait(false);
         }
 
@@ -873,17 +1184,29 @@ namespace Vigie.Core
             // L'en-tête Date du contrôle HTTPS évite de dépendre de w32tm, réservé aux administrateurs. L'écart est mesuré
             // à la réception de la réponse, pas au moment de ce contrôle, sinon le rythme d'affichage compterait.
             double skew;
-            if (ctx.Bag.TryGetValue("skew", out var v)) skew = (double)v;
+            if (ctx.Bag.TryGetValue("skew", out var v))
+            {
+                skew = (double)v;
+            }
             else
             {
                 var (ok, _, date, _) = await Head("https://www.microsoft.com/", ctx.Ct).ConfigureAwait(false);
-                if (!ok || date == null) return Na("Pas de référence de temps disponible sans sortie HTTPS.");
+                if (!ok || date == null)
+                {
+                    return Na("Pas de référence de temps disponible sans sortie HTTPS.");
+                }
                 skew = (DateTime.UtcNow - date.Value).TotalSeconds;
             }
             // L'en-tête est à la seconde près : en dessous de 3 s, l'écart n'est pas mesurable.
             var msg = "Horloge " + (Math.Abs(skew) < 3 ? "à l'heure" : (skew > 0 ? "en avance" : "en retard") + " de " + Fmt.Span(TimeSpan.FromSeconds(Math.Abs(skew)))) + " par rapport aux serveurs web.";
-            if (Math.Abs(skew) > 300) return Bad(msg).Because("l'horloge du poste est décalée, ce qui casse TLS et Kerberos", 3).With(RunFix.Act("time-resync"), RunFix.Act("time-status"));
-            if (Math.Abs(skew) > 60) return Warn(msg).With(RunFix.Act("time-resync"));
+            if (Math.Abs(skew) > 300)
+            {
+                return Bad(msg).Because("l'horloge du poste est décalée, ce qui casse TLS et Kerberos", 3).With(RunFix.Act("time-resync"), RunFix.Act("time-status"));
+            }
+            if (Math.Abs(skew) > 60)
+            {
+                return Warn(msg).With(RunFix.Act("time-resync"));
+            }
             return Ok(msg);
         }
 
@@ -892,20 +1215,36 @@ namespace Vigie.Core
         private static CheckResult Volumes()
         {
             var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
-            if (drives.Count == 0) return Na("Aucun volume fixe lisible.");
+            if (drives.Count == 0)
+            {
+                return Na("Aucun volume fixe lisible.");
+            }
             drives = drives.Where(d => d.TotalSize > 0).ToList();
-            if (drives.Count == 0) return Na("Aucun volume fixe de taille lisible.");
+            if (drives.Count == 0)
+            {
+                return Na("Aucun volume fixe de taille lisible.");
+            }
             var worst = drives.OrderBy(d => (double)d.AvailableFreeSpace / d.TotalSize).First();
             var msg = string.Join(" · ", drives.Select(d => d.Name.TrimEnd('\\') + " " + Fmt.Size(d.AvailableFreeSpace) + " libres sur " + Fmt.Size(d.TotalSize)));
             var free = (double)worst.AvailableFreeSpace / worst.TotalSize;
             var n = worst.Name.TrimEnd('\\');
-            if (free < .05) return Bad(msg).Because(n + " est presque plein (" + Fmt.Pct(free) + " libres)", 3).With(RunFix.Go("clean", "Ouvrir Nettoyage"), RunFix.Act("storage"));
-            if (free < .15) return Warn(msg).Because(n + " se remplit (" + Fmt.Pct(free) + " libres)", 1).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            if (free < .05)
+            {
+                return Bad(msg).Because(n + " est presque plein (" + Fmt.Pct(free) + " libres)", 3).With(RunFix.Go("clean", "Ouvrir Nettoyage"), RunFix.Act("storage"));
+            }
+            if (free < .15)
+            {
+                return Warn(msg).Because(n + " se remplit (" + Fmt.Pct(free) + " libres)", 1).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            }
             return Ok(msg);
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct ShQueryRbInfo { public int cbSize; public long i64Size, i64NumItems; }
+        private struct ShQueryRbInfo
+        {
+            public int cbSize;
+            public long i64Size, i64NumItems;
+        }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHQueryRecycleBin(string root, ref ShQueryRbInfo info);
         [DllImport("kernel32.dll")] private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
 
@@ -913,9 +1252,15 @@ namespace Vigie.Core
         {
             var i = new ShQueryRbInfo { cbSize = Marshal.SizeOf(typeof(ShQueryRbInfo)) };
             var hr = SHQueryRecycleBin(null, ref i);
-            if (hr != 0) return Na("Corbeille non lisible.");
+            if (hr != 0)
+            {
+                return Na("Corbeille non lisible.");
+            }
             var msg = i.i64NumItems + " élément(s), " + Fmt.Size(i.i64Size) + ".";
-            if (i.i64Size > 10L << 30) return Warn(msg).Because("la corbeille occupe " + Fmt.Size(i.i64Size), 2).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            if (i.i64Size > 10L << 30)
+            {
+                return Warn(msg).Because("la corbeille occupe " + Fmt.Size(i.i64Size), 2).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            }
             return Ok(msg);
         }
 
@@ -925,7 +1270,10 @@ namespace Vigie.Core
             var win = DirSize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"), TimeSpan.FromSeconds(4), out var p2);
             var total = user + win;
             var msg = "Temporaires : " + Fmt.Size(user) + " (utilisateur), " + Fmt.Size(win) + " (Windows)" + (p1 || p2 ? ", mesure partielle sans élévation." : ".");
-            if (total > 10L << 30) return Warn(msg).Because("les fichiers temporaires occupent " + Fmt.Size(total), 2).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            if (total > 10L << 30)
+            {
+                return Warn(msg).Because("les fichiers temporaires occupent " + Fmt.Size(total), 2).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            }
             return Ok(msg);
         }
 
@@ -936,7 +1284,10 @@ namespace Vigie.Core
                 var dir = new DirectoryInfo(Path.GetDirectoryName(path));
                 return dir.EnumerateFiles(Path.GetFileName(path)).FirstOrDefault()?.Length ?? 0;
             }
-            catch { return 0; }
+            catch
+            {
+                return 0;
+            }
         }
 
         private static CheckResult HiberPage()
@@ -944,8 +1295,11 @@ namespace Vigie.Core
             var hib = HiddenSize(Path.Combine(SysDrive, "hiberfil.sys"));
             var page = HiddenSize(Path.Combine(SysDrive, "pagefile.sys"));
             var msg = "hiberfil.sys : " + Fmt.Size(hib) + ", pagefile.sys : " + Fmt.Size(page) + ".";
-            if (hib > 8L << 30) return Warn(msg + " L'hibernation peut être désactivée si le démarrage rapide n'est pas utile.")
-                .Because("hiberfil.sys occupe " + Fmt.Size(hib), 1).With(RunFix.Act("hiber-off"));
+            if (hib > 8L << 30)
+            {
+                return Warn(msg + " L'hibernation peut être désactivée si le démarrage rapide n'est pas utile.")
+                    .Because("hiberfil.sys occupe " + Fmt.Size(hib), 1).With(RunFix.Act("hiber-off"));
+            }
             return Ok(msg);
         }
 
@@ -953,7 +1307,10 @@ namespace Vigie.Core
         {
             var size = DirSize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"SoftwareDistribution\Download"), TimeSpan.FromSeconds(5), out var partial);
             var msg = "Téléchargements de Windows Update : " + Fmt.Size(size) + (partial ? ", mesure partielle." : ".");
-            if (size > 5L << 30) return Warn(msg).Because("le cache Windows Update occupe " + Fmt.Size(size), 1).With(RunFix.Act("cleanmgr"));
+            if (size > 5L << 30)
+            {
+                return Warn(msg).Because("le cache Windows Update occupe " + Fmt.Size(size), 1).With(RunFix.Act("cleanmgr"));
+            }
             return Ok(msg);
         }
 
@@ -962,9 +1319,19 @@ namespace Vigie.Core
             var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             var full = HiddenSize(Path.Combine(win, "MEMORY.DMP"));
             long mini = 0;
-            try { if (Directory.Exists(CrashLog.DumpDir)) mini = new DirectoryInfo(CrashLog.DumpDir).GetFiles("*.dmp").Sum(f => f.Length); } catch { }
+            try
+            {
+                if (Directory.Exists(CrashLog.DumpDir))
+                {
+                    mini = new DirectoryInfo(CrashLog.DumpDir).GetFiles("*.dmp").Sum(f => f.Length);
+                }
+            }
+            catch { }
             var msg = "MEMORY.DMP : " + Fmt.Size(full) + ", minidumps : " + Fmt.Size(mini) + ".";
-            if (full > 2L << 30) return Warn(msg).Because("un vidage mémoire complet occupe " + Fmt.Size(full), 2).With(RunFix.Act("cleanmgr"));
+            if (full > 2L << 30)
+            {
+                return Warn(msg).Because("un vidage mémoire complet occupe " + Fmt.Size(full), 2).With(RunFix.Act("cleanmgr"));
+            }
             return Ok(msg);
         }
 
@@ -975,18 +1342,30 @@ namespace Vigie.Core
             var sizes = folders.Select(f => new { Name = f, Size = DirSize(Path.Combine(home, f), TimeSpan.FromSeconds(2), out _) }).OrderByDescending(x => x.Size).ToList();
             var top = sizes.First();
             var msg = string.Join(", ", sizes.Take(3).Select(s => s.Name + " " + Fmt.Size(s.Size))) + ".";
-            if (top.Size > 50L << 30) return Warn(msg).Because("le dossier " + top.Name + " occupe " + Fmt.Size(top.Size), 2).With(RunFix.Go("disks", "Voir la carte de l'occupation"));
+            if (top.Size > 50L << 30)
+            {
+                return Warn(msg).Because("le dossier " + top.Name + " occupe " + Fmt.Size(top.Size), 2).With(RunFix.Go("disks", "Voir la carte de l'occupation"));
+            }
             return Ok(msg);
         }
 
         private static async Task<CheckResult> ShadowCopies(RunContext ctx)
         {
-            if (!Elevation.IsAdmin) return Na("Taille des clichés et points de restauration non lisible. " + NeedAdmin);
+            if (!Elevation.IsAdmin)
+            {
+                return Na("Taille des clichés et points de restauration non lisible. " + NeedAdmin);
+            }
             var r = await Sh.Run(Sh.System32("vssadmin.exe"), "list shadowstorage", null, ctx.Ct).ConfigureAwait(false);
             var pct = Regex.Matches(r.Out, @"\((\d+)\s*%\)").Cast<Match>().Select(m => int.Parse(m.Groups[1].Value)).ToList();
-            if (pct.Count == 0) return Ok("Aucun stockage de clichés instantanés déclaré.");
+            if (pct.Count == 0)
+            {
+                return Ok("Aucun stockage de clichés instantanés déclaré.");
+            }
             var top = pct.Max();
-            if (top >= 20) return Warn("Les clichés instantanés peuvent occuper jusqu'à " + top + " % d'un volume.").Because("les points de restauration occupent une part importante du disque", 1).With(RunFix.Act("sysdm"));
+            if (top >= 20)
+            {
+                return Warn("Les clichés instantanés peuvent occuper jusqu'à " + top + " % d'un volume.").Because("les points de restauration occupent une part importante du disque", 1).With(RunFix.Act("sysdm"));
+            }
             return Ok("Clichés instantanés plafonnés à " + top + " % au plus.");
         }
 
@@ -995,10 +1374,16 @@ namespace Vigie.Core
         private static CheckResult CrashDumps()
         {
             var dir = CrashLog.DumpDir;
-            if (!Directory.Exists(dir)) return Ok("Aucun dossier Minidump : pas d'écran bleu enregistré.");
+            if (!Directory.Exists(dir))
+            {
+                return Ok("Aucun dossier Minidump : pas d'écran bleu enregistré.");
+            }
             var files = new DirectoryInfo(dir).GetFiles("*.dmp");
             var recent = files.Where(f => f.LastWriteTime > DateTime.Now.AddDays(-30)).OrderByDescending(f => f.LastWriteTime).ToList();
-            if (recent.Count == 0) return Ok(files.Length + " minidump(s) anciens, aucun depuis 30 jours.");
+            if (recent.Count == 0)
+            {
+                return Ok(files.Length + " minidump(s) anciens, aucun depuis 30 jours.");
+            }
             var msg = recent.Count + " minidump(s) en 30 jours, le dernier le " + recent[0].LastWriteTime.ToString("dd/MM/yyyy HH:mm") + ".";
             return (recent.Count >= 2 ? Bad(msg) : Warn(msg)).Because(recent.Count + " écran(s) bleu(s) en 30 jours", 1).With(RunFix.Crashes());
         }
@@ -1007,8 +1392,14 @@ namespace Vigie.Core
         {
             var crashes = CrashLog.Read(60);
             var known = crashes.Where(c => c.Code != 0).ToList();
-            if (crashes.Count == 0) return Ok("Aucun événement 1001 en 60 jours.");
-            if (known.Count == 0) return Warn(crashes.Count + " plantage(s) sans code lisible.");
+            if (crashes.Count == 0)
+            {
+                return Ok("Aucun événement 1001 en 60 jours.");
+            }
+            if (known.Count == 0)
+            {
+                return Warn(crashes.Count + " plantage(s) sans code lisible.");
+            }
 
             var top = known.GroupBy(c => c.Code).OrderByDescending(g => g.Count()).First();
             var info = EventKnowledge.BugCheck(top.Key);
@@ -1023,7 +1414,10 @@ namespace Vigie.Core
         private static CheckResult Kernel41()
         {
             var l = EventRead.Query("System", EventRead.XPath(DateTime.Now.AddDays(-30), null, new[] { "Microsoft-Windows-Kernel-Power" }, new[] { 41 }), 200, false, true);
-            if (l.Count == 0) return Ok("Aucun arrêt inattendu en 30 jours.");
+            if (l.Count == 0)
+            {
+                return Ok("Aucun arrêt inattendu en 30 jours.");
+            }
             var withBug = l.Count(e => e.D("BugcheckCode") != "0" && e.D("BugcheckCode").Length > 0);
             var silent = l.Count - withBug;
             var fast = l.Where(e => e.D("BootAppStatus").Length > 0 && e.D("BootAppStatus") != "0").ToList();
@@ -1035,7 +1429,10 @@ namespace Vigie.Core
                 return Warn(msg).Because("le démarrage rapide échoue au rallumage, ce qui crée de faux arrêts inattendus", 2)
                     .With(RunFix.Go("events", "Ouvrir le Journal d'événement"), RunFix.Act("hiber-off", "Désactive aussi le démarrage rapide : à essayer pour confirmer la piste"));
             }
-            if (silent >= 3) return Bad(msg).Because("coupures sans écran bleu : alimentation, chaleur ou arrêt forcé", 3).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
+            if (silent >= 3)
+            {
+                return Bad(msg).Because("coupures sans écran bleu : alimentation, chaleur ou arrêt forcé", 3).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
+            }
             return Warn(msg).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
         }
 
@@ -1043,18 +1440,33 @@ namespace Vigie.Core
         {
             var x = EventRead.XPath(DateTime.Now.AddDays(-30), null, new[] { "Microsoft-Windows-WHEA-Logger" });
             var l = EventRead.Query("System", x, 500);
-            if (l.Count == 0) return Ok("Aucune erreur matérielle signalée en 30 jours.");
+            if (l.Count == 0)
+            {
+                return Ok("Aucune erreur matérielle signalée en 30 jours.");
+            }
             var fatal = l.Count(e => e.Id == 1 || e.Id == 18 || e.Id == 20 || e.Id == 46);
             var msg = l.Count + " événement(s) WHEA en 30 jours, dont " + fatal + " fatal(s). Ids : " + string.Join(", ", l.GroupBy(e => e.Id).Select(g => g.Key + " (" + g.Count() + ")")) + ".";
-            if (fatal > 0) return Bad(msg).Because("le matériel signale des erreurs fatales", 6).With(RunFix.Go("events", "Ouvrir le Journal d'événement"), RunFix.Act("memdiag"));
-            if (l.Count >= 5) return Warn(msg).Because("erreurs matérielles corrigées répétées", 2).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
+            if (fatal > 0)
+            {
+                return Bad(msg).Because("le matériel signale des erreurs fatales", 6).With(RunFix.Go("events", "Ouvrir le Journal d'événement"), RunFix.Act("memdiag"));
+            }
+            if (l.Count >= 5)
+            {
+                return Warn(msg).Because("erreurs matérielles corrigées répétées", 2).With(RunFix.Go("events", "Ouvrir le Journal d'événement"));
+            }
             return Ok(msg + " Trop peu pour être significatif.");
         }
 
         private static DateTime? WmiDate(object o)
         {
-            try { return o == null ? (DateTime?)null : ManagementDateTimeConverter.ToDateTime(o.ToString()); }
-            catch { return null; }
+            try
+            {
+                return o == null ? (DateTime?)null : ManagementDateTimeConverter.ToDateTime(o.ToString());
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static CheckResult RecentDrivers()
@@ -1062,7 +1474,10 @@ namespace Vigie.Core
             var l = Wmi("SELECT DeviceName,DriverProviderName,DriverDate,DriverVersion FROM Win32_PnPSignedDriver WHERE DriverProviderName <> 'Microsoft' AND DriverProviderName IS NOT NULL")
                 .Select(o => new { Name = o["DeviceName"]?.ToString() ?? "", By = o["DriverProviderName"]?.ToString() ?? "", Date = WmiDate(o["DriverDate"]) })
                 .Where(d => d.Date.HasValue && d.Name.Length > 0).OrderByDescending(d => d.Date).ToList();
-            if (l.Count == 0) return Na("Inventaire des pilotes vide.");
+            if (l.Count == 0)
+            {
+                return Na("Inventaire des pilotes vide.");
+            }
             var t = l.Take(3).Select(d => d.Name + " (" + d.By + ", " + d.Date.Value.ToString("dd/MM/yyyy") + ")");
             var msg = l.Count + " pilotes tiers. Les plus récents : " + string.Join(" · ", t) + ". La date est celle du pilote, pas de son installation.";
             return Ok(msg).With(RunFix.Act("verifier"), RunFix.Act("devices-bad"));
@@ -1075,40 +1490,61 @@ namespace Vigie.Core
                 "$h=(New-Object -Com Microsoft.Update.Session).CreateUpdateSearcher();$n=$h.GetTotalHistoryCount();" +
                 "$h.QueryHistory(0,[Math]::Min($n,400))|Where-Object{$_.ResultCode -eq 2 -and $_.Title -match 'Driver|Pilote|^[^-]+ - [A-Za-z]+ - [\\d.]+'}|Select-Object -First 30 @{n='D';e={$_.Date.ToString('yyyy-MM-dd HH:mm')}},Title",
                 3, ctx.Ct).ConfigureAwait(false);
-            if (rows.Count == 0) return Ok("Aucune mise à jour de pilote dans l'historique récent de Windows Update.");
+            if (rows.Count == 0)
+            {
+                return Ok("Aucune mise à jour de pilote dans l'historique récent de Windows Update.");
+            }
             var list = rows.Select(r => new { Date = DateTime.TryParse(r.S("D"), out var d) ? d : DateTime.MinValue, Title = r.S("Title") }).Where(r => r.Date != DateTime.MinValue).ToList();
             var msg = "Dernier pilote reçu par Windows Update le " + list[0].Date.ToString("dd/MM/yyyy") + " : " + list[0].Title + ".";
 
             var first = CrashLog.Read(60).Where(c => c.Code != 0).Select(c => c.Time).DefaultIfEmpty(DateTime.MaxValue).Min();
             var near = list.Where(d => d.Date <= first && (first - d.Date).TotalDays <= 3).ToList();
             if (first != DateTime.MaxValue && near.Count > 0)
+            {
                 return Warn(msg + " Le premier plantage (" + first.ToString("dd/MM HH:mm") + ") suit de près : " + string.Join(", ", near.Take(3).Select(d => d.Title + " le " + d.Date.ToString("dd/MM HH:mm"))) + ". Coïncidence possible, à vérifier.")
                     .Because("un pilote installé juste avant le premier plantage", 4).With(RunFix.Act("devices-bad"), RunFix.Act("drivers-list"));
+            }
             return Ok(msg);
         }
 
         private static CheckResult Thermal()
         {
             var l = Wmi("SELECT Name,HighPrecisionTemperature,PercentPassiveLimit FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation");
-            if (l.Count == 0) return Na("Le firmware n'expose aucune sonde thermique. Utiliser l'outil du constructeur.");
+            if (l.Count == 0)
+            {
+                return Na("Le firmware n'expose aucune sonde thermique. Utiliser l'outil du constructeur.");
+            }
             var temps = l.Select(o => Convert.ToDouble(o["HighPrecisionTemperature"]) / 10 - 273.15).Where(t => t > 0 && t < 130).ToList();
-            if (temps.Count == 0) return Na("La sonde ACPI renvoie une valeur incohérente.");
+            if (temps.Count == 0)
+            {
+                return Na("La sonde ACPI renvoie une valeur incohérente.");
+            }
             var max = temps.Max();
             var passive = l.Min(o => Convert.ToDouble(o["PercentPassiveLimit"]));
             var msg = "Zone ACPI à " + Math.Round(max) + " °C. Cette sonde de carte mère sous-estime souvent le processeur." + (passive < 100 ? " Bridage passif à " + passive + " %." : "");
-            if (max >= 90 || passive < 100) return Bad(msg).Because("température critique mesurée", 5).With(RunFix.Act("energy"));
-            if (max >= 75) return Warn(msg).Because("température élevée mesurée", 3);
+            if (max >= 90 || passive < 100)
+            {
+                return Bad(msg).Because("température critique mesurée", 5).With(RunFix.Act("energy"));
+            }
+            if (max >= 75)
+            {
+                return Warn(msg).Because("température élevée mesurée", 3);
+            }
             return Ok(msg);
         }
 
         private static CheckResult RamCheck()
         {
             var sticks = Wmi("SELECT Capacity,ConfiguredClockSpeed,Speed,Manufacturer,PartNumber FROM Win32_PhysicalMemory");
-            if (sticks.Count == 0) return Na("Barrettes non décrites par le firmware.");
+            if (sticks.Count == 0)
+            {
+                return Na("Barrettes non décrites par le firmware.");
+            }
             var total = sticks.Sum(s => Convert.ToInt64(s["Capacity"]));
             var parts = sticks.Select(s => (s["PartNumber"]?.ToString() ?? "").Trim()).Distinct().Count();
             var msg = sticks.Count + " barrette(s), " + Fmt.Size(total) + ".";
-            var diag = 0; var fail = 0;
+            var diag = 0;
+            var fail = 0;
             try
             {
                 var e = EventRead.Query("System", EventRead.XPath(DateTime.Now.AddDays(-365), null, new[] { "Microsoft-Windows-MemoryDiagnostics-Results" }), 5);
@@ -1117,8 +1553,14 @@ namespace Vigie.Core
             }
             catch { }
             msg += diag > 0 ? (fail > 0 ? " Le diagnostic mémoire a trouvé des erreurs." : " Dernier diagnostic mémoire sans erreur.") : " Aucun test mémoire récent enregistré.";
-            if (fail > 0) return Bad(msg).Because("le diagnostic mémoire de Windows a trouvé des erreurs", 7).With(RunFix.Act("ram-slots"), RunFix.Act("memdiag"));
-            if (parts > 1) return Warn(msg + " Références différentes : barrettes dépareillées.").Because("barrettes mémoire dépareillées", 1).With(RunFix.Act("ram-slots"), RunFix.Act("memdiag"));
+            if (fail > 0)
+            {
+                return Bad(msg).Because("le diagnostic mémoire de Windows a trouvé des erreurs", 7).With(RunFix.Act("ram-slots"), RunFix.Act("memdiag"));
+            }
+            if (parts > 1)
+            {
+                return Warn(msg + " Références différentes : barrettes dépareillées.").Because("barrettes mémoire dépareillées", 1).With(RunFix.Act("ram-slots"), RunFix.Act("memdiag"));
+            }
             return Ok(msg).With(RunFix.Act("memdiag", "Test à planifier si les écrans bleus continuent"));
         }
 
@@ -1127,7 +1569,10 @@ namespace Vigie.Core
             var x = EventRead.XPath(DateTime.Now.AddDays(-30), new[] { 1, 2, 3 }, new[] { "disk", "Ntfs", "Microsoft-Windows-Ntfs", "stornvme", "storahci", "volmgr" });
             var l = EventRead.Query("System", x, 300);
             var serious = l.Where(e => new[] { 7, 11, 51, 52, 55, 129, 153 }.Contains(e.Id)).ToList();
-            if (serious.Count == 0) return Ok("Pas d'erreur de disque ni de contrôleur en 30 jours.");
+            if (serious.Count == 0)
+            {
+                return Ok("Pas d'erreur de disque ni de contrôleur en 30 jours.");
+            }
             var msg = serious.Count + " erreur(s) de stockage en 30 jours : " + string.Join(", ", serious.GroupBy(e => e.Provider + " " + e.Id).Select(g => g.Key + " (" + g.Count() + ")")) + ".";
             return (serious.Count >= 5 ? Bad(msg) : Warn(msg)).Because("erreurs du stockage dans les journaux", 3).With(RunFix.Go("disks", "Voir la santé des disques"), RunFix.Go("events", "Ouvrir le Journal d'événement"));
         }
@@ -1140,17 +1585,28 @@ namespace Vigie.Core
             var bad = new List<string>();
             var state = new List<string>();
             foreach (var n in want)
+            {
                 using (var s = new ServiceController(n))
                 {
                     try
                     {
                         state.Add(n + " " + (s.Status == ServiceControllerStatus.Running ? "actif" : "arrêté"));
-                        if (s.StartType == ServiceStartMode.Disabled) bad.Add(n);
+                        if (s.StartType == ServiceStartMode.Disabled)
+                        {
+                            bad.Add(n);
+                        }
                     }
-                    catch (InvalidOperationException) { bad.Add(n + " (absent)"); }
+                    catch (InvalidOperationException)
+                    {
+                        bad.Add(n + " (absent)");
+                    }
                 }
+            }
             var msg = string.Join(", ", state) + ".";
-            if (bad.Count > 0) return Bad("Service(s) désactivé(s) : " + string.Join(", ", bad) + ". " + msg).Because("un service indispensable à Windows Update est désactivé", 5).With(RunFix.Act("services"), RunFix.Act("wu-reset"));
+            if (bad.Count > 0)
+            {
+                return Bad("Service(s) désactivé(s) : " + string.Join(", ", bad) + ". " + msg).Because("un service indispensable à Windows Update est désactivé", 5).With(RunFix.Act("services"), RunFix.Act("wu-reset"));
+            }
             return Ok(msg + " Ils démarrent à la demande, l'état arrêté est normal hors activité.");
         }
 
@@ -1158,8 +1614,14 @@ namespace Vigie.Core
         {
             var d = new DriveInfo(SysDrive);
             var msg = Fmt.Size(d.AvailableFreeSpace) + " libres sur " + d.Name.TrimEnd('\\') + ", " + Fmt.Pct((double)d.AvailableFreeSpace / d.TotalSize) + " du volume.";
-            if (d.AvailableFreeSpace < 10L << 30) return Bad(msg).Because("trop peu d'espace sur le disque système", 4).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
-            if (d.AvailableFreeSpace < 25L << 30) return Warn(msg).Because("espace limite sur le disque système", 1).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            if (d.AvailableFreeSpace < 10L << 30)
+            {
+                return Bad(msg).Because("trop peu d'espace sur le disque système", 4).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            }
+            if (d.AvailableFreeSpace < 25L << 30)
+            {
+                return Warn(msg).Because("espace limite sur le disque système", 1).With(RunFix.Go("clean", "Ouvrir Nettoyage"));
+            }
             return Ok(msg);
         }
 
@@ -1167,14 +1629,19 @@ namespace Vigie.Core
         {
             var x = EventRead.XPath(DateTime.Now.AddDays(-30), null, new[] { "Microsoft-Windows-WindowsUpdateClient" }, new[] { 20 });
             var l = EventRead.Query("System", x, 200, true);
-            if (l.Count == 0) return Ok("Aucun échec d'installation en 30 jours.");
+            if (l.Count == 0)
+            {
+                return Ok("Aucun échec d'installation en 30 jours.");
+            }
             // 0x80073Cxx et 0x80073Dxx viennent du déploiement des applications Store, pas de Windows.
             string Code(EvLite e) => Regex.Match(e.Message, @"0x[0-9a-fA-F]{8}").Value;
             var store = l.Where(e => Code(e).StartsWith("0x80073", StringComparison.OrdinalIgnoreCase)).ToList();
             var sys = l.Except(store).ToList();
             if (sys.Count == 0)
+            {
                 return Warn(store.Count + " échec(s) en 30 jours, tous sur des applications du Store (" + Code(store[0]) + "), aucun sur Windows lui-même.")
                     .Because("seules des applications du Store échouent, souvent parce qu'elles étaient ouvertes").With(RunFix.Act("store-reset"));
+            }
             var codes = sys.Select(Code).Where(c => c.Length > 0).GroupBy(c => c).OrderByDescending(g => g.Count()).ToList();
             var msg = sys.Count + " échec(s) d'installation en 30 jours" + (codes.Count > 0 ? ", code le plus fréquent " + codes[0].Key : "") + ", dernier le " + sys[0].Time.ToString("dd/MM/yyyy") + (store.Count > 0 ? ". " + store.Count + " autre(s) sur le Store." : ".");
             var f = (sys.Count >= 3 ? Bad(msg) : Warn(msg)).Because("des mises à jour échouent" + (codes.Count > 0 ? " avec le code " + codes[0].Key : ""), 3);
@@ -1183,20 +1650,35 @@ namespace Vigie.Core
 
         private static CheckResult WuReboot()
         {
-            if (PendingReboot()) return Warn("Un redémarrage est en attente : aucune nouvelle mise à jour ne s'installera avant.").Because("un redémarrage en attente bloque la suite", 4).With(RunFix.Act("reboot-now"));
+            if (PendingReboot())
+            {
+                return Warn("Un redémarrage est en attente : aucune nouvelle mise à jour ne s'installera avant.").Because("un redémarrage en attente bloque la suite", 4).With(RunFix.Act("reboot-now"));
+            }
             return Ok("Pas de redémarrage en attente.");
         }
 
         private static async Task<CheckResult> WuLastPatch(RunContext ctx)
         {
             var rows = await Sh.PsRows("Get-HotFix -ErrorAction SilentlyContinue|Where-Object InstalledOn|Sort-Object InstalledOn -Descending|Select-Object -First 1 HotFixID,@{n='D';e={$_.InstalledOn.ToString('yyyy-MM-dd')}}", 2, ctx.Ct).ConfigureAwait(false);
-            if (rows.Count == 0) return Na("Historique des correctifs non lisible.");
+            if (rows.Count == 0)
+            {
+                return Na("Historique des correctifs non lisible.");
+            }
             var r = rows[0];
-            if (!DateTime.TryParse(r.S("D"), out var d)) return Na("Date du dernier correctif non lisible.");
+            if (!DateTime.TryParse(r.S("D"), out var d))
+            {
+                return Na("Date du dernier correctif non lisible.");
+            }
             var days = (int)(DateTime.Now - d).TotalDays;
             var msg = "Dernier correctif " + r.S("HotFixID") + " le " + d.ToString("dd/MM/yyyy") + ", il y a " + days + " jours.";
-            if (days > 90) return Bad(msg).Because("aucun correctif depuis plus de 3 mois", 3).With(RunFix.Act("wu-history"), RunFix.Act("wu-scan"));
-            if (days > 45) return Warn(msg).Because("pas de correctif depuis plus d'un mois et demi", 2).With(RunFix.Act("wu-scan"));
+            if (days > 90)
+            {
+                return Bad(msg).Because("aucun correctif depuis plus de 3 mois", 3).With(RunFix.Act("wu-history"), RunFix.Act("wu-scan"));
+            }
+            if (days > 45)
+            {
+                return Warn(msg).Because("pas de correctif depuis plus d'un mois et demi", 2).With(RunFix.Act("wu-scan"));
+            }
             return Ok(msg);
         }
 
@@ -1206,8 +1688,14 @@ namespace Vigie.Core
             var server = Reg(p, "WUServer")?.ToString();
             var useServer = Reg(p + @"\AU", "UseWUServer") is int u && u == 1;
             var off = Reg(p + @"\AU", "NoAutoUpdate") is int n && n == 1;
-            if (off) return Warn("Les mises à jour automatiques sont désactivées par stratégie.").Because("une stratégie désactive Windows Update", 3).With(RunFix.Act("gpresult"));
-            if (useServer && !string.IsNullOrEmpty(server)) return Warn("Mises à jour pilotées par un serveur interne : " + server + ". Vérifier qu'il existe encore.").Because("le poste dépend du serveur de mises à jour " + server, 2).With(RunFix.Act("gpresult"));
+            if (off)
+            {
+                return Warn("Les mises à jour automatiques sont désactivées par stratégie.").Because("une stratégie désactive Windows Update", 3).With(RunFix.Act("gpresult"));
+            }
+            if (useServer && !string.IsNullOrEmpty(server))
+            {
+                return Warn("Mises à jour pilotées par un serveur interne : " + server + ". Vérifier qu'il existe encore.").Because("le poste dépend du serveur de mises à jour " + server, 2).With(RunFix.Act("gpresult"));
+            }
             return Ok("Aucune stratégie ne restreint Windows Update.");
         }
 
@@ -1220,9 +1708,15 @@ namespace Vigie.Core
 
         private static async Task<CheckResult> DismCheck(RunContext ctx)
         {
-            if (!Elevation.IsAdmin) return Na("DISM /CheckHealth ne s'exécute qu'en administrateur. " + NeedAdmin);
+            if (!Elevation.IsAdmin)
+            {
+                return Na("DISM /CheckHealth ne s'exécute qu'en administrateur. " + NeedAdmin);
+            }
             var r = await Sh.Cmd("DISM /Online /Cleanup-Image /CheckHealth", null, ctx.Ct).ConfigureAwait(false);
-            if (!r.Ok) return Bad("L'image Windows est signalée à réparer (code " + r.Code + ").").Because("le magasin de composants de Windows est abîmé", 5).With(RunFix.Act("dism-restore"), RunFix.Act("sfc"));
+            if (!r.Ok)
+            {
+                return Bad("L'image Windows est signalée à réparer (code " + r.Code + ").").Because("le magasin de composants de Windows est abîmé", 5).With(RunFix.Act("dism-restore"), RunFix.Act("sfc"));
+            }
             return Ok("DISM ne signale pas de corruption de l'image.");
         }
 
@@ -1233,17 +1727,33 @@ namespace Vigie.Core
             using var s = new ServiceController("Spooler");
             ServiceStartMode mode;
             ServiceControllerStatus st;
-            try { st = s.Status; mode = s.StartType; }
-            catch (InvalidOperationException) { return Bad("Service spouleur absent de ce système.").Because("le service d'impression n'existe pas sur ce poste").Halt(); }
-            if (mode == ServiceStartMode.Disabled) return Bad("Le spouleur est désactivé.").With(RunFix.Act("services")).Because("Le service d'impression est désactivé : rien ne peut s'imprimer tant qu'il n'est pas réactivé.").Halt();
-            if (st != ServiceControllerStatus.Running) return Bad("Le spouleur est arrêté.").With(RunFix.Act("spool-restart")).Because("Le service d'impression est arrêté : le relancer devrait suffire à vérifier.", 8);
+            try
+            {
+                st = s.Status;
+                mode = s.StartType;
+            }
+            catch (InvalidOperationException)
+            {
+                return Bad("Service spouleur absent de ce système.").Because("le service d'impression n'existe pas sur ce poste").Halt();
+            }
+            if (mode == ServiceStartMode.Disabled)
+            {
+                return Bad("Le spouleur est désactivé.").With(RunFix.Act("services")).Because("Le service d'impression est désactivé : rien ne peut s'imprimer tant qu'il n'est pas réactivé.").Halt();
+            }
+            if (st != ServiceControllerStatus.Running)
+            {
+                return Bad("Le spouleur est arrêté.").With(RunFix.Act("spool-restart")).Because("Le service d'impression est arrêté : le relancer devrait suffire à vérifier.", 8);
+            }
             return Ok("Le spouleur fonctionne.");
         }
 
         private static string PrinterStateText(ManagementBaseObject p)
         {
             var offline = p["WorkOffline"] is bool b && b;
-            if (offline) return "hors ligne";
+            if (offline)
+            {
+                return "hors ligne";
+            }
             return Convert.ToInt32(p["PrinterStatus"] ?? 0) switch
             {
                 1 or 2 => "état inconnu",
@@ -1259,31 +1769,49 @@ namespace Vigie.Core
         private static CheckResult Printers()
         {
             var l = Wmi("SELECT Name,Default,WorkOffline,PrinterStatus,PortName FROM Win32_Printer");
-            if (l.Count == 0) return Bad("Aucune imprimante installée.").With(RunFix.Act("printers")).Because("aucune imprimante n'est installée", 6);
+            if (l.Count == 0)
+            {
+                return Bad("Aucune imprimante installée.").With(RunFix.Act("printers")).Because("aucune imprimante n'est installée", 6);
+            }
             var virt = new[] { "PDF", "XPS", "OneNote", "Fax" };
             var real = l.Where(p => !virt.Any(v => (p["Name"]?.ToString() ?? "").IndexOf(v, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
-            if (real.Count == 0) return Warn(l.Count + " imprimante(s), toutes virtuelles (PDF, XPS…) : aucune imprimante physique installée.").Because("aucune imprimante physique n'est installée", 4).With(RunFix.Act("printers"));
+            if (real.Count == 0)
+            {
+                return Warn(l.Count + " imprimante(s), toutes virtuelles (PDF, XPS…) : aucune imprimante physique installée.").Because("aucune imprimante physique n'est installée", 4).With(RunFix.Act("printers"));
+            }
             return Ok(l.Count + " imprimante(s), dont " + real.Count + " physique(s) : " + string.Join(", ", real.Take(3).Select(p => p["Name"])) + ".");
         }
 
         private static CheckResult DefaultPrinter()
         {
             var p = Wmi("SELECT Name,WorkOffline,PrinterStatus,PortName FROM Win32_Printer WHERE Default=TRUE").FirstOrDefault();
-            if (p == null) return Warn("Aucune imprimante par défaut.").Because("aucune imprimante par défaut n'est définie", 3).With(RunFix.Act("printers"));
+            if (p == null)
+            {
+                return Warn("Aucune imprimante par défaut.").Because("aucune imprimante par défaut n'est définie", 3).With(RunFix.Act("printers"));
+            }
             var state = PrinterStateText(p);
             var msg = "Par défaut : " + p["Name"] + ", " + state + ".";
-            if (state == "hors ligne" || state == "arrêtée") return Bad(msg).Because("l'imprimante par défaut est " + state, 6).With(RunFix.Act("spool-restart"), RunFix.Act("printers"));
+            if (state == "hors ligne" || state == "arrêtée")
+            {
+                return Bad(msg).Because("l'imprimante par défaut est " + state, 6).With(RunFix.Act("spool-restart"), RunFix.Act("printers"));
+            }
             return Ok(msg);
         }
 
         private static CheckResult PrintJobs()
         {
             var l = Wmi("SELECT Document,JobStatus,Status,StatusMask,PagesPrinted,TotalPages,TimeSubmitted FROM Win32_PrintJob");
-            if (l.Count == 0) return Ok("Aucun travail en file.");
+            if (l.Count == 0)
+            {
+                return Ok("Aucun travail en file.");
+            }
             // StatusMask : 2 erreur, 128 hors ligne, 1024 bloqué, 4096 intervention requise.
             var stuck = l.Where(j => (Convert.ToInt64(j["StatusMask"] ?? 0) & (2 | 128 | 1024 | 4096)) != 0).ToList();
             var msg = l.Count + " travail(aux) en file, " + stuck.Count + " en erreur.";
-            if (stuck.Count > 0) return Bad(msg).Because("un travail bloqué retient toute la file", 7).With(RunFix.Act("spool-purge"), RunFix.Act("spool-restart"));
+            if (stuck.Count > 0)
+            {
+                return Bad(msg).Because("un travail bloqué retient toute la file", 7).With(RunFix.Act("spool-purge"), RunFix.Act("spool-restart"));
+            }
             return Warn(msg).Because("des travaux attendent dans la file", 2).With(RunFix.Act("spool-restart"));
         }
 
@@ -1291,46 +1819,79 @@ namespace Vigie.Core
         {
             var dir = Path.Combine(Environment.SystemDirectory, @"spool\PRINTERS");
             var f = new DirectoryInfo(dir).GetFiles();
-            if (f.Length == 0) return Ok("Dossier de file vide.");
+            if (f.Length == 0)
+            {
+                return Ok("Dossier de file vide.");
+            }
             var old = f.Where(x => x.LastWriteTime < DateTime.Now.AddHours(-1)).ToList();
             var msg = f.Length + " fichier(s) de file, " + old.Count + " de plus d'une heure.";
-            if (old.Count > 0) return Warn(msg).Because("des fichiers anciens restent coincés dans la file", 3).With(RunFix.Act("spool-purge"));
+            if (old.Count > 0)
+            {
+                return Warn(msg).Because("des fichiers anciens restent coincés dans la file", 3).With(RunFix.Act("spool-purge"));
+            }
             return Ok(msg);
         }
 
         private static CheckResult PrintDrivers()
         {
             var l = Wmi("SELECT Name,DriverPath FROM Win32_PrinterDriver");
-            if (l.Count == 0) return Warn("Aucun pilote d'impression installé.").Because("aucun pilote d'impression n'est présent", 3).With(RunFix.Act("printui"));
+            if (l.Count == 0)
+            {
+                return Warn("Aucun pilote d'impression installé.").Because("aucun pilote d'impression n'est présent", 3).With(RunFix.Act("printui"));
+            }
             var names = l.Select(d => (d["Name"]?.ToString() ?? "").Split(',')[0]).Where(n => n.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) < 0).Distinct().ToList();
             var msg = l.Count + " pilote(s)" + (names.Count > 0 ? ", tiers : " + string.Join(", ", names.Take(3)) : ", tous Microsoft") + ".";
             var pnp = Wmi("SELECT Name FROM Win32_PnPEntity WHERE PNPClass='PrintQueue' AND ConfigManagerErrorCode <> 0");
-            if (pnp.Count > 0) return Warn(msg + " " + pnp.Count + " file(s) en erreur.").Because("une file d'impression est en erreur dans le Gestionnaire de périphériques", 2).With(RunFix.Act("printui"), RunFix.Act("devices-bad"));
+            if (pnp.Count > 0)
+            {
+                return Warn(msg + " " + pnp.Count + " file(s) en erreur.").Because("une file d'impression est en erreur dans le Gestionnaire de périphériques", 2).With(RunFix.Act("printui"), RunFix.Act("devices-bad"));
+            }
             return Ok(msg).With(RunFix.Act("printui"));
         }
 
         private static async Task<CheckResult> PrinterReach(RunContext ctx)
         {
             var p = Wmi("SELECT Name,PortName FROM Win32_Printer WHERE Default=TRUE").FirstOrDefault();
-            if (p == null) return Na("Pas d'imprimante par défaut à joindre.");
+            if (p == null)
+            {
+                return Na("Pas d'imprimante par défaut à joindre.");
+            }
             var port = p["PortName"]?.ToString() ?? "";
             var host = Wmi("SELECT Name,HostAddress FROM Win32_TCPIPPrinterPort").FirstOrDefault(x => string.Equals(x["Name"]?.ToString(), port, StringComparison.OrdinalIgnoreCase))?["HostAddress"]?.ToString();
             if (string.IsNullOrEmpty(host))
             {
                 var share = Regex.Match(p["Name"]?.ToString() ?? "", @"^\\\\([^\\]+)\\");
-                if (share.Success) host = share.Groups[1].Value;
+                if (share.Success)
+                {
+                    host = share.Groups[1].Value;
+                }
             }
-            if (string.IsNullOrEmpty(host)) return Ok("Port local " + port + " : pas de test réseau à faire.");
-            if (await PingOk(host).ConfigureAwait(false)) return Ok("L'imprimante " + host + " répond sur le réseau.");
+            if (string.IsNullOrEmpty(host))
+            {
+                return Ok("Port local " + port + " : pas de test réseau à faire.");
+            }
+            if (await PingOk(host).ConfigureAwait(false))
+            {
+                return Ok("L'imprimante " + host + " répond sur le réseau.");
+            }
             return Bad("L'imprimante " + host + " ne répond pas sur le réseau.").Because("l'imprimante n'est pas joignable, éteinte ou sur une autre adresse", 7).With(RunFix.Act("printers"));
         }
 
         private static CheckResult PrintErrors()
         {
             List<EvLite> l;
-            try { l = EventRead.Query("Microsoft-Windows-PrintService/Admin", EventRead.XPath(DateTime.Now.AddDays(-7), new[] { 1, 2 }), 100); }
-            catch (EventLogNotFoundException) { return Na("Journal PrintService absent."); }
-            if (l.Count == 0) return Ok("Aucune erreur du service d'impression en 7 jours.");
+            try
+            {
+                l = EventRead.Query("Microsoft-Windows-PrintService/Admin", EventRead.XPath(DateTime.Now.AddDays(-7), new[] { 1, 2 }), 100);
+            }
+            catch (EventLogNotFoundException)
+            {
+                return Na("Journal PrintService absent.");
+            }
+            if (l.Count == 0)
+            {
+                return Ok("Aucune erreur du service d'impression en 7 jours.");
+            }
             return Warn(l.Count + " erreur(s) du service d'impression en 7 jours, la dernière le " + l[0].Time.ToString("dd/MM HH:mm") + ".").Because("le service d'impression journalise des erreurs", 1).With(RunFix.Act("eventvwr"));
         }
 
@@ -1341,7 +1902,10 @@ namespace Vigie.Core
             var l = Wmi("SELECT Name,PathName,StartMode FROM Win32_Service WHERE StartMode='Auto'");
             var third = l.Where(s => (s["PathName"]?.ToString() ?? "").IndexOf(@"\Windows\", StringComparison.OrdinalIgnoreCase) < 0).ToList();
             var msg = l.Count + " services automatiques, dont " + third.Count + " hors dossier Windows.";
-            if (third.Count >= 30) return Warn(msg).Because("beaucoup de services tiers démarrent avec Windows", 1).With(RunFix.Go("system", "Voir les services"));
+            if (third.Count >= 30)
+            {
+                return Warn(msg).Because("beaucoup de services tiers démarrent avec Windows", 1).With(RunFix.Go("system", "Voir les services"));
+            }
             return Ok(msg);
         }
 
@@ -1351,7 +1915,10 @@ namespace Vigie.Core
                 "@(Get-ScheduledTask -ErrorAction SilentlyContinue|Where-Object{$_.State -ne 'Disabled' -and $_.TaskPath -notlike '\\Microsoft\\*' -and ($_.Triggers|Where-Object{$_.CimClass.CimClassName -match 'Boot|Logon'})}|Select-Object TaskName)",
                 2, ctx.Ct).ConfigureAwait(false);
             var msg = rows.Count + " tâche(s) tierce(s) lancée(s) au démarrage ou à l'ouverture de session" + (rows.Count > 0 ? " : " + string.Join(", ", rows.Take(4).Select(r => r.S("TaskName"))) + (rows.Count > 4 ? "…" : "") : "") + ".";
-            if (rows.Count >= 10) return Warn(msg).Because("nombreuses tâches lancées au démarrage", 1).With(RunFix.Act("tasks-sched"));
+            if (rows.Count >= 10)
+            {
+                return Warn(msg).Because("nombreuses tâches lancées au démarrage", 1).With(RunFix.Act("tasks-sched"));
+            }
             return Ok(msg).With(RunFix.Act("tasks-sched"));
         }
 
@@ -1365,13 +1932,22 @@ namespace Vigie.Core
         {
             var letter = SysDrive.Substring(0, 1);
             var part = Wmi("SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter='" + letter + "'", @"root\Microsoft\Windows\Storage").FirstOrDefault();
-            if (part == null) return Na("Partition système non identifiée.");
+            if (part == null)
+            {
+                return Na("Partition système non identifiée.");
+            }
             var num = part["DiskNumber"];
             var disk = Wmi("SELECT FriendlyName,MediaType,DeviceId FROM MSFT_PhysicalDisk WHERE DeviceId='" + num + "'", @"root\Microsoft\Windows\Storage").FirstOrDefault();
-            if (disk == null) return Na("Disque système non identifié.");
+            if (disk == null)
+            {
+                return Na("Disque système non identifié.");
+            }
             var type = Convert.ToInt32(disk["MediaType"] ?? 0);
             var msg = disk["FriendlyName"] + (type == 4 ? " (SSD)" : type == 3 ? " (disque dur)" : " (type non indiqué)") + ".";
-            if (type == 3) return Warn(msg + " Windows sur disque dur mécanique : c'est la première cause de démarrage lent.").Because("Windows est installé sur un disque dur mécanique", 4);
+            if (type == 3)
+            {
+                return Warn(msg + " Windows sur disque dur mécanique : c'est la première cause de démarrage lent.").Because("Windows est installé sur un disque dur mécanique", 4);
+            }
             return Ok(msg);
         }
 
@@ -1380,28 +1956,49 @@ namespace Vigie.Core
         private static CheckResult Battery()
         {
             var l = Wmi("SELECT EstimatedChargeRemaining,BatteryStatus FROM Win32_Battery");
-            if (l.Count == 0) return Ok("Pas de batterie : poste fixe ou batterie non détectée.");
+            if (l.Count == 0)
+            {
+                return Ok("Pas de batterie : poste fixe ou batterie non détectée.");
+            }
             var b = l[0];
             var charge = Convert.ToInt32(b["EstimatedChargeRemaining"] ?? 0);
             var sector = Convert.ToInt32(b["BatteryStatus"] ?? 0) != 1;
             var msg = "Charge à " + charge + " %, " + (sector ? "sur secteur." : "sur batterie.");
-            if (!sector && charge < 15) return Warn(msg).Because("batterie presque vide", 3);
+            if (!sector && charge < 15)
+            {
+                return Warn(msg).Because("batterie presque vide", 3);
+            }
             return Ok(msg);
         }
 
         private static CheckResult BatteryWear()
         {
-            if (Wmi("SELECT Name FROM Win32_Battery").Count == 0) return Ok("Sans objet : pas de batterie.");
+            if (Wmi("SELECT Name FROM Win32_Battery").Count == 0)
+            {
+                return Ok("Sans objet : pas de batterie.");
+            }
             var d = Wmi("SELECT DesignedCapacity FROM BatteryStaticData", @"root\wmi").FirstOrDefault();
             var f = Wmi("SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", @"root\wmi").FirstOrDefault();
-            if (d == null || f == null) return Na("Capacités non exposées par le firmware.");
+            if (d == null || f == null)
+            {
+                return Na("Capacités non exposées par le firmware.");
+            }
             var design = Convert.ToDouble(d["DesignedCapacity"]);
             var full = Convert.ToDouble(f["FullChargedCapacity"]);
-            if (design <= 0) return Na("Capacité d'origine inconnue.");
+            if (design <= 0)
+            {
+                return Na("Capacité d'origine inconnue.");
+            }
             var health = full / design;
             var msg = "Capacité à " + Fmt.Pct(health) + " de l'origine (" + full + " sur " + design + " mWh).";
-            if (health < .5) return Bad(msg).Because("batterie très usée, elle peut couper sans prévenir", 5).With(RunFix.Act("battery"));
-            if (health < .75) return Warn(msg).Because("batterie usée", 2).With(RunFix.Act("battery"));
+            if (health < .5)
+            {
+                return Bad(msg).Because("batterie très usée, elle peut couper sans prévenir", 5).With(RunFix.Act("battery"));
+            }
+            if (health < .75)
+            {
+                return Warn(msg).Because("batterie usée", 2).With(RunFix.Act("battery"));
+            }
             return Ok(msg);
         }
     }

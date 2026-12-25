@@ -30,7 +30,6 @@
                         Margin="10,0,0,0" VerticalAlignment="Top" Visibility="{Binding HasFix, Converter={StaticResource Vis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding FixLabel}" VerticalAlignment="Center" />
-                        <v:LockMark Feature="{Binding FixFeature}" Margin="6,0,0,0" />
                         <v:AdminMark Needed="{Binding FixLocked}" Margin="6,0,0,0" />
                     </StackPanel>
                 </Button>

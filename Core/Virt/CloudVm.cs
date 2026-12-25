@@ -21,7 +21,10 @@ namespace Vigie.Core.Virt
 
         public static bool Watching(Guid vm)
         {
-            lock (Running) return Running.Contains(vm);
+            lock (Running)
+            {
+                return Running.Contains(vm);
+            }
         }
 
         /// <summary>Crée la VM éteinte, disque de premier démarrage branché. Une étape qui échoue ne laisse ni VM, ni disque, ni clé.</summary>
@@ -30,7 +33,10 @@ namespace Vigie.Core.Virt
         {
             await HyperV.BuildDisk(s, image, log, progress, ct);
             var id = await HyperV.Create(s, log);
-            if (id == null) return null;
+            if (id == null)
+            {
+                return null;
+            }
             var vm = id.Value;
             try
             {
@@ -66,7 +72,12 @@ namespace Vigie.Core.Virt
         public static async Task<bool> Finish(Guid vm, int seconds)
         {
             lock (Running)
-                if (!Running.Add(vm)) return false;
+            {
+                if (!Running.Add(vm))
+                {
+                    return false;
+                }
+            }
             try
             {
                 var limit = DateTime.UtcNow.AddSeconds(seconds);
@@ -74,19 +85,28 @@ namespace Vigie.Core.Virt
                 {
                     if (await Done(vm))
                     {
-                        if (!await HyperV.DropSeed(vm)) return false;
+                        if (!await HyperV.DropSeed(vm))
+                        {
+                            return false;
+                        }
                         VmNet.VmEntry(vm).FirstBoot = false;
                         VmNet.Save();
                         return true;
                     }
-                    if (DateTime.UtcNow < limit) await Task.Delay(PollMs);
+                    if (DateTime.UtcNow < limit)
+                    {
+                        await Task.Delay(PollMs);
+                    }
                 }
                 while (DateTime.UtcNow < limit);
                 return false;
             }
             finally
             {
-                lock (Running) Running.Remove(vm);
+                lock (Running)
+                {
+                    Running.Remove(vm);
+                }
             }
         }
 
@@ -94,7 +114,10 @@ namespace Vigie.Core.Virt
         {
             var net = await VmNet.Read();
             var ip = net.Nics.FirstOrDefault(n => n.Vm == vm && n.Ip != null)?.Ip;
-            if (ip == null) return false;
+            if (ip == null)
+            {
+                return false;
+            }
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var r = await DockerProbe.Stream(ip, CloudSeed.Account, "test -f " + CloudSeed.DoneFile, VmKeys.Options(vm), null, cts.Token);
             return r.Ok;

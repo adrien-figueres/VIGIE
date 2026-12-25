@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- Seul endroit où la version se définit, sans zéros devant. build.cmd la change ; VersionVigie l'affiche. -->
+  <PropertyGroup>
+    <Version>1.1.0</Version>
+    <!-- Seules les règles nommées dans .editorconfig comptent. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisMode>None</AnalysisMode>
+  </PropertyGroup>
+
+</Project>

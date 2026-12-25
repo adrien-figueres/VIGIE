@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Vigie.Core;
 using Vigie.Core.Ad;
-using Vigie.Core.Licensing;
 using Vigie.Views.Pages;
 
 namespace Vigie.Views
@@ -21,29 +20,39 @@ namespace Vigie.Views
         {
             _picked = picked;
             SetResourceReference(BackgroundProperty, "B.Overlay");
-            if (!firstRun) MouseDown += (s, e) => { if (e.Source == this) Close(); };
+            if (!firstRun)
+            {
+                MouseDown += (s, e) =>
+                {
+                    if (e.Source == this)
+                    {
+                        Close();
+                    }
+                };
+            }
 
             var body = new StackPanel();
             body.Children.Add(PanelKit.Head(firstRun ? "Comment allez-vous utiliser Vigie ?" : "Changer de mode"));
             body.Children.Add(PanelKit.Note("Le choix est gardé dans les réglages et se change à tout moment avec le bouton de mode, en haut à gauche. "
-                + "Les deux modes partagent le même Vigie, la même licence et les mêmes réglages."));
+                + "Les deux modes partagent le même Vigie et les mêmes réglages."));
 
             var cards = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
             cards.Children.Add(Card(AppMode.Poste, "", "Poste de travail",
-                "Santé, diagnostic, nettoyage, disques, virtualisation, réseau et sécurité de cette machine.", "Offre Gratuite ou Pro"));
+                "Santé, diagnostic, nettoyage, disques, virtualisation, réseau et sécurité de cette machine."));
             cards.Children.Add(Card(AppMode.Domaine, "", "Serveur Active Directory",
                 "Un Vigie dédié au domaine : contrôleurs, comptes, groupes, UO, stratégies de groupe et scripts déployés sur les postes. "
-                + "Les modules utiles au serveur (réseau, système, pare-feu, sécurité, journaux) restent à portée.",
-                "Offre " + Entitlements.PlanName(PlanTier.Ad)));
+                + "Les modules utiles au serveur (réseau, système, pare-feu, sécurité, journaux) restent à portée."));
             body.Children.Add(cards);
 
             if (!firstRun)
+            {
                 body.Children.Add(new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     Children = { PanelKit.Knob("Fermer", (s, e) => Close(), "Btn", 14) }
                 });
+            }
 
             var frame = new Border { Width = 640, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(22), Child = body };
             frame.SetResourceReference(StyleProperty, "Glass");
@@ -52,10 +61,19 @@ namespace Vigie.Views
 
             Focusable = true;
             Loaded += (s, e) => Focus();
-            if (!firstRun) KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
+            if (!firstRun)
+            {
+                KeyDown += (s, e) =>
+                {
+                    if (e.Key == Key.Escape)
+                    {
+                        Close();
+                    }
+                };
+            }
         }
 
-        private Button Card(AppMode mode, string glyph, string title, string text, string plan)
+        private Button Card(AppMode mode, string glyph, string title, string text)
         {
             // Le mode AD n'a de sens que sur un poste du domaine, ouvert avec un compte du domaine qui a les droits d'administrateur.
             var blocked = mode == AppMode.Domaine ? AdCompat.Why : null;
@@ -67,7 +85,14 @@ namespace Vigie.Views
             content.Children.Add(icon);
             content.Children.Add(PanelKit.Head(title));
             content.Children.Add(PanelKit.Note(text, "T.Body", 6));
-            content.Children.Add(PanelKit.Note(blocked != null ? AdCompat.Label + " : " + blocked : current ? "Mode actuel" : plan, "T.Label", 10));
+            if (blocked != null)
+            {
+                content.Children.Add(PanelKit.Note(AdCompat.Label + " : " + blocked, "T.Label", 10));
+            }
+            else if (current)
+            {
+                content.Children.Add(PanelKit.Note("Mode actuel", "T.Label", 10));
+            }
 
             var b = new Button
             {
@@ -84,7 +109,11 @@ namespace Vigie.Views
                 b.ToolTip = AdCompat.Label + " : " + blocked;
                 ToolTipService.SetShowOnDisabled(b, true);
             }
-            b.Click += (s, e) => { Close(); _picked(mode); };
+            b.Click += (s, e) =>
+            {
+                Close();
+                _picked(mode);
+            };
             return b;
         }
 

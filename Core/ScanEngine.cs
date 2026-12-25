@@ -69,8 +69,25 @@ namespace Vigie.Core
         public bool HasPath => !string.IsNullOrEmpty(Path);
         public string SizeText => Size >= 0 ? Fmt.Size(Size) : "";
         public string Meta => string.Join(" · ", new[] { State, SizeText }.Where(x => !string.IsNullOrEmpty(x)));
-        public bool Delete { get => _delete; set { _delete = value; Raise(nameof(Delete)); } }
-        public string Result { get => _result; set { _result = value; Raise(nameof(Result)); Raise(nameof(HasResult)); } }
+        public bool Delete
+        {
+            get => _delete;
+            set
+            {
+                _delete = value;
+                Raise(nameof(Delete));
+            }
+        }
+        public string Result
+        {
+            get => _result;
+            set
+            {
+                _result = value;
+                Raise(nameof(Result));
+                Raise(nameof(HasResult));
+            }
+        }
         public bool HasResult => _result.Length > 0;
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -109,10 +126,22 @@ namespace Vigie.Core
         {
             get
             {
-                if (HistoryMode) return "Historique des détections";
-                if (Failed) return "Analyse impossible";
-                if (Canceled) return StillAlive ? "Annulation incomplète" : "Analyse annulée";
-                if (Engine.IsAntivirus) return Findings.Count == 0 ? "Rien trouvé par ce moteur" : Findings.Count + " menace(s) signalée(s)";
+                if (HistoryMode)
+                {
+                    return "Historique des détections";
+                }
+                if (Failed)
+                {
+                    return "Analyse impossible";
+                }
+                if (Canceled)
+                {
+                    return StillAlive ? "Annulation incomplète" : "Analyse annulée";
+                }
+                if (Engine.IsAntivirus)
+                {
+                    return Findings.Count == 0 ? "Rien trouvé par ce moteur" : Findings.Count + " menace(s) signalée(s)";
+                }
                 return Findings.Count == 0 ? "Rien à examiner" : Findings.Count + " élément(s) à examiner";
             }
         }
@@ -121,16 +150,29 @@ namespace Vigie.Core
         {
             get
             {
-                if (HistoryMode) return Findings.Count == 0 ? "Aucune détection enregistrée par Defender et lisible avec ces droits." : Findings.Count + " ligne(s) enregistrée(s) par Defender, la plus récente en tête.";
-                if (Failed) return Error;
-                if (Canceled) return StillAlive
-                    ? "Le processus n'a pas pu être arrêté : à vérifier dans le Gestionnaire des tâches. " + Error
-                    : "Processus arrêté. Le résultat est partiel, ne pas s'y fier. " + Error;
+                if (HistoryMode)
+                {
+                    return Findings.Count == 0 ? "Aucune détection enregistrée par Defender et lisible avec ces droits." : Findings.Count + " ligne(s) enregistrée(s) par Defender, la plus récente en tête.";
+                }
+                if (Failed)
+                {
+                    return Error;
+                }
+                if (Canceled)
+                {
+                    return StillAlive
+                        ? "Le processus n'a pas pu être arrêté : à vérifier dans le Gestionnaire des tâches. " + Error
+                        : "Processus arrêté. Le résultat est partiel, ne pas s'y fier. " + Error;
+                }
                 var scope = Files >= 0 ? " " + Files.ToString("N0", CultureInfo.CurrentCulture) + " fichier(s) analysé(s)." : "";
                 if (Engine.IsAntivirus && Findings.Count == 0)
+                {
                     return "Ce moteur n'a rien signalé sur la cible analysée." + scope + " Cela ne prouve pas que la machine est saine : un moteur ne voit que ce qu'il connaît." + (Error.Length > 0 ? " " + Error : "");
+                }
                 if (Engine.IsAntivirus)
+                {
                     return Engine.Name + " a signalé ces éléments." + scope + " Vigie n'a rien supprimé ni mis en quarantaine ; le moteur a agi selon ses propres règles, voir le statut de chaque élément." + (Error.Length > 0 ? " " + Error : "");
+                }
                 return (Findings.Count == 0 ? "Aucune entrée non signée." : "Non signé ne veut pas dire malveillant : ce sont des pistes à vérifier, pas des menaces.") + scope + (Error.Length > 0 ? " " + Error : "");
             }
         }
@@ -217,7 +259,10 @@ namespace Vigie.Core
                     .OrderByDescending(x => Version.Parse(x.m.Groups[1].Value))
                     .Select(x => Path.Combine(x.d.FullName, "MpCmdRun.exe"))
                     .FirstOrDefault(File.Exists);
-                if (best != null) return best;
+                if (best != null)
+                {
+                    return best;
+                }
             }
             catch { }
             var pf = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Windows Defender\MpCmdRun.exe");
@@ -239,7 +284,11 @@ namespace Vigie.Core
                 [pscustomobject]$o
                 """).ConfigureAwait(false);
             var r = rows.FirstOrDefault();
-            if (r == null) { s.Text = "État de Defender non lisible."; return s; }
+            if (r == null)
+            {
+                s.Text = "État de Defender non lisible.";
+                return s;
+            }
             s.OtherAv = Json.Strings(r["Other"]);
             var other = s.OtherAv.Length > 0 ? string.Join(", ", s.OtherAv) : null;
             if (!r.B("Ok") || r.S("Run") != "Running")
@@ -254,7 +303,9 @@ namespace Vigie.Core
             s.QuickAge = r.L("Q");
             s.FullAge = r.L("F");
             if (Regex.IsMatch(s.Mode, "not running", RegexOptions.IgnoreCase))
+            {
                 s.Text = other != null ? "Defender est à l'arrêt : " + other + " est l'antivirus actif. Utilisez un autre moteur." : "Defender est à l'arrêt.";
+            }
             else
             {
                 s.Scannable = true;
@@ -268,17 +319,26 @@ namespace Vigie.Core
         public override async Task<EngineState> State()
         {
             var s = await Status().ConfigureAwait(false);
-            if (MpCmdRun() == null) return new EngineState { Ready = false, Blocked = true, Tone = 3, Text = "MpCmdRun.exe introuvable sur ce poste." };
+            if (MpCmdRun() == null)
+            {
+                return new EngineState { Ready = false, Blocked = true, Tone = 3, Text = "MpCmdRun.exe introuvable sur ce poste." };
+            }
             return new EngineState { Ready = s.Scannable, Blocked = !s.Scannable, Tone = s.Scannable ? (s.SigAge > 7 ? 2 : 1) : 3, Text = s.Text };
         }
 
         private static async Task<ToolExit> Mp(string args, Action<string> line, CancellationToken ct)
         {
             var exe = MpCmdRun();
-            if (exe == null) throw new ToolRefused("MpCmdRun.exe introuvable.");
+            if (exe == null)
+            {
+                throw new ToolRefused("MpCmdRun.exe introuvable.");
+            }
             using var f = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.Read);
             var t = Authenticode.Check(f, Publishers);
-            if (!t.Ok) throw new ToolRefused("MpCmdRun.exe refusé : " + t.Reason);
+            if (!t.Ok)
+            {
+                throw new ToolRefused("MpCmdRun.exe refusé : " + t.Reason);
+            }
             return await ToolFetcher.Run(exe, args, Path.GetDirectoryName(exe), line, ct).ConfigureAwait(false);
         }
 
@@ -297,10 +357,20 @@ namespace Vigie.Core
             foreach (var raw in lines)
             {
                 var m = Regex.Match(raw, @"^\s*Threat\s*:\s*(.+?)\s*$");
-                if (m.Success) { threat = m.Groups[1].Value; continue; }
-                if (threat == null) continue;
+                if (m.Success)
+                {
+                    threat = m.Groups[1].Value;
+                    continue;
+                }
+                if (threat == null)
+                {
+                    continue;
+                }
                 m = Regex.Match(raw, @"^\s*(file|folder|process|regkey|regkeyvalue|service|webfile|behavior|amsi)\s*:\s*(.+?)\s*$", RegexOptions.IgnoreCase);
-                if (!m.Success) continue;
+                if (!m.Success)
+                {
+                    continue;
+                }
                 var isFile = m.Groups[1].Value.Equals("file", StringComparison.OrdinalIgnoreCase);
                 l.Add(new ScanFinding { Name = threat, Path = isFile ? m.Groups[2].Value : null, Status = "Détectée", Detail = isFile ? "" : m.Groups[1].Value + " : " + m.Groups[2].Value });
             }
@@ -349,17 +419,38 @@ namespace Vigie.Core
             {
                 log("Mise à jour des signatures…");
                 var u = await Mp("-SignatureUpdate", log, ct).ConfigureAwait(false);
-                if (ct.IsCancellationRequested) { r.Canceled = true; r.StillAlive = u.StillAlive; return; }
-                if (u.Code != 0) { log("La mise à jour des signatures a échoué (code " + u.Code + ") : analyse avec les signatures en place."); r.Extra = "Signatures non mises à jour."; }
+                if (ct.IsCancellationRequested)
+                {
+                    r.Canceled = true;
+                    r.StillAlive = u.StillAlive;
+                    return;
+                }
+                if (u.Code != 0)
+                {
+                    log("La mise à jour des signatures a échoué (code " + u.Code + ") : analyse avec les signatures en place.");
+                    r.Extra = "Signatures non mises à jour.";
+                }
             }
 
             var args = Arguments(t, o);
             log("MpCmdRun " + args);
             var lines = new List<string>();
             var start = DateTime.Now;
-            var e = await Mp(args, x => { lock (lines) lines.Add(x); log(x); }, ct).ConfigureAwait(false);
+            var e = await Mp(args, x =>
+            {
+                lock (lines)
+                {
+                    lines.Add(x);
+                }
+                log(x);
+            }, ct).ConfigureAwait(false);
             r.StillAlive = e.StillAlive;
-            if (e.Error != null) { r.Failed = true; r.Error = e.Error; return; }
+            if (e.Error != null)
+            {
+                r.Failed = true;
+                r.Error = e.Error;
+                return;
+            }
             if (ct.IsCancellationRequested)
             {
                 r.Canceled = true;
@@ -370,7 +461,10 @@ namespace Vigie.Core
             }
 
             List<string> copy;
-            lock (lines) copy = lines.ToList();
+            lock (lines)
+            {
+                copy = lines.ToList();
+            }
             r.Findings = ParseOutput(copy);
             if (!o.DetectOnly || !t.HasPath)
             {
@@ -378,12 +472,26 @@ namespace Vigie.Core
                 foreach (var h in hist)
                 {
                     var m = r.Findings.FirstOrDefault(x => string.Equals(x.Path, h.Path, StringComparison.OrdinalIgnoreCase) && x.Name == h.Name);
-                    if (m != null) { m.Status = h.Status; m.When = h.When; }
-                    else if (r.Findings.Count == 0 || !r.Findings.Any(x => x.Name == h.Name && x.Path == null)) r.Findings.Add(h);
+                    if (m != null)
+                    {
+                        m.Status = h.Status;
+                        m.When = h.When;
+                    }
+                    else if (r.Findings.Count == 0 || !r.Findings.Any(x => x.Name == h.Name && x.Path == null))
+                    {
+                        r.Findings.Add(h);
+                    }
                 }
             }
-            if (e.Code == 2 && r.Findings.Count == 0) r.Error = "MpCmdRun signale une erreur d'analyse (code 2) sans menace listée : tout n'a peut-être pas été lu.";
-            else if (e.Code != 0 && e.Code != 2) { r.Failed = true; r.Error = "MpCmdRun a échoué (code " + e.Code + ")."; }
+            if (e.Code == 2 && r.Findings.Count == 0)
+            {
+                r.Error = "MpCmdRun signale une erreur d'analyse (code 2) sans menace listée : tout n'a peut-être pas été lu.";
+            }
+            else if (e.Code != 0 && e.Code != 2)
+            {
+                r.Failed = true;
+                r.Error = "MpCmdRun a échoué (code " + e.Code + ").";
+            }
         }
 
         /// <summary>Analyse hors ligne : redémarre le poste aussitôt. Exige l'élévation et une confirmation côté interface.</summary>
@@ -427,10 +535,32 @@ namespace Vigie.Core
         {
             var s = new EngineState();
             var exp = Expires;
-            if (exp == null) { s.Ready = false; s.NeedsTool = true; s.Action = "Télécharger"; s.Text = "À télécharger (environ 230 Mo)."; }
-            else if (exp < DateTime.Now) { s.Ready = false; s.NeedsTool = true; s.Action = "Retélécharger"; s.Tone = 2; s.Text = "Copie expirée le " + exp.Value.ToString("dd/MM") + ", à retélécharger."; }
-            else { s.Tone = 1; s.Text = "Prêt, valable jusqu'au " + exp.Value.ToString("dd/MM") + "."; }
-            if (!Elevation.IsAdmin) { s.Ready = false; s.Tone = 2; s.Text += " Exige Vigie élevé."; }
+            if (exp == null)
+            {
+                s.Ready = false;
+                s.NeedsTool = true;
+                s.Action = "Télécharger";
+                s.Text = "À télécharger (environ 230 Mo).";
+            }
+            else if (exp < DateTime.Now)
+            {
+                s.Ready = false;
+                s.NeedsTool = true;
+                s.Action = "Retélécharger";
+                s.Tone = 2;
+                s.Text = "Copie expirée le " + exp.Value.ToString("dd/MM") + ", à retélécharger.";
+            }
+            else
+            {
+                s.Tone = 1;
+                s.Text = "Prêt, valable jusqu'au " + exp.Value.ToString("dd/MM") + ".";
+            }
+            if (!Elevation.IsAdmin)
+            {
+                s.Ready = false;
+                s.Tone = 2;
+                s.Text += " Exige Vigie élevé.";
+            }
             return Task.FromResult(s);
         }
 
@@ -455,8 +585,14 @@ namespace Vigie.Core
                 if (m.Success && threat != null)
                 {
                     var last = l[l.Count - 1];
-                    if (last.Path == null) last.Path = m.Groups[1].Value;
-                    else l.Add(new ScanFinding { Name = threat, Path = m.Groups[1].Value, Status = last.Status, Detail = "" });
+                    if (last.Path == null)
+                    {
+                        last.Path = m.Groups[1].Value;
+                    }
+                    else
+                    {
+                        l.Add(new ScanFinding { Name = threat, Path = m.Groups[1].Value, Status = last.Status, Detail = "" });
+                    }
                 }
             }
             return l;
@@ -467,20 +603,36 @@ namespace Vigie.Core
             try
             {
                 using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                if (offset > f.Length) offset = 0;
+                if (offset > f.Length)
+                {
+                    offset = 0;
+                }
                 f.Position = offset;
                 var b = new byte[f.Length - offset];
                 var n = f.Read(b, 0, b.Length);
                 var wide = n >= 4 && (b[1] == 0 || b[3] == 0);
                 return (wide ? Encoding.Unicode : Encoding.UTF8).GetString(b, 0, n);
             }
-            catch { return ""; }
+            catch
+            {
+                return "";
+            }
         }
 
         public override async Task Run(ScanTarget t, ScanOptions o, ScanOutcome r, Action<string> log, Action<long> tick, CancellationToken ct)
         {
-            if (!Elevation.IsAdmin) { r.Failed = true; r.Error = "Safety Scanner exige Vigie élevé."; return; }
-            if (Expires < DateTime.Now) { r.Failed = true; r.Error = "Cette copie a expiré : Microsoft demande de retélécharger l'outil."; return; }
+            if (!Elevation.IsAdmin)
+            {
+                r.Failed = true;
+                r.Error = "Safety Scanner exige Vigie élevé.";
+                return;
+            }
+            if (Expires < DateTime.Now)
+            {
+                r.Failed = true;
+                r.Error = "Cette copie a expiré : Microsoft demande de retélécharger l'outil.";
+                return;
+            }
 
             using var lease = await Task.Run(() => ToolFetcher.Lease(Tool)).ConfigureAwait(false);
             log("Signature vérifiée : " + lease.Publisher + ". " + lease.Note);
@@ -497,18 +649,29 @@ namespace Vigie.Core
                     var text = ReadFrom(Log, pos);
                     pos = new FileInfo(Log).Length;
                     seen.Append(text);
-                    foreach (var line in text.Split('\r', '\n').Where(x => x.Trim().Length > 0)) log(line);
+                    foreach (var line in text.Split('\r', '\n').Where(x => x.Trim().Length > 0))
+                    {
+                        log(line);
+                    }
                 }
             }
             var e = await run.ConfigureAwait(false);
             r.StillAlive = e.StillAlive;
             r.Canceled = ct.IsCancellationRequested;
-            if (e.Error != null) { r.Failed = true; r.Error = e.Error; return; }
+            if (e.Error != null)
+            {
+                r.Failed = true;
+                r.Error = e.Error;
+                return;
+            }
             var tail = ReadFrom(Log, pos);
             seen.Append(tail);
             r.Findings = ParseLog(seen.ToString().Split('\r', '\n'));
             r.ReportPath = File.Exists(Log) ? Log : null;
-            if (seen.Length == 0 && !r.Canceled) r.Error = "Aucune ligne ajoutée au journal : l'outil a peut-être été fermé avant d'analyser.";
+            if (seen.Length == 0 && !r.Canceled)
+            {
+                r.Error = "Aucune ligne ajoutée au journal : l'outil a peut-être été fermé avant d'analyser.";
+            }
         }
 
         private string Locate() => ToolFetcher.Locate(Tool, "msert.exe");
@@ -545,8 +708,22 @@ namespace Vigie.Core
         public override Task<EngineState> State()
         {
             var s = new EngineState();
-            if (!ToolFetcher.Installed(Tool)) { s.Ready = false; s.NeedsTool = true; s.Action = "Télécharger"; s.Text = "À télécharger : 226 Mo, puis plus de 200 Mo de base."; return Task.FromResult(s); }
-            if (!HasDb) { s.Ready = false; s.Action = "Télécharger la base"; s.Tone = 2; s.Text = "Programme prêt, base de signatures absente (plus de 200 Mo)."; return Task.FromResult(s); }
+            if (!ToolFetcher.Installed(Tool))
+            {
+                s.Ready = false;
+                s.NeedsTool = true;
+                s.Action = "Télécharger";
+                s.Text = "À télécharger : 226 Mo, puis plus de 200 Mo de base.";
+                return Task.FromResult(s);
+            }
+            if (!HasDb)
+            {
+                s.Ready = false;
+                s.Action = "Télécharger la base";
+                s.Tone = 2;
+                s.Text = "Programme prêt, base de signatures absente (plus de 200 Mo).";
+                return Task.FromResult(s);
+            }
             var day = Directory.GetFiles(DbDir, "daily.c?d").Select(File.GetLastWriteTime).Max();
             s.Action = "Mettre à jour la base";
             s.Tone = (DateTime.Now - day).TotalDays > 3 ? 2 : 1;
@@ -571,8 +748,14 @@ namespace Vigie.Core
         public static List<string> Paths(ScanTarget t)
         {
             string P(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
-            if (t.HasPath) return new List<string> { t.Path };
-            if (t.Kind == ScanKind.Full) return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.RootDirectory.FullName).ToList();
+            if (t.HasPath)
+            {
+                return new List<string> { t.Path };
+            }
+            if (t.Kind == ScanKind.Full)
+            {
+                return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.RootDirectory.FullName).ToList();
+            }
             return new[] { Path.Combine(P(Environment.SpecialFolder.UserProfile), "Downloads"), P(Environment.SpecialFolder.DesktopDirectory), Path.GetTempPath().TrimEnd('\\'), P(Environment.SpecialFolder.ApplicationData), P(Environment.SpecialFolder.LocalApplicationData) }
                 .Where(Directory.Exists).Distinct().ToList();
         }
@@ -592,10 +775,24 @@ namespace Vigie.Core
             {
                 log("Mise à jour de la base…");
                 var u = await UpdateDb(log, ct).ConfigureAwait(false);
-                if (ct.IsCancellationRequested) { r.Canceled = true; r.StillAlive = u.StillAlive; return; }
-                if (u.Code != 0) { log("freshclam a échoué (code " + u.Code + ")."); r.Extra = "Base non mise à jour."; }
+                if (ct.IsCancellationRequested)
+                {
+                    r.Canceled = true;
+                    r.StillAlive = u.StillAlive;
+                    return;
+                }
+                if (u.Code != 0)
+                {
+                    log("freshclam a échoué (code " + u.Code + ").");
+                    r.Extra = "Base non mise à jour.";
+                }
             }
-            if (!HasDb) { r.Failed = true; r.Error = "Base de signatures absente."; return; }
+            if (!HasDb)
+            {
+                r.Failed = true;
+                r.Error = "Base de signatures absente.";
+                return;
+            }
 
             Directory.CreateDirectory(Reports);
             var report = Path.Combine(Reports, "clamav-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".log");
@@ -606,27 +803,59 @@ namespace Vigie.Core
             var e = await ToolFetcher.Run(ToolFetcher.Locate(Tool, "clamscan.exe"), Arguments(t, report), null, x =>
             {
                 var f = ParseLine(x);
-                if (f != null) { lock (found) found.Add(f); log(x); return; }
-                if (x.EndsWith(": OK"))
+                if (f != null)
+                {
+                    lock (found)
+                    {
+                        found.Add(f);
+                    }
+                    log(x);
+                    return;
+                }
+                if (x.EndsWith(": OK", StringComparison.Ordinal))
                 {
                     tick(++files);
-                    if (++shown % 200 == 1) log(x);
+                    if (++shown % 200 == 1)
+                    {
+                        log(x);
+                    }
                     return;
                 }
                 log(x);
                 var m = Regex.Match(x, @"^Scanned files:\s*(\d+)");
-                if (m.Success) r.Files = long.Parse(m.Groups[1].Value);
+                if (m.Success)
+                {
+                    r.Files = long.Parse(m.Groups[1].Value);
+                }
             }, ct).ConfigureAwait(false);
 
             r.StillAlive = e.StillAlive;
             r.Canceled = e.Canceled;
-            lock (found) r.Findings = found.ToList();
+            lock (found)
+            {
+                r.Findings = found.ToList();
+            }
             r.ReportPath = File.Exists(report) ? report : null;
-            if (r.ReportPath != null) r.ExtraTraces.Add(new TraceDecl { Label = "Rapport ClamAV", Path = report, Kind = TraceKind.File, Evidence = true, Why = "Liste de ce qui a été analysé et signalé." });
-            if (e.Error != null) { r.Failed = true; r.Error = e.Error; return; }
+            if (r.ReportPath != null)
+            {
+                r.ExtraTraces.Add(new TraceDecl { Label = "Rapport ClamAV", Path = report, Kind = TraceKind.File, Evidence = true, Why = "Liste de ce qui a été analysé et signalé." });
+            }
+            if (e.Error != null)
+            {
+                r.Failed = true;
+                r.Error = e.Error;
+                return;
+            }
             // 0 : rien, 1 : détections, 2 : erreurs (fichiers illisibles par exemple).
-            if (e.Code == 2 && !r.Canceled) r.Error = "ClamAV signale des erreurs : certains fichiers n'ont pas été lus.";
-            else if (e.Code != 0 && e.Code != 1 && !r.Canceled) { r.Failed = true; r.Error = "clamscan a échoué (code " + e.Code + ")."; }
+            if (e.Code == 2 && !r.Canceled)
+            {
+                r.Error = "ClamAV signale des erreurs : certains fichiers n'ont pas été lus.";
+            }
+            else if (e.Code != 0 && e.Code != 1 && !r.Canceled)
+            {
+                r.Failed = true;
+                r.Error = "clamscan a échoué (code " + e.Code + ").";
+            }
         }
     }
 
@@ -654,9 +883,23 @@ namespace Vigie.Core
         public override Task<EngineState> State()
         {
             var s = new EngineState();
-            if (!ToolFetcher.Installed(Tool)) { s.Ready = false; s.NeedsTool = true; s.Action = "Télécharger"; s.Text = "À télécharger (" + Fmt.Size(Tool.ApproxBytes) + ")."; }
-            else { s.Tone = 1; s.Text = "Prêt."; }
-            if (!EulaAccepted) { s.Ready = false; s.Text += " Licence à accepter."; }
+            if (!ToolFetcher.Installed(Tool))
+            {
+                s.Ready = false;
+                s.NeedsTool = true;
+                s.Action = "Télécharger";
+                s.Text = "À télécharger (" + Fmt.Size(Tool.ApproxBytes) + ").";
+            }
+            else
+            {
+                s.Tone = 1;
+                s.Text = "Prêt.";
+            }
+            if (!EulaAccepted)
+            {
+                s.Ready = false;
+                s.Text += " Licence à accepter.";
+            }
             return Task.FromResult(s);
         }
 
@@ -667,11 +910,21 @@ namespace Vigie.Core
             string[] head = null;
             foreach (var x in lines)
             {
-                if (!x.Contains("\t")) continue;
+                if (!x.Contains("\t"))
+                {
+                    continue;
+                }
                 var c = x.Split('\t').Select(v => v.Trim().Trim('"')).ToArray();
-                if (head == null) { head = c; continue; }
+                if (head == null)
+                {
+                    head = c;
+                    continue;
+                }
                 var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                for (var i = 0; i < head.Length && i < c.Length; i++) d[head[i]] = c[i];
+                for (var i = 0; i < head.Length && i < c.Length; i++)
+                {
+                    d[head[i]] = c[i];
+                }
                 rows.Add(d);
             }
             return rows;
@@ -681,7 +934,10 @@ namespace Vigie.Core
 
         protected async Task<List<string>> Exec(string name, string args, ScanOutcome r, Action<string> log, Action<long> tick, CancellationToken ct)
         {
-            if (!EulaAccepted) throw new ToolRefused("Licence Sysinternals non acceptée : outil non lancé.");
+            if (!EulaAccepted)
+            {
+                throw new ToolRefused("Licence Sysinternals non acceptée : outil non lancé.");
+            }
             Directory.CreateDirectory(ClamEngine.Reports);
             var report = Path.Combine(ClamEngine.Reports, name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".csv");
             using var lease = await Task.Run(() => ToolFetcher.Lease(Tool)).ConfigureAwait(false);
@@ -691,14 +947,28 @@ namespace Vigie.Core
             long n = 0;
             var e = await ToolFetcher.Run(ToolFetcher.Locate(Tool, Exe), "-accepteula " + args, null, x =>
             {
-                lock (lines) lines.Add(x);
+                lock (lines)
+                {
+                    lines.Add(x);
+                }
                 tick(++n);
-                if (n <= 40 || n % 50 == 0) log(x);
+                if (n <= 40 || n % 50 == 0)
+                {
+                    log(x);
+                }
             }, ct).ConfigureAwait(false);
             r.StillAlive = e.StillAlive;
             r.Canceled = e.Canceled;
-            if (e.Error != null) { r.Failed = true; r.Error = e.Error; }
-            else if (e.Code != 0 && !e.Canceled && lines.Count == 0) { r.Failed = true; r.Error = Exe + " a échoué (code " + e.Code + ")."; }
+            if (e.Error != null)
+            {
+                r.Failed = true;
+                r.Error = e.Error;
+            }
+            else if (e.Code != 0 && !e.Canceled && lines.Count == 0)
+            {
+                r.Failed = true;
+                r.Error = Exe + " a échoué (code " + e.Code + ").";
+            }
             lock (lines)
             {
                 File.WriteAllLines(report, lines, Encoding.UTF8);
@@ -773,7 +1043,12 @@ namespace Vigie.Core
 
         public override async Task Run(ScanTarget t, ScanOptions o, ScanOutcome r, Action<string> log, Action<long> tick, CancellationToken ct)
         {
-            if (!t.HasPath) { r.Failed = true; r.Error = "Choisissez un dossier ou un disque."; return; }
+            if (!t.HasPath)
+            {
+                r.Failed = true;
+                r.Error = "Choisissez un dossier ou un disque.";
+                return;
+            }
             var l = await Exec("sigcheck", Arguments(t), r, log, tick, ct).ConfigureAwait(false);
             r.Findings = Parse(l);
         }
@@ -784,7 +1059,13 @@ namespace Vigie.Core
     /// <summary>Mesure avant et après : seul ce qui a réellement changé est présenté, avec sa taille et son chemin.</summary>
     public sealed class TraceSnapshot
     {
-        private sealed class Stamp { public bool Exists, Readable = true; public long Size; public DateTime Time; public HashSet<string> Keys; }
+        private sealed class Stamp
+        {
+            public bool Exists, Readable = true;
+            public long Size;
+            public DateTime Time;
+            public HashSet<string> Keys;
+        }
         private readonly Dictionary<TraceDecl, Stamp> _d = new Dictionary<TraceDecl, Stamp>();
 
         private static Stamp Measure(TraceDecl t)
@@ -796,38 +1077,77 @@ namespace Vigie.Core
                 {
                     case TraceKind.File:
                         var f = new FileInfo(t.Path);
-                        if (f.Exists) { s.Exists = true; s.Size = f.Length; s.Time = f.LastWriteTimeUtc; }
+                        if (f.Exists)
+                        {
+                            s.Exists = true;
+                            s.Size = f.Length;
+                            s.Time = f.LastWriteTimeUtc;
+                        }
                         break;
                     case TraceKind.Folder:
                         var d = new DirectoryInfo(t.Path);
                         // Exists est faux sur un dossier refusé : l'accès direct distingue « absent » de « interdit ».
                         s.Exists = d.Exists;
-                        if (!s.Exists) { try { Directory.GetFiles(t.Path); } catch (UnauthorizedAccessException) { s.Exists = true; s.Readable = false; } catch { } }
+                        if (!s.Exists)
+                        {
+                            try
+                            {
+                                Directory.GetFiles(t.Path);
+                            }
+                            catch (UnauthorizedAccessException)
+                            {
+                                s.Exists = true;
+                                s.Readable = false;
+                            }
+                            catch { }
+                        }
                         if (s.Exists && s.Readable)
+                        {
                             foreach (var x in d.EnumerateFiles("*", SearchOption.AllDirectories))
                             {
                                 s.Size += x.Length;
-                                if (x.LastWriteTimeUtc > s.Time) s.Time = x.LastWriteTimeUtc;
+                                if (x.LastWriteTimeUtc > s.Time)
+                                {
+                                    s.Time = x.LastWriteTimeUtc;
+                                }
                             }
+                        }
                         break;
                     case TraceKind.RegistryTree:
                         s.Keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         using (var k = Registry.CurrentUser.OpenSubKey(SysinternalsEngine.KeyRoot))
                         {
-                            if (k != null) { s.Exists = true; s.Keys.UnionWith(k.GetSubKeyNames()); }
+                            if (k != null)
+                            {
+                                s.Exists = true;
+                                s.Keys.UnionWith(k.GetSubKeyNames());
+                            }
                         }
                         break;
                 }
             }
-            catch (UnauthorizedAccessException) { s.Exists = true; s.Readable = false; }
-            catch { s.Exists = false; }
+            catch (UnauthorizedAccessException)
+            {
+                s.Exists = true;
+                s.Readable = false;
+            }
+            catch
+            {
+                s.Exists = false;
+            }
             return s;
         }
 
         public static TraceSnapshot Take(IEnumerable<TraceDecl> decl)
         {
             var o = new TraceSnapshot();
-            foreach (var t in decl) if (t.Kind != TraceKind.Note) o._d[t] = Measure(t);
+            foreach (var t in decl)
+            {
+                if (t.Kind != TraceKind.Note)
+                {
+                    o._d[t] = Measure(t);
+                }
+            }
             return o;
         }
 
@@ -844,7 +1164,10 @@ namespace Vigie.Core
             {
                 if (t.Kind == TraceKind.Note)
                 {
-                    if (t.Path == null) l.Add(Item(t, "Non mesuré", -1));
+                    if (t.Path == null)
+                    {
+                        l.Add(Item(t, "Non mesuré", -1));
+                    }
                     continue;
                 }
                 var a = _d[t];
@@ -859,16 +1182,37 @@ namespace Vigie.Core
                     }
                     continue;
                 }
-                if (!b.Exists) continue;
-                if (!b.Readable) { var i = Item(t, "Illisible sans élévation", -1); i.CanDelete = Elevation.IsAdmin; l.Add(i); continue; }
-                if (!a.Exists) l.Add(Item(t, "Créé", b.Size));
-                else if (b.Size != a.Size || b.Time != a.Time) l.Add(Item(t, "Modifié", b.Size));
-                else if (t.Always) l.Add(Item(t, "Présent", b.Size));
+                if (!b.Exists)
+                {
+                    continue;
+                }
+                if (!b.Readable)
+                {
+                    var i = Item(t, "Illisible sans élévation", -1);
+                    i.CanDelete = Elevation.IsAdmin;
+                    l.Add(i);
+                    continue;
+                }
+                if (!a.Exists)
+                {
+                    l.Add(Item(t, "Créé", b.Size));
+                }
+                else if (b.Size != a.Size || b.Time != a.Time)
+                {
+                    l.Add(Item(t, "Modifié", b.Size));
+                }
+                else if (t.Always)
+                {
+                    l.Add(Item(t, "Présent", b.Size));
+                }
             }
             foreach (var t in extra)
             {
                 var m = Measure(t);
-                if (m.Exists) l.Add(Item(t, "Créé", m.Size));
+                if (m.Exists)
+                {
+                    l.Add(Item(t, "Créé", m.Size));
+                }
             }
             return l;
         }
@@ -887,9 +1231,15 @@ namespace Vigie.Core
                         var dir = t.DeleteTarget ?? t.Path;
                         if (t.DeleteTarget != null)
                         {
-                            foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) File.Delete(f);
+                            foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                            {
+                                File.Delete(f);
+                            }
                         }
-                        else Directory.Delete(dir, true);
+                        else
+                        {
+                            Directory.Delete(dir, true);
+                        }
                         break;
                     case TraceKind.RegistryTree:
                         var name = t.Path.Substring(t.Path.LastIndexOf('\\') + 1);
@@ -907,9 +1257,18 @@ namespace Vigie.Core
                         return "Non supprimable par Vigie.";
                 }
             }
-            catch (UnauthorizedAccessException) { return Elevation.IsAdmin ? "Refusé par Windows : la protection contre les falsifications peut l'interdire." : "Accès refusé : relancer Vigie élevé."; }
-            catch (IOException ex) { return "Échec : " + ex.Message; }
-            catch (Exception ex) { return "Échec : " + ex.Message; }
+            catch (UnauthorizedAccessException)
+            {
+                return Elevation.IsAdmin ? "Refusé par Windows : la protection contre les falsifications peut l'interdire." : "Accès refusé : relancer Vigie élevé.";
+            }
+            catch (IOException ex)
+            {
+                return "Échec : " + ex.Message;
+            }
+            catch (Exception ex)
+            {
+                return "Échec : " + ex.Message;
+            }
             return "Supprimé";
         }
     }

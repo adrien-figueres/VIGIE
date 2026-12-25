@@ -53,10 +53,22 @@ namespace Vigie.Core
         public static string XPath(DateTime? since, int[] levels = null, string[] providers = null, int[] ids = null)
         {
             var p = new List<string>();
-            if (providers != null && providers.Length > 0) p.Add("Provider[" + string.Join(" or ", providers.Select(x => "@Name='" + x + "'")) + "]");
-            if (levels != null && levels.Length > 0) p.Add("(" + string.Join(" or ", levels.Select(x => "Level=" + x)) + ")");
-            if (ids != null && ids.Length > 0) p.Add("(" + string.Join(" or ", ids.Select(x => "EventID=" + x)) + ")");
-            if (since.HasValue) p.Add(Since(since.Value));
+            if (providers != null && providers.Length > 0)
+            {
+                p.Add("Provider[" + string.Join(" or ", providers.Select(x => "@Name='" + x + "'")) + "]");
+            }
+            if (levels != null && levels.Length > 0)
+            {
+                p.Add("(" + string.Join(" or ", levels.Select(x => "Level=" + x)) + ")");
+            }
+            if (ids != null && ids.Length > 0)
+            {
+                p.Add("(" + string.Join(" or ", ids.Select(x => "EventID=" + x)) + ")");
+            }
+            if (since.HasValue)
+            {
+                p.Add(Since(since.Value));
+            }
             return p.Count == 0 ? "*" : "*[System[" + string.Join(" and ", p) + "]]";
         }
 
@@ -80,11 +92,17 @@ namespace Vigie.Core
                         RecordId = e.RecordId ?? 0,
                         Subject = Subject(e)
                     };
-                    if (message) x.Message = Describe(e);
+                    if (message)
+                    {
+                        x.Message = Describe(e);
+                    }
                     if (data)
                     {
                         x.Data = new Dictionary<string, string>();
-                        foreach (Match m in DataRx.Matches(e.ToXml())) x.Data[m.Groups[1].Value] = m.Groups[2].Value;
+                        foreach (Match m in DataRx.Matches(e.ToXml()))
+                        {
+                            x.Data[m.Groups[1].Value] = m.Groups[2].Value;
+                        }
                     }
                     list.Add(x);
                 }
@@ -97,7 +115,11 @@ namespace Vigie.Core
         {
             var n = 0;
             using var r = new EventLogReader(new EventLogQuery(log, PathType.LogName, xpath));
-            while (n < max && r.ReadEvent() is EventRecord e) { e.Dispose(); n++; }
+            while (n < max && r.ReadEvent() is EventRecord e)
+            {
+                e.Dispose();
+                n++;
+            }
             return n;
         }
 
@@ -109,13 +131,22 @@ namespace Vigie.Core
                 using var e = r.ReadEvent();
                 return e == null ? "" : Describe(e);
             }
-            catch { return ""; }
+            catch
+            {
+                return "";
+            }
         }
 
         private static string Describe(EventRecord e)
         {
-            try { return e.FormatDescription() ?? ""; }
-            catch { return ""; }
+            try
+            {
+                return e.FormatDescription() ?? "";
+            }
+            catch
+            {
+                return "";
+            }
         }
 
         // Le sujet (application ou service visé) distingue 300 plantages d'une appli de 300 plantages variés.
@@ -125,7 +156,9 @@ namespace Vigie.Core
             {
                 var p = e.ProviderName ?? "";
                 if ((p == "Application Error" || p == "Application Hang" || p == "Service Control Manager") && e.Properties.Count > 0)
+                {
                     return e.Properties[0].Value?.ToString() ?? "";
+                }
             }
             catch { }
             return "";
@@ -184,7 +217,10 @@ namespace Vigie.Core
                     if (m.Success)
                     {
                         c.Code = (uint)Convert.ToUInt64(m.Groups[1].Value, 16);
-                        for (var i = 0; i < 4; i++) c.P[i] = Convert.ToUInt64(m.Groups[i + 2].Value, 16);
+                        for (var i = 0; i < 4; i++)
+                        {
+                            c.P[i] = Convert.ToUInt64(m.Groups[i + 2].Value, 16);
+                        }
                         c.Params = string.Join(", ", c.P.Select(v => "0x" + v.ToString("x")));
                         c.CodeSource = "événement 1001";
                     }
@@ -196,17 +232,25 @@ namespace Vigie.Core
             try
             {
                 if (Directory.Exists(DumpDir))
+                {
                     foreach (var f in new DirectoryInfo(DumpDir).GetFiles("*.dmp").Where(f => f.LastWriteTime >= since))
                     {
                         // Le fichier est écrit au redémarrage suivant, quelques secondes avant l'événement.
                         var c = list.FirstOrDefault(r => string.Equals(Path.GetFileName(r.DumpPath), f.Name, StringComparison.OrdinalIgnoreCase))
                                 ?? list.FirstOrDefault(r => r.DumpPath.Length == 0 && Math.Abs((r.Time - f.LastWriteTime).TotalMinutes) < 5);
-                        if (c == null) list.Add(c = new CrashRecord { Time = f.LastWriteTime, DumpPath = f.FullName });
+                        if (c == null)
+                        {
+                            list.Add(c = new CrashRecord { Time = f.LastWriteTime, DumpPath = f.FullName });
+                        }
                         c.DumpPath = f.FullName;
                         c.DumpExists = true;
                         c.DumpSize = f.Length;
-                        if (c.Code == 0) TryHeader(c, f.FullName);
+                        if (c.Code == 0)
+                        {
+                            TryHeader(c, f.FullName);
+                        }
                     }
+                }
             }
             catch { }
             return list.OrderByDescending(c => c.Time).ToList();
@@ -219,10 +263,19 @@ namespace Vigie.Core
             {
                 using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 var h = new byte[0x60];
-                if (f.Read(h, 0, h.Length) < h.Length) return;
-                if (System.Text.Encoding.ASCII.GetString(h, 0, 8) != "PAGEDU64") return;
+                if (f.Read(h, 0, h.Length) < h.Length)
+                {
+                    return;
+                }
+                if (System.Text.Encoding.ASCII.GetString(h, 0, 8) != "PAGEDU64")
+                {
+                    return;
+                }
                 c.Code = BitConverter.ToUInt32(h, 0x38);
-                for (var i = 0; i < 4; i++) c.P[i] = BitConverter.ToUInt64(h, 0x40 + i * 8);
+                for (var i = 0; i < 4; i++)
+                {
+                    c.P[i] = BitConverter.ToUInt64(h, 0x40 + i * 8);
+                }
                 c.Params = string.Join(", ", c.P.Select(v => "0x" + v.ToString("x")));
                 c.CodeSource = "en-tête du fichier";
             }
@@ -234,26 +287,48 @@ namespace Vigie.Core
         {
             var since = DateTime.Now.AddDays(-days);
             var l = new List<EvLite>();
-            try { l.AddRange(EventRead.Query("System", EventRead.XPath(since, null, new[] { "Microsoft-Windows-Kernel-Power" }, new[] { 41 }), 300, false, true)); } catch { }
-            try { l.AddRange(EventRead.Query("System", EventRead.XPath(since, null, new[] { "EventLog" }, new[] { 6008 }), 300, true)); } catch { }
+            try
+            {
+                l.AddRange(EventRead.Query("System", EventRead.XPath(since, null, new[] { "Microsoft-Windows-Kernel-Power" }, new[] { 41 }), 300, false, true));
+            }
+            catch { }
+            try
+            {
+                l.AddRange(EventRead.Query("System", EventRead.XPath(since, null, new[] { "EventLog" }, new[] { 6008 }), 300, true));
+            }
+            catch { }
             return l.OrderByDescending(x => x.Time).ToList();
         }
 
         /// <summary>Lecture humaine d'un Kernel-Power 41. Ne conclut jamais à une cause : le journal ne la connaît pas.</summary>
         public static string Explain41(EvLite e)
         {
-            if (!uint.TryParse(e.D("BugcheckCode"), out var code)) code = 0;
+            if (!uint.TryParse(e.D("BugcheckCode"), out var code))
+            {
+                code = 0;
+            }
             if (code != 0)
             {
                 var b = EventKnowledge.BugCheck(code);
                 return "Écran bleu " + "0x" + code.ToString("X") + (b != null ? " (" + b.Name + ")" : "");
             }
             if (long.TryParse(e.D("BootAppStatus"), out var boot) && boot != 0)
+            {
                 return "Reprise du démarrage rapide en échec (état 0x" + boot.ToString("X8") + ") : Windows repart de zéro, ce n'est pas un plantage en cours d'usage.";
+            }
             var sleep = e.D("SleepInProgress");
-            if (sleep == "6") return "Survenu autour d'un arrêt (SleepInProgress=6) : probablement un arrêt ou un démarrage rapide qui n'a pas abouti proprement.";
-            if (sleep.Length > 0 && sleep != "0") return "Survenu pendant une entrée ou sortie de veille (SleepInProgress=" + sleep + ").";
-            if (e.D("PowerButtonTimestamp").Length > 0 && e.D("PowerButtonTimestamp") != "0") return "Bouton d'alimentation maintenu ou arrêt forcé.";
+            if (sleep == "6")
+            {
+                return "Survenu autour d'un arrêt (SleepInProgress=6) : probablement un arrêt ou un démarrage rapide qui n'a pas abouti proprement.";
+            }
+            if (sleep.Length > 0 && sleep != "0")
+            {
+                return "Survenu pendant une entrée ou sortie de veille (SleepInProgress=" + sleep + ").";
+            }
+            if (e.D("PowerButtonTimestamp").Length > 0 && e.D("PowerButtonTimestamp") != "0")
+            {
+                return "Bouton d'alimentation maintenu ou arrêt forcé.";
+            }
             return "Coupure sans écran bleu : alimentation, gel complet ou arrêt forcé.";
         }
 
@@ -262,7 +337,10 @@ namespace Vigie.Core
         {
             var notes = new List<string>();
             var known = crashes.Where(c => c.Code != 0).ToList();
-            if (known.Count == 0) return notes;
+            if (known.Count == 0)
+            {
+                return notes;
+            }
 
             var byCode = known.GroupBy(c => c.Code).OrderByDescending(g => g.Count()).ToList();
             notes.Add(known.Count + " plantage(s) analysé(s) : " + string.Join(", ", byCode.Select(g => g.Count() + " × 0x" + g.Key.ToString("X") + " " + (EventKnowledge.BugCheck(g.Key)?.Name ?? "code inconnu"))) + ".");
@@ -272,16 +350,26 @@ namespace Vigie.Core
             var same = known.Where(c => c.FaultAddress != 0).GroupBy(c => c.FaultAddress & 0xFFFF).Where(g => g.Count() >= 2)
                 .OrderByDescending(g => g.Count()).FirstOrDefault();
             if (same != null)
+            {
                 notes.Add(same.Count() + " plantages partagent la même fin d'adresse fautive (…" + same.Key.ToString("x4") + ") malgré des adresses de chargement différentes : piste forte d'une même instruction dans un même pilote. Seule une analyse du dump en administrateur (WinDbg, !analyze -v) peut le nommer.");
+            }
 
             if (known.Any(c => c.Code == 0xD1 && c.P[0] == c.P[3] && c.P[2] == 8))
+            {
                 notes.Add("Un arrêt 0xD1 montre une tentative d'exécution à une adresse qui n'est pas du code : pointeur corrompu, par un pilote ou par une barrette défaillante.");
+            }
             if (known.Select(c => c.Code).Distinct().Count() >= 3)
+            {
                 notes.Add("Plusieurs codes différents : quand les symptômes varient, regarder aussi le matériel (mémoire, alimentation, surcadençage) et pas seulement un pilote.");
+            }
             if (known.Select(c => c.Code).Distinct().Count() >= 2 && Regex.IsMatch(Health.Machine.Cpu ?? "", @"i[579]-1[34]\d{3}"))
+            {
                 notes.Add("Ce processeur Intel de 13e ou 14e génération fait partie de ceux touchés par l'instabilité Vmin Shift reconnue par Intel, qui donne des codes variés : vérifier que le BIOS embarque le microcode correctif (0x12F ou plus récent).");
+            }
             if (known.Any(c => c.Code == 0x124 || c.Code == 0x9C || c.Code == 0x101))
+            {
                 notes.Add("Un code matériel figure dans la liste : examiner processeur, température, alimentation et réglages BIOS avant les pilotes.");
+            }
             return notes;
         }
     }
@@ -311,7 +399,10 @@ namespace Vigie.Core
         public static string Normalize(string provider)
         {
             var p = (provider ?? "").Trim();
-            if (p.StartsWith("Microsoft-Windows-", StringComparison.OrdinalIgnoreCase)) p = p.Substring(18);
+            if (p.StartsWith("Microsoft-Windows-", StringComparison.OrdinalIgnoreCase))
+            {
+                p = p.Substring(18);
+            }
             return p.ToLowerInvariant();
         }
 

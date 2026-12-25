@@ -25,7 +25,10 @@ namespace Vigie.Core.Virt
         /// <summary>Chemin de la clé privée de cette VM, ou null si elle n'en a pas encore.</summary>
         public static string Find(Guid vm)
         {
-            if (!Settings.Writable) return null;
+            if (!Settings.Writable)
+            {
+                return null;
+            }
             var file = FileOf(vm);
             return File.Exists(file) ? file : null;
         }
@@ -37,7 +40,10 @@ namespace Vigie.Core.Virt
         public static string Options(Guid vm)
         {
             var key = Find(vm);
-            if (key == null) return null;
+            if (key == null)
+            {
+                return null;
+            }
             var options = "-o IdentitiesOnly=yes -i \"" + key.Replace('\\', '/').Replace("%", "%%") + "\""; // ssh développe les % de ce chemin
             return File.Exists(HostKeyOf(vm) + ".pub") ? options + " -o HostKeyAlias=vm-" + vm.ToString("N") : options;
         }
@@ -45,9 +51,18 @@ namespace Vigie.Core.Virt
         /// <summary>Crée la clé au besoin et retourne sa partie publique, seule à sortir de ce poste.</summary>
         public static async Task<string> Ensure(Guid vm)
         {
-            if (!Settings.Writable) throw new ArgumentException("Le dossier de Vigie n'est pas modifiable, ou le mode Fantôme est actif : aucune clé ne peut être gardée.");
-            if (!CanProtect()) throw new ArgumentException("Le dossier de Vigie doit être sur un volume NTFS ou ReFS local pour protéger la clé.");
-            if (!File.Exists(KeyGen)) throw new ArgumentException("Client OpenSSH absent de Windows.");
+            if (!Settings.Writable)
+            {
+                throw new ArgumentException("Le dossier de Vigie n'est pas modifiable, ou le mode Fantôme est actif : aucune clé ne peut être gardée.");
+            }
+            if (!CanProtect())
+            {
+                throw new ArgumentException("Le dossier de Vigie doit être sur un volume NTFS ou ReFS local pour protéger la clé.");
+            }
+            if (!File.Exists(KeyGen))
+            {
+                throw new ArgumentException("Client OpenSSH absent de Windows.");
+            }
 
             var file = FileOf(vm);
             var pub = file + ".pub";
@@ -58,11 +73,17 @@ namespace Vigie.Core.Virt
                     Forget(vm);
                     Seal();
                     var r = await Sh.Run(KeyGen, "-q -t ed25519 -N \"\" -C " + Comment + " -f \"" + file + "\"");
-                    if (!r.Ok) throw new IOException(r.Err);
+                    if (!r.Ok)
+                    {
+                        throw new IOException(r.Err);
+                    }
                 }
                 Lock(file);
                 var line = File.ReadAllText(pub).Trim();
-                if (!PublicRx.IsMatch(line)) throw new IOException("Clé publique inattendue.");
+                if (!PublicRx.IsMatch(line))
+                {
+                    throw new IOException("Clé publique inattendue.");
+                }
                 return line;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is PrivilegeNotHeldException)
@@ -84,15 +105,24 @@ namespace Vigie.Core.Virt
             {
                 Seal();
                 var r = await Sh.Run(KeyGen, "-q -t ed25519 -N \"\" -C " + Comment + " -f \"" + file + "\"");
-                if (!r.Ok) throw new IOException(r.Err);
+                if (!r.Ok)
+                {
+                    throw new IOException(r.Err);
+                }
                 var line = File.ReadAllText(file + ".pub").Trim();
-                if (!PublicRx.IsMatch(line)) throw new IOException("Clé publique inattendue.");
+                if (!PublicRx.IsMatch(line))
+                {
+                    throw new IOException("Clé publique inattendue.");
+                }
                 File.AppendAllText(DockerProbe.KnownHosts(), "vm-" + vm.ToString("N") + " " + line.Substring(0, line.LastIndexOf(' ')) + "\n");
                 return (File.ReadAllText(file), line);
             }
             finally
             {
-                if (File.Exists(file)) File.Delete(file);
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
             }
         }
 
@@ -123,7 +153,9 @@ namespace Vigie.Core.Virt
             using var id = WindowsIdentity.GetCurrent();
             acl.SetAccessRuleProtection(true, false);
             foreach (var who in new IdentityReference[] { id.User, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) })
+            {
                 acl.AddAccessRule(new FileSystemAccessRule(who, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            }
         }
 
         private static bool CanProtect()
@@ -133,7 +165,10 @@ namespace Vigie.Core.Virt
                 var d = new DriveInfo(Path.GetPathRoot(Settings.DataDir));
                 return d.IsReady && d.DriveType == DriveType.Fixed && (d.DriveFormat == "NTFS" || d.DriveFormat == "ReFS");
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException) { return false; }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException)
+            {
+                return false;
+            }
         }
 
         private static void Lock(string file)
@@ -159,7 +194,10 @@ namespace Vigie.Core.Virt
         /// <summary>Ligne d'authorized_keys. Les options interdisent à une clé volée de servir de tunnel vers d'autres machines.</summary>
         public static string Authorized(string publicKey)
         {
-            if (publicKey == null || !PublicRx.IsMatch(publicKey)) throw new ArgumentException("Clé publique refusée.");
+            if (publicKey == null || !PublicRx.IsMatch(publicKey))
+            {
+                throw new ArgumentException("Clé publique refusée.");
+            }
             return Limits + " " + publicKey;
         }
 

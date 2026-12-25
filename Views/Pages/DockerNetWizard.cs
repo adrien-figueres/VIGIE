@@ -51,15 +51,24 @@ namespace Vigie.Views.Pages
         /// <summary>Nom et plage proposés pour la machine choisie ; une saisie de l'utilisateur n'est pas écrasée.</summary>
         private void Fill()
         {
-            if (_engine == null) return;
+            if (_engine == null)
+            {
+                return;
+            }
             if (_spec.Name == null || _engine.Nets.Any(n => n.Name == _spec.Name))
             {
                 var name = "app-net";
-                for (var i = 2; _engine.Nets.Any(n => n.Name == name); i++) name = "app-net" + i;
+                for (var i = 2; _engine.Nets.Any(n => n.Name == name); i++)
+                {
+                    name = "app-net" + i;
+                }
                 _spec.Name = name;
             }
             var free = DockerNets.Free(_engine.Nets.SelectMany(n => n.Subnets).Concat(_hostNets)).ToString();
-            if (_spec.Subnet == null || _spec.Subnet == _autoSubnet) _spec.Subnet = _spec.Kind == DockerNetKind.Macvlan ? null : free;
+            if (_spec.Subnet == null || _spec.Subnet == _autoSubnet)
+            {
+                _spec.Subnet = _spec.Kind == DockerNetKind.Macvlan ? null : free;
+            }
             _autoSubnet = _spec.Subnet;
         }
 
@@ -117,10 +126,18 @@ namespace Vigie.Views.Pages
                         e.Read ? e.Summary + " · " + e.Nets.Count(n => !n.Builtin) + " réseau(x) créés" + (e.Swarm ? " · Swarm actif" : "") : e.Problem ?? "moteur non lu")
                 };
                 var engine = e;
-                r.Checked += (s, a) => { _engine = engine; Fill(); Later(); };
+                r.Checked += (s, a) =>
+                {
+                    _engine = engine;
+                    Fill();
+                    Later();
+                };
                 p.Children.Add(Tile(r, e == _engine));
             }
-            if (_engines.Count == 0) p.Children.Add(Note("Aucun moteur Docker lu. Démarrez Docker Desktop ou le service Docker, puis actualisez la carte.", "T.Body", 0));
+            if (_engines.Count == 0)
+            {
+                p.Children.Add(Note("Aucun moteur Docker lu. Démarrez Docker Desktop ou le service Docker, puis actualisez la carte.", "T.Body", 0));
+            }
             p.Children.Add(Note("Une machine grisée n'a pas pu être lue : Docker arrêté, ou VM sans accès SSH. Son état s'affiche sur la carte.", "T.Label", 10));
             return p;
         }
@@ -154,8 +171,15 @@ namespace Vigie.Views.Pages
                     // Passer à macvlan ou en revenir change le sens de la plage : la proposition suit, une saisie reste.
                     if ((was == DockerNetKind.Macvlan) != (k == DockerNetKind.Macvlan))
                     {
-                        if (k == DockerNetKind.Macvlan && _spec.Subnet == _autoSubnet) { _spec.Subnet = null; _autoSubnet = null; }
-                        else if (was == DockerNetKind.Macvlan && _spec.Subnet == null) Fill();
+                        if (k == DockerNetKind.Macvlan && _spec.Subnet == _autoSubnet)
+                        {
+                            _spec.Subnet = null;
+                            _autoSubnet = null;
+                        }
+                        else if (was == DockerNetKind.Macvlan && _spec.Subnet == null)
+                        {
+                            Fill();
+                        }
                     }
                     Later();
                 };
@@ -173,7 +197,10 @@ namespace Vigie.Views.Pages
             var p = new StackPanel();
             p.Children.Add(Line("Nom du réseau", Text(_spec.Name, v => _spec.Name = v, "Lettres, chiffres, point, tiret et souligné. Les conteneurs le citent dans leur docker-compose.yml.")));
             var mac = _spec.Kind == DockerNetKind.Macvlan;
-            if (mac) p.Children.Add(Line("Interface de la machine", Text(_spec.Parent, v => _spec.Parent = v, "Carte de la VM qui porte le réseau, par exemple eth0. La commande « ip -o link » la donne.")));
+            if (mac)
+            {
+                p.Children.Add(Line("Interface de la machine", Text(_spec.Parent, v => _spec.Parent = v, "Carte de la VM qui porte le réseau, par exemple eth0. La commande « ip -o link » la donne.")));
+            }
             p.Children.Add(Line(mac ? "Plage du réseau de la machine" : "Plage d'adresses", Text(_spec.Subnet, v => _spec.Subnet = v.Length == 0 ? null : v,
                 mac ? "Le réseau sur lequel est branchée la carte, par exemple 192.168.1.0/24." : "Vide : Docker prend une plage dans ses réserves.")));
             p.Children.Add(Line("Passerelle", Text(_spec.Gateway, v => _spec.Gateway = v.Length == 0 ? null : v,
@@ -200,7 +227,11 @@ namespace Vigie.Views.Pages
             var p = new StackPanel();
             var boxes = _engine?.Boxes.OrderByDescending(b => b.Running).ThenBy(b => b.Service ?? b.Name).ToList() ?? new List<DContainer>();
             _spec.Connect.RemoveAll(id => boxes.All(b => b.Id != id));
-            if (boxes.Count == 0) { p.Children.Add(Note("Aucun conteneur sur " + _engine?.Ref.Name + ". Les prochains s'y brancheront par leur docker-compose.yml.", "T.Body", 0)); return p; }
+            if (boxes.Count == 0)
+            {
+                p.Children.Add(Note("Aucun conteneur sur " + _engine?.Ref.Name + ". Les prochains s'y brancheront par leur docker-compose.yml.", "T.Body", 0));
+                return p;
+            }
             foreach (var b in boxes)
             {
                 var c = new CheckBox
@@ -210,7 +241,13 @@ namespace Vigie.Views.Pages
                     Content = Choice((b.Service ?? b.Name) + (b.Project != null ? " · " + b.Project : ""), b.Image + " · " + b.Status + (b.Nets.Count > 0 ? " · déjà sur " + string.Join(", ", b.Nets) : ""))
                 };
                 var id = b.Id;
-                c.Checked += (s, a) => { if (!_spec.Connect.Contains(id)) _spec.Connect.Add(id); };
+                c.Checked += (s, a) =>
+                {
+                    if (!_spec.Connect.Contains(id))
+                    {
+                        _spec.Connect.Add(id);
+                    }
+                };
                 c.Unchecked += (s, a) => _spec.Connect.Remove(id);
                 p.Children.Add(Tile(c));
             }
@@ -228,7 +265,10 @@ namespace Vigie.Views.Pages
             info.Children.Add(Row("Réseau", _spec.Name + " · pilote " + _spec.Driver + (_spec.Kind == DockerNetKind.Internal ? ", interne" : ""), 140));
             var gateway = _spec.Gateway ?? (Cidr.TryParse(_spec.Subnet, out var c) ? c.Gateway : "?");
             info.Children.Add(Row("Plage", _spec.Subnet == null ? "choisie par Docker" : _spec.Subnet + " · passerelle " + gateway + (_spec.IpRange != null ? " · conteneurs " + _spec.IpRange : ""), 140));
-            if (_spec.Kind == DockerNetKind.Macvlan) info.Children.Add(Row("Interface", _spec.Parent, 140));
+            if (_spec.Kind == DockerNetKind.Macvlan)
+            {
+                info.Children.Add(Row("Interface", _spec.Parent, 140));
+            }
             var names = _spec.Connect.Select(id => _engine.Boxes.FirstOrDefault(b => b.Id == id)).Where(b => b != null).Select(b => b.Service ?? b.Name).ToList();
             info.Children.Add(Row("Conteneurs", names.Count == 0 ? "aucun pour l'instant" : string.Join(", ", names), 140));
             p.Children.Add(Tile(info));
@@ -264,9 +304,15 @@ namespace Vigie.Views.Pages
                     Run = async run =>
                     {
                         var fresh = await DockerMap.Read(r, run.Ct);
-                        if (!fresh.Read) return fresh.Problem ?? "Moteur Docker injoignable.";
+                        if (!fresh.Read)
+                        {
+                            return fresh.Problem ?? "Moteur Docker injoignable.";
+                        }
                         var bad = DockerNets.Check(spec, fresh);
-                        if (bad != null) return bad;
+                        if (bad != null)
+                        {
+                            return bad;
+                        }
                         _engine = fresh;
                         run.Log("Docker " + fresh.Version + " répond, " + fresh.Nets.Count + " réseaux déjà présents.");
                         return null;
@@ -282,7 +328,10 @@ namespace Vigie.Views.Pages
                         var res = await DockerNets.Create(r, spec);
                         var output = DockerPanel.Trim(res.Out + res.Err).Trim();
                         Journal.Note("Réseau Docker " + spec.Name + " sur " + r.Name, "docker " + DockerNets.CreateArgs(spec) + "\n" + output, res.Ok ? JournalLevel.Success : JournalLevel.Error);
-                        if (!res.Ok || output.Contains("NO_DOCKER")) return output.Length > 0 ? output : "Docker a refusé la création.";
+                        if (!res.Ok || output.Contains("NO_DOCKER"))
+                        {
+                            return output.Length > 0 ? output : "Docker a refusé la création.";
+                        }
                         Created = spec.Name;
                         run.Log("Réseau créé : " + (output.Length > 12 ? output.Substring(0, 12) : output));
                         return null;
@@ -301,7 +350,10 @@ namespace Vigie.Views.Pages
                     {
                         var res = await DockerNets.Connect(r, spec.Name, id);
                         var output = DockerPanel.Trim(res.Out + res.Err).Trim();
-                        if (!res.Ok) return output.Length > 0 ? output : "Docker a refusé le branchement.";
+                        if (!res.Ok)
+                        {
+                            return output.Length > 0 ? output : "Docker a refusé le branchement.";
+                        }
                         run.Log(name + " est sur " + spec.Name + ".");
                         return null;
                     }
@@ -315,7 +367,10 @@ namespace Vigie.Views.Pages
                 {
                     var fresh = await DockerMap.Read(r, run.Ct);
                     var n = fresh.Nets.FirstOrDefault(x => x.Name == spec.Name);
-                    if (n == null) return "Le réseau " + spec.Name + " n'apparaît pas sur " + r.Name + ".";
+                    if (n == null)
+                    {
+                        return "Le réseau " + spec.Name + " n'apparaît pas sur " + r.Name + ".";
+                    }
                     run.Log((n.Subnets.Count > 0 ? string.Join(", ", n.Subnets) : "plage inconnue") + " · "
                         + (n.Members.Count == 0 ? "aucun conteneur en marche dessus" : string.Join(", ", n.Members.Select(m => m.Key + (m.Value.Length > 0 ? " " + m.Value : "")))));
                     return null;

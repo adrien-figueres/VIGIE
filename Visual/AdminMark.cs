@@ -6,7 +6,6 @@ namespace Vigie.Visual
 {
     /// <summary>
     /// Petit cadenas gris posé sur ce qui exige les droits administrateur. Invisible dès que Vigie est élevé.
-    /// Le gris le distingue du cadenas orange de <see cref="LockMark"/>, qui parle de l'offre et non des droits.
     /// </summary>
     public sealed class AdminMark : Border
     {

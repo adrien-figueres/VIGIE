@@ -56,19 +56,24 @@ namespace Vigie.Visual
             _groups = objects.Count(o => o.Kind == AdKind.Group);
 
             foreach (var dc in domain.Controllers)
+            {
                 _nodes.Add(new Node
                 {
                     Controller = true, Title = dc.Name, Glyph = "",
                     Sub = (dc.GlobalCatalog ? "GC" : "") + (dc.ReadOnly ? " RODC" : "") + (string.Equals(dc.Name, domain.PdcOwner, StringComparison.OrdinalIgnoreCase) ? " PDC" : ""),
                     Weight = 1
                 });
+            }
 
             // Premier niveau sous le domaine : ce que l'administrateur a construit, plus les conteneurs par défaut qui portent des comptes.
             var top = objects.Where(o => (o.Kind == AdKind.Unit || o.Kind == AdKind.Container) && string.Equals(o.Parent, domain.Dn, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var u in top)
             {
                 var inside = objects.Count(o => o.Kind != AdKind.Unit && o.Kind != AdKind.Container && AdNames.IsUnder(o.Dn, u.Dn));
-                if (u.Kind == AdKind.Container && inside == 0) continue;
+                if (u.Kind == AdKind.Container && inside == 0)
+                {
+                    continue;
+                }
                 var disabled = objects.Count(o => (o.Kind == AdKind.User || o.Kind == AdKind.Computer) && o.Disabled && AdNames.IsUnder(o.Dn, u.Dn));
                 _nodes.Add(new Node
                 {
@@ -106,13 +111,19 @@ namespace Vigie.Visual
         {
             var t = ThemeManager.Current;
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
-            if (_domain == null || ActualWidth < 100) return;
+            if (_domain == null || ActualWidth < 100)
+            {
+                return;
+            }
             Layout();
 
             var c = new Point(ActualWidth / 2, ActualHeight / 2);
             var line = new Pen(ThemeManager.Brush(t.Accent, .22), 1.2);
             var hotLine = new Pen(ThemeManager.Brush(t.Accent, .7), 1.8);
-            foreach (var n in _nodes) dc.DrawLine(n == _hot ? hotLine : line, c, n.Pos);
+            foreach (var n in _nodes)
+            {
+                dc.DrawLine(n == _hot ? hotLine : line, c, n.Pos);
+            }
 
             const double coreR = 58;
             dc.DrawEllipse(ThemeManager.Brush(t.Accent, .12), null, c, coreR * 1.7, coreR * 1.7);
@@ -165,7 +176,10 @@ namespace Vigie.Visual
             var hit = _nodes.FirstOrDefault(n => (n.Pos - p).Length < n.Radius + 8);
             Cursor = hit?.Dn != null ? Cursors.Hand : null;
             ToolTip = hit == null ? null : hit.Controller ? "Contrôleur de domaine " + hit.Title : AdNames.Readable(hit.Dn) + "\nCliquer pour l'ouvrir dans l'annuaire.";
-            if (hit == _hot) return;
+            if (hit == _hot)
+            {
+                return;
+            }
             _hot = hit;
             InvalidateVisual();
         }
@@ -173,7 +187,10 @@ namespace Vigie.Visual
         protected override void OnMouseLeave(MouseEventArgs e)
         {
             base.OnMouseLeave(e);
-            if (_hot == null) return;
+            if (_hot == null)
+            {
+                return;
+            }
             _hot = null;
             InvalidateVisual();
         }
@@ -181,7 +198,10 @@ namespace Vigie.Visual
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
-            if (_hot?.Dn != null) UnitPicked?.Invoke(_hot.Dn);
+            if (_hot?.Dn != null)
+            {
+                UnitPicked?.Invoke(_hot.Dn);
+            }
         }
     }
 }

@@ -36,10 +36,19 @@ namespace Vigie.Core.Code
 
         public static Kind KindOf(string fileName)
         {
-            if (string.IsNullOrEmpty(fileName)) return Kind.None;
+            if (string.IsNullOrEmpty(fileName))
+            {
+                return Kind.None;
+            }
             var name = Path.GetFileName(fileName);
-            if (name.Equals(".editorconfig", StringComparison.OrdinalIgnoreCase)) return Kind.Ini;
-            if (name.Equals(".babelrc", StringComparison.OrdinalIgnoreCase)) return Kind.Json;
+            if (name.Equals(".editorconfig", StringComparison.OrdinalIgnoreCase))
+            {
+                return Kind.Ini;
+            }
+            if (name.Equals(".babelrc", StringComparison.OrdinalIgnoreCase))
+            {
+                return Kind.Json;
+            }
             return ByExt.TryGetValue(Path.GetExtension(name), out var k) ? k : Kind.None;
         }
 
@@ -71,25 +80,49 @@ namespace Vigie.Core.Code
             error = null;
             text = (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
             var kind = KindOf(fileName);
-            if (kind == Kind.None) { error = "aucun formateur pour ce type de fichier."; return false; }
-            if (text.Trim().Length == 0) { error = "le fichier est vide."; return false; }
+            if (kind == Kind.None)
+            {
+                error = "aucun formateur pour ce type de fichier.";
+                return false;
+            }
+            if (text.Trim().Length == 0)
+            {
+                error = "le fichier est vide.";
+                return false;
+            }
             try
             {
                 string res;
                 switch (kind)
                 {
-                    case Kind.Json: res = Json.Format(text); break;
-                    case Kind.Markdown: res = Markdown.Format(text); break;
-                    case Kind.Ini: res = Ini.Format(text, Path.GetExtension(fileName).Equals(".cfg", StringComparison.OrdinalIgnoreCase)); break;
-                    case Kind.Xml: res = Xml.Format(text, indent ?? XmlDefaultIndent(fileName)); break;
-                    case Kind.Yaml: res = Yaml.Format(text); break;
-                    case Kind.Css: res = Css.Format(text, indent ?? "  ", !Path.GetExtension(fileName).Equals(".css", StringComparison.OrdinalIgnoreCase)); break;
+                    case Kind.Json:
+                        res = Json.Format(text);
+                        break;
+                    case Kind.Markdown:
+                        res = Markdown.Format(text);
+                        break;
+                    case Kind.Ini:
+                        res = Ini.Format(text, Path.GetExtension(fileName).Equals(".cfg", StringComparison.OrdinalIgnoreCase));
+                        break;
+                    case Kind.Xml:
+                        res = Xml.Format(text, indent ?? XmlDefaultIndent(fileName));
+                        break;
+                    case Kind.Yaml:
+                        res = Yaml.Format(text);
+                        break;
+                    case Kind.Css:
+                        res = Css.Format(text, indent ?? "  ", !Path.GetExtension(fileName).Equals(".css", StringComparison.OrdinalIgnoreCase));
+                        break;
                     default: throw new Refuse("format inconnu.");
                 }
                 result = res;
                 return true;
             }
-            catch (Refuse r) { error = r.Message; return false; }
+            catch (Refuse r)
+            {
+                error = r.Message;
+                return false;
+            }
         }
 
         private static string XmlDefaultIndent(string fileName)
@@ -112,14 +145,22 @@ namespace Vigie.Core.Code
         private static string Ink(string s, string alsoIgnore = "")
         {
             var sb = new StringBuilder(s.Length);
-            foreach (var c in s) if (!char.IsWhiteSpace(c) && alsoIgnore.IndexOf(c) < 0) sb.Append(c);
+            foreach (var c in s)
+            {
+                if (!char.IsWhiteSpace(c) && alsoIgnore.IndexOf(c) < 0)
+                {
+                    sb.Append(c);
+                }
+            }
             return sb.ToString();
         }
 
         private static void CheckInk(string before, string after, string what, string alsoIgnore = "")
         {
             if (Ink(before, alsoIgnore) != Ink(after, alsoIgnore))
+            {
                 throw new Refuse("le formatage " + what + " aurait modifié du contenu ; rien n'a été changé.");
+            }
         }
 
         /// <summary>Largeur d'affichage en colonnes de texte (caractères larges d'Asie et émojis : 2, accents combinants : 0).</summary>
@@ -129,12 +170,22 @@ namespace Vigie.Core.Code
             for (var i = 0; i < s.Length; i++)
             {
                 int cp = s[i];
-                if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { cp = char.ConvertToUtf32(s[i], s[i + 1]); i++; }
-                if (cp == 0x200D || (cp >= 0xFE00 && cp <= 0xFE0F)) continue;
+                if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
+                {
+                    cp = char.ConvertToUtf32(s[i], s[i + 1]);
+                    i++;
+                }
+                if (cp == 0x200D || (cp >= 0xFE00 && cp <= 0xFE0F))
+                {
+                    continue;
+                }
                 if (cp < 0x10000)
                 {
                     var cat = CharUnicodeInfo.GetUnicodeCategory((char)cp);
-                    if (cat == UnicodeCategory.NonSpacingMark || cat == UnicodeCategory.EnclosingMark || cat == UnicodeCategory.Format) continue;
+                    if (cat == UnicodeCategory.NonSpacingMark || cat == UnicodeCategory.EnclosingMark || cat == UnicodeCategory.Format)
+                    {
+                        continue;
+                    }
                 }
                 var wide = (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) || (cp >= 0xAC00 && cp <= 0xD7A3)
                     || (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFE30 && cp <= 0xFE4F) || (cp >= 0xFF00 && cp <= 0xFF60)
@@ -173,39 +224,87 @@ namespace Vigie.Core.Code
                 while (i < s.Length)
                 {
                     var c = s[i];
-                    if (c == '\n') { i++; line++; lineStart = i; nl = true; continue; }
-                    if (c == ' ' || c == '\t' || c == '\r' || c == '\uFEFF') { i++; continue; }
+                    if (c == '\n')
+                    {
+                        i++;
+                        line++;
+                        lineStart = i;
+                        nl = true;
+                        continue;
+                    }
+                    if (c == ' ' || c == '\t' || c == '\r' || c == '\uFEFF')
+                    {
+                        i++;
+                        continue;
+                    }
                     var tok = new Tok { Line = line, Col = i - lineStart + 1, NewLineBefore = nl };
                     nl = false;
                     var start = i;
                     switch (c)
                     {
-                        case '{': tok.Type = T.LBrace; i++; break;
-                        case '}': tok.Type = T.RBrace; i++; break;
-                        case '[': tok.Type = T.LBrack; i++; break;
-                        case ']': tok.Type = T.RBrack; i++; break;
-                        case ':': tok.Type = T.Colon; i++; break;
-                        case ',': tok.Type = T.Comma; i++; break;
+                        case '{':
+                            tok.Type = T.LBrace;
+                            i++;
+                            break;
+                        case '}':
+                            tok.Type = T.RBrace;
+                            i++;
+                            break;
+                        case '[':
+                            tok.Type = T.LBrack;
+                            i++;
+                            break;
+                        case ']':
+                            tok.Type = T.RBrack;
+                            i++;
+                            break;
+                        case ':':
+                            tok.Type = T.Colon;
+                            i++;
+                            break;
+                        case ',':
+                            tok.Type = T.Comma;
+                            i++;
+                            break;
                         case '"':
                             tok.Type = T.Str;
                             i++;
                             while (true)
                             {
-                                if (i >= s.Length || s[i] == '\n') throw new Refuse(tok.Line, tok.Col, "chaîne non fermée (guillemet \" manquant).");
+                                if (i >= s.Length || s[i] == '\n')
+                                {
+                                    throw new Refuse(tok.Line, tok.Col, "chaîne non fermée (guillemet \" manquant).");
+                                }
                                 var d = s[i];
-                                if (d == '"') { i++; break; }
-                                if (d < 0x20) throw new Refuse(line, i - lineStart + 1, "caractère de contrôle dans une chaîne (à écrire en \\u00XX).");
+                                if (d == '"')
+                                {
+                                    i++;
+                                    break;
+                                }
+                                if (d < 0x20)
+                                {
+                                    throw new Refuse(line, i - lineStart + 1, "caractère de contrôle dans une chaîne (à écrire en \\u00XX).");
+                                }
                                 if (d == '\\')
                                 {
-                                    if (i + 1 >= s.Length) throw new Refuse(line, i - lineStart + 1, "échappement incomplet.");
+                                    if (i + 1 >= s.Length)
+                                    {
+                                        throw new Refuse(line, i - lineStart + 1, "échappement incomplet.");
+                                    }
                                     var e = s[i + 1];
                                     if (e == 'u')
                                     {
-                                        if (i + 6 > s.Length || !s.Substring(i + 2, 4).All(Uri.IsHexDigit)) throw new Refuse(line, i - lineStart + 1, "échappement \\u incomplet (4 chiffres hexadécimaux attendus).");
+                                        if (i + 6 > s.Length || !s.Substring(i + 2, 4).All(Uri.IsHexDigit))
+                                        {
+                                            throw new Refuse(line, i - lineStart + 1, "échappement \\u incomplet (4 chiffres hexadécimaux attendus).");
+                                        }
                                         i += 6;
                                         continue;
                                     }
-                                    if ("\"\\/bfnrt".IndexOf(e) < 0) throw new Refuse(line, i - lineStart + 1, "échappement \\" + e + " invalide en JSON.");
+                                    if ("\"\\/bfnrt".IndexOf(e) < 0)
+                                    {
+                                        throw new Refuse(line, i - lineStart + 1, "échappement \\" + e + " invalide en JSON.");
+                                    }
                                     i += 2;
                                     continue;
                                 }
@@ -224,8 +323,18 @@ namespace Vigie.Core.Code
                             {
                                 tok.Type = T.BlockComment;
                                 var end = s.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                                if (end < 0) throw new Refuse(tok.Line, tok.Col, "commentaire /* non fermé.");
-                                for (var k = i; k < end; k++) if (s[k] == '\n') { line++; lineStart = k + 1; }
+                                if (end < 0)
+                                {
+                                    throw new Refuse(tok.Line, tok.Col, "commentaire /* non fermé.");
+                                }
+                                for (var k = i; k < end; k++)
+                                {
+                                    if (s[k] == '\n')
+                                    {
+                                        line++;
+                                        lineStart = k + 1;
+                                    }
+                                }
                                 i = end + 2;
                                 break;
                             }
@@ -234,22 +343,36 @@ namespace Vigie.Core.Code
                             if (c == '-' || (c >= '0' && c <= '9'))
                             {
                                 var m = Number.Match(s, i);
-                                if (!m.Success || m.Length == 0) throw new Refuse(tok.Line, tok.Col, "nombre invalide.");
+                                if (!m.Success || m.Length == 0)
+                                {
+                                    throw new Refuse(tok.Line, tok.Col, "nombre invalide.");
+                                }
                                 i += m.Length;
-                                if (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '.')) throw new Refuse(tok.Line, tok.Col, "nombre invalide (zéro en tête, point ou lettre en trop ?).");
+                                if (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '.'))
+                                {
+                                    throw new Refuse(tok.Line, tok.Col, "nombre invalide (zéro en tête, point ou lettre en trop ?).");
+                                }
                                 tok.Type = T.Num;
                                 break;
                             }
                             if (char.IsLetter(c))
                             {
-                                while (i < s.Length && char.IsLetterOrDigit(s[i])) i++;
+                                while (i < s.Length && char.IsLetterOrDigit(s[i]))
+                                {
+                                    i++;
+                                }
                                 var word = s.Substring(start, i - start);
                                 if (word != "true" && word != "false" && word != "null")
+                                {
                                     throw new Refuse(tok.Line, tok.Col, "« " + word + " » inattendu (seuls true, false et null sont permis, et les clés vont entre guillemets).");
+                                }
                                 tok.Type = T.Lit;
                                 break;
                             }
-                            if (c == '\'') throw new Refuse(tok.Line, tok.Col, "apostrophe : les chaînes JSON vont entre guillemets doubles.");
+                            if (c == '\'')
+                            {
+                                throw new Refuse(tok.Line, tok.Col, "apostrophe : les chaînes JSON vont entre guillemets doubles.");
+                            }
                             throw new Refuse(tok.Line, tok.Col, "caractère « " + c + " » inattendu.");
                     }
                     tok.Text = s.Substring(start, i - start);
@@ -270,45 +393,91 @@ namespace Vigie.Core.Code
                     _end = new Tok { Line = lastLine, Col = lastCol, Text = "fin du fichier" };
                 }
                 private Tok Peek => _i < _t.Count ? _t[_i] : null;
-                private Tok Next() { var t = Peek ?? throw new Refuse(_end.Line, _end.Col, "fin du fichier inattendue (accolade ou crochet non fermé ?)."); _i++; return t; }
+                private Tok Next()
+                {
+                    var t = Peek ?? throw new Refuse(_end.Line, _end.Col, "fin du fichier inattendue (accolade ou crochet non fermé ?).");
+                    _i++;
+                    return t;
+                }
 
                 public void Run()
                 {
-                    if (_t.Count == 0) throw new Refuse("aucune valeur JSON.");
+                    if (_t.Count == 0)
+                    {
+                        throw new Refuse("aucune valeur JSON.");
+                    }
                     Value(0);
-                    if (Peek != null) throw new Refuse(Peek.Line, Peek.Col, "contenu après la fin de la valeur JSON (« " + Short(Peek.Text) + " »).");
+                    if (Peek != null)
+                    {
+                        throw new Refuse(Peek.Line, Peek.Col, "contenu après la fin de la valeur JSON (« " + Short(Peek.Text) + " »).");
+                    }
                 }
 
                 private void Value(int depth)
                 {
-                    if (depth > 512) throw new Refuse("imbrication trop profonde.");
+                    if (depth > 512)
+                    {
+                        throw new Refuse("imbrication trop profonde.");
+                    }
                     var t = Next();
                     switch (t.Type)
                     {
                         case T.Str: case T.Num: case T.Lit: return;
                         case T.LBrace:
-                            if (Peek?.Type == T.RBrace) { _i++; return; }
+                            if (Peek?.Type == T.RBrace)
+                            {
+                                _i++;
+                                return;
+                            }
                             while (true)
                             {
                                 var k = Next();
-                                if (k.Type == T.RBrace) throw new Refuse(k.Line, k.Col, "virgule en trop avant « } ».");
-                                if (k.Type != T.Str) throw new Refuse(k.Line, k.Col, "clé attendue entre guillemets, « " + Short(k.Text) + " » trouvé.");
+                                if (k.Type == T.RBrace)
+                                {
+                                    throw new Refuse(k.Line, k.Col, "virgule en trop avant « } ».");
+                                }
+                                if (k.Type != T.Str)
+                                {
+                                    throw new Refuse(k.Line, k.Col, "clé attendue entre guillemets, « " + Short(k.Text) + " » trouvé.");
+                                }
                                 var colon = Next();
-                                if (colon.Type != T.Colon) throw new Refuse(colon.Line, colon.Col, "« : » attendu après la clé " + k.Text + ".");
+                                if (colon.Type != T.Colon)
+                                {
+                                    throw new Refuse(colon.Line, colon.Col, "« : » attendu après la clé " + k.Text + ".");
+                                }
                                 Value(depth + 1);
                                 var sep = Next();
-                                if (sep.Type == T.RBrace) return;
-                                if (sep.Type != T.Comma) throw new Refuse(sep.Line, sep.Col, "« , » ou « } » attendu, « " + Short(sep.Text) + " » trouvé (virgule oubliée ?).");
+                                if (sep.Type == T.RBrace)
+                                {
+                                    return;
+                                }
+                                if (sep.Type != T.Comma)
+                                {
+                                    throw new Refuse(sep.Line, sep.Col, "« , » ou « } » attendu, « " + Short(sep.Text) + " » trouvé (virgule oubliée ?).");
+                                }
                             }
                         case T.LBrack:
-                            if (Peek?.Type == T.RBrack) { _i++; return; }
+                            if (Peek?.Type == T.RBrack)
+                            {
+                                _i++;
+                                return;
+                            }
                             while (true)
                             {
-                                if (Peek?.Type == T.RBrack) throw new Refuse(Peek.Line, Peek.Col, "virgule en trop avant « ] ».");
+                                if (Peek?.Type == T.RBrack)
+                                {
+                                    throw new Refuse(Peek.Line, Peek.Col, "virgule en trop avant « ] ».");
+                                }
                                 Value(depth + 1);
                                 var sep = Next();
-                                if (sep.Type == T.RBrack) return;
-                                if (sep.Type != T.Comma) throw new Refuse(sep.Line, sep.Col, "« , » ou « ] » attendu, « " + Short(sep.Text) + " » trouvé (virgule oubliée ?).");
+                                if (sep.Type == T.RBrack)
+                                {
+                                    return;
+                                }
+                                if (sep.Type != T.Comma)
+                                {
+                                    throw new Refuse(sep.Line, sep.Col, "« , » ou « ] » attendu, « " + Short(sep.Text) + " » trouvé (virgule oubliée ?).");
+                                }
                             }
                         default:
                             throw new Refuse(t.Line, t.Col, "valeur attendue, « " + Short(t.Text) + " » trouvé.");
@@ -331,12 +500,22 @@ namespace Vigie.Core.Code
                 var lineIsEmpty = true;
                 void Break()
                 {
-                    if (sb.Length > 0) sb.Append('\n');
-                    for (var k = 0; k < depth; k++) sb.Append(unit);
+                    if (sb.Length > 0)
+                    {
+                        sb.Append('\n');
+                    }
+                    for (var k = 0; k < depth; k++)
+                    {
+                        sb.Append(unit);
+                    }
                     pendingBreak = false;
                     lineIsEmpty = true;
                 }
-                void Put(string s) { sb.Append(s); lineIsEmpty = false; }
+                void Put(string s)
+                {
+                    sb.Append(s);
+                    lineIsEmpty = false;
+                }
 
                 for (var i = 0; i < toks.Count; i++)
                 {
@@ -344,20 +523,44 @@ namespace Vigie.Core.Code
                     if (t.Type == T.LineComment || t.Type == T.BlockComment)
                     {
                         var body = t.Type == T.BlockComment ? ReindentBlockComment(t.Text, depth, unit) : t.Text.TrimEnd();
-                        if (!t.NewLineBefore && sb.Length > 0) Put(" " + body);  // commentaire en fin de ligne : reste derrière son élément
-                        else { if (!lineIsEmpty || sb.Length > 0) Break(); Put(body); }
-                        if (t.Type == T.LineComment || NextOnNewLine(toks, i)) pendingBreak = true;
-                        else if (i + 1 < toks.Count) Put(" ");
+                        if (!t.NewLineBefore && sb.Length > 0)
+                        {
+                            Put(" " + body);  // commentaire en fin de ligne : reste derrière son élément
+                        }
+                        else
+                        {
+                            if (!lineIsEmpty || sb.Length > 0)
+                            {
+                                Break();
+                            }
+                            Put(body);
+                        }
+                        if (t.Type == T.LineComment || NextOnNewLine(toks, i))
+                        {
+                            pendingBreak = true;
+                        }
+                        else if (i + 1 < toks.Count)
+                        {
+                            Put(" ");
+                        }
                         continue;
                     }
                     switch (t.Type)
                     {
                         case T.LBrace:
                         case T.LBrack:
-                            if (pendingBreak) Break();
+                            if (pendingBreak)
+                            {
+                                Break();
+                            }
                             Put(t.Text);
                             var close = t.Type == T.LBrace ? T.RBrace : T.RBrack;
-                            if (i + 1 < toks.Count && toks[i + 1].Type == close) { Put(toks[i + 1].Text); i++; break; }
+                            if (i + 1 < toks.Count && toks[i + 1].Type == close)
+                            {
+                                Put(toks[i + 1].Text);
+                                i++;
+                                break;
+                            }
                             depth++;
                             pendingBreak = true;
                             break;
@@ -375,7 +578,10 @@ namespace Vigie.Core.Code
                             Put(": ");
                             break;
                         default:
-                            if (pendingBreak) Break();
+                            if (pendingBreak)
+                            {
+                                Break();
+                            }
                             Put(t.Text);
                             break;
                     }
@@ -386,7 +592,9 @@ namespace Vigie.Core.Code
                 // Revérification : mêmes jetons, dans le même ordre.
                 var again = Lex(res);
                 if (again.Count != toks.Count || again.Where((x, k) => x.Type != toks[k].Type || (x.Type != T.BlockComment && x.Text != toks[k].Text)).Any())
+                {
                     throw new Refuse("le formatage JSON aurait modifié du contenu ; rien n'a été changé.");
+                }
                 CheckInk(text.Replace("\uFEFF", ""), res, "JSON");
                 return res;
             }
@@ -396,13 +604,16 @@ namespace Vigie.Core.Code
             /// <summary>Un commentaire /* */ sur plusieurs lignes : ses lignes suivantes gardent leur texte, l'indentation suit la profondeur.</summary>
             private static string ReindentBlockComment(string c, int depth, string unit)
             {
-                if (c.IndexOf('\n') < 0) return c;
+                if (c.IndexOf('\n') < 0)
+                {
+                    return c;
+                }
                 var parts = c.Split('\n');
                 var pad = string.Concat(Enumerable.Repeat(unit, depth));
                 for (var k = 1; k < parts.Length; k++)
                 {
                     var p = parts[k].TrimStart(' ', '\t');
-                    parts[k] = p.Length == 0 ? "" : pad + (p.StartsWith("*") ? " " : unit) + p;
+                    parts[k] = p.Length == 0 ? "" : pad + (p.StartsWith("*", StringComparison.Ordinal) ? " " : unit) + p;
                 }
                 return string.Join("\n", parts.Select(p => p.TrimEnd()));
             }
@@ -427,7 +638,7 @@ namespace Vigie.Core.Code
             private static readonly Regex Setext = new Regex(@"^ {0,3}(?:=+|-+)[ \t]*$", RegexOptions.Compiled);
 
             private static bool Blank(string l) => l.Trim().Length == 0;
-            private static bool CodeIndent(string l) => l.StartsWith("\t") || l.StartsWith("    ");
+            private static bool CodeIndent(string l) => l.StartsWith("\t", StringComparison.Ordinal) || l.StartsWith("    ", StringComparison.Ordinal);
 
             public static string Format(string text)
             {
@@ -439,20 +650,52 @@ namespace Vigie.Core.Code
                 if (src.Length > 1 && src[0].TrimEnd() == "---")
                 {
                     var end = -1;
-                    for (var k = 1; k < src.Length; k++) if (src[k].TrimEnd() == "---" || src[k].TrimEnd() == "...") { end = k; break; }
-                    if (end > 0) { for (var k = 0; k <= end; k++) outp.Add(src[k]); i = end + 1; }
+                    for (var k = 1; k < src.Length; k++)
+                    {
+                        if (src[k].TrimEnd() == "---" || src[k].TrimEnd() == "...")
+                        {
+                            end = k;
+                            break;
+                        }
+                    }
+                    if (end > 0)
+                    {
+                        for (var k = 0; k <= end; k++)
+                        {
+                            outp.Add(src[k]);
+                        }
+                        i = end + 1;
+                    }
                 }
 
                 var blankAfter = false;   // une ligne vide doit suivre (après un titre)
                 var listSinceBlank = false;
                 void Add(string l)
                 {
-                    if (blankAfter && !Blank(l) && outp.Count > 0 && !Blank(outp[outp.Count - 1])) outp.Add("");
+                    if (blankAfter && !Blank(l) && outp.Count > 0 && !Blank(outp[outp.Count - 1]))
+                    {
+                        outp.Add("");
+                    }
                     blankAfter = false;
-                    if (Blank(l)) { listSinceBlank = false; if (outp.Count == 0 || Blank(outp[outp.Count - 1])) return; outp.Add(""); return; }
+                    if (Blank(l))
+                    {
+                        listSinceBlank = false;
+                        if (outp.Count == 0 || Blank(outp[outp.Count - 1]))
+                        {
+                            return;
+                        }
+                        outp.Add("");
+                        return;
+                    }
                     outp.Add(l);
                 }
-                void EnsureBlankBefore() { if (outp.Count > 0 && !Blank(outp[outp.Count - 1])) outp.Add(""); }
+                void EnsureBlankBefore()
+                {
+                    if (outp.Count > 0 && !Blank(outp[outp.Count - 1]))
+                    {
+                        outp.Add("");
+                    }
+                }
 
                 for (; i < src.Length; i++)
                 {
@@ -469,7 +712,11 @@ namespace Vigie.Core.Code
                         var closer = new Regex("^ {0,3}" + Regex.Escape(new string(ch, len)) + Regex.Escape(ch.ToString()) + "*[ \\t]*$");
                         for (i++; i < src.Length; i++)
                         {
-                            if (closer.IsMatch(src[i])) { outp.Add(src[i].TrimEnd()); break; }
+                            if (closer.IsMatch(src[i]))
+                            {
+                                outp.Add(src[i].TrimEnd());
+                                break;
+                            }
                             outp.Add(src[i]);
                         }
                         continue;
@@ -480,7 +727,10 @@ namespace Vigie.Core.Code
                     {
                         for (; i < src.Length && (CodeIndent(src[i]) || Blank(src[i])); i++)
                         {
-                            if (Blank(src[i]) && (i + 1 >= src.Length || !CodeIndent(src[i + 1]) || Blank(src[i + 1]))) break;
+                            if (Blank(src[i]) && (i + 1 >= src.Length || !CodeIndent(src[i + 1]) || Blank(src[i + 1])))
+                            {
+                                break;
+                            }
                             outp.Add(src[i]);
                         }
                         i--;
@@ -496,10 +746,29 @@ namespace Vigie.Core.Code
                             var close = "</" + raw.Groups[1].Value.ToLowerInvariant() + ">";
                             Add(src[i]);
                             if (!src[i].ToLowerInvariant().Contains(close))
-                                for (i++; i < src.Length; i++) { outp.Add(src[i]); if (src[i].ToLowerInvariant().Contains(close)) break; }
+                            {
+                                for (i++; i < src.Length; i++)
+                                {
+                                    outp.Add(src[i]);
+                                    if (src[i].ToLowerInvariant().Contains(close))
+                                    {
+                                        break;
+                                    }
+                                }
+                            }
                         }
-                        else { Add(src[i]); for (i++; i < src.Length && !Blank(src[i]); i++) outp.Add(src[i]); }
-                        if (i < src.Length && Blank(src[i])) i--;
+                        else
+                        {
+                            Add(src[i]);
+                            for (i++; i < src.Length && !Blank(src[i]); i++)
+                            {
+                                outp.Add(src[i]);
+                            }
+                        }
+                        if (i < src.Length && Blank(src[i]))
+                        {
+                            i--;
+                        }
                         blankAfter = false;
                         continue;
                     }
@@ -510,7 +779,10 @@ namespace Vigie.Core.Code
                     {
                         var content = h.Groups[2].Value;
                         var stripped = Closing.Replace(content, "").TrimEnd();
-                        if (stripped.EndsWith("\\")) stripped = content.TrimEnd(); // « \# » final : pas une clôture
+                        if (stripped.EndsWith("\\", StringComparison.Ordinal))
+                        {
+                            stripped = content.TrimEnd(); // « \# » final : pas une clôture
+                        }
                         EnsureBlankBefore();
                         outp.Add(stripped.Length == 0 ? h.Groups[1].Value : h.Groups[1].Value + " " + stripped);
                         blankAfter = true;
@@ -519,32 +791,49 @@ namespace Vigie.Core.Code
                     }
 
                     // Tableau : colonnes alignées.
-                    if (line.Contains("|") && !CodeIndent(line) && i + 1 < src.Length && Delim.IsMatch(src[i + 1]) && !line.TrimStart().StartsWith(">"))
+                    if (line.Contains("|") && !CodeIndent(line) && i + 1 < src.Length && Delim.IsMatch(src[i + 1]) && !line.TrimStart().StartsWith(">", StringComparison.Ordinal))
                     {
                         var end = i + 2;
-                        while (end < src.Length && !Blank(src[end]) && src[end].Contains("|")) end++;
+                        while (end < src.Length && !Blank(src[end]) && src[end].Contains("|"))
+                        {
+                            end++;
+                        }
                         var table = Table(src, i, end);
                         if (table != null)
                         {
-                            foreach (var l in table) Add(l);
+                            foreach (var l in table)
+                            {
+                                Add(l);
+                            }
                             i = end - 1;
                             continue;
                         }
                         // Doute : on recopie le tableau en ôtant seulement les blancs de fin de ligne.
-                        for (var k = i; k < end; k++) Add(TrimEnd(src[k], k + 1 < src.Length ? src[k + 1] : ""));
+                        for (var k = i; k < end; k++)
+                        {
+                            Add(TrimEnd(src[k], k + 1 < src.Length ? src[k + 1] : ""));
+                        }
                         i = end - 1;
                         continue;
                     }
 
                     // Liste à puces juste après un paragraphe : une ligne vide avant (même rendu, source plus lisible).
                     if (Bullet.IsMatch(line) && !Hr.IsMatch(line) && !listSinceBlank && !Blank(prev) && IsParagraphLine(prev))
+                    {
                         EnsureBlankBefore();
-                    if (Item.IsMatch(line) && !Hr.IsMatch(line)) listSinceBlank = true;
+                    }
+                    if (Item.IsMatch(line) && !Hr.IsMatch(line))
+                    {
+                        listSinceBlank = true;
+                    }
 
                     Add(TrimEnd(line, i + 1 < src.Length ? src[i + 1] : ""));
                 }
 
-                while (outp.Count > 0 && Blank(outp[outp.Count - 1])) outp.RemoveAt(outp.Count - 1);
+                while (outp.Count > 0 && Blank(outp[outp.Count - 1]))
+                {
+                    outp.RemoveAt(outp.Count - 1);
+                }
                 var res = string.Join("\n", outp) + "\n";
                 CheckInk(text, res, "Markdown", "-|:#");
                 return res;
@@ -556,8 +845,11 @@ namespace Vigie.Core.Code
                 for (var k = outp.Count - 1; k >= 0; k--)
                 {
                     var l = outp[k];
-                    if (Blank(l)) continue;
-                    return Item.IsMatch(l) || (l.StartsWith(" ") || l.StartsWith("\t"));
+                    if (Blank(l))
+                    {
+                        continue;
+                    }
+                    return Item.IsMatch(l) || (l.StartsWith(" ", StringComparison.Ordinal) || l.StartsWith("\t", StringComparison.Ordinal));
                 }
                 return false;
             }
@@ -565,9 +857,12 @@ namespace Vigie.Core.Code
             /// <summary>Ligne de paragraphe ordinaire, à la marge (pas un titre, une liste, une citation, un tableau…).</summary>
             private static bool IsParagraphLine(string l)
             {
-                if (Blank(l) || l.StartsWith(" ") || l.StartsWith("\t")) return false;
+                if (Blank(l) || l.StartsWith(" ", StringComparison.Ordinal) || l.StartsWith("\t", StringComparison.Ordinal))
+                {
+                    return false;
+                }
                 var t = l.TrimStart();
-                return !(t.StartsWith("#") || t.StartsWith(">") || t.StartsWith("|") || t.StartsWith("<") || t.StartsWith("```") || t.StartsWith("~~~")
+                return !(t.StartsWith("#", StringComparison.Ordinal) || t.StartsWith(">", StringComparison.Ordinal) || t.StartsWith("|", StringComparison.Ordinal) || t.StartsWith("<", StringComparison.Ordinal) || t.StartsWith("```", StringComparison.Ordinal) || t.StartsWith("~~~", StringComparison.Ordinal)
                     || Item.IsMatch(l) || Hr.IsMatch(l) || Setext.IsMatch(l) || l.Contains("|"));
             }
 
@@ -575,11 +870,17 @@ namespace Vigie.Core.Code
             private static string TrimEnd(string line, string next)
             {
                 var t = line.TrimEnd();
-                if (t.Length == 0) return "";
+                if (t.Length == 0)
+                {
+                    return "";
+                }
                 var trailing = line.Substring(t.Length);
                 // Retour dur seulement au milieu d'un paragraphe : devant un titre, une liste, un bloc… il ne fait rien.
-                var continues = !Blank(next) && (IsParagraphLine(next) || ((next.StartsWith(" ") || next.StartsWith("\t")) && !Item.IsMatch(next)));
-                if (trailing.StartsWith("  ") && continues && !trailing.Contains("\t") && !Atx.IsMatch(line)) return t + "  ";
+                var continues = !Blank(next) && (IsParagraphLine(next) || ((next.StartsWith(" ", StringComparison.Ordinal) || next.StartsWith("\t", StringComparison.Ordinal)) && !Item.IsMatch(next)));
+                if (trailing.StartsWith("  ", StringComparison.Ordinal) && continues && !trailing.Contains("\t") && !Atx.IsMatch(line))
+                {
+                    return t + "  ";
+                }
                 return t;
             }
 
@@ -587,14 +888,30 @@ namespace Vigie.Core.Code
             private static List<string> Cells(string line)
             {
                 var t = line.Trim();
-                if (t.StartsWith("|")) t = t.Substring(1);
-                if (t.EndsWith("|") && !t.EndsWith("\\|")) t = t.Substring(0, t.Length - 1);
+                if (t.StartsWith("|", StringComparison.Ordinal))
+                {
+                    t = t.Substring(1);
+                }
+                if (t.EndsWith("|", StringComparison.Ordinal) && !t.EndsWith("\\|", StringComparison.Ordinal))
+                {
+                    t = t.Substring(0, t.Length - 1);
+                }
                 var cells = new List<string>();
                 var sb = new StringBuilder();
                 for (var k = 0; k < t.Length; k++)
                 {
-                    if (t[k] == '\\' && k + 1 < t.Length) { sb.Append(t[k]).Append(t[k + 1]); k++; continue; }
-                    if (t[k] == '|') { cells.Add(sb.ToString().Trim()); sb.Clear(); continue; }
+                    if (t[k] == '\\' && k + 1 < t.Length)
+                    {
+                        sb.Append(t[k]).Append(t[k + 1]);
+                        k++;
+                        continue;
+                    }
+                    if (t[k] == '|')
+                    {
+                        cells.Add(sb.ToString().Trim());
+                        sb.Clear();
+                        continue;
+                    }
                     sb.Append(t[k]);
                 }
                 cells.Add(sb.ToString().Trim());
@@ -604,34 +921,64 @@ namespace Vigie.Core.Code
             private static List<string> Table(string[] src, int start, int end)
             {
                 // Une ligne non vide juste après, sans « | », serait encore une ligne du tableau en GFM : on n'y touche pas.
-                if (end < src.Length && !Blank(src[end]) && IsParagraphLine(src[end])) return null;
+                if (end < src.Length && !Blank(src[end]) && IsParagraphLine(src[end]))
+                {
+                    return null;
+                }
                 // Indenté (dans une liste, par exemple) ou dans une citation : le désindenter le sortirait de son bloc.
-                for (var k = start; k < end; k++) if (src[k].StartsWith(" ") || src[k].StartsWith("\t") || src[k].StartsWith(">")) return null;
-                if (!src[start + 1].Contains("|")) return null;
+                for (var k = start; k < end; k++)
+                {
+                    if (src[k].StartsWith(" ", StringComparison.Ordinal) || src[k].StartsWith("\t", StringComparison.Ordinal) || src[k].StartsWith(">", StringComparison.Ordinal))
+                    {
+                        return null;
+                    }
+                }
+                if (!src[start + 1].Contains("|"))
+                {
+                    return null;
+                }
                 var header = Cells(src[start]);
                 var delim = Cells(src[start + 1]);
-                if (header.Count != delim.Count) return null;
+                if (header.Count != delim.Count)
+                {
+                    return null;
+                }
                 var rows = new List<List<string>>();
                 for (var k = start + 2; k < end; k++)
                 {
                     var r = Cells(src[k]);
-                    if (r.Count > header.Count) return null; // cellules en trop : GFM les ignore, on ne veut pas les perdre de vue
-                    while (r.Count < header.Count) r.Add("");
+                    if (r.Count > header.Count)
+                    {
+                        return null; // cellules en trop : GFM les ignore, on ne veut pas les perdre de vue
+                    }
+                    while (r.Count < header.Count)
+                    {
+                        r.Add("");
+                    }
                     rows.Add(r);
                 }
                 var n = header.Count;
-                var align = delim.Select(d => d.StartsWith(":") && d.EndsWith(":") ? 'c' : d.EndsWith(":") ? 'r' : d.StartsWith(":") ? 'l' : '-').ToArray();
+                var align = delim.Select(d => d.StartsWith(":", StringComparison.Ordinal) && d.EndsWith(":", StringComparison.Ordinal) ? 'c' : d.EndsWith(":", StringComparison.Ordinal) ? 'r' : d.StartsWith(":", StringComparison.Ordinal) ? 'l' : '-').ToArray();
                 var width = new int[n];
                 for (var c = 0; c < n; c++)
                 {
                     width[c] = Math.Max(3, DisplayWidth(header[c]));
-                    foreach (var r in rows) width[c] = Math.Max(width[c], DisplayWidth(r[c]));
+                    foreach (var r in rows)
+                    {
+                        width[c] = Math.Max(width[c], DisplayWidth(r[c]));
+                    }
                 }
                 string Cell(string s, int c)
                 {
                     var gap = width[c] - DisplayWidth(s);
-                    if (align[c] == 'r') return new string(' ', gap) + s;
-                    if (align[c] == 'c') return new string(' ', gap / 2) + s + new string(' ', gap - gap / 2);
+                    if (align[c] == 'r')
+                    {
+                        return new string(' ', gap) + s;
+                    }
+                    if (align[c] == 'c')
+                    {
+                        return new string(' ', gap / 2) + s + new string(' ', gap - gap / 2);
+                    }
                     return s + new string(' ', gap);
                 }
                 string Row(List<string> r) => ("| " + string.Join(" | ", r.Select((s, c) => Cell(s, c))) + " |").TrimEnd();
@@ -642,14 +989,25 @@ namespace Vigie.Core.Code
                     var w = width[c];
                     switch (align[c])
                     {
-                        case 'c': d2.Add(":" + new string('-', w - 2) + ":"); break;
-                        case 'r': d2.Add(new string('-', w - 1) + ":"); break;
-                        case 'l': d2.Add(":" + new string('-', w - 1)); break;
-                        default: d2.Add(new string('-', w)); break;
+                        case 'c':
+                            d2.Add(":" + new string('-', w - 2) + ":");
+                            break;
+                        case 'r':
+                            d2.Add(new string('-', w - 1) + ":");
+                            break;
+                        case 'l':
+                            d2.Add(":" + new string('-', w - 1));
+                            break;
+                        default:
+                            d2.Add(new string('-', w));
+                            break;
                     }
                 }
                 res.Add("| " + string.Join(" | ", d2) + " |");
-                foreach (var r in rows) res.Add(Row(r));
+                foreach (var r in rows)
+                {
+                    res.Add(Row(r));
+                }
                 return res;
             }
         }
@@ -678,16 +1036,32 @@ namespace Vigie.Core.Code
                     var raw = src[n];
                     var t = raw.Trim().TrimStart('\uFEFF');
                     var indented = raw.Length > 0 && (raw[0] == ' ' || raw[0] == '\t');
-                    if (t.Length == 0) { lines.Add(new L { Kind = "blank" }); continue; }
-                    if (t[0] == ';' || t[0] == '#') { lines.Add(new L { Kind = "comment", Raw = t }); continue; }
+                    if (t.Length == 0)
+                    {
+                        lines.Add(new L { Kind = "blank" });
+                        continue;
+                    }
+                    if (t[0] == ';' || t[0] == '#')
+                    {
+                        lines.Add(new L { Kind = "comment", Raw = t });
+                        continue;
+                    }
                     if (indented && pythonCfg)
+                    {
                         throw new Refuse(n + 1, 1, "ligne indentée : dans un .cfg c'est la suite d'une valeur, le formatage pourrait la casser.");
+                    }
                     if (t[0] == '[')
                     {
                         var close = t.IndexOf(']');
-                        if (close < 0) throw new Refuse(n + 1, 1, "section sans « ] » fermant.");
+                        if (close < 0)
+                        {
+                            throw new Refuse(n + 1, 1, "section sans « ] » fermant.");
+                        }
                         var rest = t.Substring(close + 1).Trim();
-                        if (rest.Length > 0 && rest[0] != ';' && rest[0] != '#') throw new Refuse(n + 1, close + 2, "texte inattendu après la section.");
+                        if (rest.Length > 0 && rest[0] != ';' && rest[0] != '#')
+                        {
+                            throw new Refuse(n + 1, close + 2, "texte inattendu après la section.");
+                        }
                         lines.Add(new L { Kind = "section", Raw = t.Substring(0, close + 1) + (rest.Length > 0 ? " " + rest : "") });
                         continue;
                     }
@@ -697,7 +1071,10 @@ namespace Vigie.Core.Code
                         lines.Add(new L { Kind = "pair", Key = t.Substring(0, eq).Trim(), Value = t.Substring(eq + 1).Trim() });
                         continue;
                     }
-                    if (eq == 0) throw new Refuse(n + 1, 1, "« = » sans clé.");
+                    if (eq == 0)
+                    {
+                        throw new Refuse(n + 1, 1, "« = » sans clé.");
+                    }
                     var colon = t.IndexOf(':');
                     if (colon > 0 && (colon + 1 == t.Length || t[colon + 1] == ' ' || t[colon + 1] == '\t'))
                     {
@@ -718,20 +1095,38 @@ namespace Vigie.Core.Code
                 {
                     // Une section : de son en-tête (ou du début) jusqu'au prochain en-tête.
                     var end = start + 1;
-                    while (end < lines.Count && lines[end].Kind != "section") end++;
+                    while (end < lines.Count && lines[end].Kind != "section")
+                    {
+                        end++;
+                    }
                     var width = 0;
                     for (var k = start; k < end; k++)
-                        if (lines[k].Kind == "pair") { var w = DisplayWidth(lines[k].Key); if (w <= MaxAlign) width = Math.Max(width, w); }
+                    {
+                        if (lines[k].Kind == "pair")
+                        {
+                            var w = DisplayWidth(lines[k].Key);
+                            if (w <= MaxAlign)
+                            {
+                                width = Math.Max(width, w);
+                            }
+                        }
+                    }
                     for (var k = start; k < end; k++)
                     {
                         var l = lines[k];
                         switch (l.Kind)
                         {
                             case "blank":
-                                if (outp.Count > 0 && outp[outp.Count - 1].Length > 0) outp.Add("");
+                                if (outp.Count > 0 && outp[outp.Count - 1].Length > 0)
+                                {
+                                    outp.Add("");
+                                }
                                 break;
                             case "section":
-                                if (outp.Count > 0 && outp[outp.Count - 1].Length > 0) outp.Add("");
+                                if (outp.Count > 0 && outp[outp.Count - 1].Length > 0)
+                                {
+                                    outp.Add("");
+                                }
                                 outp.Add(l.Raw);
                                 break;
                             case "pair":
@@ -748,7 +1143,10 @@ namespace Vigie.Core.Code
                     }
                     start = end;
                 }
-                while (outp.Count > 0 && outp[outp.Count - 1].Length == 0) outp.RemoveAt(outp.Count - 1);
+                while (outp.Count > 0 && outp[outp.Count - 1].Length == 0)
+                {
+                    outp.RemoveAt(outp.Count - 1);
+                }
                 var res = string.Join("\n", outp) + "\n";
                 CheckInk(text.Replace("\uFEFF", ""), res, "INI");
                 return res;
@@ -793,10 +1191,14 @@ namespace Vigie.Core.Code
                     {
                         if (li.State == S.Text && li.Clean)
                         {
-                            if (body.Length == 0) { lead = ""; keep = false; }
+                            if (body.Length == 0)
+                            {
+                                lead = "";
+                                keep = false;
+                            }
                             else if (body[0] == '<')
                             {
-                                var d = body.StartsWith("</") ? li.Depth - 1 : li.Depth;
+                                var d = body.StartsWith("</", StringComparison.Ordinal) ? li.Depth - 1 : li.Depth;
                                 lead = Repeat(unit, Math.Max(0, d));
                                 keep = false;
                             }
@@ -805,12 +1207,19 @@ namespace Vigie.Core.Code
                         {
                             var tagCol = li.TagCol + delta[li.TagLine];
                             var col = li.AttrCol >= 0 ? li.AttrCol + delta[li.TagLine] : tagCol + unit.Length;
-                            if (body[0] == '>' || body.StartsWith("/>")) col = tagCol;
+                            if (body[0] == '>' || body.StartsWith("/>", StringComparison.Ordinal))
+                            {
+                                col = tagCol;
+                            }
                             lead = new string(' ', Math.Max(0, col));
                             keep = false;
                         }
                     }
-                    if (keep) { outp[n] = line; continue; }
+                    if (keep)
+                    {
+                        outp[n] = line;
+                        continue;
+                    }
                     delta[n] = lead.Length - old;
                     outp[n] = lead + body;
                 }
@@ -818,11 +1227,24 @@ namespace Vigie.Core.Code
                 for (var n = 0; n < lines.Length; n++)
                 {
                     var nextInfo = n + 1 < lines.Length ? info[n + 1] : null;
-                    if (nextInfo == null || nextInfo.Preserve) { if (nextInfo == null && !info[n].Preserve) outp[n] = outp[n].TrimEnd(' ', '\t'); continue; }
-                    if ((nextInfo.State == S.Text && nextInfo.Clean) || nextInfo.State == S.Tag) outp[n] = outp[n].TrimEnd(' ', '\t');
+                    if (nextInfo == null || nextInfo.Preserve)
+                    {
+                        if (nextInfo == null && !info[n].Preserve)
+                        {
+                            outp[n] = outp[n].TrimEnd(' ', '\t');
+                        }
+                        continue;
+                    }
+                    if ((nextInfo.State == S.Text && nextInfo.Clean) || nextInfo.State == S.Tag)
+                    {
+                        outp[n] = outp[n].TrimEnd(' ', '\t');
+                    }
                 }
                 var list = outp.ToList();
-                while (list.Count > 1 && list[list.Count - 1].Length == 0) list.RemoveAt(list.Count - 1);
+                while (list.Count > 1 && list[list.Count - 1].Length == 0)
+                {
+                    list.RemoveAt(list.Count - 1);
+                }
                 var res = string.Join("\n", list) + "\n";
                 Validate(res);
                 CheckInk(text.Replace("\uFEFF", ""), res, "XML");
@@ -837,15 +1259,24 @@ namespace Vigie.Core.Code
                 var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, IgnoreWhitespace = false, MaxCharactersFromEntities = 1024 };
                 try
                 {
-                    using (var r = XmlReader.Create(new StringReader(text), settings)) while (r.Read()) { }
+                    using (var r = XmlReader.Create(new StringReader(text), settings))
+                    {
+                        while (r.Read()) { }
+                    }
                 }
-                catch (XmlException ex) { throw new Refuse(ex.LineNumber, ex.LinePosition, "XML mal formé : " + FirstSentence(ex.Message)); }
+                catch (XmlException ex)
+                {
+                    throw new Refuse(ex.LineNumber, ex.LinePosition, "XML mal formé : " + FirstSentence(ex.Message));
+                }
             }
 
             private static string FirstSentence(string m)
             {
                 var k = m.IndexOf(" Ligne ", StringComparison.Ordinal);
-                if (k < 0) k = m.IndexOf(" Line ", StringComparison.Ordinal);
+                if (k < 0)
+                {
+                    k = m.IndexOf(" Line ", StringComparison.Ordinal);
+                }
                 return (k > 0 ? m.Substring(0, k) : m).Trim();
             }
 
@@ -873,8 +1304,13 @@ namespace Vigie.Core.Code
                         line++;
                         lineStart = i + 1;
                         if (line < lineCount)
+                        {
                             info[line] = new LineInfo { State = state, Depth = stack.Count, Preserve = preserve, Clean = clean, TagLine = state == S.Tag ? tagLine : -1, TagCol = tagCol, AttrCol = attrCol };
-                        if (state == S.Tag) inName = false;
+                        }
+                        if (state == S.Tag)
+                        {
+                            inName = false;
+                        }
                         continue;
                     }
                     switch (state)
@@ -882,55 +1318,130 @@ namespace Vigie.Core.Code
                         case S.Text:
                             if (c == '<')
                             {
-                                if (Starts(s, i, "<!--")) { state = S.Comment; i += 3; }
-                                else if (Starts(s, i, "<![CDATA[")) { state = S.CData; i += 8; }
-                                else if (Starts(s, i, "<?")) { state = S.PI; i++; }
-                                else if (Starts(s, i, "<!")) { state = S.Doctype; doctypeDepth = 0; i++; }
+                                if (Starts(s, i, "<!--"))
+                                {
+                                    state = S.Comment;
+                                    i += 3;
+                                }
+                                else if (Starts(s, i, "<![CDATA["))
+                                {
+                                    state = S.CData;
+                                    i += 8;
+                                }
+                                else if (Starts(s, i, "<?"))
+                                {
+                                    state = S.PI;
+                                    i++;
+                                }
+                                else if (Starts(s, i, "<!"))
+                                {
+                                    state = S.Doctype;
+                                    doctypeDepth = 0;
+                                    i++;
+                                }
                                 else
                                 {
                                     state = S.Tag;
                                     closing = i + 1 < s.Length && s[i + 1] == '/';
-                                    tagLine = line; tagCol = i - lineStart; attrCol = -1; tagStart = i;
+                                    tagLine = line;
+                                    tagCol = i - lineStart;
+                                    attrCol = -1;
+                                    tagStart = i;
                                     inName = true;
-                                    if (closing) i++;
+                                    if (closing)
+                                    {
+                                        i++;
+                                    }
                                 }
                             }
-                            else if (!char.IsWhiteSpace(c)) clean = false;
+                            else if (!char.IsWhiteSpace(c))
+                            {
+                                clean = false;
+                            }
                             break;
                         case S.Tag:
-                            if (c == '"' || c == '\'') { quote = c; state = S.Attr; break; }
+                            if (c == '"' || c == '\'')
+                            {
+                                quote = c;
+                                state = S.Attr;
+                                break;
+                            }
                             if (c == '>')
                             {
                                 var tag = s.Substring(tagStart, i - tagStart + 1);
-                                if (closing) { if (stack.Count > 0) preserve = stack.Pop(); }
-                                else if (!tag.EndsWith("/>"))
+                                if (closing)
+                                {
+                                    if (stack.Count > 0)
+                                    {
+                                        preserve = stack.Pop();
+                                    }
+                                }
+                                else if (!tag.EndsWith("/>", StringComparison.Ordinal))
                                 {
                                     stack.Push(preserve);
                                     var m = Space.Match(tag);
-                                    if (m.Success) preserve = m.Groups[2].Value == "preserve";
+                                    if (m.Success)
+                                    {
+                                        preserve = m.Groups[2].Value == "preserve";
+                                    }
                                 }
-                                state = S.Text; clean = true;
+                                state = S.Text;
+                                clean = true;
                                 break;
                             }
-                            if (char.IsWhiteSpace(c)) inName = false;
-                            else if (!inName && attrCol < 0 && line == tagLine && c != '/') attrCol = i - lineStart;
+                            if (char.IsWhiteSpace(c))
+                            {
+                                inName = false;
+                            }
+                            else if (!inName && attrCol < 0 && line == tagLine && c != '/')
+                            {
+                                attrCol = i - lineStart;
+                            }
                             break;
                         case S.Attr:
-                            if (c == quote) state = S.Tag;
+                            if (c == quote)
+                            {
+                                state = S.Tag;
+                            }
                             break;
                         case S.Comment:
-                            if (Starts(s, i, "-->")) { state = S.Text; clean = true; i += 2; }
+                            if (Starts(s, i, "-->"))
+                            {
+                                state = S.Text;
+                                clean = true;
+                                i += 2;
+                            }
                             break;
                         case S.CData:
-                            if (Starts(s, i, "]]>")) { state = S.Text; clean = false; i += 2; }
+                            if (Starts(s, i, "]]>"))
+                            {
+                                state = S.Text;
+                                clean = false;
+                                i += 2;
+                            }
                             break;
                         case S.PI:
-                            if (Starts(s, i, "?>")) { state = S.Text; clean = true; i++; }
+                            if (Starts(s, i, "?>"))
+                            {
+                                state = S.Text;
+                                clean = true;
+                                i++;
+                            }
                             break;
                         case S.Doctype:
-                            if (c == '[') doctypeDepth++;
-                            else if (c == ']') doctypeDepth--;
-                            else if (c == '>' && doctypeDepth <= 0) { state = S.Text; clean = true; }
+                            if (c == '[')
+                            {
+                                doctypeDepth++;
+                            }
+                            else if (c == ']')
+                            {
+                                doctypeDepth--;
+                            }
+                            else if (c == '>' && doctypeDepth <= 0)
+                            {
+                                state = S.Text;
+                                clean = true;
+                            }
                             break;
                     }
                 }
@@ -949,7 +1460,15 @@ namespace Vigie.Core.Code
         {
             private static readonly Regex BlockStart = new Regex(@"(?:^|[\s:\-?])[|>][1-9+\-]{0,2}[ \t]*(?:#.*)?$", RegexOptions.Compiled);
 
-            private static int Indent(string l) { var k = 0; while (k < l.Length && l[k] == ' ') k++; return k; }
+            private static int Indent(string l)
+            {
+                var k = 0;
+                while (k < l.Length && l[k] == ' ')
+                {
+                    k++;
+                }
+                return k;
+            }
 
             public static string Format(string text)
             {
@@ -961,21 +1480,37 @@ namespace Vigie.Core.Code
                     var l = src[n];
                     if (blockParent >= 0)
                     {
-                        if (l.Trim().Length == 0 || Indent(l) > blockParent) { outp.Add(l); continue; }
+                        if (l.Trim().Length == 0 || Indent(l) > blockParent)
+                        {
+                            outp.Add(l);
+                            continue;
+                        }
                         blockParent = -1;
                     }
                     var t = l.TrimEnd(' ', '\t');
                     // « \ » final dans une chaîne entre guillemets : l'espace qui suit est échappé, on ne l'ôte pas.
-                    if (t.EndsWith("\\")) t = l;
+                    if (t.EndsWith("\\", StringComparison.Ordinal))
+                    {
+                        t = l;
+                    }
                     outp.Add(t);
                     var noComment = t.TrimStart();
-                    if (!noComment.StartsWith("#") && BlockStart.IsMatch(t)) blockParent = Indent(l);
+                    if (!noComment.StartsWith("#", StringComparison.Ordinal) && BlockStart.IsMatch(t))
+                    {
+                        blockParent = Indent(l);
+                    }
                 }
                 string res;
-                if (blockParent >= 0) res = string.Join("\n", outp); // scalaire bloc jusqu'à la fin : la fin du fichier fait partie de sa valeur
+                if (blockParent >= 0)
+                {
+                    res = string.Join("\n", outp); // scalaire bloc jusqu'à la fin : la fin du fichier fait partie de sa valeur
+                }
                 else
                 {
-                    while (outp.Count > 0 && outp[outp.Count - 1].Length == 0) outp.RemoveAt(outp.Count - 1);
+                    while (outp.Count > 0 && outp[outp.Count - 1].Length == 0)
+                    {
+                        outp.RemoveAt(outp.Count - 1);
+                    }
                     res = string.Join("\n", outp) + "\n";
                 }
                 CheckInk(text.Replace("\uFEFF", ""), res, "YAML");
@@ -992,7 +1527,13 @@ namespace Vigie.Core.Code
         {
             private enum T { Ws, Comment, LineComment, Str, Url, LBrace, RBrace, Semi, Other }
 
-            private sealed class Tok { public T Type; public string Text; public int Line, Col; public bool NewLineBefore; }
+            private sealed class Tok
+            {
+                public T Type;
+                public string Text;
+                public int Line, Col;
+                public bool NewLineBefore;
+            }
 
             private static List<Tok> Lex(string s, bool lineComments)
             {
@@ -1006,14 +1547,33 @@ namespace Vigie.Core.Code
                     var c = s[i];
                     if (char.IsWhiteSpace(c))
                     {
-                        while (i < s.Length && char.IsWhiteSpace(s[i])) { if (s[i] == '\n') { line++; lineStart = i + 1; nl = true; } i++; }
+                        while (i < s.Length && char.IsWhiteSpace(s[i]))
+                        {
+                            if (s[i] == '\n')
+                            {
+                                line++;
+                                lineStart = i + 1;
+                                nl = true;
+                            }
+                            i++;
+                        }
                         tok.Type = T.Ws;
                     }
                     else if (c == '/' && i + 1 < s.Length && s[i + 1] == '*')
                     {
                         var end = s.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                        if (end < 0) throw new Refuse(tok.Line, tok.Col, "commentaire /* non fermé.");
-                        for (var k = i; k < end; k++) if (s[k] == '\n') { line++; lineStart = k + 1; }
+                        if (end < 0)
+                        {
+                            throw new Refuse(tok.Line, tok.Col, "commentaire /* non fermé.");
+                        }
+                        for (var k = i; k < end; k++)
+                        {
+                            if (s[k] == '\n')
+                            {
+                                line++;
+                                lineStart = k + 1;
+                            }
+                        }
                         i = end + 2;
                         tok.Type = T.Comment;
                         nl = false;
@@ -1030,10 +1590,29 @@ namespace Vigie.Core.Code
                         i++;
                         while (true)
                         {
-                            if (i >= s.Length) throw new Refuse(tok.Line, tok.Col, "chaîne non fermée.");
-                            if (s[i] == '\\' && i + 1 < s.Length) { if (s[i + 1] == '\n') { line++; lineStart = i + 2; } i += 2; continue; }
-                            if (s[i] == '\n') throw new Refuse(tok.Line, tok.Col, "chaîne non fermée en fin de ligne.");
-                            if (s[i] == c) { i++; break; }
+                            if (i >= s.Length)
+                            {
+                                throw new Refuse(tok.Line, tok.Col, "chaîne non fermée.");
+                            }
+                            if (s[i] == '\\' && i + 1 < s.Length)
+                            {
+                                if (s[i + 1] == '\n')
+                                {
+                                    line++;
+                                    lineStart = i + 2;
+                                }
+                                i += 2;
+                                continue;
+                            }
+                            if (s[i] == '\n')
+                            {
+                                throw new Refuse(tok.Line, tok.Col, "chaîne non fermée en fin de ligne.");
+                            }
+                            if (s[i] == c)
+                            {
+                                i++;
+                                break;
+                            }
                             i++;
                         }
                         tok.Type = T.Str;
@@ -1042,32 +1621,77 @@ namespace Vigie.Core.Code
                     else if ((c == 'u' || c == 'U') && string.Compare(s, i, "url(", 0, 4, StringComparison.OrdinalIgnoreCase) == 0 && (i == 0 || !IsIdent(s[i - 1])))
                     {
                         var close = s.IndexOf(')', i + 4);
-                        if (close < 0) throw new Refuse(tok.Line, tok.Col, "url( sans parenthèse fermante.");
+                        if (close < 0)
+                        {
+                            throw new Refuse(tok.Line, tok.Col, "url( sans parenthèse fermante.");
+                        }
                         var inner = s.Substring(i + 4, close - i - 4).Trim();
-                        if (inner.StartsWith("\"") || inner.StartsWith("'")) { i += 3; tok.Type = T.Other; } // url("…") : la chaîne est un jeton à part
+                        if (inner.StartsWith("\"", StringComparison.Ordinal) || inner.StartsWith("'", StringComparison.Ordinal))
+                        {
+                            i += 3;
+                            tok.Type = T.Other;
+                        } // url("…") : la chaîne est un jeton à part
                         else
                         {
-                            for (var k = i; k < close; k++) if (s[k] == '\n') { line++; lineStart = k + 1; }
+                            for (var k = i; k < close; k++)
+                            {
+                                if (s[k] == '\n')
+                                {
+                                    line++;
+                                    lineStart = k + 1;
+                                }
+                            }
                             i = close + 1;
                             tok.Type = T.Url;
                         }
                         nl = false;
                     }
-                    else if (c == '{') { i++; tok.Type = T.LBrace; nl = false; }
-                    else if (c == '}') { i++; tok.Type = T.RBrace; nl = false; }
-                    else if (c == ';') { i++; tok.Type = T.Semi; nl = false; }
+                    else if (c == '{')
+                    {
+                        i++;
+                        tok.Type = T.LBrace;
+                        nl = false;
+                    }
+                    else if (c == '}')
+                    {
+                        i++;
+                        tok.Type = T.RBrace;
+                        nl = false;
+                    }
+                    else if (c == ';')
+                    {
+                        i++;
+                        tok.Type = T.Semi;
+                        nl = false;
+                    }
                     else
                     {
                         while (i < s.Length)
                         {
                             var d = s[i];
-                            if (d == '\\' && i + 1 < s.Length) { i += 2; continue; }
-                            if (char.IsWhiteSpace(d) || d == '{' || d == '}' || d == ';' || d == '"' || d == '\'') break;
-                            if (d == '/' && i + 1 < s.Length && (s[i + 1] == '*' || (lineComments && s[i + 1] == '/'))) break;
-                            if ((d == 'u' || d == 'U') && i > start && !IsIdent(s[i - 1]) && string.Compare(s, i, "url(", 0, 4, StringComparison.OrdinalIgnoreCase) == 0) break;
+                            if (d == '\\' && i + 1 < s.Length)
+                            {
+                                i += 2;
+                                continue;
+                            }
+                            if (char.IsWhiteSpace(d) || d == '{' || d == '}' || d == ';' || d == '"' || d == '\'')
+                            {
+                                break;
+                            }
+                            if (d == '/' && i + 1 < s.Length && (s[i + 1] == '*' || (lineComments && s[i + 1] == '/')))
+                            {
+                                break;
+                            }
+                            if ((d == 'u' || d == 'U') && i > start && !IsIdent(s[i - 1]) && string.Compare(s, i, "url(", 0, 4, StringComparison.OrdinalIgnoreCase) == 0)
+                            {
+                                break;
+                            }
                             i++;
                         }
-                        if (i == start) i++;
+                        if (i == start)
+                        {
+                            i++;
+                        }
                         tok.Type = T.Other;
                         nl = false;
                     }
@@ -1082,7 +1706,9 @@ namespace Vigie.Core.Code
             public static string Format(string text, string unit, bool preprocessor)
             {
                 if (preprocessor && (text.Contains("#{") || text.Contains("@{")))
+                {
                     throw new Refuse("interpolation SCSS/LESS (#{…} ou @{…}) : formatage non pris en charge, rien n'a été changé.");
+                }
                 var toks = Lex(text, preprocessor);
                 var outp = new List<string>();
                 var seg = new StringBuilder();
@@ -1097,28 +1723,49 @@ namespace Vigie.Core.Code
                     switch (t.Type)
                     {
                         case T.Ws:
-                            if (seg.Length > 0 && seg[seg.Length - 1] != ' ') seg.Append(' ');
+                            if (seg.Length > 0 && seg[seg.Length - 1] != ' ')
+                            {
+                                seg.Append(' ');
+                            }
                             continue;
                         case T.Comment:
                         case T.LineComment:
                             if (seg.ToString().Trim().Length == 0)
                             {
                                 seg.Clear();
-                                if (!t.NewLineBefore && last != null && outp.Count > 0) outp[outp.Count - 1] += " " + t.Text.TrimEnd();
+                                if (!t.NewLineBefore && last != null && outp.Count > 0)
+                                {
+                                    outp[outp.Count - 1] += " " + t.Text.TrimEnd();
+                                }
                                 else
                                 {
-                                    if (depth == 0 && outp.Count > 0 && outp[outp.Count - 1] == "}" ) outp.Add("");
-                                    foreach (var part in ReindentComment(t.Text, Ind(), unit)) outp.Add(part);
+                                    if (depth == 0 && outp.Count > 0 && outp[outp.Count - 1] == "}" )
+                                    {
+                                        outp.Add("");
+                                    }
+                                    foreach (var part in ReindentComment(t.Text, Ind(), unit))
+                                    {
+                                        outp.Add(part);
+                                    }
                                 }
                             }
-                            else if (t.Type == T.LineComment) throw new Refuse(t.Line, t.Col, "commentaire // au milieu d'une déclaration : formatage non pris en charge.");
-                            else AddSeg(t.Text);
+                            else if (t.Type == T.LineComment)
+                            {
+                                throw new Refuse(t.Line, t.Col, "commentaire // au milieu d'une déclaration : formatage non pris en charge.");
+                            }
+                            else
+                            {
+                                AddSeg(t.Text);
+                            }
                             break;
                         case T.LBrace:
                             {
                                 var sel = seg.ToString().Trim();
                                 seg.Clear();
-                                if (depth == 0 && outp.Count > 0 && outp[outp.Count - 1].Length > 0 && !IsCommentLine(outp[outp.Count - 1])) outp.Add("");
+                                if (depth == 0 && outp.Count > 0 && outp[outp.Count - 1].Length > 0 && !IsCommentLine(outp[outp.Count - 1]))
+                                {
+                                    outp.Add("");
+                                }
                                 EmitLine(sel.Length == 0 ? "{" : sel + " {");
                                 depth++;
                                 break;
@@ -1134,8 +1781,14 @@ namespace Vigie.Core.Code
                             {
                                 var decl = seg.ToString().Trim();
                                 seg.Clear();
-                                if (decl.Length > 0) EmitLine(Decl(decl));
-                                if (depth == 0) throw new Refuse(t.Line, t.Col, "« } » sans « { » correspondante.");
+                                if (decl.Length > 0)
+                                {
+                                    EmitLine(Decl(decl));
+                                }
+                                if (depth == 0)
+                                {
+                                    throw new Refuse(t.Line, t.Col, "« } » sans « { » correspondante.");
+                                }
                                 depth--;
                                 EmitLine("}");
                                 break;
@@ -1146,26 +1799,50 @@ namespace Vigie.Core.Code
                     }
                     last = t;
                 }
-                if (depth != 0) throw new Refuse("accolade « { » non fermée en fin de fichier.");
+                if (depth != 0)
+                {
+                    throw new Refuse("accolade « { » non fermée en fin de fichier.");
+                }
                 var tail = seg.ToString().Trim();
-                if (tail.Length > 0) EmitLine(tail);
-                while (outp.Count > 0 && outp[outp.Count - 1].Trim().Length == 0) outp.RemoveAt(outp.Count - 1);
+                if (tail.Length > 0)
+                {
+                    EmitLine(tail);
+                }
+                while (outp.Count > 0 && outp[outp.Count - 1].Trim().Length == 0)
+                {
+                    outp.RemoveAt(outp.Count - 1);
+                }
                 var res = string.Join("\n", outp.Select(l => l.TrimEnd())) + "\n";
 
                 // Revérification : mêmes jetons, et des blancs seulement là où il y en avait (hors autour de { } ; : ,).
-                if (Shape(Lex(res, preprocessor)) != Shape(toks)) throw new Refuse("le formatage CSS aurait modifié du contenu ; rien n'a été changé.");
+                if (Shape(Lex(res, preprocessor)) != Shape(toks))
+                {
+                    throw new Refuse("le formatage CSS aurait modifié du contenu ; rien n'a été changé.");
+                }
                 return res;
             }
 
-            private static bool IsCommentLine(string l) { var t = l.TrimStart(); return t.StartsWith("/*") || t.StartsWith("//") || t.StartsWith("*"); }
+            private static bool IsCommentLine(string l)
+            {
+                var t = l.TrimStart();
+                return t.StartsWith("/*", StringComparison.Ordinal) || t.StartsWith("//", StringComparison.Ordinal) || t.StartsWith("*", StringComparison.Ordinal);
+            }
 
             private static string Shape(List<Tok> toks)
             {
                 var sb = new StringBuilder();
                 foreach (var t in toks)
                 {
-                    if (t.Type == T.Ws) { sb.Append(' '); continue; }
-                    if (t.Type == T.Comment && t.Text.IndexOf('\n') >= 0) { sb.Append(Ink(t.Text)); continue; }
+                    if (t.Type == T.Ws)
+                    {
+                        sb.Append(' ');
+                        continue;
+                    }
+                    if (t.Type == T.Comment && t.Text.IndexOf('\n') >= 0)
+                    {
+                        sb.Append(Ink(t.Text));
+                        continue;
+                    }
                     sb.Append(t.Text);
                 }
                 return Regex.Replace(Regex.Replace(sb.ToString(), @"\s+", " "), @" ?([{};:,]) ?", "$1").Trim();
@@ -1174,11 +1851,20 @@ namespace Vigie.Core.Code
             /// <summary>« color:red » → « color: red » ; tout le reste tel quel.</summary>
             private static string Decl(string d)
             {
-                if (d.StartsWith("@") || d.StartsWith("/*") || d.StartsWith("//")) return d;
+                if (d.StartsWith("@", StringComparison.Ordinal) || d.StartsWith("/*", StringComparison.Ordinal) || d.StartsWith("//", StringComparison.Ordinal))
+                {
+                    return d;
+                }
                 var k = d.IndexOf(':');
-                if (k <= 0) return d;
+                if (k <= 0)
+                {
+                    return d;
+                }
                 var prop = d.Substring(0, k).TrimEnd();
-                if (prop.IndexOfAny(new[] { '"', '\'', '(', ' ' }) >= 0) return d; // pas une simple propriété
+                if (prop.IndexOfAny(new[] { '"', '\'', '(', ' ' }) >= 0)
+                {
+                    return d; // pas une simple propriété
+                }
                 var val = d.Substring(k + 1).TrimStart();
                 return val.Length == 0 ? prop + ":" : prop + ": " + val;
             }
@@ -1190,7 +1876,7 @@ namespace Vigie.Core.Code
                 for (var k = 1; k < parts.Length; k++)
                 {
                     var p = parts[k].TrimStart(' ', '\t');
-                    yield return p.Length == 0 ? "" : pad + (p.StartsWith("*") ? " " : "") + p;
+                    yield return p.Length == 0 ? "" : pad + (p.StartsWith("*", StringComparison.Ordinal) ? " " : "") + p;
                 }
             }
 

@@ -59,7 +59,14 @@ namespace Vigie.Core
             Updated?.Invoke();
         }
 
-        private static void Try(Action a) { try { a(); } catch { } }
+        private static void Try(Action a)
+        {
+            try
+            {
+                a();
+            }
+            catch { }
+        }
 
         private static void Add(List<Signal> l, SignalLevel lvl, string title, string detail, string page)
             => l.Add(new Signal { Level = lvl, Title = title, Detail = detail, Page = page });
@@ -73,10 +80,16 @@ namespace Vigie.Core
                 var build = k.GetValue("CurrentBuildNumber")?.ToString() ?? "";
                 var product = k.GetValue("ProductName")?.ToString() ?? "Windows";
                 // ProductName reste figé sur « Windows 10 » sous Windows 11 : le numéro de build fait foi.
-                if (int.TryParse(build, out var b) && b >= 22000) product = product.Replace("Windows 10", "Windows 11");
+                if (int.TryParse(build, out var b) && b >= 22000)
+                {
+                    product = product.Replace("Windows 10", "Windows 11");
+                }
                 m.Os = product + " " + k.GetValue("DisplayVersion");
                 m.Build = build + "." + k.GetValue("UBR");
-                if (k.GetValue("InstallDate") is int d) m.Installed = DateTimeOffset.FromUnixTimeSeconds(d).LocalDateTime;
+                if (k.GetValue("InstallDate") is int d)
+                {
+                    m.Installed = DateTimeOffset.FromUnixTimeSeconds(d).LocalDateTime;
+                }
             });
             Try(() =>
             {
@@ -111,8 +124,14 @@ namespace Vigie.Core
             foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
             {
                 var free = (double)d.AvailableFreeSpace / d.TotalSize;
-                if (free < .10) Add(l, SignalLevel.Bad, "Disque " + d.Name.TrimEnd('\\') + " presque plein", Fmt.Size(d.AvailableFreeSpace) + " libres (" + Fmt.Pct(free) + ")", "clean");
-                else if (free < .20) Add(l, SignalLevel.Warn, "Disque " + d.Name.TrimEnd('\\') + " se remplit", Fmt.Size(d.AvailableFreeSpace) + " libres (" + Fmt.Pct(free) + ")", "disks");
+                if (free < .10)
+                {
+                    Add(l, SignalLevel.Bad, "Disque " + d.Name.TrimEnd('\\') + " presque plein", Fmt.Size(d.AvailableFreeSpace) + " libres (" + Fmt.Pct(free) + ")", "clean");
+                }
+                else if (free < .20)
+                {
+                    Add(l, SignalLevel.Warn, "Disque " + d.Name.TrimEnd('\\') + " se remplit", Fmt.Size(d.AvailableFreeSpace) + " libres (" + Fmt.Pct(free) + ")", "disks");
+                }
             }
         }
 
@@ -121,13 +140,19 @@ namespace Vigie.Core
             var pending =
                 Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending") != null ||
                 Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired") != null;
-            if (pending) Add(l, SignalLevel.Warn, "Redémarrage en attente", "Des mises à jour attendent un redémarrage.", "triage");
+            if (pending)
+            {
+                Add(l, SignalLevel.Warn, "Redémarrage en attente", "Des mises à jour attendent un redémarrage.", "triage");
+            }
         }
 
         private static void Uptime(List<Signal> l)
         {
             var up = Telemetry.Uptime;
-            if (up.TotalDays > 30) Add(l, SignalLevel.Warn, "Pas de redémarrage depuis " + (int)up.TotalDays + " jours", "Une longue session favorise fuites mémoire et correctifs non appliqués.", "system");
+            if (up.TotalDays > 30)
+            {
+                Add(l, SignalLevel.Warn, "Pas de redémarrage depuis " + (int)up.TotalDays + " jours", "Une longue session favorise fuites mémoire et correctifs non appliqués.", "system");
+            }
         }
 
         private static void EventErrors(List<Signal> l)
@@ -136,24 +161,42 @@ namespace Vigie.Core
             var q = new EventLogQuery("System", PathType.LogName, $"*[System[(Level=1 or Level=2) and TimeCreated[@SystemTime>='{since}']]]");
             var n = 0;
             using (var r = new EventLogReader(q))
-                while (n < 500 && r.ReadEvent() is EventRecord e) { e.Dispose(); n++; }
+            {
+                while (n < 500 && r.ReadEvent() is EventRecord e)
+                {
+                    e.Dispose();
+                    n++;
+                }
+            }
             RecentErrors = n;
-            if (n >= 50) Add(l, SignalLevel.Warn, n + " erreurs système en 24 h", "Le journal Système est anormalement bavard.", "events");
+            if (n >= 50)
+            {
+                Add(l, SignalLevel.Warn, n + " erreurs système en 24 h", "Le journal Système est anormalement bavard.", "events");
+            }
         }
 
         private static void Dumps(List<Signal> l)
         {
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Minidump");
-            if (!Directory.Exists(dir)) return;
+            if (!Directory.Exists(dir))
+            {
+                return;
+            }
             var recent = new DirectoryInfo(dir).GetFiles("*.dmp").Count(f => f.LastWriteTime > DateTime.Now.AddDays(-30));
-            if (recent > 0) Add(l, SignalLevel.Bad, recent + " écran(s) bleu(s) ce mois-ci", "Des minidumps récents sont présents.", "events");
+            if (recent > 0)
+            {
+                Add(l, SignalLevel.Bad, recent + " écran(s) bleu(s) ce mois-ci", "Des minidumps récents sont présents.", "events");
+            }
         }
 
         private static void Devices(List<Signal> l)
         {
             // Code 22 = désactivé volontairement : ce n'est pas une panne.
             var bad = Query("SELECT Name FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0 AND ConfigManagerErrorCode <> 22").Count;
-            if (bad > 0) Add(l, SignalLevel.Warn, bad + " périphérique(s) en erreur", "Au moins un pilote ne démarre pas correctement.", "system");
+            if (bad > 0)
+            {
+                Add(l, SignalLevel.Warn, bad + " périphérique(s) en erreur", "Au moins un pilote ne démarre pas correctement.", "system");
+            }
         }
 
         private static async Task DefenderAndUpdates(List<Signal> l)
@@ -164,12 +207,27 @@ namespace Vigie.Core
                 "$f=@(Get-NetFirewallProfile -ErrorAction SilentlyContinue|Where-Object {-not $_.Enabled}).Count;" +
                 "[pscustomobject]@{Rt=$d.RealTimeProtectionEnabled;HasDef=($null -ne $d);Age=$d.AntivirusSignatureAge;FwOff=$f;" +
                 "Patch=if($h.InstalledOn){[int]((Get-Date)-$h.InstalledOn).TotalDays}else{-1}}").ConfigureAwait(false);
-            if (rows.Count == 0) return;
+            if (rows.Count == 0)
+            {
+                return;
+            }
             var r = rows[0];
-            if (r.B("HasDef") && !r.B("Rt")) Add(l, SignalLevel.Warn, "Protection temps réel de Defender inactive", "Normal si un autre antivirus est en place, à vérifier sinon.", "security");
-            if (r.B("HasDef") && r.N("Age") > 7) Add(l, SignalLevel.Warn, "Signatures antivirus âgées de " + r.L("Age") + " jours", "Les définitions Defender ne se mettent plus à jour.", "security");
-            if (r.N("FwOff") > 0) Add(l, SignalLevel.Bad, r.L("FwOff") + " profil(s) de pare-feu désactivé(s)", "La machine est moins protégée sur ces réseaux.", "firewall");
-            if (r.N("Patch") > 60) Add(l, SignalLevel.Warn, "Dernier correctif il y a " + r.L("Patch") + " jours", "Windows Update semble ne plus s'appliquer.", "triage");
+            if (r.B("HasDef") && !r.B("Rt"))
+            {
+                Add(l, SignalLevel.Warn, "Protection temps réel de Defender inactive", "Normal si un autre antivirus est en place, à vérifier sinon.", "security");
+            }
+            if (r.B("HasDef") && r.N("Age") > 7)
+            {
+                Add(l, SignalLevel.Warn, "Signatures antivirus âgées de " + r.L("Age") + " jours", "Les définitions Defender ne se mettent plus à jour.", "security");
+            }
+            if (r.N("FwOff") > 0)
+            {
+                Add(l, SignalLevel.Bad, r.L("FwOff") + " profil(s) de pare-feu désactivé(s)", "La machine est moins protégée sur ces réseaux.", "firewall");
+            }
+            if (r.N("Patch") > 60)
+            {
+                Add(l, SignalLevel.Warn, "Dernier correctif il y a " + r.L("Patch") + " jours", "Windows Update semble ne plus s'appliquer.", "triage");
+            }
         }
     }
 }

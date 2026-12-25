@@ -73,12 +73,30 @@ namespace Vigie.Core
         /// <summary>Raison de protection du disque entier, ou null.</summary>
         public static string DiskProtection(DmDisk d)
         {
-            if (d.IsSystem) return "c'est le disque système";
-            if (d.IsBoot) return "c'est le disque de démarrage";
-            if (d.HasPagefile) return "il porte le fichier d'échange";
-            if (d.HasVigie) return "Vigie s'exécute depuis ce disque";
-            if (d.Parts.Any(p => p.IsSystem || p.IsBoot)) return "il porte une partition de démarrage";
-            if (d.Parts.Any(IsEfi)) return "il porte une partition EFI";
+            if (d.IsSystem)
+            {
+                return "c'est le disque système";
+            }
+            if (d.IsBoot)
+            {
+                return "c'est le disque de démarrage";
+            }
+            if (d.HasPagefile)
+            {
+                return "il porte le fichier d'échange";
+            }
+            if (d.HasVigie)
+            {
+                return "Vigie s'exécute depuis ce disque";
+            }
+            if (d.Parts.Any(p => p.IsSystem || p.IsBoot))
+            {
+                return "il porte une partition de démarrage";
+            }
+            if (d.Parts.Any(IsEfi))
+            {
+                return "il porte une partition EFI";
+            }
             return null;
         }
 
@@ -90,9 +108,18 @@ namespace Vigie.Core
         /// <summary>Partition réservée à Windows : on n'y touche sous aucune forme.</summary>
         public static string Reserved(DmPart p)
         {
-            if (IsEfi(p)) return "c'est la partition EFI, sans elle la machine ne démarre plus";
-            if (IsMsr(p)) return "c'est la partition réservée Microsoft (MSR)";
-            if (IsRecovery(p)) return "c'est la partition de récupération de Windows";
+            if (IsEfi(p))
+            {
+                return "c'est la partition EFI, sans elle la machine ne démarre plus";
+            }
+            if (IsMsr(p))
+            {
+                return "c'est la partition réservée Microsoft (MSR)";
+            }
+            if (IsRecovery(p))
+            {
+                return "c'est la partition de récupération de Windows";
+            }
             return null;
         }
 
@@ -100,41 +127,81 @@ namespace Vigie.Core
         public static string PartProtection(DmPart p)
         {
             var r = Reserved(p);
-            if (r != null) return r;
-            if (p.IsSystem) return "c'est la partition système";
-            if (p.IsBoot) return "c'est la partition de démarrage";
-            if (p.Hidden) return "partition masquée, sans doute de constructeur ou de récupération";
+            if (r != null)
+            {
+                return r;
+            }
+            if (p.IsSystem)
+            {
+                return "c'est la partition système";
+            }
+            if (p.IsBoot)
+            {
+                return "c'est la partition de démarrage";
+            }
+            if (p.Hidden)
+            {
+                return "partition masquée, sans doute de constructeur ou de récupération";
+            }
             return null;
         }
 
         public static DmVerdict Check(DmOp op, DmDisk d, DmPart p, bool admin)
         {
             if (op == DmOp.Open)
+            {
                 return p != null && p.Letter.Length == 1 && !p.Locked ? DmVerdict.Yes() : DmVerdict.No(p != null && p.Locked ? "Volume BitLocker verrouillé." : "Ce volume n'a pas de lettre.");
-            if (!admin) return DmVerdict.No("Exige les droits administrateur : relancez Vigie avec Élever.");
-            if (d == null) return DmVerdict.No("Disque introuvable.");
+            }
+            if (!admin)
+            {
+                return DmVerdict.No("Exige les droits administrateur : relancez Vigie avec Élever.");
+            }
+            if (d == null)
+            {
+                return DmVerdict.No("Disque introuvable.");
+            }
 
             var diskGuard = DiskProtection(d);
             var partGuard = p == null ? null : PartProtection(p);
 
             if (IsDestructive(op))
             {
-                if (diskGuard != null) return DmVerdict.No("Refusé : " + diskGuard + ".");
-                if (partGuard != null) return DmVerdict.No("Refusé : " + partGuard + ".");
+                if (diskGuard != null)
+                {
+                    return DmVerdict.No("Refusé : " + diskGuard + ".");
+                }
+                if (partGuard != null)
+                {
+                    return DmVerdict.No("Refusé : " + partGuard + ".");
+                }
                 if (string.IsNullOrWhiteSpace(d.UniqueId) && string.IsNullOrWhiteSpace(d.Serial))
+                {
                     return DmVerdict.No("Refusé : ce disque ne présente aucun identifiant fiable, impossible de garantir la cible.");
-                if (p != null && p.Locked) return DmVerdict.No("Refusé : volume BitLocker verrouillé, déverrouillez-le d'abord pour savoir ce qu'il contient.");
+                }
+                if (p != null && p.Locked)
+                {
+                    return DmVerdict.No("Refusé : volume BitLocker verrouillé, déverrouillez-le d'abord pour savoir ce qu'il contient.");
+                }
             }
 
-            if (d.Offline && op != DmOp.SetOnline) return DmVerdict.No("Disque hors ligne : passez-le d'abord En ligne.");
-            if (d.ReadOnly && op != DmOp.ClearReadOnly && op != DmOp.SetOffline) return DmVerdict.No("Disque en lecture seule : retirez d'abord cet attribut.");
+            if (d.Offline && op != DmOp.SetOnline)
+            {
+                return DmVerdict.No("Disque hors ligne : passez-le d'abord En ligne.");
+            }
+            if (d.ReadOnly && op != DmOp.ClearReadOnly && op != DmOp.SetOffline)
+            {
+                return DmVerdict.No("Disque en lecture seule : retirez d'abord cet attribut.");
+            }
 
             switch (op)
             {
                 case DmOp.Initialize:
                     return d.Raw ? DmVerdict.Yes() : DmVerdict.No("Ce disque est déjà initialisé (" + d.Style + ").");
                 case DmOp.ConvertStyle:
-                    if (d.Raw) return DmVerdict.No("Disque non initialisé : utilisez Initialiser.");
+                    if (d.Raw)
+                    {
+                        return DmVerdict.No("Disque non initialisé : utilisez Initialiser.");
+                    }
                     return d.Parts.Count == 0 ? DmVerdict.Yes() : DmVerdict.No("Le disque doit être vide : il contient " + d.Parts.Count + " partition(s).");
                 case DmOp.ClearDisk:
                     return d.Raw ? DmVerdict.No("Ce disque est déjà vierge.") : DmVerdict.Yes();
@@ -142,24 +209,45 @@ namespace Vigie.Core
                     return d.Offline ? DmVerdict.Yes() : DmVerdict.No("Le disque est déjà en ligne.");
                 case DmOp.SetOffline:
                 case DmOp.SetReadOnly:
-                    if (diskGuard != null) return DmVerdict.No("Refusé : " + diskGuard + ".");
-                    if (op == DmOp.SetReadOnly && d.ReadOnly) return DmVerdict.No("Déjà en lecture seule.");
+                    if (diskGuard != null)
+                    {
+                        return DmVerdict.No("Refusé : " + diskGuard + ".");
+                    }
+                    if (op == DmOp.SetReadOnly && d.ReadOnly)
+                    {
+                        return DmVerdict.No("Déjà en lecture seule.");
+                    }
                     return DmVerdict.Yes();
                 case DmOp.ClearReadOnly:
                     return d.ReadOnly ? DmVerdict.Yes() : DmVerdict.No("Le disque n'est pas en lecture seule.");
                 case DmOp.NewPartition:
-                    if (d.Raw) return DmVerdict.No("Initialisez d'abord le disque.");
-                    if (d.Mbr && d.Parts.Count >= 4) return DmVerdict.No("Un disque MBR est limité à quatre partitions principales.");
+                    if (d.Raw)
+                    {
+                        return DmVerdict.No("Initialisez d'abord le disque.");
+                    }
+                    if (d.Mbr && d.Parts.Count >= 4)
+                    {
+                        return DmVerdict.No("Un disque MBR est limité à quatre partitions principales.");
+                    }
                     return diskGuard != null ? DmVerdict.Yes("Attention : " + diskGuard + ".") : DmVerdict.Yes();
                 case DmOp.Format:
                 case DmOp.DeletePartition:
                     return p == null ? DmVerdict.No("Sélectionnez une partition.") : DmVerdict.Yes();
             }
 
-            if (p == null) return DmVerdict.No("Sélectionnez une partition.");
+            if (p == null)
+            {
+                return DmVerdict.No("Sélectionnez une partition.");
+            }
             var reserved = Reserved(p);
-            if (reserved != null) return DmVerdict.No("Refusé : " + reserved + ".");
-            if (p.Locked) return DmVerdict.No("Volume BitLocker verrouillé.");
+            if (reserved != null)
+            {
+                return DmVerdict.No("Refusé : " + reserved + ".");
+            }
+            if (p.Locked)
+            {
+                return DmVerdict.No("Volume BitLocker verrouillé.");
+            }
 
             switch (op)
             {
@@ -167,20 +255,40 @@ namespace Vigie.Core
                     return p.Fs.Length > 0 ? DmVerdict.Yes() : DmVerdict.No("Pas de système de fichiers à renommer.");
                 case DmOp.ChangeLetter:
                 case DmOp.RemoveLetter:
-                    if (p.IsSystem || p.IsBoot) return DmVerdict.No("Refusé : Windows dépend de la lettre de ce volume.");
-                    if (p.HasPagefile) return DmVerdict.No("Refusé : ce volume porte le fichier d'échange.");
-                    if (p.HasVigie) return DmVerdict.No("Refusé : Vigie s'exécute depuis ce volume.");
-                    if (op == DmOp.RemoveLetter && p.Letter.Length == 0) return DmVerdict.No("Ce volume n'a pas de lettre.");
+                    if (p.IsSystem || p.IsBoot)
+                    {
+                        return DmVerdict.No("Refusé : Windows dépend de la lettre de ce volume.");
+                    }
+                    if (p.HasPagefile)
+                    {
+                        return DmVerdict.No("Refusé : ce volume porte le fichier d'échange.");
+                    }
+                    if (p.HasVigie)
+                    {
+                        return DmVerdict.No("Refusé : Vigie s'exécute depuis ce volume.");
+                    }
+                    if (op == DmOp.RemoveLetter && p.Letter.Length == 0)
+                    {
+                        return DmVerdict.No("Ce volume n'a pas de lettre.");
+                    }
                     return DmVerdict.Yes("Les raccourcis et programmes qui visent cette lettre ne la trouveront plus.");
                 case DmOp.Extend:
                 case DmOp.Shrink:
                     if (!p.Fs.Equals("NTFS", StringComparison.OrdinalIgnoreCase) && !(op == DmOp.Extend && p.Fs.Equals("ReFS", StringComparison.OrdinalIgnoreCase)))
+                    {
                         return DmVerdict.No("Windows ne redimensionne pas ce système de fichiers (" + (p.Fs.Length > 0 ? p.Fs : "aucun") + ").");
+                    }
                     return p.IsSystem || p.IsBoot || diskGuard != null
                         ? DmVerdict.Yes("Attention : " + (p.IsSystem || p.IsBoot ? "c'est le volume système" : diskGuard) + ". Sauvegardez avant de redimensionner.") : DmVerdict.Yes();
                 case DmOp.SetActive:
-                    if (!d.Mbr) return DmVerdict.No("Réservé aux disques MBR.");
-                    if (diskGuard != null) return DmVerdict.No("Refusé : " + diskGuard + ", changer la partition active peut empêcher le démarrage.");
+                    if (!d.Mbr)
+                    {
+                        return DmVerdict.No("Réservé aux disques MBR.");
+                    }
+                    if (diskGuard != null)
+                    {
+                        return DmVerdict.No("Refusé : " + diskGuard + ", changer la partition active peut empêcher le démarrage.");
+                    }
                     return p.Active ? DmVerdict.No("Cette partition est déjà active.") : DmVerdict.Yes();
                 case DmOp.Check:
                 case DmOp.Optimize:
@@ -191,8 +299,14 @@ namespace Vigie.Core
 
         public static bool SameDisk(DmDisk a, DmDisk b)
         {
-            if (a == null || b == null || a.Number != b.Number || a.Size != b.Size) return false;
-            if (string.IsNullOrWhiteSpace(a.UniqueId) && string.IsNullOrWhiteSpace(a.Serial)) return false;
+            if (a == null || b == null || a.Number != b.Number || a.Size != b.Size)
+            {
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(a.UniqueId) && string.IsNullOrWhiteSpace(a.Serial))
+            {
+                return false;
+            }
             return string.Equals(a.UniqueId.Trim(), b.UniqueId.Trim(), StringComparison.OrdinalIgnoreCase)
                 && string.Equals(a.Serial.Trim(), b.Serial.Trim(), StringComparison.OrdinalIgnoreCase);
         }
@@ -209,13 +323,22 @@ namespace Vigie.Core
         {
             part = null;
             disk = now?.FirstOrDefault(x => x.Number == seen.Number);
-            if (disk == null) return DmVerdict.No("Le disque " + seen.Number + " n'est plus présent.");
+            if (disk == null)
+            {
+                return DmVerdict.No("Le disque " + seen.Number + " n'est plus présent.");
+            }
             var same = SameDisk(seen, disk) || (!IsDestructive(op) && NoId(seen) && NoId(disk) && seen.Size == disk.Size && seen.Model == disk.Model);
-            if (!same) return DmVerdict.No("Le disque " + seen.Number + " n'est plus le même : opération annulée, vérifiez la vue.");
+            if (!same)
+            {
+                return DmVerdict.No("Le disque " + seen.Number + " n'est plus le même : opération annulée, vérifiez la vue.");
+            }
             if (seenPart != null)
             {
                 part = disk.Parts.FirstOrDefault(x => SamePart(x, seenPart));
-                if (part == null) return DmVerdict.No("La partition a changé depuis l'affichage : opération annulée.");
+                if (part == null)
+                {
+                    return DmVerdict.No("La partition a changé depuis l'affichage : opération annulée.");
+                }
             }
             return Check(op, disk, part, admin);
         }
@@ -246,7 +369,10 @@ namespace Vigie.Core
 
         public static string Letter(string l)
         {
-            if (l == null || !Regex.IsMatch(l, @"^[A-Z]\z")) throw new ArgumentException("Lettre invalide.");
+            if (l == null || !Regex.IsMatch(l, @"^[A-Z]\z"))
+            {
+                throw new ArgumentException("Lettre invalide.");
+            }
             return l;
         }
 
@@ -259,8 +385,14 @@ namespace Vigie.Core
             var sb = new System.Text.StringBuilder("'");
             foreach (var c in s ?? "")
             {
-                if (char.IsControl(c)) throw new ArgumentException("Caractère de contrôle refusé.");
-                if (c == '\'' || c == '‘' || c == '’' || c == '‚' || c == '‛') sb.Append(c);
+                if (char.IsControl(c))
+                {
+                    throw new ArgumentException("Caractère de contrôle refusé.");
+                }
+                if (c == '\'' || c == '‘' || c == '’' || c == '‚' || c == '‛')
+                {
+                    sb.Append(c);
+                }
                 sb.Append(c);
             }
             return sb.Append('\'').ToString();
@@ -269,9 +401,15 @@ namespace Vigie.Core
         public static string LabelOf(string label, string fs)
         {
             label = label ?? "";
-            if (!LabelRx.IsMatch(label)) throw new ArgumentException("Nom de volume : lettres, chiffres, espace, tiret et souligné seulement.");
+            if (!LabelRx.IsMatch(label))
+            {
+                throw new ArgumentException("Nom de volume : lettres, chiffres, espace, tiret et souligné seulement.");
+            }
             var max = (fs ?? "").StartsWith("FAT", StringComparison.OrdinalIgnoreCase) ? 11 : string.Equals(fs, "exFAT", StringComparison.OrdinalIgnoreCase) ? 15 : 32;
-            if (label.Length > max) throw new ArgumentException("Nom de volume limité à " + max + " caractères en " + fs + ".");
+            if (label.Length > max)
+            {
+                throw new ArgumentException("Nom de volume limité à " + max + " caractères en " + fs + ".");
+            }
             return label;
         }
 
@@ -284,7 +422,10 @@ namespace Vigie.Core
         {
             var s = "$ErrorActionPreference='Stop'\n$d=Get-Disk -Number " + Int(d.Number) + "\n" +
                     "if((\"$($d.UniqueId)\").Trim() -ne " + Q(d.UniqueId.Trim()) + " -or (\"$($d.SerialNumber)\").Trim() -ne " + Q(d.Serial.Trim()) + " -or $d.Size -ne " + d.Size + "){throw 'Disque cible modifié : opération annulée.'}\n";
-            if (refuseProtected) s += "if($d.IsSystem -or $d.IsBoot){throw 'Disque système : opération refusée.'}\n";
+            if (refuseProtected)
+            {
+                s += "if($d.IsSystem -or $d.IsBoot){throw 'Disque système : opération refusée.'}\n";
+            }
             return s;
         }
 
@@ -297,7 +438,10 @@ namespace Vigie.Core
         private static string FormatArgs(string fs, string label, long unit, bool quick)
         {
             In(fs, FileSystems);
-            if (!Units.Contains(unit)) throw new ArgumentException("Taille d'unité hors liste.");
+            if (!Units.Contains(unit))
+            {
+                throw new ArgumentException("Taille d'unité hors liste.");
+            }
             return " -FileSystem " + fs + " -NewFileSystemLabel " + Q(LabelOf(label, fs)) + (unit > 0 ? " -AllocationUnitSize " + unit : "") + (quick ? "" : " -Full") + " -Confirm:$false -Force";
         }
 
@@ -369,14 +513,19 @@ namespace Vigie.Core
                     Bus = r.S("Bus"), Size = r.L("Size"), Health = r.S("Health"), Status = r.S("Status"),
                     Offline = r.B("Offline"), ReadOnly = r.B("ReadOnly"), IsSystem = r.B("Sys"), IsBoot = r.B("Boot")
                 };
-                if (d.Style.Length == 0 || d.Style.Equals("Unknown", StringComparison.OrdinalIgnoreCase)) d.Style = "RAW";
+                if (d.Style.Length == 0 || d.Style.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
+                {
+                    d.Style = "RAW";
+                }
                 foreach (var x in r.Rows("Parts"))
+                {
                     d.Parts.Add(new DmPart
                     {
                         Number = (int)x.L("N"), Letter = x.S("L").Trim().ToUpperInvariant(), Offset = x.L("Off"), Size = x.L("Size"), Type = x.S("Type"),
                         GptType = x.S("Gpt"), MbrType = x.S("Mbr"), Active = x.B("Active"), IsSystem = x.B("Sys"), IsBoot = x.B("Boot"), Hidden = x.B("Hidden"),
                         Fs = x.S("Fs"), Label = x.S("Label"), Free = x.L("Free"), Health = x.S("Health"), Unit = x.L("Unit"), BitLocker = x.S("Bl")
                     });
+                }
                 var page = r.S("Page").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
                 // Emplacement du fichier d'échange inconnu : chaque disque est présumé le porter, on protège plutôt que de deviner.
                 d.HasPagefile = page.Contains("?") || d.Parts.Any(p => p.Letter.Length == 1 && page.Contains(p.Letter));
@@ -399,13 +548,19 @@ namespace Vigie.Core
             var pos = Align;
             foreach (var p in d.Parts.OrderBy(x => x.Offset))
             {
-                if (p.Offset - pos >= 2 * Align) d.Slots.Add(new DmSlot { Disk = d, Offset = pos, Size = p.Offset - pos });
+                if (p.Offset - pos >= 2 * Align)
+                {
+                    d.Slots.Add(new DmSlot { Disk = d, Offset = pos, Size = p.Offset - pos });
+                }
                 d.Slots.Add(new DmSlot { Disk = d, Part = p, Offset = p.Offset, Size = p.Size });
                 pos = Math.Max(pos, p.Offset + p.Size);
             }
             // GPT réserve une copie de sa table en fin de disque.
             var end = d.Size - (d.Mbr ? 0 : Align);
-            if (end - pos >= 2 * Align) d.Slots.Add(new DmSlot { Disk = d, Offset = pos, Size = end - pos });
+            if (end - pos >= 2 * Align)
+            {
+                d.Slots.Add(new DmSlot { Disk = d, Offset = pos, Size = end - pos });
+            }
         }
 
         /// <summary>Bornes de l'espace libre, recalées au Mio : New-Partition refuse sinon un décalage mal aligné.</summary>
@@ -418,7 +573,10 @@ namespace Vigie.Core
         public static async Task<(long min, long max)?> SupportedSize(DmDisk d, DmPart p)
         {
             var rows = await Sh.PsRows("Get-PartitionSupportedSize -DiskNumber " + d.Number + " -PartitionNumber " + p.Number + " | Select-Object SizeMin,SizeMax").ConfigureAwait(false);
-            if (rows.Count == 0 || rows[0].L("SizeMax") <= 0) return null;
+            if (rows.Count == 0 || rows[0].L("SizeMax") <= 0)
+            {
+                return null;
+            }
             return (rows[0].L("SizeMin"), rows[0].L("SizeMax"));
         }
 
@@ -433,7 +591,10 @@ namespace Vigie.Core
         public static List<string> FreeLetters(IEnumerable<DmDisk> disks)
         {
             var used = new HashSet<string>(disks.SelectMany(d => d.Parts).Select(p => p.Letter).Where(l => l.Length == 1));
-            foreach (var v in System.IO.DriveInfo.GetDrives()) used.Add(v.Name.Substring(0, 1).ToUpperInvariant());
+            foreach (var v in System.IO.DriveInfo.GetDrives())
+            {
+                used.Add(v.Name.Substring(0, 1).ToUpperInvariant());
+            }
             return Enumerable.Range('C', 24).Select(c => ((char)c).ToString()).Where(l => !used.Contains(l)).ToList();
         }
 
@@ -447,14 +608,26 @@ namespace Vigie.Core
                 return e.StartsWith("Server", StringComparison.OrdinalIgnoreCase) || e.StartsWith("Enterprise", StringComparison.OrdinalIgnoreCase)
                     || e.Equals("ProfessionalWorkstation", StringComparison.OrdinalIgnoreCase);
             }
-            catch { return false; }
+            catch
+            {
+                return false;
+            }
         }
 
         public static string TypeLabel(DmPart p)
         {
-            if (DiskPolicy.IsEfi(p)) return "EFI";
-            if (DiskPolicy.IsMsr(p)) return "MSR";
-            if (DiskPolicy.IsRecovery(p)) return "Récupération";
+            if (DiskPolicy.IsEfi(p))
+            {
+                return "EFI";
+            }
+            if (DiskPolicy.IsMsr(p))
+            {
+                return "MSR";
+            }
+            if (DiskPolicy.IsRecovery(p))
+            {
+                return "Récupération";
+            }
             return p.Fs.Length > 0 ? p.Fs : "Non formatée";
         }
 
@@ -465,7 +638,10 @@ namespace Vigie.Core
         public static string LossOf(DmDisk d, DmPart p = null)
         {
             var parts = p != null ? new[] { p } : d.Parts.ToArray();
-            if (parts.Length == 0) return "Le disque ne contient aucune partition.";
+            if (parts.Length == 0)
+            {
+                return "Le disque ne contient aucune partition.";
+            }
             return string.Join("\n", parts.Select(x => "• " + (x.Letter.Length == 1 ? x.Letter + ": " : "") + (x.Label.Length > 0 ? "« " + x.Label + " » " : "") + "partition " + x.Number + ", "
                 + TypeLabel(x) + ", " + Fmt.Size(x.Size) + (x.Fs.Length > 0 && x.Size > x.Free ? ", " + Fmt.Size(x.Size - x.Free) + " de données" : "")));
         }

@@ -50,16 +50,29 @@ namespace Vigie.Core.Term
         /// <param name="env">Variables ajoutées à celles de Vigie, ou qui les remplacent. Null : l'environnement de Vigie tel quel.</param>
         public void Start(string exe, string args, int cols, int rows, string cwd = null, IDictionary<string, string> env = null)
         {
-            if (!Path.IsPathRooted(exe)) throw new ArgumentException("Chemin absolu requis.", nameof(exe));
-            if (!CreatePipe(out var childIn, out _toConsole, IntPtr.Zero, 0)) throw new Win32Exception();
-            if (!CreatePipe(out _fromConsole, out var childOut, IntPtr.Zero, 0)) { childIn.Dispose(); throw new Win32Exception(); }
+            if (!Path.IsPathRooted(exe))
+            {
+                throw new ArgumentException("Chemin absolu requis.", nameof(exe));
+            }
+            if (!CreatePipe(out var childIn, out _toConsole, IntPtr.Zero, 0))
+            {
+                throw new Win32Exception();
+            }
+            if (!CreatePipe(out _fromConsole, out var childOut, IntPtr.Zero, 0))
+            {
+                childIn.Dispose();
+                throw new Win32Exception();
+            }
 
             var attrs = IntPtr.Zero;
             var block = IntPtr.Zero;
             try
             {
                 var hr = CreatePseudoConsole(new Coord(cols, rows), childIn, childOut, 0, out _console);
-                if (hr != 0) throw new Win32Exception(hr);
+                if (hr != 0)
+                {
+                    throw new Win32Exception(hr);
+                }
                 attrs = AttributeList(_console);
 
                 var si = new StartupInfoEx { Attributes = attrs };
@@ -68,11 +81,16 @@ namespace Vigie.Core.Term
                 si.Info.Flags = UseStdHandles;
 
                 var line = "\"" + exe + "\" " + args;
-                if (env != null) block = Marshal.StringToHGlobalUni(EnvironmentBlock(env));
+                if (env != null)
+                {
+                    block = Marshal.StringToHGlobalUni(EnvironmentBlock(env));
+                }
                 if (!CreateProcess(exe, line, IntPtr.Zero, IntPtr.Zero, false,
                         ExtendedStartupInfoPresent | CreateUnicodeEnvironment | CreateSuspended,
                         block, cwd, ref si, out var pi))
+                {
                     throw new Win32Exception();
+                }
 
                 _process = pi.Process;
                 ProcessId = pi.ProcessId;
@@ -83,14 +101,20 @@ namespace Vigie.Core.Term
             catch
             {
                 Release(attrs);
-                if (block != IntPtr.Zero) Marshal.FreeHGlobal(block);
+                if (block != IntPtr.Zero)
+                {
+                    Marshal.FreeHGlobal(block);
+                }
                 childIn.Dispose();
                 childOut.Dispose();
                 Dispose();
                 throw;
             }
             Release(attrs);
-            if (block != IntPtr.Zero) Marshal.FreeHGlobal(block);
+            if (block != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(block);
+            }
             // Les extrémités enfant appartiennent désormais à la pseudo-console : les garder empêcherait la fin de flux.
             childIn.Dispose();
             childOut.Dispose();
@@ -104,15 +128,23 @@ namespace Vigie.Core.Term
         /// <summary>Ne bloque jamais le fil appelant, même sur un collage très long.</summary>
         public void Write(byte[] data)
         {
-            if (Volatile.Read(ref _closed) != 0 || data == null || data.Length == 0) return;
-            try { _writes.Add(data); }
+            if (Volatile.Read(ref _closed) != 0 || data == null || data.Length == 0)
+            {
+                return;
+            }
+            try
+            {
+                _writes.Add(data);
+            }
             catch (InvalidOperationException) { }
         }
 
         public void Resize(int cols, int rows)
         {
             if (Volatile.Read(ref _closed) == 0 && _console != IntPtr.Zero)
+            {
                 ResizePseudoConsole(_console, new Coord(cols, rows));
+            }
         }
 
         /// <summary>
@@ -121,19 +153,34 @@ namespace Vigie.Core.Term
         /// </summary>
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _closed, 1) != 0) return;
-            if (_reader != null) Interlocked.Decrement(ref _active);
+            if (Interlocked.Exchange(ref _closed, 1) != 0)
+            {
+                return;
+            }
+            if (_reader != null)
+            {
+                Interlocked.Decrement(ref _active);
+            }
             Run(() =>
             {
                 _writes.CompleteAdding();
-                if (_console != IntPtr.Zero) ClosePseudoConsole(_console);
+                if (_console != IntPtr.Zero)
+                {
+                    ClosePseudoConsole(_console);
+                }
                 _console = IntPtr.Zero;
                 _reader?.Join(2000);
                 _toConsole?.Dispose();
                 _fromConsole?.Dispose();
                 // Fermer le Job termine ce qui resterait de l'arborescence du processus.
-                if (_job != IntPtr.Zero) CloseHandle(_job);
-                if (_process != IntPtr.Zero) CloseHandle(_process);
+                if (_job != IntPtr.Zero)
+                {
+                    CloseHandle(_job);
+                }
+                if (_process != IntPtr.Zero)
+                {
+                    CloseHandle(_process);
+                }
                 _job = _process = IntPtr.Zero;
             }, "pty-fermeture");
         }
@@ -145,11 +192,17 @@ namespace Vigie.Core.Term
             {
                 using var f = new FileStream(_fromConsole, FileAccess.Read, 1, false);
                 int n;
-                while ((n = f.Read(buf, 0, buf.Length)) > 0) Output?.Invoke(buf, n);
+                while ((n = f.Read(buf, 0, buf.Length)) > 0)
+                {
+                    Output?.Invoke(buf, n);
+                }
             }
             // Un fil d'arrière-plan qui lève ferait tomber Vigie entier.
             catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException) { }
-            catch (Exception ex) { Journal.Note("Terminal : lecture interrompue", ex.ToString(), JournalLevel.Error); }
+            catch (Exception ex)
+            {
+                Journal.Note("Terminal : lecture interrompue", ex.ToString(), JournalLevel.Error);
+            }
         }
 
         private void WriteLoop()
@@ -164,14 +217,23 @@ namespace Vigie.Core.Term
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException) { }
-            catch (Exception ex) { Journal.Note("Terminal : écriture interrompue", ex.ToString(), JournalLevel.Error); }
+            catch (Exception ex)
+            {
+                Journal.Note("Terminal : écriture interrompue", ex.ToString(), JournalLevel.Error);
+            }
         }
 
         private void WaitLoop()
         {
             WaitForSingleObject(_process, Infinite);
-            try { Exited?.Invoke(); }
-            catch (Exception ex) { Journal.Note("Terminal : fin de session", ex.ToString(), JournalLevel.Error); }
+            try
+            {
+                Exited?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Journal.Note("Terminal : fin de session", ex.ToString(), JournalLevel.Error);
+            }
         }
 
         private static Thread Run(ThreadStart body, string name)
@@ -188,18 +250,35 @@ namespace Vigie.Core.Term
         internal static string EnvironmentBlock(IDictionary<string, string> extra)
         {
             var all = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (DictionaryEntry e in Environment.GetEnvironmentVariables()) all[(string)e.Key] = (string)e.Value;
+            foreach (DictionaryEntry e in Environment.GetEnvironmentVariables())
+            {
+                all[(string)e.Key] = (string)e.Value;
+            }
             foreach (var kv in extra)
             {
                 // Un nom avec « = » ou un nul couperait le bloc et glisserait une autre variable.
                 if (string.IsNullOrEmpty(kv.Key) || kv.Key.IndexOf('=') >= 0 || kv.Key.IndexOf('\0') >= 0 || (kv.Value ?? "").IndexOf('\0') >= 0)
+                {
                     throw new ArgumentException("Variable d'environnement refusée.", nameof(extra));
-                if (kv.Value == null) all.Remove(kv.Key);
-                else all[kv.Key] = kv.Value;
+                }
+                if (kv.Value == null)
+                {
+                    all.Remove(kv.Key);
+                }
+                else
+                {
+                    all[kv.Key] = kv.Value;
+                }
             }
             var sb = new System.Text.StringBuilder();
-            foreach (var kv in all) sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\0');
-            if (all.Count == 0) sb.Append('\0');
+            foreach (var kv in all)
+            {
+                sb.Append(kv.Key).Append('=').Append(kv.Value).Append('\0');
+            }
+            if (all.Count == 0)
+            {
+                sb.Append('\0');
+            }
             return sb.Append('\0').ToString();
         }
 
@@ -224,7 +303,10 @@ namespace Vigie.Core.Term
 
         private static void Release(IntPtr list)
         {
-            if (list == IntPtr.Zero) return;
+            if (list == IntPtr.Zero)
+            {
+                return;
+            }
             DeleteProcThreadAttributeList(list);
             Marshal.FreeHGlobal(list);
         }
@@ -233,12 +315,17 @@ namespace Vigie.Core.Term
         private static IntPtr KillWithVigie(IntPtr process)
         {
             var job = CreateJobObject(IntPtr.Zero, null);
-            if (job == IntPtr.Zero) return IntPtr.Zero;
+            if (job == IntPtr.Zero)
+            {
+                return IntPtr.Zero;
+            }
             var info = new JobExtendedLimitInformation();
             info.Basic.LimitFlags = KillOnJobClose;
             if (SetInformationJobObject(job, JobExtendedLimit, ref info, Marshal.SizeOf<JobExtendedLimitInformation>())
                 && AssignProcessToJobObject(job, process))
+            {
                 return job;
+            }
             CloseHandle(job);
             return IntPtr.Zero;
         }
@@ -253,7 +340,11 @@ namespace Vigie.Core.Term
         private struct Coord
         {
             public short X, Y;
-            public Coord(int x, int y) { X = (short)x; Y = (short)y; }
+            public Coord(int x, int y)
+            {
+                X = (short)x;
+                Y = (short)y;
+            }
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

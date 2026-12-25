@@ -35,7 +35,7 @@ namespace Vigie.Core.Virt
         /// <summary>HTTPS, port standard, sans identifiants, et hôte exact ou sous-domaine d'une entrée à point initial. « * » admet tout hôte, réservé à un fichier dont l'empreinte est déjà connue.</summary>
         public static bool IsAllowed(Uri u, string[] hosts) =>
             u != null && u.IsAbsoluteUri && u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo)
-            && hosts.Any(h => h == "*" || (h.StartsWith(".")
+            && hosts.Any(h => h == "*" || (h.StartsWith(".", StringComparison.Ordinal)
                 ? u.IdnHost.EndsWith(h, StringComparison.OrdinalIgnoreCase) && u.IdnHost.Length > h.Length
                 : string.Equals(u.IdnHost, h, StringComparison.OrdinalIgnoreCase)));
 
@@ -46,27 +46,54 @@ namespace Vigie.Core.Virt
             for (var i = 0; i <= MaxRedirects; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (!IsAllowed(u, hosts)) throw new IsoRefused("Adresse hors de la liste autorisée : " + u.Host + ". Téléchargement refusé.");
+                if (!IsAllowed(u, hosts))
+                {
+                    throw new IsoRefused("Adresse hors de la liste autorisée : " + u.Host + ". Téléchargement refusé.");
+                }
                 var q = (HttpWebRequest)WebRequest.Create(u);
                 q.AllowAutoRedirect = false;
                 q.UserAgent = UserAgent;
-                if (from > 0) q.AddRange(from);
+                if (from > 0)
+                {
+                    q.AddRange(from);
+                }
                 HttpWebResponse a;
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 limit.CancelAfter(AnswerMs);
                 using (limit.Token.Register(q.Abort))
                 {
-                    try { a = (HttpWebResponse)await q.GetResponseAsync().ConfigureAwait(false); }
-                    catch (WebException ex) when (ex.Response is HttpWebResponse e && (int)e.StatusCode >= 300 && (int)e.StatusCode < 400) { a = e; }
-                    catch (WebException) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
-                    catch (WebException) when (limit.IsCancellationRequested) { throw new IsoRefused("Le serveur " + u.Host + " ne répond pas."); }
-                    catch (WebException ex) { throw new IsoRefused("Serveur injoignable ou réponse refusée : " + ex.Message); }
+                    try
+                    {
+                        a = (HttpWebResponse)await q.GetResponseAsync().ConfigureAwait(false);
+                    }
+                    catch (WebException ex) when (ex.Response is HttpWebResponse e && (int)e.StatusCode >= 300 && (int)e.StatusCode < 400)
+                    {
+                        a = e;
+                    }
+                    catch (WebException) when (ct.IsCancellationRequested)
+                    {
+                        throw new OperationCanceledException(ct);
+                    }
+                    catch (WebException) when (limit.IsCancellationRequested)
+                    {
+                        throw new IsoRefused("Le serveur " + u.Host + " ne répond pas.");
+                    }
+                    catch (WebException ex)
+                    {
+                        throw new IsoRefused("Serveur injoignable ou réponse refusée : " + ex.Message);
+                    }
                 }
                 var code = (int)a.StatusCode;
-                if (code < 300 || code >= 400) return a;
+                if (code < 300 || code >= 400)
+                {
+                    return a;
+                }
                 var loc = a.Headers["Location"];
                 a.Dispose();
-                if (string.IsNullOrEmpty(loc)) throw new IsoRefused("Redirection sans destination.");
+                if (string.IsNullOrEmpty(loc))
+                {
+                    throw new IsoRefused("Redirection sans destination.");
+                }
                 u = new Uri(u, loc);
             }
             throw new IsoRefused("Trop de redirections.");
@@ -90,11 +117,17 @@ namespace Vigie.Core.Virt
             try
             {
                 int n;
-                while (got < buf.Length && (n = await s.ReadAsync(buf, got, buf.Length - got, ct).ConfigureAwait(false)) > 0) got += n;
+                while (got < buf.Length && (n = await s.ReadAsync(buf, got, buf.Length - got, ct).ConfigureAwait(false)) > 0)
+                {
+                    got += n;
+                }
             }
             catch (Exception ex) when (ex is IOException || ex is WebException || ex is ObjectDisposedException)
             {
-                if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+                if (ct.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(ct);
+                }
                 throw new IsoRefused("Lecture des empreintes interrompue : " + ex.Message);
             }
             return Encoding.UTF8.GetString(buf, 0, got);
@@ -103,13 +136,19 @@ namespace Vigie.Core.Virt
         /// <summary>Retourne le chemin de l'ISO vérifié. Un fichier déjà présent et conforme est réutilisé.</summary>
         public static async Task<string> Get(OsEntry os, OsRelease r, string folder, Action<string> log, CancellationToken ct, IProgress<(long Got, long Total)> progress = null)
         {
-            if (!OsCatalog.IsSafeFile(r.File)) throw new IsoRefused("Nom de fichier refusé : " + r.File);
+            if (!OsCatalog.IsSafeFile(r.File))
+            {
+                throw new IsoRefused("Nom de fichier refusé : " + r.File);
+            }
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, r.File);
             if (File.Exists(path))
             {
                 log("Fichier déjà présent, contrôle de l'empreinte.");
-                if (await HashOf(path, r.Hash, ct).ConfigureAwait(false) == r.Hash) return path;
+                if (await HashOf(path, r.Hash, ct).ConfigureAwait(false) == r.Hash)
+                {
+                    return path;
+                }
                 throw new IsoRefused("Le fichier " + path + " existe mais ne correspond pas à l'empreinte officielle. Supprimez-le puis recommencez.");
             }
 
@@ -129,22 +168,37 @@ namespace Vigie.Core.Virt
                     {
                         stalled = false;
                         using var a = await Follow(r.Url, os.IsoHosts, ct, total).ConfigureAwait(false);
-                        if ((int)a.StatusCode >= 400) throw new IsoRefused("Le serveur répond " + (int)a.StatusCode + ".");
+                        if ((int)a.StatusCode >= 400)
+                        {
+                            throw new IsoRefused("Le serveur répond " + (int)a.StatusCode + ".");
+                        }
                         if (resumes == 0)
                         {
                             size = a.ContentLength;
-                            if (size > MaxIsoBytes) throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
+                            if (size > MaxIsoBytes)
+                            {
+                                throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
+                            }
                             if (size > 0 && new DriveInfo(Path.GetPathRoot(folder)).AvailableFreeSpace < size + (1L << 30))
+                            {
                                 throw new IsoRefused("Espace disque insuffisant pour " + r.File + ".");
+                            }
                             log("Source : " + a.ResponseUri.Host);
                         }
-                        else if (total > 0 && a.StatusCode != HttpStatusCode.PartialContent) throw new IsoRefused("Le serveur ne répond plus et ne sait pas reprendre : téléchargement abandonné.");
+                        else if (total > 0 && a.StatusCode != HttpStatusCode.PartialContent)
+                        {
+                            throw new IsoRefused("Le serveur ne répond plus et ne sait pas reprendre : téléchargement abandonné.");
+                        }
 
                         using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
                         try
                         {
                             using var input = a.GetResponseStream();
-                            using (stall.Token.Register(() => { stalled = !ct.IsCancellationRequested; a.Close(); }))
+                            using (stall.Token.Register(() =>
+                            {
+                                stalled = !ct.IsCancellationRequested;
+                                a.Close();
+                            }))
                             {
                                 int n;
                                 stall.CancelAfter(StallMs);
@@ -154,7 +208,10 @@ namespace Vigie.Core.Virt
                                     await output.WriteAsync(buf, 0, n, ct).ConfigureAwait(false);
                                     sha.TransformBlock(buf, 0, n, null, 0);
                                     total += n;
-                                    if (total > MaxIsoBytes) throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
+                                    if (total > MaxIsoBytes)
+                                    {
+                                        throw new IsoRefused("Fichier anormalement volumineux : téléchargement refusé.");
+                                    }
                                     if (size > 0 && total >= nextLog)
                                     {
                                         log((total * 100 / size) + " % de " + (size >> 20) + " Mo");
@@ -174,24 +231,39 @@ namespace Vigie.Core.Virt
                             log("Le serveur ne répond plus à " + (total >> 20) + " Mo : reprise.");
                         }
                     }
-                    if (size > 0 && total != size) throw new IsoRefused("Téléchargement incomplet.");
+                    if (size > 0 && total != size)
+                    {
+                        throw new IsoRefused("Téléchargement incomplet.");
+                    }
                     sha.TransformFinalBlock(new byte[0], 0, 0);
                     hash = Hex(sha.Hash);
                 }
 
-                if (hash != r.Hash) throw new IsoRefused("L'empreinte du fichier ne correspond pas à celle publiée : fichier supprimé.");
+                if (hash != r.Hash)
+                {
+                    throw new IsoRefused("L'empreinte du fichier ne correspond pas à celle publiée : fichier supprimé.");
+                }
                 log("Empreinte conforme : " + hash);
                 File.Move(part, path);
                 return path;
             }
             catch (Exception ex) when (ex is IOException || ex is WebException || ex is ObjectDisposedException)
             {
-                if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+                if (ct.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(ct);
+                }
                 throw new IsoRefused(stalled ? "Le serveur ne répond plus : téléchargement abandonné." : "Téléchargement interrompu : " + ex.Message);
             }
             finally
             {
-                try { if (File.Exists(part)) File.Delete(part); }
+                try
+                {
+                    if (File.Exists(part))
+                    {
+                        File.Delete(part);
+                    }
+                }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
             }
         }

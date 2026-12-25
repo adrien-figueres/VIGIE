@@ -67,41 +67,66 @@ namespace Vigie.Views.Pages
         public void OnEnter()
         {
             _visible = true;
-            if (Application.Current?.MainWindow is Window w) w.PreviewKeyDown += OnWindowKey;
+            if (Application.Current?.MainWindow is Window w)
+            {
+                w.PreviewKeyDown += OnWindowKey;
+            }
             Ensure();
         }
 
         public void OnLeave()
         {
             _visible = false;
-            if (Application.Current?.MainWindow is Window w) w.PreviewKeyDown -= OnWindowKey;
+            if (Application.Current?.MainWindow is Window w)
+            {
+                w.PreviewKeyDown -= OnWindowKey;
+            }
             _timer.Stop();
             _clock.Reset();
         }
 
         private void OnTab(object s, SelectionChangedEventArgs e)
         {
-            if (e.Source == Tabs) Ensure();
+            if (e.Source == Tabs)
+            {
+                Ensure();
+            }
         }
 
         private void Ensure()
         {
-            if (!_visible) return;
+            if (!_visible)
+            {
+                return;
+            }
             var tab = Tabs.SelectedIndex;
             if (tab == TabProc)
             {
-                if (!_timer.IsEnabled) { _timer.Start(); _ = Sample(); }
+                if (!_timer.IsEnabled)
+                {
+                    _timer.Start();
+                    _ = Sample();
+                }
             }
-            else _timer.Stop();
+            else
+            {
+                _timer.Stop();
+            }
 
             if (tab >= 0 && !_started[tab])
             {
                 _started[tab] = true;
                 switch (tab)
                 {
-                    case TabSvc: _ = LoadServices(); break;
-                    case TabStart: _ = LoadStartup(); break;
-                    case TabDrv: Drivers.Start(); break;
+                    case TabSvc:
+                        _ = LoadServices();
+                        break;
+                    case TabStart:
+                        _ = LoadStartup();
+                        break;
+                    case TabDrv:
+                        Drivers.Start();
+                        break;
                 }
             }
             UpdateOverlay();
@@ -111,7 +136,10 @@ namespace Vigie.Views.Pages
         private void UpdateOverlay()
         {
             var t = Tabs.SelectedIndex;
-            if (t < 0) return;
+            if (t < 0)
+            {
+                return;
+            }
             var text = _status[t];
             Overlay.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
             OverlayText.Text = text ?? "";
@@ -136,10 +164,22 @@ namespace Vigie.Views.Pages
 
         private bool Match(SvcRow s)
         {
-            if (SvcRunning.IsChecked == true && !s.Running) return false;
-            if (SvcStopped.IsChecked == true && !s.Stopped) return false;
-            if (SvcAutoStop.IsChecked == true && !s.AutoStopped) return false;
-            if (SvcThird.IsChecked == true && !s.NonMicrosoft) return false;
+            if (SvcRunning.IsChecked == true && !s.Running)
+            {
+                return false;
+            }
+            if (SvcStopped.IsChecked == true && !s.Stopped)
+            {
+                return false;
+            }
+            if (SvcAutoStop.IsChecked == true && !s.AutoStopped)
+            {
+                return false;
+            }
+            if (SvcThird.IsChecked == true && !s.NonMicrosoft)
+            {
+                return false;
+            }
             var q = SvcSearch.Query;
             return q.Length == 0 || PageKit.Has(s.Display, q) || PageKit.Has(s.Name, q) || PageKit.Has(s.Description, q) ||
                    PageKit.Has(s.Account, q) || PageKit.Has(s.Company, q) || PageKit.Has(s.Path, q);
@@ -160,7 +200,10 @@ namespace Vigie.Views.Pages
             _startView?.Refresh();
             Empty(TabSvc, _svcView, _svcs.Count);
             Empty(TabStart, _startView, _start.Count);
-            if (_procs.Count > 0) Empty(TabProc, _procView, _procs.Count);
+            if (_procs.Count > 0)
+            {
+                Empty(TabProc, _procView, _procs.Count);
+            }
             UpdateCounts();
             UpdateOverlay();
         }
@@ -178,27 +221,47 @@ namespace Vigie.Views.Pages
         /// <summary>Au niveau de la fenêtre : juste après un clic sur le dock, le focus n'est pas dans la page.</summary>
         private void OnWindowKey(object s, KeyEventArgs e)
         {
-            if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control || !IsVisible) return;
-            if (s is MainWindow w && (w.DialogHost.Visibility == Visibility.Visible || w.Palette.Visibility == Visibility.Visible)) return;
+            if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control || !IsVisible)
+            {
+                return;
+            }
+            if (s is MainWindow w && (w.DialogHost.Visibility == Visibility.Visible || w.Palette.Visibility == Visibility.Visible))
+            {
+                return;
+            }
             switch (Tabs.SelectedIndex)
             {
-                case TabProc: ProcSearch.FocusInput(); break;
-                case TabSvc: SvcSearch.FocusInput(); break;
-                case TabStart: StartSearch.FocusInput(); break;
-                case TabDrv: Drivers.FocusSearch(); break;
+                case TabProc:
+                    ProcSearch.FocusInput();
+                    break;
+                case TabSvc:
+                    SvcSearch.FocusInput();
+                    break;
+                case TabStart:
+                    StartSearch.FocusInput();
+                    break;
+                case TabDrv:
+                    Drivers.FocusSearch();
+                    break;
             }
             e.Handled = true;
         }
 
         private void Empty(int tab, ListCollectionView view, int total)
         {
-            if (_busy[tab] || total == 0) return;
+            if (_busy[tab] || total == 0)
+            {
+                return;
+            }
             _status[tab] = view.Count == 0 ? "Aucun résultat pour ce filtre." : null;
         }
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch(Nav.CurrentId))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         private void OnRowRightClick(object s, System.Windows.Input.MouseButtonEventArgs e) => PageKit.SelectRowUnderMouse(s, e);
@@ -207,18 +270,31 @@ namespace Vigie.Views.Pages
 
         private async Task Sample()
         {
-            if (_sampling) return;
+            if (_sampling)
+            {
+                return;
+            }
             _sampling = true;
-            if (_procs.Count == 0) SetStatus(TabProc, "Lecture des processus…", true);
+            if (_procs.Count == 0)
+            {
+                SetStatus(TabProc, "Lecture des processus…", true);
+            }
             try
             {
                 var elapsed = _clock.Elapsed.TotalSeconds;
                 _clock.Restart();
                 var fresh = await Task.Run(() => ReadProcesses(elapsed));
-                if (!_visible) return;
+                if (!_visible)
+                {
+                    return;
+                }
                 PageKit.Sync(_procs, fresh, p => (p.Pid, p.Created), (o, n) =>
                 {
-                    o.Cpu = n.Cpu; o.Memory = n.Memory; o.User = n.User; o.Path = n.Path; o.Company = n.Company;
+                    o.Cpu = n.Cpu;
+                    o.Memory = n.Memory;
+                    o.User = n.User;
+                    o.Path = n.Path;
+                    o.Company = n.Company;
                 });
                 TopCpu.ItemsSource = fresh.Where(p => p.Pid != 0).OrderByDescending(p => p.Cpu).Take(5)
                     .Select(p => new TopItem { Name = p.Name, Value = p.CpuText + " %", Level = p.CpuLevel }).ToList();
@@ -227,12 +303,21 @@ namespace Vigie.Views.Pages
                 ProcFoot.Text = "Clic droit pour agir · rafraîchi toutes les 2 s";
                 // Les signatures alimentent les couleurs : chaque nouvel exécutable est vérifié une fois, le cache évite de repasser.
                 var unsigned = _procs.Where(p => p.Signature.Length == 0 && p.OnDisk).ToList();
-                if (unsigned.Count > 0) _ = Sign(unsigned);
+                if (unsigned.Count > 0)
+                {
+                    _ = Sign(unsigned);
+                }
                 UpdateCounts();
                 SetStatus(TabProc, fresh.Count == 0 ? "Lecture des processus indisponible sur ce système." : null);
             }
-            catch (Exception ex) { SetStatus(TabProc, "Processus indisponibles : " + ex.Message); }
-            finally { _sampling = false; }
+            catch (Exception ex)
+            {
+                SetStatus(TabProc, "Processus indisponibles : " + ex.Message);
+            }
+            finally
+            {
+                _sampling = false;
+            }
         }
 
         private List<ProcRow> ReadProcesses(double elapsed)
@@ -252,7 +337,9 @@ namespace Vigie.Views.Pages
                 }
                 var cpu = 0.0;
                 if (_ticks.TryGetValue(key, out var last) && elapsed > .2)
+                {
                     cpu = Math.Min(1, (s.Ticks - last) / (elapsed * TimeSpan.TicksPerSecond * cores));
+                }
                 _ticks[key] = s.Ticks;
                 list.Add(new ProcRow
                 {
@@ -260,7 +347,11 @@ namespace Vigie.Views.Pages
                     Cpu = cpu, Memory = s.WsPrivate, Path = m.Path, User = m.User, Company = m.Company
                 });
             }
-            foreach (var k in _ticks.Keys.Where(k => !seen.Contains(k)).ToList()) { _ticks.Remove(k); _meta.Remove(k); }
+            foreach (var k in _ticks.Keys.Where(k => !seen.Contains(k)).ToList())
+            {
+                _ticks.Remove(k);
+                _meta.Remove(k);
+            }
             return list;
         }
 
@@ -270,12 +361,17 @@ namespace Vigie.Views.Pages
         private void OnProcSorting(object s, DataGridSortingEventArgs e)
         {
             if (e.Column.SortDirection == null && (e.Column == ProcCpu || e.Column == ProcMem))
+            {
                 e.Column.SortDirection = ListSortDirection.Ascending;
+            }
         }
 
         private void OnProcMenu(object s, ContextMenuEventArgs e)
         {
-            if (SelectedProc == null) e.Handled = true;
+            if (SelectedProc == null)
+            {
+                e.Handled = true;
+            }
         }
 
         private static string Denied(string err) =>
@@ -285,13 +381,19 @@ namespace Vigie.Views.Pages
         private async void OnKill(object s, RoutedEventArgs e)
         {
             var p = SelectedProc;
-            if (p == null) return;
+            if (p == null)
+            {
+                return;
+            }
             if (SysTools.IsCritical(p.Name))
             {
                 Toast.Show(p.Name + " est un processus critique de Windows : sa terminaison provoquerait un arrêt du système. Refusé.", ToastKind.Error);
                 return;
             }
-            if (!await Dlg.Confirm("Terminer " + p.Name, "PID " + p.Pid + "\n" + p.Path + "\n\nLe travail non enregistré de ce processus sera perdu.", "Terminer", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Terminer " + p.Name, "PID " + p.Pid + "\n" + p.Path + "\n\nLe travail non enregistré de ce processus sera perdu.", "Terminer", Risk.Danger))
+            {
+                return;
+            }
             var err = await Task.Run(() => SysTools.Kill(p));
             Report(p.Name + " (PID " + p.Pid + ")", err);
         }
@@ -299,7 +401,10 @@ namespace Vigie.Views.Pages
         private async void OnKillTree(object s, RoutedEventArgs e)
         {
             var p = SelectedProc;
-            if (p == null) return;
+            if (p == null)
+            {
+                return;
+            }
             var tree = SysTools.TreeOf(p, _procs);
             var bad = tree.FirstOrDefault(x => SysTools.IsCritical(x.Name));
             if (bad != null)
@@ -308,12 +413,18 @@ namespace Vigie.Views.Pages
                 return;
             }
             var names = string.Join("\n", tree.Take(14).Select(x => x.Name + " (" + x.Pid + ")")) + (tree.Count > 14 ? "\n… et " + (tree.Count - 14) + " autres" : "");
-            if (!await Dlg.Confirm("Terminer l'arbre de " + p.Name, tree.Count + " processus seront terminés :\n\n" + names, "Tout terminer", Risk.Danger)) return;
+            if (!await Dlg.Confirm("Terminer l'arbre de " + p.Name, tree.Count + " processus seront terminés :\n\n" + names, "Tout terminer", Risk.Danger))
+            {
+                return;
+            }
             var errors = new List<string>();
             foreach (var x in tree)
             {
                 var err = await Task.Run(() => SysTools.Kill(x));
-                if (err != null) errors.Add(x.Name + " : " + Denied(err));
+                if (err != null)
+                {
+                    errors.Add(x.Name + " : " + Denied(err));
+                }
             }
             Report("arbre de " + p.Name + " (" + tree.Count + " processus)", errors.Count == 0 ? null : string.Join("\n", errors));
         }
@@ -335,15 +446,28 @@ namespace Vigie.Views.Pages
         private void OnProcReveal(object s, RoutedEventArgs e)
         {
             var p = SelectedProc;
-            if (p == null) return;
-            if (p.Path.Length == 0 || !File.Exists(p.Path)) Toast.Show("Emplacement inconnu pour ce processus.", ToastKind.Warn);
-            else SysTools.Reveal(p.Path);
+            if (p == null)
+            {
+                return;
+            }
+            if (p.Path.Length == 0 || !File.Exists(p.Path))
+            {
+                Toast.Show("Emplacement inconnu pour ce processus.", ToastKind.Warn);
+            }
+            else
+            {
+                SysTools.Reveal(p.Path);
+            }
         }
 
         private void OnProcAutopsy(object s, RoutedEventArgs e)
         {
             var p = SelectedProc;
-            if (p == null || p.Path.Length == 0) { Toast.Show("Emplacement inconnu pour ce processus.", ToastKind.Warn); return; }
+            if (p == null || p.Path.Length == 0)
+            {
+                Toast.Show("Emplacement inconnu pour ce processus.", ToastKind.Warn);
+                return;
+            }
             FilesPage.PendingFile = p.Path;
             Nav.Go("files");
         }
@@ -351,24 +475,38 @@ namespace Vigie.Views.Pages
         private async void OnProcSign(object s, RoutedEventArgs e)
         {
             var p = SelectedProc;
-            if (p != null) await Sign(new[] { p });
+            if (p != null)
+            {
+                await Sign(new[] { p });
+            }
         }
 
         private async Task Sign(IList<ProcRow> rows)
         {
-            if (_signing) return;
+            if (_signing)
+            {
+                return;
+            }
             _signing = true;
-            foreach (var r in rows.Where(x => x.Signature.Length == 0)) r.Signature = "…";
+            foreach (var r in rows.Where(x => x.Signature.Length == 0))
+            {
+                r.Signature = "…";
+            }
             try
             {
                 var map = await SysTools.Signatures(rows.Select(r => r.Path));
                 foreach (var r in rows)
+                {
                     r.Signature = map.TryGetValue(r.Path ?? "", out var i) ? i.Text : r.Path.Length == 0 ? "Chemin inconnu" : "Non vérifiable";
+                }
             }
             catch
             {
                 // Vérification de fond : pas de toast à chaque nouveau processus, la colonne dit déjà ce qui manque.
-                foreach (var r in rows.Where(x => x.Signature == "…")) r.Signature = "Non vérifiable";
+                foreach (var r in rows.Where(x => x.Signature == "…"))
+                {
+                    r.Signature = "Non vérifiable";
+                }
             }
             _signing = false;
         }
@@ -376,7 +514,10 @@ namespace Vigie.Views.Pages
         private void OnPriority(object s, RoutedEventArgs e)
         {
             var p = SelectedProc;
-            if (p == null || !Enum.TryParse<ProcessPriorityClass>((string)((MenuItem)s).Tag, out var level)) return;
+            if (p == null || !Enum.TryParse<ProcessPriorityClass>((string)((MenuItem)s).Tag, out var level))
+            {
+                return;
+            }
             try
             {
                 using var h = Process.GetProcessById(p.Pid);
@@ -401,7 +542,11 @@ namespace Vigie.Views.Pages
                 var fresh = await Task.Run(() => SysTools.Services());
                 PageKit.Sync(_svcs, fresh, x => x.Name, (o, n) =>
                 {
-                    o.ExitCode = n.ExitCode; o.SpecificExit = n.SpecificExit; o.StartMode = n.StartMode; o.Delayed = n.Delayed; o.State = n.State;
+                    o.ExitCode = n.ExitCode;
+                    o.SpecificExit = n.SpecificExit;
+                    o.StartMode = n.StartMode;
+                    o.Delayed = n.Delayed;
+                    o.State = n.State;
                 });
                 SvcCounts();
                 _svcView.Refresh();
@@ -409,7 +554,10 @@ namespace Vigie.Views.Pages
                 SetStatus(TabSvc, fresh.Count == 0 ? "Services indisponibles (WMI ne répond pas)." : null);
                 ShowSvc(SvcGrid.SelectedItem as SvcRow);
             }
-            catch (Exception ex) { SetStatus(TabSvc, "Services indisponibles : " + ex.Message); }
+            catch (Exception ex)
+            {
+                SetStatus(TabSvc, "Services indisponibles : " + ex.Message);
+            }
         }
 
         private void SvcCounts()
@@ -434,11 +582,17 @@ namespace Vigie.Views.Pages
         /// <summary>« Tous » : ceux qui tournent d'abord. Un tri choisi sur une colonne reste prioritaire.</summary>
         private void ApplySvcSort()
         {
-            if (_svcUserSorted) return;
+            if (_svcUserSorted)
+            {
+                return;
+            }
             using (_svcView.DeferRefresh())
             {
                 _svcView.SortDescriptions.Clear();
-                if (SvcAll.IsChecked == true) _svcView.SortDescriptions.Add(new SortDescription(nameof(SvcRow.Running), ListSortDirection.Descending));
+                if (SvcAll.IsChecked == true)
+                {
+                    _svcView.SortDescriptions.Add(new SortDescription(nameof(SvcRow.Running), ListSortDirection.Descending));
+                }
                 _svcView.SortDescriptions.Add(new SortDescription(nameof(SvcRow.Display), ListSortDirection.Ascending));
             }
         }
@@ -448,7 +602,10 @@ namespace Vigie.Views.Pages
         private void ShowSvc(SvcRow r)
         {
             SvcActions.IsEnabled = r != null && Elevation.IsAdmin;
-            if (r == null) return;
+            if (r == null)
+            {
+                return;
+            }
             SvcName.Text = r.Display + "  (" + r.Name + ")" + (r.Note.Length > 0 ? " · " + r.Note : "");
             SvcDesc.Text = r.Description.Length > 0 ? r.Description : "Pas de description.";
             SvcPath.Text = r.Path;
@@ -461,11 +618,17 @@ namespace Vigie.Views.Pages
 
         private async Task SvcAct(string verb, string action, Risk risk)
         {
-            if (!(SvcGrid.SelectedItem is SvcRow r) || !Elevation.IsAdmin) return;
+            if (!(SvcGrid.SelectedItem is SvcRow r) || !Elevation.IsAdmin)
+            {
+                return;
+            }
             var sensitive = SysTools.SensitiveServices.Contains(r.Name);
             if (action != "start" && !await Dlg.Confirm(verb + " : " + r.Display,
                     "Les fonctions qui dépendent de ce service seront interrompues." + (sensitive ? "\n\nService essentiel de Windows : la machine peut devenir instable." : ""),
-                    verb, sensitive ? Risk.Danger : risk)) return;
+                    verb, sensitive ? Risk.Danger : risk))
+            {
+                return;
+            }
             await ActionRunner.Stream(verb + " le service " + r.Display, ActKind.Ps, SysTools.ServiceScript(action, r.Name));
             await LoadServices();
         }
@@ -476,10 +639,16 @@ namespace Vigie.Views.Pages
 
         private async void OnSvcType(object s, RoutedEventArgs e)
         {
-            if (!(SvcGrid.SelectedItem is SvcRow r) || !Elevation.IsAdmin) return;
+            if (!(SvcGrid.SelectedItem is SvcRow r) || !Elevation.IsAdmin)
+            {
+                return;
+            }
             var mode = new[] { "auto", "delayed", "demand", "disabled" }[SvcType.SelectedIndex];
             if (!await Dlg.Confirm("Type de démarrage : " + r.Display, "Actuel : " + r.StartText + "\nNouveau : " + SvcType.SelectedItem,
-                    "Appliquer", mode == "disabled" ? Risk.Danger : Risk.Caution)) return;
+                    "Appliquer", mode == "disabled" ? Risk.Danger : Risk.Caution))
+            {
+                return;
+            }
             await ActionRunner.Stream("Démarrage de " + r.Display + " : " + SvcType.SelectedItem, ActKind.Ps, SysTools.StartTypeScript(r.Name, mode));
             await LoadServices();
         }
@@ -503,7 +672,10 @@ namespace Vigie.Views.Pages
                 SetStatus(TabStart, list.Count == 0 ? "Aucune entrée de démarrage trouvée." : null);
                 await SignStartup();
             }
-            catch (Exception ex) { SetStatus(TabStart, "Inventaire indisponible : " + ex.Message); }
+            catch (Exception ex)
+            {
+                SetStatus(TabStart, "Inventaire indisponible : " + ex.Message);
+            }
         }
 
         private void OnStartSelected(object s, SelectionChangedEventArgs e)
@@ -515,13 +687,22 @@ namespace Vigie.Views.Pages
             StartToggle.Content = it != null && !it.Enabled ? "Activer" : "Désactiver";
             StartAdmin.Visibility = needsAdmin ? Visibility.Visible : Visibility.Collapsed;
             StartLock.Needed = needsAdmin;
-            if (it != null && !it.CanToggle) StartToggle.ToolTip = it.ToggleHint;
-            else StartToggle.ToolTip = needsAdmin ? "Entrée machine : droits administrateur requis." : null;
+            if (it != null && !it.CanToggle)
+            {
+                StartToggle.ToolTip = it.ToggleHint;
+            }
+            else
+            {
+                StartToggle.ToolTip = needsAdmin ? "Entrée machine : droits administrateur requis." : null;
+            }
         }
 
         private void OnStartToggle(object s, RoutedEventArgs e)
         {
-            if (!(StartGrid.SelectedItem is StartupItem it) || !it.CanToggle) return;
+            if (!(StartGrid.SelectedItem is StartupItem it) || !it.CanToggle)
+            {
+                return;
+            }
             var enable = !it.Enabled;
             var err = SysTools.SetStartup(it, enable);
             if (err != null)
@@ -543,7 +724,10 @@ namespace Vigie.Views.Pages
 
         private void OnStartReveal(object s, RoutedEventArgs e)
         {
-            if (StartGrid.SelectedItem is StartupItem it && it.Target.Length > 0) SysTools.Reveal(it.Target);
+            if (StartGrid.SelectedItem is StartupItem it && it.Target.Length > 0)
+            {
+                SysTools.Reveal(it.Target);
+            }
         }
 
         private async void OnStartSign(object s, RoutedEventArgs e) => await SignStartup();
@@ -552,13 +736,22 @@ namespace Vigie.Views.Pages
         {
             StartSign.IsEnabled = false;
             var rows = _startView.Cast<StartupItem>().Where(i => i.Target.Length > 0).ToList();
-            foreach (var r in rows) r.Signature = "…";
+            foreach (var r in rows)
+            {
+                r.Signature = "…";
+            }
             try
             {
                 var map = await SysTools.Signatures(rows.Select(r => r.Target));
-                foreach (var r in rows) r.Signature = map.TryGetValue(r.Target, out var i) ? i.Text : "Non vérifiable";
+                foreach (var r in rows)
+                {
+                    r.Signature = map.TryGetValue(r.Target, out var i) ? i.Text : "Non vérifiable";
+                }
             }
-            catch (Exception ex) { Toast.Show("Signatures : " + ex.Message, ToastKind.Warn); }
+            catch (Exception ex)
+            {
+                Toast.Show("Signatures : " + ex.Message, ToastKind.Warn);
+            }
             StartSign.IsEnabled = true;
         }
     }

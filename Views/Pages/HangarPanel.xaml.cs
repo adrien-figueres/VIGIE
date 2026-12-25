@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 
 namespace Vigie.Views.Pages
@@ -60,7 +59,6 @@ namespace Vigie.Views.Pages
         public HangarPanel()
         {
             InitializeComponent();
-            LicenseManager.Changed += () => _ = Refresh();
         }
 
         private FleetItem PickedFleet => Fleet.SelectedItem as FleetItem;
@@ -69,13 +67,15 @@ namespace Vigie.Views.Pages
 
         public async Task Refresh()
         {
-            if (_loading || _busy) return;
+            if (_loading || _busy)
+            {
+                return;
+            }
             _loading = true;
             try
             {
-                // Le catalogue se lit pendant la flotte : réseau d'un côté, wsl.exe et PowerShell de l'autre, aucune n'attend l'autre.
-                // La flotte seule n'a pas besoin du catalogue en ligne : seul le compte du Hangar l'intéresse.
-                var catalog = _part == "Flotte" ? ShowStock() : _images == null || _images.Count == 0 || !_online ? ReadCatalog() : Task.CompletedTask;
+                // La flotte seule n'a pas besoin du catalogue : seul le compte du Hangar l'intéresse.
+                var catalog = _part == "Flotte" ? ShowStock() : _images == null ? ReadCatalog() : Task.CompletedTask;
                 var keep = PickedFleet?.Key;
                 // L'anneau ne sert qu'à la première lecture : ensuite la liste reste affichée pendant qu'elle se met à jour.
                 FleetLoad.Show(Fleet.ItemsSource == null);
@@ -89,46 +89,65 @@ namespace Vigie.Views.Pages
                 CountText.Text = wsl + " WSL · " + vm + " VM";
                 RunningText.Text = fleet.Count(f => f.Running).ToString();
                 DiskText.Text = Fmt.Size(fleet.Sum(f => f.DiskBytes));
-                FleetHint.Text = Entitlements.Allows(Feature.HyperV) ? "Tous vos systèmes, WSL et VM, sur une seule liste." : "Vos distributions WSL. Les VM rejoignent cette liste avec l'offre Pro.";
+                FleetHint.Text = "Tous vos systèmes, WSL et VM, sur une seule liste.";
                 Summary?.Invoke(fleet.Count + (fleet.Count > 1 ? " systèmes, " : " système, ") + fleet.Count(f => f.Running) + " en marche");
 
                 // Catalogue déjà lu : seul l'état « gardé » de ses entrées a pu changer.
-                if (catalog.IsCompleted && _part != "Flotte") ShowCatalog();
-                await catalog;
-            }
-            finally { _loading = false; }
-        }
-
-        /// <summary>La dernière copie gardée s'affiche tout de suite, la version en ligne la remplace dès qu'elle arrive.</summary>
-        private async Task ReadCatalog()
-        {
-            if (_images == null)
-            {
-                var cached = await Hangar.CachedImages();
-                if (cached.Count > 0 && _images == null)
+                if (catalog.IsCompleted && _part != "Flotte")
                 {
-                    _images = cached;
                     ShowCatalog();
                 }
+                await catalog;
             }
+            finally
+            {
+                _loading = false;
+            }
+        }
+
+        /// <summary>Affiche la dernière copie gardée, sans aucun accès au réseau.</summary>
+        private async Task ReadCatalog()
+        {
+            _images = await Hangar.CachedImages();
+            ShowCatalog();
+        }
+
+        /// <summary>Seul endroit qui lit le catalogue sur Internet, sur un clic.</summary>
+        private async void OnRefreshCatalog(object sender, RoutedEventArgs e)
+        {
+            RefreshCatalogBtn.IsEnabled = false;
             CatalogLoad.Show(_images == null || _images.Count == 0);
             CatalogHint.Text = "Lecture des catalogues officiels…";
-            try { (_images, _online) = await Hangar.Images(); }
-            finally { CatalogLoad.Show(false); }
+            try
+            {
+                (_images, _online) = await Hangar.Images();
+                if (!_online)
+                {
+                    Toast.Show("Catalogue injoignable. Vérifiez la connexion Internet.", ToastKind.Warn);
+                }
+            }
+            finally
+            {
+                CatalogLoad.Show(false);
+                RefreshCatalogBtn.IsEnabled = true;
+            }
             ShowCatalog();
         }
 
         private void ShowCatalog()
         {
-            if (_images == null) return;
+            if (_images == null)
+            {
+                return;
+            }
             var keep = PickedItem?.Title;
             _items = Hangar.Items(_images ?? new List<WslImage>());
             OnFilter(null, null);
             Items.SelectedItem = (Items.ItemsSource as List<HangarItem>)?.FirstOrDefault(i => i.Title == keep) ?? Items.Items.Cast<object>().FirstOrDefault();
 
             var wsl = _items.Count(i => i.Wsl != null);
-            CatalogHint.Text = _images.Count == 0 ? "Catalogue injoignable. Vérifiez la connexion Internet."
-                : (_online ? "" : "Hors ligne : dernière copie du catalogue. ") + _items.Count + " systèmes, " + wsl + " en WSL, tous contrôlés par empreinte SHA-256.";
+            CatalogHint.Text = _images.Count == 0 ? "« Actualiser » lit sur Internet la liste des distributions WSL. Vigie ne le fait jamais de lui-même."
+                : (_online ? "" : "Dernière copie du catalogue. ") + _items.Count + " systèmes, " + wsl + " en WSL, tous contrôlés par empreinte SHA-256.";
             _ = ShowStock();
         }
 
@@ -136,15 +155,24 @@ namespace Vigie.Views.Pages
         private async Task ShowStock()
         {
             (int Files, long Bytes) stock;
-            try { stock = await Task.Run(Hangar.Stock); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { stock = (0, 0); }
+            try
+            {
+                stock = await Task.Run(Hangar.Stock);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                stock = (0, 0);
+            }
             StockText.Text = stock.Files == 0 ? "Vide" : Fmt.Size(stock.Bytes);
             PlaceText.Text = "Hangar : " + Hangar.Folder + (stock.Files > 0 ? " · " + stock.Files + (stock.Files > 1 ? " fichiers" : " fichier") : "");
         }
 
         private void OnFilter(object s, RoutedEventArgs e)
         {
-            if (Items == null) return; // les boutons se cochent pendant InitializeComponent
+            if (Items == null)
+            {
+                return; // les boutons se cochent pendant InitializeComponent
+            }
             Items.ItemsSource = _items.Where(i => (ShowWsl.IsChecked == true ? i.Wsl != null : ShowVm.IsChecked == true ? i.Vm != null : ShowKept.IsChecked != true || i.Stored)
                 && (_query.Length == 0 || (i.Title + " " + i.Hint + " " + i.Forms).ToLowerInvariant().Contains(_query))).ToList();
         }
@@ -153,7 +181,10 @@ namespace Vigie.Views.Pages
         {
             var item = PickedItem;
             ItemActions.IsEnabled = item != null && !_busy;
-            if (item == null) return;
+            if (item == null)
+            {
+                return;
+            }
             InstallBtn.Visibility = KeepWslBtn.Visibility = item.Wsl != null ? Visibility.Visible : Visibility.Collapsed;
             VmBtn.Visibility = item.Vm != null ? Visibility.Visible : Visibility.Collapsed;
             KeepIsoBtn.Visibility = item.Vm != null && !item.Vm.LocalIso ? Visibility.Visible : Visibility.Collapsed;
@@ -167,7 +198,11 @@ namespace Vigie.Views.Pages
         {
             var f = PickedFleet;
             FleetActions.IsEnabled = f != null && !_busy;
-            if (f == null) { PointPane.Visibility = Visibility.Collapsed; return; }
+            if (f == null)
+            {
+                PointPane.Visibility = Visibility.Collapsed;
+                return;
+            }
             var editable = f.Wsl != null && !f.Wsl.Managed;
             CloneBtn.IsEnabled = PointBtn.IsEnabled = MoveBtn.IsEnabled = editable;
             OpenBtn.IsEnabled = f.Wsl != null ? Wsl.TerminalAvailable : !f.Vm.Off && !f.Vm.Saved;
@@ -192,29 +227,56 @@ namespace Vigie.Views.Pages
         private void OnFleetOpen(object s, RoutedEventArgs e)
         {
             var f = PickedFleet;
-            if (f?.Wsl != null && Wsl.TerminalAvailable) OpenWsl?.Invoke(f.Wsl.Name);
-            else if (f?.Vm != null && !f.Vm.Off && !f.Vm.Saved) OpenVm?.Invoke(f.Vm.Id);
+            if (f?.Wsl != null && Wsl.TerminalAvailable)
+            {
+                OpenWsl?.Invoke(f.Wsl.Name);
+            }
+            else if (f?.Vm != null && !f.Vm.Off && !f.Vm.Saved)
+            {
+                OpenVm?.Invoke(f.Vm.Id);
+            }
         }
 
         private async void OnPower(object s, RoutedEventArgs e)
         {
             var f = PickedFleet;
-            if (f == null) return;
-            if (f.Wsl != null) await Wsl.Stop(f.Wsl.Name);
-            else if (f.Running) await HyperV.Shutdown(f.Vm);
-            else await HyperV.Start(f.Vm);
+            if (f == null)
+            {
+                return;
+            }
+            if (f.Wsl != null)
+            {
+                await Wsl.Stop(f.Wsl.Name);
+            }
+            else if (f.Running)
+            {
+                await HyperV.Shutdown(f.Vm);
+            }
+            else
+            {
+                await HyperV.Start(f.Vm);
+            }
             await Refresh();
         }
 
         private async void OnClone(object s, RoutedEventArgs e)
         {
             var d = PickedFleet?.Wsl;
-            if (d == null || !await Ready()) return;
+            if (d == null || !AllowWrites())
+            {
+                return;
+            }
             var target = await AskTarget("Cloner " + d.Name, UniqueName(d.Name + "-copie"));
-            if (target == null) return;
+            if (target == null)
+            {
+                return;
+            }
             await Long("Clone de " + d.Name + "…", async () =>
             {
-                if (!await Hangar.Clone(d.Name, target.Value.Name, target.Value.Folder)) return;
+                if (!await Hangar.Clone(d.Name, target.Value.Name, target.Value.Folder))
+                {
+                    return;
+                }
                 Toast.Show(target.Value.Name + " est prête, indépendante de " + d.Name + ".", ToastKind.Success);
             });
         }
@@ -222,10 +284,16 @@ namespace Vigie.Views.Pages
         private async void OnPoint(object s, RoutedEventArgs e)
         {
             var d = PickedFleet?.Wsl;
-            if (d == null || !await Ready()) return;
+            if (d == null || !AllowWrites())
+            {
+                return;
+            }
             await Long("Point de restauration de " + d.Name + "…", async () =>
             {
-                if (await Hangar.CreatePoint(d.Name) != null) Toast.Show("Point de restauration créé.", ToastKind.Success);
+                if (await Hangar.CreatePoint(d.Name) != null)
+                {
+                    Toast.Show("Point de restauration créé.", ToastKind.Success);
+                }
             });
         }
 
@@ -233,19 +301,30 @@ namespace Vigie.Views.Pages
         {
             var d = PickedFleet?.Wsl;
             var p = PickedPoint;
-            if (d == null || p == null || !await Ready()) return;
-            if (!await Dlg.Confirm("Revenir à ce point", d.Name + " reviendra à son état du " + p.When.ToString("dd/MM/yyyy à HH:mm") + ". Ses terminaux seront fermés.\n\nVigie prend d'abord un point de sécurité de l'état actuel : si le retour échoue ou déçoit, vous pourrez y revenir.", "Revenir à ce point", Risk.Danger))
+            if (d == null || p == null || !AllowWrites())
+            {
                 return;
+            }
+            if (!await Dlg.Confirm("Revenir à ce point", d.Name + " reviendra à son état du " + p.When.ToString("dd/MM/yyyy à HH:mm") + ". Ses terminaux seront fermés.\n\nVigie prend d'abord un point de sécurité de l'état actuel : si le retour échoue ou déçoit, vous pourrez y revenir.", "Revenir à ce point", Risk.Danger))
+            {
+                return;
+            }
             await Long("Retour de " + d.Name + " à ce point…", async () =>
             {
-                if (await Hangar.Restore(d, p)) Toast.Show(d.Name + " est revenue à ce point.", ToastKind.Success);
+                if (await Hangar.Restore(d, p))
+                {
+                    Toast.Show(d.Name + " est revenue à ce point.", ToastKind.Success);
+                }
             });
         }
 
         private async void OnDropPoint(object s, RoutedEventArgs e)
         {
             var p = PickedPoint;
-            if (p == null || !await Dlg.Confirm("Supprimer ce point", "Il ne sera plus possible de revenir à l'état du " + p.When.ToString("dd/MM/yyyy à HH:mm") + ".", "Supprimer", Risk.Danger)) return;
+            if (p == null || !await Dlg.Confirm("Supprimer ce point", "Il ne sera plus possible de revenir à l'état du " + p.When.ToString("dd/MM/yyyy à HH:mm") + ".", "Supprimer", Risk.Danger))
+            {
+                return;
+            }
             await Files(() => File.Delete(p.Path));
             ShowPoints();
             ShowCatalog();
@@ -254,13 +333,26 @@ namespace Vigie.Views.Pages
         private async void OnMove(object s, RoutedEventArgs e)
         {
             var d = PickedFleet?.Wsl;
-            if (d == null || !await Ready()) return;
+            if (d == null || !AllowWrites())
+            {
+                return;
+            }
             var folder = await Dlg.Prompt("Déplacer " + d.Name, "Nouvel emplacement, chemin complet", Hangar.DefaultWslFolder(d.Name));
-            if (string.IsNullOrWhiteSpace(folder)) return;
-            if (Directory.Exists(folder.Trim()) && Directory.EnumerateFileSystemEntries(folder.Trim()).Any()) { Toast.Show("Ce dossier n'est pas vide : choisissez-en un autre.", ToastKind.Error); return; }
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return;
+            }
+            if (Directory.Exists(folder.Trim()) && Directory.EnumerateFileSystemEntries(folder.Trim()).Any())
+            {
+                Toast.Show("Ce dossier n'est pas vide : choisissez-en un autre.", ToastKind.Error);
+                return;
+            }
             await Long("Déplacement de " + d.Name + "…", async () =>
             {
-                if (await Hangar.Move(d, folder.Trim())) Toast.Show(d.Name + " a été déplacée.", ToastKind.Success);
+                if (await Hangar.Move(d, folder.Trim()))
+                {
+                    Toast.Show(d.Name + " a été déplacée.", ToastKind.Success);
+                }
             });
         }
 
@@ -269,16 +361,25 @@ namespace Vigie.Views.Pages
         private async void OnInstall(object s, RoutedEventArgs e)
         {
             var image = PickedItem?.Wsl;
-            if (image == null || !await Ready()) return;
+            if (image == null || !AllowWrites())
+            {
+                return;
+            }
             var target = await AskTarget("Installer " + image.Title, UniqueName(image.Name));
-            if (target == null) return;
+            if (target == null)
+            {
+                return;
+            }
             await Download("Installation de " + target.Value.Name, async (entry, progress) =>
             {
                 var file = await Hangar.GetImage(image, entry.Append, entry.Cancel.Token, progress);
                 entry.Cancel.Token.ThrowIfCancellationRequested();
                 Phase("Installation de " + target.Value.Name + "…");
                 var ok = image.Tar ? await Wsl.Import(target.Value.Name, target.Value.Folder, file) : await Wsl.InstallFile(target.Value.Name, target.Value.Folder, file);
-                if (!ok) throw new IsoRefused("L'installation a échoué, voir la Boîte noire.");
+                if (!ok)
+                {
+                    throw new IsoRefused("L'installation a échoué, voir la Boîte noire.");
+                }
                 Toast.Show(target.Value.Name + " est installée.", ToastKind.Success);
                 // Le premier lancement peut demander de créer le compte Linux : il doit se faire dans un vrai terminal.
                 OpenWsl?.Invoke(target.Value.Name);
@@ -288,7 +389,10 @@ namespace Vigie.Views.Pages
         private async void OnKeepWsl(object s, RoutedEventArgs e)
         {
             var image = PickedItem?.Wsl;
-            if (image == null || !await Ready()) return;
+            if (image == null || !AllowWrites())
+            {
+                return;
+            }
             await Download("Image de " + image.Title, async (entry, progress) =>
             {
                 await Hangar.GetImage(image, entry.Append, entry.Cancel.Token, progress);
@@ -299,7 +403,10 @@ namespace Vigie.Views.Pages
         private async void OnKeepIso(object s, RoutedEventArgs e)
         {
             var os = PickedItem?.Vm;
-            if (os == null || !await Gate.Pass(Feature.HyperV) || !AllowWrites()) return;
+            if (os == null || !AllowWrites())
+            {
+                return;
+            }
             await Download((os.Cloud ? "Image de " : "ISO de ") + os.Title, async (entry, progress) =>
             {
                 await Hangar.GetIso(os, null, entry.Append, entry.Cancel.Token, progress);
@@ -307,16 +414,22 @@ namespace Vigie.Views.Pages
             });
         }
 
-        private async void OnCreateVm(object s, RoutedEventArgs e)
+        private void OnCreateVm(object s, RoutedEventArgs e)
         {
             var os = PickedItem?.Vm;
-            if (os != null && await Gate.Pass(Feature.HyperV)) CreateVm?.Invoke(os);
+            if (os != null)
+            {
+                CreateVm?.Invoke(os);
+            }
         }
 
         private async void OnForget(object s, RoutedEventArgs e)
         {
             var item = PickedItem;
-            if (item == null || !await Dlg.Confirm("Retirer du Hangar", "L'image de " + item.Title + " sera supprimée de ce dossier. Les systèmes déjà installés ne sont pas touchés.", "Retirer", Risk.Caution)) return;
+            if (item == null || !await Dlg.Confirm("Retirer du Hangar", "L'image de " + item.Title + " sera supprimée de ce dossier. Les systèmes déjà installés ne sont pas touchés.", "Retirer", Risk.Caution))
+            {
+                return;
+            }
             await Files(() => Hangar.Forget(item));
             ShowCatalog();
         }
@@ -324,9 +437,16 @@ namespace Vigie.Views.Pages
         private async void OnFolder(object s, RoutedEventArgs e)
         {
             using var d = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = Hangar.Folder, Description = "Dossier du Hangar. Une clé USB convient : Vigie y retrouvera vos images sur un autre poste." };
-            if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            {
+                return;
+            }
             var bad = Hangar.CheckFolder(d.SelectedPath.TrimEnd('\\'));
-            if (bad != null) { Toast.Show(bad, ToastKind.Error); return; }
+            if (bad != null)
+            {
+                Toast.Show(bad, ToastKind.Error);
+                return;
+            }
             Settings.Current.HangarFolder = d.SelectedPath.TrimEnd('\\');
             Settings.Save();
             await Refresh();
@@ -336,32 +456,54 @@ namespace Vigie.Views.Pages
 
         private static bool AllowWrites()
         {
-            if (Wsl.WritesAllowed) return true;
+            if (Wsl.WritesAllowed)
+            {
+                return true;
+            }
             Toast.Show("Mode Fantôme actif : Vigie n'écrit rien sur le disque, cette action est désactivée.", ToastKind.Warn);
             return false;
         }
-
-        private static async Task<bool> Ready() => await Gate.Pass(Feature.Hangar) && AllowWrites();
 
         private string UniqueName(string name)
         {
             var taken = ((Fleet.ItemsSource as List<FleetItem>) ?? new List<FleetItem>()).Select(f => f.Name).ToList();
             var candidate = name;
-            for (var i = 2; taken.Contains(candidate, StringComparer.OrdinalIgnoreCase); i++) candidate = name + "-" + i;
+            for (var i = 2; taken.Contains(candidate, StringComparer.OrdinalIgnoreCase); i++)
+            {
+                candidate = name + "-" + i;
+            }
             return candidate;
         }
 
         private async Task<(string Name, string Folder)?> AskTarget(string title, string proposed)
         {
             var name = await Dlg.Prompt(title, "Nom de la nouvelle distribution", proposed);
-            if (name == null) return null;
+            if (name == null)
+            {
+                return null;
+            }
             name = name.Trim();
-            if (!Wsl.IsValidName(name)) { Toast.Show("Nom refusé : lettres, chiffres, point, tiret et souligné uniquement.", ToastKind.Error); return null; }
-            if (((Fleet.ItemsSource as List<FleetItem>) ?? new List<FleetItem>()).Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))) { Toast.Show("Ce nom est déjà pris.", ToastKind.Error); return null; }
+            if (!Wsl.IsValidName(name))
+            {
+                Toast.Show("Nom refusé : lettres, chiffres, point, tiret et souligné uniquement.", ToastKind.Error);
+                return null;
+            }
+            if (((Fleet.ItemsSource as List<FleetItem>) ?? new List<FleetItem>()).Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                Toast.Show("Ce nom est déjà pris.", ToastKind.Error);
+                return null;
+            }
             var folder = await Dlg.Prompt(title, "Dossier d'installation, chemin complet", Hangar.DefaultWslFolder(name));
-            if (string.IsNullOrWhiteSpace(folder)) return null;
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return null;
+            }
             folder = folder.Trim();
-            if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) { Toast.Show("Ce dossier n'est pas vide : choisissez-en un autre.", ToastKind.Error); return null; }
+            if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Toast.Show("Ce dossier n'est pas vide : choisissez-en un autre.", ToastKind.Error);
+                return null;
+            }
             return (name, folder);
         }
 
@@ -392,8 +534,14 @@ namespace Vigie.Views.Pages
             SetBusy(true, text);
             CancelBtn.Visibility = Visibility.Collapsed;
             WorkBar.IsIndeterminate = true;
-            try { await action(); }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException) { Toast.Show(ex.Message, ToastKind.Error); }
+            try
+            {
+                await action();
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
             finally
             {
                 CancelBtn.Visibility = Visibility.Visible;
@@ -434,9 +582,16 @@ namespace Vigie.Views.Pages
 
         private void ShowDownload((long Got, long Total) p)
         {
-            if (!_clock.IsRunning) return; // un rapport peut arriver après la fin du téléchargement
+            if (!_clock.IsRunning)
+            {
+                return; // un rapport peut arriver après la fin du téléchargement
+            }
             var rate = p.Got / Math.Max(_clock.Elapsed.TotalSeconds, 0.1);
-            if (p.Total <= 0) { WorkText.Text = "Téléchargement : " + Fmt.Size(p.Got) + ", " + Fmt.Rate(rate); return; }
+            if (p.Total <= 0)
+            {
+                WorkText.Text = "Téléchargement : " + Fmt.Size(p.Got) + ", " + Fmt.Rate(rate);
+                return;
+            }
             var rest = (p.Total - p.Got) / Math.Max(rate, 1);
             WorkBar.Value = (double)p.Got / p.Total;
             WorkText.Text = "Téléchargement : " + Fmt.Size(p.Got) + " sur " + Fmt.Size(p.Total) + ", " + Fmt.Rate(rate) + ", reste "
@@ -452,8 +607,14 @@ namespace Vigie.Views.Pages
 
         private static async Task Files(Action action)
         {
-            try { await Task.Run(action); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Toast.Show(ex.Message, ToastKind.Error); }
+            try
+            {
+                await Task.Run(action);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
         }
     }
 }

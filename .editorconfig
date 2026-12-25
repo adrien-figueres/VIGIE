@@ -1,0 +1,16 @@
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# Accolades toujours explicites, ouvrante à la ligne : contrôlé à chaque compilation.
+csharp_prefer_braces = true
+dotnet_diagnostic.IDE0011.severity = warning
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+
+# Comparaisons de chaînes explicites : la culture du poste ne doit pas décider d'un contrôle de chemin.
+dotnet_diagnostic.CA1310.severity = warning

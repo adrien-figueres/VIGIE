@@ -105,7 +105,10 @@ namespace Vigie.Core.Virt
         /// </summary>
         public static string Script(string domain, string netbios, string dsrm)
         {
-            if (new[] { domain, netbios, dsrm }.Any(v => v == null || v.IndexOfAny(new[] { '\'', '"', '`', '$', '\r', '\n' }) >= 0)) throw new ArgumentException("Valeur refusée pour Active Directory.");
+            if (new[] { domain, netbios, dsrm }.Any(v => v == null || v.IndexOfAny(new[] { '\'', '"', '`', '$', '\r', '\n' }) >= 0))
+            {
+                throw new ArgumentException("Valeur refusée pour Active Directory.");
+            }
             var ready =
                 "$k = '" + Kvp + "'\r\n" +
                 "for ($i = 0; $i -lt 360; $i++) {\r\n" +
@@ -151,7 +154,13 @@ namespace Vigie.Core.Virt
                 + " foreach ($i in @($c.GuestExchangeItems) + @($c.GuestIntrinsicExchangeItems)) { if ($i) { $x = [xml]$i; $n = ($x.INSTANCE.PROPERTY | Where-Object { $_.NAME -eq 'Name' }).VALUE;"
                 + " if ($n -like 'Vigie*') { @{ Name = $n; Data = ($x.INSTANCE.PROPERTY | Where-Object { $_.NAME -eq 'Data' }).VALUE } } } }").ConfigureAwait(false);
             var d = new Dictionary<string, string>();
-            foreach (var r in rows) if (r.S("Name") is string n) d[n] = r.S("Data") ?? "";
+            foreach (var r in rows)
+            {
+                if (r.S("Name") is string n)
+                {
+                    d[n] = r.S("Data") ?? "";
+                }
+            }
             return d;
         }
     }

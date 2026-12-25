@@ -10,9 +10,15 @@ namespace Vigie.Views
         public static FrameworkElement Build(ToolAction a)
         {
             var p = new StackPanel { MaxWidth = 340 };
-            if (!string.IsNullOrEmpty(a.Desc)) Section(p, "CE QUE ÇA FAIT", a.Desc, "T.Body");
+            if (!string.IsNullOrEmpty(a.Desc))
+            {
+                Section(p, "CE QUE ÇA FAIT", a.Desc, "T.Body");
+            }
             Section(p, "CONSÉQUENCES", a.Impact, "T.Body");
-            if (a.Admin) Section(p, "DROITS", "Exige de lancer Vigie en administrateur.", "T.Body");
+            if (a.Admin)
+            {
+                Section(p, "DROITS", "Exige de lancer Vigie en administrateur.", "T.Body");
+            }
             Section(p, a.Kind == ActKind.Launch ? "OUVRE" : "COMMANDE", a.Script, "T.Mono");
             return p;
         }

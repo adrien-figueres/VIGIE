@@ -1,5 +1,5 @@
-# Produit dist\Vigie.exe, avec le choix du serveur (Production ou Local) : a ne jamais distribuer.
-# -Public retire ce choix et la cle de dev : c'est la version a distribuer.
+# Produit dist\Vigie.exe, bancs de test compris : a ne pas distribuer.
+# -Public retire les bancs de test : c'est la version a distribuer.
 # L'exe est signe avec le certificat de signature de code du magasin CurrentUser\My
 # (ou celui designe par -CertThumbprint) ; la version publique refuse de sortir sans signature.
 param([switch]$Public, [string]$CertThumbprint)
@@ -39,7 +39,7 @@ try {
     else { 'Aucun certificat de signature de code : exe non signe.' }
 
     $size = (Get-Item dist\Vigie.exe).Length / 1MB
-    $kind = if ($Public) { 'version publique' } else { 'avec choix du serveur, a ne pas distribuer' }
+    $kind = if ($Public) { 'version publique' } else { 'avec bancs de test, a ne pas distribuer' }
     'dist\Vigie.exe : {0:N1} Mo ({1})' -f $size, $kind
 }
 finally { Pop-Location }

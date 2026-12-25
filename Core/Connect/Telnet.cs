@@ -36,17 +36,29 @@ namespace Vigie.Core.Connect
         /// <summary>Frappes de l'utilisateur : traduites par <see cref="Encode"/>, puis envoyées dans l'ordre.</summary>
         public void Write(byte[] data)
         {
-            if (Volatile.Read(ref _closed) != 0 || data == null || data.Length == 0) return;
+            if (Volatile.Read(ref _closed) != 0 || data == null || data.Length == 0)
+            {
+                return;
+            }
             var wire = Encode(data);
-            if (wire == null || wire.Length == 0) return;
+            if (wire == null || wire.Length == 0)
+            {
+                return;
+            }
             Send(wire);
         }
 
         /// <summary>Octets déjà prêts pour le fil, sans traduction : réponses de négociation, taille de fenêtre.</summary>
         protected void Send(byte[] wire)
         {
-            if (Volatile.Read(ref _closed) != 0) return;
-            try { _writes.Add(wire); }
+            if (Volatile.Read(ref _closed) != 0)
+            {
+                return;
+            }
+            try
+            {
+                _writes.Add(wire);
+            }
             catch (InvalidOperationException) { }
         }
 
@@ -55,8 +67,14 @@ namespace Vigie.Core.Connect
 
         protected void Emit(byte[] data, int length)
         {
-            if (length <= 0) return;
-            lock (_emit) Output?.Invoke(data, length);
+            if (length <= 0)
+            {
+                return;
+            }
+            lock (_emit)
+            {
+                Output?.Invoke(data, length);
+            }
         }
 
         public virtual void Resize(int cols, int rows) { }
@@ -75,11 +93,17 @@ namespace Vigie.Core.Connect
             try
             {
                 int n;
-                while ((n = ReadSome(_stream, buf)) > 0) Received(buf, n);
+                while ((n = ReadSome(_stream, buf)) > 0)
+                {
+                    Received(buf, n);
+                }
             }
             catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException
                 || ex is SocketException || ex is UnauthorizedAccessException || ex is TimeoutException) { }
-            catch (Exception ex) { Journal.Note("Connexion : lecture interrompue", ex.ToString(), JournalLevel.Error); }
+            catch (Exception ex)
+            {
+                Journal.Note("Connexion : lecture interrompue", ex.ToString(), JournalLevel.Error);
+            }
             End();
         }
 
@@ -95,7 +119,10 @@ namespace Vigie.Core.Connect
             }
             catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is InvalidOperationException
                 || ex is SocketException || ex is UnauthorizedAccessException || ex is TimeoutException) { }
-            catch (Exception ex) { Journal.Note("Connexion : écriture interrompue", ex.ToString(), JournalLevel.Error); }
+            catch (Exception ex)
+            {
+                Journal.Note("Connexion : écriture interrompue", ex.ToString(), JournalLevel.Error);
+            }
             End();
         }
 
@@ -103,14 +130,26 @@ namespace Vigie.Core.Connect
         private void End()
         {
             Dispose();
-            if (Interlocked.Exchange(ref _ended, 1) != 0) return;
-            try { Exited?.Invoke(); }
-            catch (Exception ex) { Journal.Note("Connexion : fin de session", ex.ToString(), JournalLevel.Error); }
+            if (Interlocked.Exchange(ref _ended, 1) != 0)
+            {
+                return;
+            }
+            try
+            {
+                Exited?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Journal.Note("Connexion : fin de session", ex.ToString(), JournalLevel.Error);
+            }
         }
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _closed, 1) != 0) return;
+            if (Interlocked.Exchange(ref _closed, 1) != 0)
+            {
+                return;
+            }
             _writes.CompleteAdding();
             Close();
         }
@@ -121,20 +160,35 @@ namespace Vigie.Core.Connect
         /// <summary>Touche Entrée, envoyée par le terminal sous la forme CR, traduite selon le réglage de la session.</summary>
         protected static byte[] MapEnter(byte[] data, byte[] enter)
         {
-            if (Array.IndexOf(data, (byte)'\r') < 0) return data;
+            if (Array.IndexOf(data, (byte)'\r') < 0)
+            {
+                return data;
+            }
             var outp = new List<byte>(data.Length + 8);
             foreach (var b in data)
             {
-                if (b == '\r') outp.AddRange(enter);
-                else outp.Add(b);
+                if (b == '\r')
+                {
+                    outp.AddRange(enter);
+                }
+                else
+                {
+                    outp.Add(b);
+                }
             }
             return outp.ToArray();
         }
 
         internal static async Task<TcpClient> Dial(string host, int port, CancellationToken ct)
         {
-            if (!ConnCheck.IsHost(host)) throw new ArgumentException("Hôte refusé.");
-            if (!ConnCheck.IsPort(port)) throw new ArgumentException("Port refusé.");
+            if (!ConnCheck.IsHost(host))
+            {
+                throw new ArgumentException("Hôte refusé.");
+            }
+            if (!ConnCheck.IsPort(port))
+            {
+                throw new ArgumentException("Port refusé.");
+            }
             var client = new TcpClient(System.Net.Sockets.AddressFamily.InterNetworkV6) { NoDelay = true };
             client.Client.DualMode = true;
             try
@@ -206,7 +260,10 @@ namespace Vigie.Core.Connect
             {
                 _cols = cols;
                 _rows = rows;
-                if (_local[OptNaws]) SendSize();
+                if (_local[OptNaws])
+                {
+                    SendSize();
+                }
             }
         }
 
@@ -214,19 +271,28 @@ namespace Vigie.Core.Connect
         {
             // Sans écho du serveur, l'écran ne montrerait rien de ce qui est tapé : Vigie l'affiche lui-même.
             bool echo;
-            lock (_sync) echo = !_remote[OptEcho];
+            lock (_sync)
+            {
+                echo = !_remote[OptEcho];
+            }
             if (echo)
             {
                 var shown = MapEnter(data, new byte[] { 13, 10 });
                 Emit(shown, shown.Length);
             }
             data = MapEnter(data, _enter);
-            if (Array.IndexOf(data, Iac) < 0) return data;
+            if (Array.IndexOf(data, Iac) < 0)
+            {
+                return data;
+            }
             var wire = new List<byte>(data.Length + 4);
             foreach (var b in data)
             {
                 wire.Add(b);
-                if (b == Iac) wire.Add(Iac);
+                if (b == Iac)
+                {
+                    wire.Add(Iac);
+                }
             }
             return wire.ToArray();
         }
@@ -242,32 +308,79 @@ namespace Vigie.Core.Connect
                     switch (_st)
                     {
                         case St.Data:
-                            if (b == Iac) { _st = St.Iac; break; }
+                            if (b == Iac)
+                            {
+                                _st = St.Iac;
+                                break;
+                            }
                             // CR NUL veut dire CR seul : le NUL n'a pas à atteindre le terminal.
-                            if (!(b == 0 && _afterCr)) _out[n++] = b;
+                            if (!(b == 0 && _afterCr))
+                            {
+                                _out[n++] = b;
+                            }
                             _afterCr = b == 13;
                             break;
                         case St.Iac:
-                            if (b == Iac) { _out[n++] = Iac; _st = St.Data; }
-                            else if (b >= Will && b <= Dont) { _cmd = b; _st = St.Opt; }
-                            else if (b == Sb) { _sub.Clear(); _subOverflow = false; _st = St.Sub; }
-                            else _st = St.Data; // NOP, GA, AYT… sans effet ici
+                            if (b == Iac)
+                            {
+                                _out[n++] = Iac;
+                                _st = St.Data;
+                            }
+                            else if (b >= Will && b <= Dont)
+                            {
+                                _cmd = b;
+                                _st = St.Opt;
+                            }
+                            else if (b == Sb)
+                            {
+                                _sub.Clear();
+                                _subOverflow = false;
+                                _st = St.Sub;
+                            }
+                            else
+                            {
+                                _st = St.Data; // NOP, GA, AYT… sans effet ici
+                            }
                             break;
                         case St.Opt:
                             Negotiate(_cmd, b);
                             _st = St.Data;
                             break;
                         case St.Sub:
-                            if (b == Iac) _st = St.SubIac;
-                            else Collect(b);
+                            if (b == Iac)
+                            {
+                                _st = St.SubIac;
+                            }
+                            else
+                            {
+                                Collect(b);
+                            }
                             break;
                         case St.SubIac:
-                            if (b == Se) { if (!_subOverflow) SubOption(); _st = St.Data; }
-                            else if (b == Iac) { Collect(Iac); _st = St.Sub; }
-                            else _st = St.Data; // sous-négociation mal formée : abandonnée
+                            if (b == Se)
+                            {
+                                if (!_subOverflow)
+                                {
+                                    SubOption();
+                                }
+                                _st = St.Data;
+                            }
+                            else if (b == Iac)
+                            {
+                                Collect(Iac);
+                                _st = St.Sub;
+                            }
+                            else
+                            {
+                                _st = St.Data; // sous-négociation mal formée : abandonnée
+                            }
                             break;
                     }
-                    if (n == _out.Length) { Emit(_out, n); n = 0; }
+                    if (n == _out.Length)
+                    {
+                        Emit(_out, n);
+                        n = 0;
+                    }
                 }
             }
             Emit(_out, n);
@@ -275,8 +388,14 @@ namespace Vigie.Core.Connect
 
         private void Collect(byte b)
         {
-            if (_sub.Count < MaxSub) _sub.Add(b);
-            else _subOverflow = true;
+            if (_sub.Count < MaxSub)
+            {
+                _sub.Add(b);
+            }
+            else
+            {
+                _subOverflow = true;
+            }
         }
 
         private void Negotiate(byte cmd, byte opt)
@@ -286,12 +405,24 @@ namespace Vigie.Core.Connect
                 case Will:
                     if (opt == OptEcho || opt == OptSga)
                     {
-                        if (!_remote[opt]) { _remote[opt] = true; Reply(Do, opt); }
+                        if (!_remote[opt])
+                        {
+                            _remote[opt] = true;
+                            Reply(Do, opt);
+                        }
                     }
-                    else if (!_refusedRemote[opt]) { _refusedRemote[opt] = true; Reply(Dont, opt); }
+                    else if (!_refusedRemote[opt])
+                    {
+                        _refusedRemote[opt] = true;
+                        Reply(Dont, opt);
+                    }
                     break;
                 case Wont:
-                    if (_remote[opt]) { _remote[opt] = false; Reply(Dont, opt); }
+                    if (_remote[opt])
+                    {
+                        _remote[opt] = false;
+                        Reply(Dont, opt);
+                    }
                     break;
                 case Do:
                     if (opt == OptSga || opt == OptNaws || opt == OptTtype)
@@ -300,13 +431,24 @@ namespace Vigie.Core.Connect
                         {
                             _local[opt] = true;
                             Reply(Will, opt);
-                            if (opt == OptNaws) SendSize();
+                            if (opt == OptNaws)
+                            {
+                                SendSize();
+                            }
                         }
                     }
-                    else if (!_refusedLocal[opt]) { _refusedLocal[opt] = true; Reply(Wont, opt); }
+                    else if (!_refusedLocal[opt])
+                    {
+                        _refusedLocal[opt] = true;
+                        Reply(Wont, opt);
+                    }
                     break;
                 case Dont:
-                    if (_local[opt]) { _local[opt] = false; Reply(Wont, opt); }
+                    if (_local[opt])
+                    {
+                        _local[opt] = false;
+                        Reply(Wont, opt);
+                    }
                     break;
             }
         }
@@ -333,7 +475,10 @@ namespace Vigie.Core.Connect
                 foreach (var b in new[] { (byte)(w >> 8), (byte)w })
                 {
                     msg.Add(b);
-                    if (b == Iac) msg.Add(Iac);
+                    if (b == Iac)
+                    {
+                        msg.Add(Iac);
+                    }
                 }
             }
             msg.Add(Iac);

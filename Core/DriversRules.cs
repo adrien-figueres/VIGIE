@@ -12,7 +12,10 @@ namespace Vigie.Core
 
         public static DeviceHealth Evaluate(DeviceInfo d)
         {
-            if (!d.IsPresent) return DeviceHealth.Disconnected;
+            if (!d.IsPresent)
+            {
+                return DeviceHealth.Disconnected;
+            }
             switch (d.ProblemCode)
             {
                 case 0: return !d.HasDriver && IsUnclassified(d) ? DeviceHealth.DriverMissing : DeviceHealth.Ok;
@@ -83,7 +86,10 @@ namespace Vigie.Core
         public static string PciVendorName(DeviceInfo d)
         {
             var id = d.HardwareIds.FirstOrDefault(i => i.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase));
-            if (id == null) return null;
+            if (id == null)
+            {
+                return null;
+            }
             var m = Vendor.Match(id);
             return m.Success && PciVendors.TryGetValue(m.Groups[1].Value, out var name) ? name : null;
         }
@@ -91,11 +97,26 @@ namespace Vigie.Core
         private static bool IsDeviceSpecific(string id)
         {
             var u = id.ToUpperInvariant();
-            if (u.StartsWith(@"PCI\")) return u.Contains("VEN_") && u.Contains("DEV_");
-            if (u.StartsWith(@"USB\")) return u.Contains("VID_") && u.Contains("PID_");
-            if (u.StartsWith(@"HDAUDIO\")) return u.Contains("VEN_") && u.Contains("DEV_");
-            if (u.StartsWith(@"INTELAUDIO\")) return u.Contains("VEN_") && u.Contains("DEV_");
-            if (u.StartsWith(@"ACPI\")) return !u.StartsWith(@"ACPI\PNP");
+            if (u.StartsWith(@"PCI\", StringComparison.Ordinal))
+            {
+                return u.Contains("VEN_") && u.Contains("DEV_");
+            }
+            if (u.StartsWith(@"USB\", StringComparison.Ordinal))
+            {
+                return u.Contains("VID_") && u.Contains("PID_");
+            }
+            if (u.StartsWith(@"HDAUDIO\", StringComparison.Ordinal))
+            {
+                return u.Contains("VEN_") && u.Contains("DEV_");
+            }
+            if (u.StartsWith(@"INTELAUDIO\", StringComparison.Ordinal))
+            {
+                return u.Contains("VEN_") && u.Contains("DEV_");
+            }
+            if (u.StartsWith(@"ACPI\", StringComparison.Ordinal))
+            {
+                return !u.StartsWith(@"ACPI\PNP", StringComparison.Ordinal);
+            }
             return false;
         }
     }
@@ -106,7 +127,9 @@ namespace Vigie.Core
         {
             var cls = d.ClassName.ToUpperInvariant();
             if (!d.IsPhysical)
+            {
                 return cls == "SOFTWARECOMPONENT" || cls == "EXTENSION" || cls == "SOFTWAREDEVICE" ? "Composants logiciels" : "Périphériques virtuels";
+            }
 
             switch (cls)
             {
@@ -138,9 +161,17 @@ namespace Vigie.Core
         {
             var vendor = HardwareIds.PciVendorName(d) ?? "";
             if (vendor == "AMD" && d.ClassName.Equals("Display", StringComparison.OrdinalIgnoreCase))
+            {
                 return ("Pilotes AMD", "https://www.amd.com/fr/support/download/drivers.html");
-            if (vendor == "NVIDIA") return ("Pilotes NVIDIA", "https://www.nvidia.com/fr-fr/drivers/");
-            if (vendor == "Intel") return ("Assistant Intel", "https://www.intel.fr/content/www/fr/fr/support/detect.html");
+            }
+            if (vendor == "NVIDIA")
+            {
+                return ("Pilotes NVIDIA", "https://www.nvidia.com/fr-fr/drivers/");
+            }
+            if (vendor == "Intel")
+            {
+                return ("Assistant Intel", "https://www.intel.fr/content/www/fr/fr/support/detect.html");
+            }
             return null;
         }
 
@@ -148,12 +179,20 @@ namespace Vigie.Core
         {
             var product = system.BoardProduct;
             var paren = product.IndexOf('(');
-            if (paren > 0) product = product.Substring(0, paren);
+            if (paren > 0)
+            {
+                product = product.Substring(0, paren);
+            }
             product = product.Trim();
-            if (product.Length == 0) return null;
+            if (product.Length == 0)
+            {
+                return null;
+            }
 
             if (system.BoardManufacturer.IndexOf("Micro-Star", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
                 return "https://www.msi.com/Motherboard/" + product.Replace(' ', '-') + "/support";
+            }
 
             return "https://www.bing.com/search?q=" + Uri.EscapeDataString(system.BoardManufacturer + " " + product + " drivers support");
         }
@@ -177,7 +216,11 @@ namespace Vigie.Core
         private static readonly Regex Product = new Regex(@"Windows(?: 11 Client| - Client| 10)(?:,\s*version)?,?\s+(\w+) and later", RegexOptions.IgnoreCase);
         private static readonly Regex AnyWindows10 = new Regex(@"Windows 10 and later", RegexOptions.IgnoreCase);
 
-        public WindowsTarget(int build, string architecture) { Build = build; Architecture = architecture; }
+        public WindowsTarget(int build, string architecture)
+        {
+            Build = build;
+            Architecture = architecture;
+        }
 
         public int Build { get; }
         public string Architecture { get; }
@@ -196,9 +239,17 @@ namespace Vigie.Core
 
         public bool SupportsProducts(string products)
         {
-            if (AnyWindows10.IsMatch(products)) return true;
+            if (AnyWindows10.IsMatch(products))
+            {
+                return true;
+            }
             foreach (Match m in Product.Matches(products))
-                if (ReleaseBuilds.TryGetValue(m.Groups[1].Value, out var minimum) && minimum <= Build) return true;
+            {
+                if (ReleaseBuilds.TryGetValue(m.Groups[1].Value, out var minimum) && minimum <= Build)
+                {
+                    return true;
+                }
+            }
             return false;
         }
 

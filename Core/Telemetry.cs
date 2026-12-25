@@ -50,7 +50,10 @@ namespace Vigie.Core
                 {
                     var all = Process.GetProcesses();
                     Processes = all.Length;
-                    foreach (var p in all) p.Dispose();
+                    foreach (var p in all)
+                    {
+                        p.Dispose();
+                    }
                 }
 
                 Push(CpuHistory, Cpu);
@@ -70,17 +73,30 @@ namespace Vigie.Core
 
         private static void SampleCpu()
         {
-            if (!GetSystemTimes(out var idle, out var kernel, out var user)) return;
-            var i = idle - _idle; var k = kernel - _kernel; var u = user - _user;
-            _idle = idle; _kernel = kernel; _user = user;
+            if (!GetSystemTimes(out var idle, out var kernel, out var user))
+            {
+                return;
+            }
+            var i = idle - _idle;
+            var k = kernel - _kernel;
+            var u = user - _user;
+            _idle = idle;
+            _kernel = kernel;
+            _user = user;
             var total = k + u;
-            if (total > 0) Cpu = Math.Max(0, Math.Min(1, (double)(total - i) / total));
+            if (total > 0)
+            {
+                Cpu = Math.Max(0, Math.Min(1, (double)(total - i) / total));
+            }
         }
 
         private static void SampleRam()
         {
             var m = new MemoryStatusEx { dwLength = (uint)Marshal.SizeOf(typeof(MemoryStatusEx)) };
-            if (!GlobalMemoryStatusEx(ref m)) return;
+            if (!GlobalMemoryStatusEx(ref m))
+            {
+                return;
+            }
             RamTotal = (long)m.ullTotalPhys;
             RamUsed = (long)(m.ullTotalPhys - m.ullAvailPhys);
             Ram = RamTotal > 0 ? (double)RamUsed / RamTotal : 0;
@@ -101,7 +117,8 @@ namespace Vigie.Core
                 NetDown = Math.Max(0, rx - _rx);
                 NetUp = Math.Max(0, tx - _tx);
             }
-            _rx = rx; _tx = tx;
+            _rx = rx;
+            _tx = tx;
         }
 
         [StructLayout(LayoutKind.Sequential)]

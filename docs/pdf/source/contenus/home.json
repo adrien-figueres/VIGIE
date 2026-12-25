@@ -2,7 +2,6 @@
  "id": "home",
  "title": "Pont",
  "tagline": "Vue d'ensemble de la machine",
- "plan": "Gratuite",
  "summary": "Le Pont est la page d'accueil de Vigie : il présente la fiche d'identité du poste, son pouls en temps réel (processeur, mémoire, réseau) et un score de santé sur 100. Un « tour de garde » rapide lit le registre, WMI, le journal Système et quelques cmdlets PowerShell pour produire une liste de signaux classés par gravité. Chaque signal renvoie vers le module qui permet de l'examiner. Il s'adresse à quiconque veut savoir en quelques secondes si un poste va bien, avant d'entrer dans le détail.",
  "fundamentals": [
   {"title": "WMI et CIM", "text": "WMI (Windows Management Instrumentation) est la base d'informations de gestion de Windows : le matériel, le système et les services y sont décrits par des classes interrogeables avec WQL, un langage proche de SQL. Les classes usuelles vivent dans l'espace de noms root\\cimv2, par exemple Win32_ComputerSystem, Win32_Processor ou Win32_BIOS. Vigie les interroge en .NET par ManagementObjectSearcher, via Health.Query. Une requête WMI peut échouer (service abîmé, droit refusé) : chaque lecture du Pont est donc isolée pour ne jamais faire tomber la page."},
@@ -24,7 +23,7 @@
   {"path": "Views/Pages/HomePage.xaml.cs", "role": "Remplit la fiche et les signaux, rafraîchit les courbes à chaque Tick et navigue vers le module d'un signal."},
   {"path": "Core/Health.cs", "role": "Tour de garde : identité de la machine, contrôles, score et liste des signaux ; expose aussi Health.Query pour WMI."},
   {"path": "Core/Telemetry.cs", "role": "Échantillonnage d'une seconde du processeur, de la mémoire, du réseau et des processus par API natives."},
-  {"path": "Visual/Constellation.cs", "role": "Dessin central : score de santé, anneaux CPU et RAM, étoiles des modules avec cadenas pour les modules non inclus dans l'offre en cours."},
+  {"path": "Visual/Constellation.cs", "role": "Dessin central : score de santé, anneaux CPU et RAM, étoiles des modules."},
   {"path": "Views/MainWindow.xaml.cs", "role": "Déclenche le premier Health.Refresh au chargement de la fenêtre."},
   {"path": "Core/Sh.cs", "role": "Exécute le script PowerShell du tour de garde et convertit sa sortie JSON en lignes."}
  ],

@@ -52,7 +52,9 @@ namespace Vigie.Core
         {
             var set = SetupDiGetClassDevsW(IntPtr.Zero, null, IntPtr.Zero, DigcfAllClasses);
             if (set == new IntPtr(-1))
+            {
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Énumération des périphériques impossible.");
+            }
 
             try
             {
@@ -63,14 +65,20 @@ namespace Vigie.Core
                     if (!SetupDiEnumDeviceInfo(set, index, ref data))
                     {
                         var error = Marshal.GetLastWin32Error();
-                        if (error == ErrorNoMoreItems) break;
+                        if (error == ErrorNoMoreItems)
+                        {
+                            break;
+                        }
                         throw new Win32Exception(error, "Lecture de la liste des périphériques interrompue.");
                     }
                     devices.Add(Read(set, ref data));
                 }
                 return devices;
             }
-            finally { SetupDiDestroyDeviceInfoList(set); }
+            finally
+            {
+                SetupDiDestroyDeviceInfoList(set);
+            }
         }
 
         private static DeviceInfo Read(IntPtr set, ref SpDevInfoData data)
@@ -101,17 +109,29 @@ namespace Vigie.Core
 
         private static byte[] GetBytes(IntPtr set, ref SpDevInfoData data, DevPropKey key, uint expectedType)
         {
-            if (SetupDiGetDevicePropertyW(set, ref data, ref key, out _, null, 0, out var size, 0)) return new byte[0];
-            if (Marshal.GetLastWin32Error() != ErrorInsufficientBuffer) return null;
+            if (SetupDiGetDevicePropertyW(set, ref data, ref key, out _, null, 0, out var size, 0))
+            {
+                return new byte[0];
+            }
+            if (Marshal.GetLastWin32Error() != ErrorInsufficientBuffer)
+            {
+                return null;
+            }
             var buffer = new byte[size];
-            if (!SetupDiGetDevicePropertyW(set, ref data, ref key, out var type, buffer, size, out _, 0)) return null;
+            if (!SetupDiGetDevicePropertyW(set, ref data, ref key, out var type, buffer, size, out _, 0))
+            {
+                return null;
+            }
             return type == expectedType ? buffer : null;
         }
 
         private static string GetString(IntPtr set, ref SpDevInfoData data, DevPropKey key)
         {
             var bytes = GetBytes(set, ref data, key, TypeString);
-            if (bytes == null) return null;
+            if (bytes == null)
+            {
+                return null;
+            }
             var text = Encoding.Unicode.GetString(bytes).TrimEnd('\0').Trim();
             return text.Length > 0 ? text : null;
         }
@@ -140,10 +160,19 @@ namespace Vigie.Core
         private static DateTime? GetDate(IntPtr set, ref SpDevInfoData data, DevPropKey key)
         {
             var bytes = GetBytes(set, ref data, key, TypeFileTime);
-            if (bytes == null || bytes.Length != 8) return null;
+            if (bytes == null || bytes.Length != 8)
+            {
+                return null;
+            }
             // La date d'un INF est une date calendaire stockée à minuit UTC : pas de conversion locale.
-            try { return DateTime.FromFileTimeUtc(BitConverter.ToInt64(bytes, 0)); }
-            catch (ArgumentOutOfRangeException) { return null; }
+            try
+            {
+                return DateTime.FromFileTimeUtc(BitConverter.ToInt64(bytes, 0));
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return null;
+            }
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -151,7 +180,11 @@ namespace Vigie.Core
         {
             public Guid Fmtid;
             public uint Pid;
-            public DevPropKey(Guid fmtid, uint pid) { Fmtid = fmtid; Pid = pid; }
+            public DevPropKey(Guid fmtid, uint pid)
+            {
+                Fmtid = fmtid;
+                Pid = pid;
+            }
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -219,18 +252,27 @@ namespace Vigie.Core
             // La sortie XML est stable d'une langue à l'autre, mais Windows 10 ne connaît pas /format xml.
             var xml = await Sh.Run(pnputil, "/enum-drivers /format xml", null, ct, Encoding.UTF8).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            if (xml.Ok && xml.Out.Contains("<?xml")) return Parse(xml.Out);
+            if (xml.Ok && xml.Out.Contains("<?xml"))
+            {
+                return Parse(xml.Out);
+            }
 
             var text = await Sh.Run(pnputil, "/enum-drivers", null, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
-            if (!text.Ok) throw new InvalidOperationException("pnputil a renvoyé le code " + text.Code + ".");
+            if (!text.Ok)
+            {
+                throw new InvalidOperationException("pnputil a renvoyé le code " + text.Code + ".");
+            }
             return ParseText(text.Out);
         }
 
         public static List<DriverStorePackage> Parse(string xml)
         {
             var start = xml.IndexOf("<?xml", StringComparison.Ordinal);
-            if (start < 0) throw new FormatException("Sortie de pnputil non reconnue.");
+            if (start < 0)
+            {
+                throw new FormatException("Sortie de pnputil non reconnue.");
+            }
 
             return XDocument.Parse(xml.Substring(start)).Root.Elements("Driver").Select(e =>
             {
@@ -265,7 +307,10 @@ namespace Vigie.Core
                     var original = block[1].EndsWith(".inf", StringComparison.OrdinalIgnoreCase) ? block[i++] : "";
                     var provider = block[i++];
                     var cls = block[i++];
-                    if (i < block.Count && block[i].StartsWith("{")) i++;
+                    if (i < block.Count && block[i].StartsWith("{", StringComparison.Ordinal))
+                    {
+                        i++;
+                    }
                     var (date, version) = i < block.Count ? SplitVersion(block[i++], true) : (null, null);
                     list.Add(new DriverStorePackage
                     {
@@ -279,8 +324,14 @@ namespace Vigie.Core
             foreach (var line in text.Split('\n'))
             {
                 var colon = line.IndexOf(':');
-                if (line.Trim().Length == 0) Flush();
-                else if (colon >= 0) block.Add(line.Substring(colon + 1).Trim());
+                if (line.Trim().Length == 0)
+                {
+                    Flush();
+                }
+                else if (colon >= 0)
+                {
+                    block.Add(line.Substring(colon + 1).Trim());
+                }
             }
             Flush();
             return list;
@@ -289,11 +340,20 @@ namespace Vigie.Core
         private static (DateTime? Date, DriverVersion Version) SplitVersion(string value, bool localDate)
         {
             var parts = value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length != 2) return (null, DriverVersion.TryParse(value));
+            if (parts.Length != 2)
+            {
+                return (null, DriverVersion.TryParse(value));
+            }
 
             DateTime? date = null;
-            if (localDate && DateTime.TryParse(parts[0], CultureInfo.CurrentCulture, DateTimeStyles.None, out var local)) date = local;
-            else if (DateTime.TryParseExact(parts[0], new[] { "MM/dd/yyyy", "dd/MM/yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) date = parsed;
+            if (localDate && DateTime.TryParse(parts[0], CultureInfo.CurrentCulture, DateTimeStyles.None, out var local))
+            {
+                date = local;
+            }
+            else if (DateTime.TryParseExact(parts[0], new[] { "MM/dd/yyyy", "dd/MM/yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            {
+                date = parsed;
+            }
             return (date, DriverVersion.TryParse(parts[1]));
         }
     }

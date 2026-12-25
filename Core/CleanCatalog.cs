@@ -21,7 +21,14 @@ namespace Vigie.Core
         public int Files, Skipped, Items;
         public bool Denied;
 
-        public void Add(CleanStats o) { Bytes += o.Bytes; Files += o.Files; Skipped += o.Skipped; Items += o.Items; Denied |= o.Denied; }
+        public void Add(CleanStats o)
+        {
+            Bytes += o.Bytes;
+            Files += o.Files;
+            Skipped += o.Skipped;
+            Items += o.Items;
+            Denied |= o.Denied;
+        }
     }
 
     /// <summary>Ce qu'il faut balayer. Un dossier (contenu seul), un motif dans un dossier, ou un fichier précis.</summary>
@@ -51,8 +58,14 @@ namespace Vigie.Core
                 {
                     var n = Path.GetFileName(d);
                     if (n.Equals("Public", StringComparison.OrdinalIgnoreCase) || n.StartsWith("Default", StringComparison.OrdinalIgnoreCase) ||
-                        n.Equals("All Users", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!list.Contains(d, StringComparer.OrdinalIgnoreCase)) list.Add(d);
+                        n.Equals("All Users", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    if (!list.Contains(d, StringComparer.OrdinalIgnoreCase))
+                    {
+                        list.Add(d);
+                    }
                 }
             }
             return new CleanContext { AllProfiles = allProfiles, Profiles = list.ToArray() };
@@ -120,8 +133,12 @@ namespace Vigie.Core
         {
             yield return userData;
             foreach (var d in CleanEngine.SubDirs(userData))
+            {
                 if (File.Exists(Path.Combine(d, "Preferences")) || Path.GetFileName(d).StartsWith("Profile ", StringComparison.OrdinalIgnoreCase))
+                {
                     yield return d;
+                }
+            }
         }
 
         private static IEnumerable<CleanRoot> ChromiumCache(CleanContext c, string id)
@@ -142,7 +159,10 @@ namespace Vigie.Core
 
         private static IEnumerable<string> OperaFlat(string id, string dir)
         {
-            if (id == "opera") yield return dir;
+            if (id == "opera")
+            {
+                yield return dir;
+            }
         }
 
         private static IEnumerable<CleanRoot> Electron(IEnumerable<string> apps, params string[] extra)
@@ -273,7 +293,12 @@ namespace Vigie.Core
         private static IEnumerable<CleanRoot> TeamsNew(CleanContext c)
         {
             foreach (var w in c.Local(@"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView"))
-                foreach (var r in Electron(ChromiumProfilesSub(w))) yield return r;
+            {
+                foreach (var r in Electron(ChromiumProfilesSub(w)))
+                {
+                    yield return r;
+                }
+            }
         }
 
         private static IEnumerable<string> ChromiumProfilesSub(string dir) => new[] { dir }.Concat(CleanEngine.SubDirs(dir));
@@ -288,7 +313,10 @@ namespace Vigie.Core
                 using var k = b.OpenSubKey(path);
                 return new CleanStats { Items = k?.GetValueNames().Count(n => n.Length > 0) ?? 0 };
             }
-            catch { return new CleanStats { Denied = true }; }
+            catch
+            {
+                return new CleanStats { Denied = true };
+            }
         }
 
         private static CleanStats MruClear(string path)
@@ -296,11 +324,21 @@ namespace Vigie.Core
             var s = new CleanStats();
             using var b = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
             using var k = b.OpenSubKey(path, true);
-            if (k == null) return s;
+            if (k == null)
+            {
+                return s;
+            }
             foreach (var n in k.GetValueNames().Where(n => n.Length > 0))
             {
-                try { k.DeleteValue(n, false); s.Items++; }
-                catch { s.Skipped++; }
+                try
+                {
+                    k.DeleteValue(n, false);
+                    s.Items++;
+                }
+                catch
+                {
+                    s.Skipped++;
+                }
             }
             return s;
         }
@@ -308,12 +346,26 @@ namespace Vigie.Core
         private static CleanStats ClipboardClear()
         {
             var s = new CleanStats();
-            try { Application.Current.Dispatcher.Invoke(new Action(Clipboard.Clear)); s.Items++; }
-            catch { s.Skipped++; }
+            try
+            {
+                Application.Current.Dispatcher.Invoke(new Action(Clipboard.Clear));
+                s.Items++;
+            }
+            catch
+            {
+                s.Skipped++;
+            }
             // L'historique Win+V n'a pas d'API Win32 : passage par WinRT depuis PowerShell.
             var r = Sh.Ps("[void][Windows.ApplicationModel.DataTransfer.Clipboard,Windows.ApplicationModel.DataTransfer,ContentType=WindowsRuntime];" +
                           "[Windows.ApplicationModel.DataTransfer.Clipboard]::ClearHistory()").GetAwaiter().GetResult();
-            if (r.Ok) s.Items++; else s.Skipped++;
+            if (r.Ok)
+            {
+                s.Items++;
+            }
+            else
+            {
+                s.Skipped++;
+            }
             return s;
         }
 
@@ -328,10 +380,18 @@ namespace Vigie.Core
     internal static class Recycle
     {
         [StructLayout(LayoutKind.Sequential, Pack = 8)]
-        private struct Info64 { public int cbSize; public long Size, Items; }
+        private struct Info64
+        {
+            public int cbSize;
+            public long Size, Items;
+        }
 
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
-        private struct Info32 { public int cbSize; public long Size, Items; }
+        private struct Info32
+        {
+            public int cbSize;
+            public long Size, Items;
+        }
 
         [DllImport("shell32.dll", EntryPoint = "SHQueryRecycleBinW", CharSet = CharSet.Unicode)]
         private static extern int Query64(string root, ref Info64 info);
@@ -356,7 +416,10 @@ namespace Vigie.Core
                 var j = new Info32 { cbSize = Marshal.SizeOf<Info32>() };
                 return Query32(null, ref j) == 0 ? new CleanStats { Bytes = j.Size, Files = (int)j.Items } : new CleanStats { Denied = true };
             }
-            catch { return new CleanStats { Denied = true }; }
+            catch
+            {
+                return new CleanStats { Denied = true };
+            }
         }
 
         public static CleanStats Empty()
@@ -406,9 +469,15 @@ namespace Vigie.Core
         private static readonly IntPtr Invalid = new IntPtr(-1);
         private const int FindExInfoBasic = 1, FindExLargeFetch = 2;
 
-        private struct Entry { public string Name; public int Attr; public long Size; public DateTime Write; }
+        private struct Entry
+        {
+            public string Name;
+            public int Attr;
+            public long Size;
+            public DateTime Write;
+        }
 
-        private static string Long(string p) => p.StartsWith(@"\\?\") ? p : @"\\?\" + p;
+        private static string Long(string p) => p.StartsWith(@"\\?\", StringComparison.Ordinal) ? p : @"\\?\" + p;
         private static bool IsDir(int a) => (a & AttrDirectory) != 0;
         private static bool IsLink(int a) => (a & AttrReparse) != 0;
 
@@ -426,36 +495,84 @@ namespace Vigie.Core
         public static bool IsSafeRoot(string path, out string why)
         {
             why = null;
-            if (string.IsNullOrWhiteSpace(path)) { why = "racine vide"; return false; }
-            if (path.StartsWith(@"\\")) { why = "chemin réseau ou spécial refusé"; return false; }
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                why = "racine vide";
+                return false;
+            }
+            if (path.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                why = "chemin réseau ou spécial refusé";
+                return false;
+            }
             // « C: » ou « C:dossier » sont relatifs au dossier courant du lecteur : GetFullPath les rendrait trompeurs.
-            if (!Regex.IsMatch(path, @"^[A-Za-z]:\\")) { why = "chemin absolu requis"; return false; }
-            if (path.IndexOfAny(new[] { '*', '?', '"', '<', '>', '|' }) >= 0) { why = "caractères interdits"; return false; }
+            if (!Regex.IsMatch(path, @"^[A-Za-z]:\\"))
+            {
+                why = "chemin absolu requis";
+                return false;
+            }
+            if (path.IndexOfAny(new[] { '*', '?', '"', '<', '>', '|' }) >= 0)
+            {
+                why = "caractères interdits";
+                return false;
+            }
             string full;
-            try { full = Path.GetFullPath(path).TrimEnd('\\'); }
-            catch { why = "chemin invalide"; return false; }
-            if (!Regex.IsMatch(full, @"^[A-Za-z]:\\.")) { why = "racine de lecteur refusée"; return false; }
+            try
+            {
+                full = Path.GetFullPath(path).TrimEnd('\\');
+            }
+            catch
+            {
+                why = "chemin invalide";
+                return false;
+            }
+            if (!Regex.IsMatch(full, @"^[A-Za-z]:\\."))
+            {
+                why = "racine de lecteur refusée";
+                return false;
+            }
 
             var leaf = full.Substring(3);
             string[] topLevel = { "Windows", "Users", "Program Files", "Program Files (x86)", "ProgramData", "Documents and Settings", "System Volume Information" };
-            if (topLevel.Contains(leaf, StringComparer.OrdinalIgnoreCase)) { why = "dossier système refusé"; return false; }
+            if (topLevel.Contains(leaf, StringComparer.OrdinalIgnoreCase))
+            {
+                why = "dossier système refusé";
+                return false;
+            }
 
             var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             foreach (var f in new[] { win, Path.Combine(win, "System32"), Path.Combine(win, "SysWOW64"), Path.Combine(win, "WinSxS"), UsersDir })
-                if (full.Equals(f.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) { why = "dossier système refusé"; return false; }
+            {
+                if (full.Equals(f.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                {
+                    why = "dossier système refusé";
+                    return false;
+                }
+            }
 
             // Le profil et ses dossiers AppData ne sont jamais une racine : seuls leurs sous-dossiers de cache le sont.
             if (UsersDir.Length > 0 && Regex.IsMatch(full, "^" + Regex.Escape(UsersDir) + @"\\[^\\]+(\\AppData(\\(Local|Roaming|LocalLow))?)?$", RegexOptions.IgnoreCase))
-            { why = "dossier de profil refusé"; return false; }
+            {
+                why = "dossier de profil refusé";
+                return false;
+            }
             return true;
         }
 
         public static IEnumerable<string> SubDirs(string dir)
         {
             var list = new List<string>();
-            if (string.IsNullOrEmpty(dir) || dir.StartsWith(@"\\")) return list;
+            if (string.IsNullOrEmpty(dir) || dir.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                return list;
+            }
             foreach (var e in List(dir, "*", out _))
-                if (IsDir(e.Attr) && !IsLink(e.Attr)) list.Add(Path.Combine(dir, e.Name));
+            {
+                if (IsDir(e.Attr) && !IsLink(e.Attr))
+                {
+                    list.Add(Path.Combine(dir, e.Name));
+                }
+            }
             return list;
         }
 
@@ -473,7 +590,10 @@ namespace Vigie.Core
             {
                 do
                 {
-                    if (d.Name == "." || d.Name == "..") continue;
+                    if (d.Name == "." || d.Name == "..")
+                    {
+                        continue;
+                    }
                     items.Add(new Entry
                     {
                         Name = d.Name,
@@ -481,9 +601,13 @@ namespace Vigie.Core
                         Size = ((long)d.SizeHigh << 32) | d.SizeLow,
                         Write = ToDate(d.LastWriteTime)
                     });
-                } while (FindNextFileW(h, out d));
+                }
+                while (FindNextFileW(h, out d));
             }
-            finally { FindClose(h); }
+            finally
+            {
+                FindClose(h);
+            }
             return items;
         }
 
@@ -506,26 +630,59 @@ namespace Vigie.Core
 
         private static void Sweep(CleanRoot r, CleanStats s, bool del, CancellationToken ct)
         {
-            if (r.SingleFile) { OneFile(r.Path, s, del); return; }
+            if (r.SingleFile)
+            {
+                OneFile(r.Path, s, del);
+                return;
+            }
 
-            if (!IsSafeRoot(r.Path, out _)) { s.Skipped++; return; }
+            if (!IsSafeRoot(r.Path, out _))
+            {
+                s.Skipped++;
+                return;
+            }
             var root = Path.GetFullPath(r.Path).TrimEnd('\\');
-            if (!Exists(root, out var attr)) return;
+            if (!Exists(root, out var attr))
+            {
+                return;
+            }
             // Une racine qui est elle-même un lien pointerait ailleurs : on ne la traverse pas.
-            if (!IsDir(attr) || IsLink(attr)) { s.Skipped++; return; }
+            if (!IsDir(attr) || IsLink(attr))
+            {
+                s.Skipped++;
+                return;
+            }
 
             var cutoff = r.MinAge.HasValue ? DateTime.UtcNow - r.MinAge.Value : (DateTime?)null;
             Walk(root, root, r, cutoff, s, del, ct);
-            if (del && r.RemoveRoot && !RemoveDirectoryW(Long(root))) s.Skipped++;
+            if (del && r.RemoveRoot && !RemoveDirectoryW(Long(root)))
+            {
+                s.Skipped++;
+            }
         }
 
         private static void OneFile(string path, CleanStats s, bool del)
         {
-            if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\") || !Regex.IsMatch(path, @"^[A-Za-z]:\\.")) { s.Skipped++; return; }
-            if (!Exists(path, out var attr)) return;
-            if (IsDir(attr)) { s.Skipped++; return; }
+            if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal) || !Regex.IsMatch(path, @"^[A-Za-z]:\\."))
+            {
+                s.Skipped++;
+                return;
+            }
+            if (!Exists(path, out var attr))
+            {
+                return;
+            }
+            if (IsDir(attr))
+            {
+                s.Skipped++;
+                return;
+            }
             var entry = List(Path.GetDirectoryName(path), Path.GetFileName(path), out var denied).FirstOrDefault();
-            if (denied) { s.Denied = true; return; }
+            if (denied)
+            {
+                s.Denied = true;
+                return;
+            }
             RemoveFile(path, entry.Size, attr, s, del);
         }
 
@@ -533,35 +690,73 @@ namespace Vigie.Core
         private static bool Walk(string root, string dir, CleanRoot r, DateTime? cutoff, CleanStats s, bool del, CancellationToken ct)
         {
             var files = List(dir, r.Pattern ?? "*", out var denied);
-            if (denied) { s.Denied = true; return false; }
+            if (denied)
+            {
+                s.Denied = true;
+                return false;
+            }
 
             var empty = r.Pattern == null;
             foreach (var e in files)
             {
                 ct.ThrowIfCancellationRequested();
                 var full = dir + "\\" + e.Name;
-                if (!IsUnder(full, root)) { s.Skipped++; empty = false; continue; }
+                if (!IsUnder(full, root))
+                {
+                    s.Skipped++;
+                    empty = false;
+                    continue;
+                }
 
                 var young = cutoff.HasValue && e.Write > cutoff.Value;
 
                 if (IsLink(e.Attr))
                 {
                     // Lien, jonction ou point de montage : on retire le lien lui-même, jamais sa cible.
-                    if (young) { empty = false; continue; }
-                    if (!RemoveLink(full, e.Attr, s, del)) empty = false;
+                    if (young)
+                    {
+                        empty = false;
+                        continue;
+                    }
+                    if (!RemoveLink(full, e.Attr, s, del))
+                    {
+                        empty = false;
+                    }
                 }
                 else if (IsDir(e.Attr))
                 {
-                    if (r.Pattern != null) continue;
+                    if (r.Pattern != null)
+                    {
+                        continue;
+                    }
                     // Un dossier récent est peut-être celui d'un installeur en cours : on n'y entre pas.
-                    if (young) { empty = false; continue; }
-                    if (!Walk(root, full, r, cutoff, s, del, ct)) { empty = false; continue; }
-                    if (del && !RemoveDirectoryW(Long(full))) { empty = false; s.Skipped++; }
+                    if (young)
+                    {
+                        empty = false;
+                        continue;
+                    }
+                    if (!Walk(root, full, r, cutoff, s, del, ct))
+                    {
+                        empty = false;
+                        continue;
+                    }
+                    if (del && !RemoveDirectoryW(Long(full)))
+                    {
+                        empty = false;
+                        s.Skipped++;
+                    }
                 }
                 else
                 {
-                    if (young) { empty = false; continue; }
-                    if (!RemoveFile(full, e.Size, e.Attr, s, del)) empty = false;
+                    if (young)
+                    {
+                        empty = false;
+                        continue;
+                    }
+                    if (!RemoveFile(full, e.Size, e.Attr, s, del))
+                    {
+                        empty = false;
+                    }
                 }
             }
             return empty;
@@ -569,18 +764,39 @@ namespace Vigie.Core
 
         private static bool RemoveLink(string full, int attr, CleanStats s, bool del)
         {
-            if (!del) { s.Files++; return true; }
-            if (IsDir(attr) ? RemoveDirectoryW(Long(full)) : DeleteFileW(Long(full))) { s.Files++; return true; }
+            if (!del)
+            {
+                s.Files++;
+                return true;
+            }
+            if (IsDir(attr) ? RemoveDirectoryW(Long(full)) : DeleteFileW(Long(full)))
+            {
+                s.Files++;
+                return true;
+            }
             s.Skipped++;
             return false;
         }
 
         private static bool RemoveFile(string full, long size, int attr, CleanStats s, bool del)
         {
-            if (!del) { s.Bytes += size; s.Files++; return true; }
+            if (!del)
+            {
+                s.Bytes += size;
+                s.Files++;
+                return true;
+            }
             var p = Long(full);
-            if ((attr & AttrReadOnly) != 0) SetFileAttributesW(p, AttrNormal);
-            if (DeleteFileW(p)) { s.Bytes += size; s.Files++; return true; }
+            if ((attr & AttrReadOnly) != 0)
+            {
+                SetFileAttributesW(p, AttrNormal);
+            }
+            if (DeleteFileW(p))
+            {
+                s.Bytes += size;
+                s.Files++;
+                return true;
+            }
             s.Skipped++;
             return false;
         }
@@ -588,7 +804,10 @@ namespace Vigie.Core
         /// <summary>Taille d'un dossier sans traverser de lien. Sert aussi à l'inventaire des applications.</summary>
         public static long DirSize(string dir, CancellationToken ct)
         {
-            if (string.IsNullOrEmpty(dir) || dir.StartsWith(@"\\")) return 0;
+            if (string.IsNullOrEmpty(dir) || dir.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                return 0;
+            }
             long total = 0;
             var stack = new Stack<string>();
             stack.Push(dir.TrimEnd('\\'));
@@ -598,9 +817,18 @@ namespace Vigie.Core
                 var d = stack.Pop();
                 foreach (var e in List(d, "*", out _))
                 {
-                    if (IsLink(e.Attr)) continue;
-                    if (IsDir(e.Attr)) stack.Push(d + "\\" + e.Name);
-                    else total += e.Size;
+                    if (IsLink(e.Attr))
+                    {
+                        continue;
+                    }
+                    if (IsDir(e.Attr))
+                    {
+                        stack.Push(d + "\\" + e.Name);
+                    }
+                    else
+                    {
+                        total += e.Size;
+                    }
                 }
             }
             return total;
@@ -608,9 +836,16 @@ namespace Vigie.Core
 
         public static CleanStats Scan(CleanTarget t, CleanContext c, CancellationToken ct)
         {
-            if (t.CustomScan != null) return t.CustomScan(ct);
+            if (t.CustomScan != null)
+            {
+                return t.CustomScan(ct);
+            }
             var s = new CleanStats();
-            foreach (var r in t.Roots(c)) { ct.ThrowIfCancellationRequested(); Measure(r, s, ct); }
+            foreach (var r in t.Roots(c))
+            {
+                ct.ThrowIfCancellationRequested();
+                Measure(r, s, ct);
+            }
             return s;
         }
 
@@ -625,9 +860,20 @@ namespace Vigie.Core
                 {
                     var sc = new ServiceController(name);
                     bool running;
-                    try { running = sc.Status != ServiceControllerStatus.Stopped; }
-                    catch (InvalidOperationException) { sc.Dispose(); continue; }
-                    if (!running) { sc.Dispose(); continue; }
+                    try
+                    {
+                        running = sc.Status != ServiceControllerStatus.Stopped;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        sc.Dispose();
+                        continue;
+                    }
+                    if (!running)
+                    {
+                        sc.Dispose();
+                        continue;
+                    }
 
                     log("Arrêt du service " + name);
                     // Le service compte comme à relancer dès la demande d'arrêt : un arrêt qui échoue en route doit aussi être rattrapé.
@@ -638,8 +884,18 @@ namespace Vigie.Core
 
                 t.Prepare?.Invoke(log, ct);
 
-                if (t.CustomClean != null) s.Add(t.CustomClean(ct));
-                else foreach (var r in t.Roots(c)) { ct.ThrowIfCancellationRequested(); Delete(r, s, ct); }
+                if (t.CustomClean != null)
+                {
+                    s.Add(t.CustomClean(ct));
+                }
+                else
+                {
+                    foreach (var r in t.Roots(c))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        Delete(r, s, ct);
+                    }
+                }
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is Win32Exception || ex is System.ServiceProcess.TimeoutException)
             {
@@ -659,7 +915,10 @@ namespace Vigie.Core
                             log("Relance du service " + sc.ServiceName);
                         }
                     }
-                    catch (Exception ex) { log("Échec de la relance de " + sc.ServiceName + " : " + ex.Message); }
+                    catch (Exception ex)
+                    {
+                        log("Échec de la relance de " + sc.ServiceName + " : " + ex.Message);
+                    }
                     sc.Dispose();
                 }
             }
@@ -669,7 +928,10 @@ namespace Vigie.Core
         // Windows.old appartient à TrustedInstaller. SID Administrateurs : aucune dépendance à la langue de Windows, et /L ne suit pas les liens.
         internal static void TakeOwnership(string path, Action<string> log, CancellationToken ct)
         {
-            if (!IsSafeRoot(path, out _) || !Exists(path, out _)) return;
+            if (!IsSafeRoot(path, out _) || !Exists(path, out _))
+            {
+                return;
+            }
             log("Prise de possession de " + path);
             var q = "\"" + path + "\"";
             Sh.Run(Sh.System32("icacls.exe"), q + " /setowner *S-1-5-32-544 /T /C /L /Q", null, ct).GetAwaiter().GetResult();
@@ -681,10 +943,16 @@ namespace Vigie.Core
             try
             {
                 var p = System.Diagnostics.Process.GetProcessesByName(name);
-                foreach (var x in p) x.Dispose();
+                foreach (var x in p)
+                {
+                    x.Dispose();
+                }
                 return p.Length > 0;
             }
-            catch { return false; }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>Demande aux fenêtres de se fermer, comme un clic sur la croix. Ne tue rien : l'utilisateur garde la main sur ses onglets.</summary>
@@ -692,14 +960,25 @@ namespace Vigie.Core
         {
             var list = names.Distinct().ToList();
             foreach (var n in list)
+            {
                 foreach (var p in System.Diagnostics.Process.GetProcessesByName(n))
                 {
-                    try { if (p.MainWindowHandle != IntPtr.Zero) p.CloseMainWindow(); }
+                    try
+                    {
+                        if (p.MainWindowHandle != IntPtr.Zero)
+                        {
+                            p.CloseMainWindow();
+                        }
+                    }
                     catch { }
                     p.Dispose();
                 }
+            }
 
-            for (var i = 0; i < 16 && list.Any(IsRunning); i++) await Task.Delay(500).ConfigureAwait(true);
+            for (var i = 0; i < 16 && list.Any(IsRunning); i++)
+            {
+                await Task.Delay(500).ConfigureAwait(true);
+            }
         }
     }
 }

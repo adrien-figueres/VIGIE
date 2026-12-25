@@ -160,14 +160,29 @@ namespace Vigie.Views.Desktop
         private Thumb Grip(Cursor cursor, HorizontalAlignment h, VerticalAlignment v, double w, double hgt, bool dx, bool dy)
         {
             var t = new Thumb { Cursor = cursor, HorizontalAlignment = h, VerticalAlignment = v, Opacity = 0, Focusable = false };
-            if (!double.IsNaN(w)) t.Width = w;
-            if (!double.IsNaN(hgt)) t.Height = hgt;
+            if (!double.IsNaN(w))
+            {
+                t.Width = w;
+            }
+            if (!double.IsNaN(hgt))
+            {
+                t.Height = hgt;
+            }
             t.Template = GripTemplate;
             t.DragDelta += (s, e) =>
             {
-                if (Maximized) return;
-                if (dx) Width = Math.Max(MinW, Width + e.HorizontalChange);
-                if (dy) Height = Math.Max(MinH, Height + e.VerticalChange);
+                if (Maximized)
+                {
+                    return;
+                }
+                if (dx)
+                {
+                    Width = Math.Max(MinW, Width + e.HorizontalChange);
+                }
+                if (dy)
+                {
+                    Height = Math.Max(MinH, Height + e.VerticalChange);
+                }
                 Moved?.Invoke(this);
             };
             return t;
@@ -178,7 +193,10 @@ namespace Vigie.Views.Desktop
         /// <summary>Place la page dans la fenêtre, en la retirant de son ancien parent (scène du dock ou autre fenêtre).</summary>
         public void SetBody(UIElement body)
         {
-            if (_host.Child == body) return;
+            if (_host.Child == body)
+            {
+                return;
+            }
             Detach(body);
             _host.Child = body;
             body.Visibility = Visibility.Visible;
@@ -203,16 +221,24 @@ namespace Vigie.Views.Desktop
         private void Absorb(UIElement body)
         {
             Release();
-            // La page verrouillée centre son titre et son message dans une carte : elle les garde.
-            if (Module == null || body is Vigie.Views.Pages.LockedPage) return;
+            if (Module == null)
+            {
+                return;
+            }
             var title = FindTitle(body);
-            if (title == null) return;
+            if (title == null)
+            {
+                return;
+            }
             _pageTitle = title;
             _pageSub = FindSub(title);
             title.Visibility = Visibility.Collapsed;
             _text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = title });
             LiftActions(body, title);
-            if (_pageSub == null) return;
+            if (_pageSub == null)
+            {
+                return;
+            }
             _pageSub.Visibility = Visibility.Collapsed;
             _sub.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = _pageSub, Converter = OneLine.Instance });
             _sub.SetBinding(TextBlock.ToolTipProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = _pageSub });
@@ -229,33 +255,69 @@ namespace Vigie.Views.Desktop
         {
             // Bloc titre : le panneau qui porte la description, sinon celui du titre (au-dessus de la rangée titre + pastilles).
             FrameworkElement block = _pageSub?.Parent as FrameworkElement ?? title.Parent as FrameworkElement;
-            if (block is StackPanel sp && sp.Orientation == Orientation.Horizontal && sp.Parent is StackPanel up) block = up;
-            if (!(block?.Parent is Grid head)) return;
+            if (block is StackPanel sp && sp.Orientation == Orientation.Horizontal && sp.Parent is StackPanel up)
+            {
+                block = up;
+            }
+            if (!(block?.Parent is Grid head))
+            {
+                return;
+            }
             _liftHead = head;
             var row = Grid.GetRow(block);
             var lift = new System.Collections.Generic.List<UIElement>();
             foreach (UIElement c in head.Children)
-                if (c != block && Grid.GetRow(c) == row && Grid.GetRowSpan(c) == 1 && !(c is TabControl)) lift.Add(c);
+            {
+                if (c != block && Grid.GetRow(c) == row && Grid.GetRowSpan(c) == 1 && !(c is TabControl))
+                {
+                    lift.Add(c);
+                }
+            }
             foreach (var c in lift)
             {
                 _moved.Add((c, head.Children.IndexOf(c), c.ReadLocalValue(VerticalAlignmentProperty)));
                 head.Children.Remove(c);
-                if (c is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Center;
+                if (c is FrameworkElement fe)
+                {
+                    fe.VerticalAlignment = VerticalAlignment.Center;
+                }
                 _actions.Children.Add(c);
             }
             if (lift.Count > 0 && body is FrameworkElement page)
+            {
                 _actions.SetBinding(DataContextProperty, new System.Windows.Data.Binding(nameof(DataContext)) { Source = page });
+            }
             // L'en-tête n'a plus rien de visible : il disparaît, sa marge avec.
             var empty = true;
-            foreach (UIElement c in head.Children) if (c.Visibility == Visibility.Visible && !IsEmptyBlock(c)) { empty = false; break; }
-            if (empty && head != body) { _pageHead = head; head.Visibility = Visibility.Collapsed; }
+            foreach (UIElement c in head.Children)
+            {
+                if (c.Visibility == Visibility.Visible && !IsEmptyBlock(c))
+                {
+                    empty = false;
+                    break;
+                }
+            }
+            if (empty && head != body)
+            {
+                _pageHead = head;
+                head.Visibility = Visibility.Collapsed;
+            }
         }
 
         /// <summary>Bloc titre dont tout le contenu est masqué.</summary>
         private static bool IsEmptyBlock(UIElement e)
         {
-            if (!(e is Panel p)) return false;
-            foreach (UIElement c in p.Children) if (c.Visibility == Visibility.Visible && !IsEmptyBlock(c)) return false;
+            if (!(e is Panel p))
+            {
+                return false;
+            }
+            foreach (UIElement c in p.Children)
+            {
+                if (c.Visibility == Visibility.Visible && !IsEmptyBlock(c))
+                {
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -271,7 +333,10 @@ namespace Vigie.Views.Desktop
         /// <summary>Rend à la page son en-tête : elle peut repartir dans le dock, où il n'y a pas de barre de titre.</summary>
         private void Release()
         {
-            if (_pageTitle == null) return;
+            if (_pageTitle == null)
+            {
+                return;
+            }
             System.Windows.Data.BindingOperations.ClearAllBindings(_text);
             System.Windows.Data.BindingOperations.ClearAllBindings(_sub);
             _text.Text = _moduleTitle;
@@ -279,20 +344,35 @@ namespace Vigie.Views.Desktop
             _sub.Visibility = Visibility.Collapsed;
             _sub.SetResourceReference(TextBlock.ForegroundProperty, "B.Dim");
             _pageTitle.Visibility = Visibility.Visible;
-            if (_pageSub != null) _pageSub.Visibility = Visibility.Visible;
+            if (_pageSub != null)
+            {
+                _pageSub.Visibility = Visibility.Visible;
+            }
             // Les boutons retournent à leur place, dans l'ordre d'origine.
             _actions.Children.Clear();
             System.Windows.Data.BindingOperations.ClearBinding(_actions, DataContextProperty);
             if (_liftHead is Grid g)
+            {
                 foreach (var m in _moved.OrderBy(x => x.Index))
                 {
                     g.Children.Insert(Math.Min(m.Index, g.Children.Count), m.El);
-                    if (m.VAlign == DependencyProperty.UnsetValue) m.El.ClearValue(VerticalAlignmentProperty);
-                    else m.El.SetValue(VerticalAlignmentProperty, m.VAlign);
+                    if (m.VAlign == DependencyProperty.UnsetValue)
+                    {
+                        m.El.ClearValue(VerticalAlignmentProperty);
+                    }
+                    else
+                    {
+                        m.El.SetValue(VerticalAlignmentProperty, m.VAlign);
+                    }
                 }
+            }
             _moved.Clear();
             _liftHead = null;
-            if (_pageHead != null) { _pageHead.Visibility = Visibility.Visible; _pageHead = null; }
+            if (_pageHead != null)
+            {
+                _pageHead.Visibility = Visibility.Visible;
+                _pageHead = null;
+            }
             _pageTitle = _pageSub = null;
         }
 
@@ -306,9 +386,16 @@ namespace Vigie.Views.Desktop
             {
                 var n = queue.Dequeue();
                 if (n is TextBlock t && t.Style == style)
+                {
                     return string.Equals(t.Text, _moduleTitle, StringComparison.OrdinalIgnoreCase) ? t : null;
+                }
                 if (n is DependencyObject d)
-                    foreach (var c in LogicalTreeHelper.GetChildren(d)) queue.Enqueue(c);
+                {
+                    foreach (var c in LogicalTreeHelper.GetChildren(d))
+                    {
+                        queue.Enqueue(c);
+                    }
+                }
             }
             return null;
         }
@@ -320,8 +407,15 @@ namespace Vigie.Views.Desktop
             while (node.Parent is Panel p)
             {
                 var i = p.Children.IndexOf(node);
-                if (i >= 0 && i + 1 < p.Children.Count && p.Children[i + 1] is TextBlock sub) return sub;
-                if (p is StackPanel sp && sp.Orientation == Orientation.Horizontal) { node = sp; continue; }
+                if (i >= 0 && i + 1 < p.Children.Count && p.Children[i + 1] is TextBlock sub)
+                {
+                    return sub;
+                }
+                if (p is StackPanel sp && sp.Orientation == Orientation.Horizontal)
+                {
+                    node = sp;
+                    continue;
+                }
                 return null;
             }
             return null;
@@ -331,10 +425,18 @@ namespace Vigie.Views.Desktop
         {
             switch (VisualTreeHelper.GetParent(e) ?? LogicalTreeHelper.GetParent(e))
             {
-                case Panel p: p.Children.Remove(e); break;
-                case Border b when b.Child == e: b.Child = null; break;
-                case ContentControl c when c.Content == e: c.Content = null; break;
-                case Decorator d when d.Child == e: d.Child = null; break;
+                case Panel p:
+                    p.Children.Remove(e);
+                    break;
+                case Border b when b.Child == e:
+                    b.Child = null;
+                    break;
+                case ContentControl c when c.Content == e:
+                    c.Content = null;
+                    break;
+                case Decorator d when d.Child == e:
+                    d.Child = null;
+                    break;
             }
         }
 
@@ -342,17 +444,28 @@ namespace Vigie.Views.Desktop
 
         private static bool FindNative(DependencyObject o)
         {
-            if (o is HwndHost) return true;
+            if (o is HwndHost)
+            {
+                return true;
+            }
             var n = VisualTreeHelper.GetChildrenCount(o);
             for (var i = 0; i < n; i++)
-                if (FindNative(VisualTreeHelper.GetChild(o, i))) return true;
+            {
+                if (FindNative(VisualTreeHelper.GetChild(o, i)))
+                {
+                    return true;
+                }
+            }
             return false;
         }
 
         /// <summary>Masque la fenêtre native recouverte, pour qu'elle ne passe pas devant celles du dessus.</summary>
         public void SetCovered(bool covered)
         {
-            if (_veil.Visibility == (covered ? Visibility.Visible : Visibility.Collapsed)) return;
+            if (_veil.Visibility == (covered ? Visibility.Visible : Visibility.Collapsed))
+            {
+                return;
+            }
             _veil.Visibility = covered ? Visibility.Visible : Visibility.Collapsed;
             _host.Visibility = covered ? Visibility.Hidden : Visibility.Visible;
         }
@@ -385,7 +498,10 @@ namespace Vigie.Views.Desktop
         /// <summary>Agrandie, la fenêtre suit la taille du bureau : appelé par le bureau à chaque redimensionnement.</summary>
         public void Fit(Size area)
         {
-            if (!Maximized) return;
+            if (!Maximized)
+            {
+                return;
+            }
             Canvas.SetLeft(this, 0);
             Canvas.SetTop(this, 0);
             Width = Math.Max(MinW, area.Width);
@@ -415,7 +531,10 @@ namespace Vigie.Views.Desktop
         /// <summary>Ouverture : la fenêtre jaillit depuis l'icône cliquée.</summary>
         public void Pop(Point? from)
         {
-            if (Settings.Motion == 0) return;
+            if (Settings.Motion == 0)
+            {
+                return;
+            }
             var b = Bounds;
             var o = from ?? new Point(b.X + b.Width / 2, b.Y + b.Height / 2);
             var scale = new ScaleTransform(1, 1, o.X - b.X, o.Y - b.Y);
@@ -431,7 +550,12 @@ namespace Vigie.Views.Desktop
 
         private void OnTitleDown(object s, MouseButtonEventArgs e)
         {
-            if (e.ClickCount == 2) { ToggleMaximize(); e.Handled = true; return; }
+            if (e.ClickCount == 2)
+            {
+                ToggleMaximize();
+                e.Handled = true;
+                return;
+            }
             _grab = e.GetPosition(Parent as IInputElement);
             _dragging = true;
             _title.CaptureMouse();
@@ -440,13 +564,19 @@ namespace Vigie.Views.Desktop
 
         private void OnTitleMove(object s, MouseEventArgs e)
         {
-            if (!_dragging || e.LeftButton != MouseButtonState.Pressed) return;
+            if (!_dragging || e.LeftButton != MouseButtonState.Pressed)
+            {
+                return;
+            }
             var area = Parent as FrameworkElement;
             var p = e.GetPosition(area);
             if (Maximized)
             {
                 // Tirer une fenêtre agrandie la rend à sa taille, sous le curseur, comme sous Windows.
-                if (Math.Abs(p.X - _grab.X) + Math.Abs(p.Y - _grab.Y) < 6) return;
+                if (Math.Abs(p.X - _grab.X) + Math.Abs(p.Y - _grab.Y) < 6)
+                {
+                    return;
+                }
                 var ratio = area != null && area.ActualWidth > 0 ? _grab.X / area.ActualWidth : .5;
                 ToggleMaximize();
                 Canvas.SetLeft(this, p.X - Width * ratio);
@@ -470,11 +600,17 @@ namespace Vigie.Views.Desktop
 
         private void OnTitleUp(object s, MouseButtonEventArgs e)
         {
-            if (!_dragging) return;
+            if (!_dragging)
+            {
+                return;
+            }
             _dragging = false;
             _title.ReleaseMouseCapture();
             // Lâchée contre le haut du bureau, la fenêtre s'agrandit.
-            if (!Maximized && Parent is FrameworkElement area && e.GetPosition(area).Y <= 2) ToggleMaximize();
+            if (!Maximized && Parent is FrameworkElement area && e.GetPosition(area).Y <= 2)
+            {
+                ToggleMaximize();
+            }
         }
     }
 }

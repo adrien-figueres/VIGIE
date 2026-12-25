@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Core.Virt
 {
@@ -95,9 +94,15 @@ namespace Vigie.Core.Virt
             get
             {
                 var chosen = Settings.Current.HangarFolder;
-                if (!string.IsNullOrEmpty(chosen)) return chosen;
+                if (!string.IsNullOrEmpty(chosen))
+                {
+                    return chosen;
+                }
                 var beside = Path.Combine(Settings.ExeDir, "Hangar");
-                if (HyperV.IsSafePath(beside) && (Directory.Exists(beside) || Settings.Beside("Hangar") != null)) return beside;
+                if (HyperV.IsSafePath(beside) && (Directory.Exists(beside) || Settings.Beside("Hangar") != null))
+                {
+                    return beside;
+                }
                 return Path.GetPathRoot(HyperV.FallbackFolder()) + "Hangar";
             }
         }
@@ -116,9 +121,15 @@ namespace Vigie.Core.Virt
             get
             {
                 var chosen = Settings.Current.WslFolder;
-                if (!string.IsNullOrEmpty(chosen) && CheckFolder(chosen) == null) return chosen;
+                if (!string.IsNullOrEmpty(chosen) && CheckFolder(chosen) == null)
+                {
+                    return chosen;
+                }
                 var beside = Settings.Beside("WSL");
-                if (beside != null && HyperV.IsSafePath(beside) && OnFixedDisk(beside)) return beside;
+                if (beside != null && HyperV.IsSafePath(beside) && OnFixedDisk(beside))
+                {
+                    return beside;
+                }
                 return Path.GetPathRoot(HyperV.FallbackFolder()) + "WSL";
             }
         }
@@ -126,15 +137,27 @@ namespace Vigie.Core.Virt
         /// <summary>Message d'erreur, ou null si le Hangar peut vivre ici. Une clé USB convient, pas le dossier effacé par le mode Fantôme.</summary>
         public static string CheckFolder(string folder)
         {
-            if (!HyperV.IsSafePath(folder)) return "Dossier refusé : indiquez un chemin local complet, sans guillemet ni caractère spécial.";
-            if (folder.StartsWith(Settings.DataDir, StringComparison.OrdinalIgnoreCase)) return "Le dossier de Vigie est effacé par le mode Fantôme : choisissez-en un autre.";
+            if (!HyperV.IsSafePath(folder))
+            {
+                return "Dossier refusé : indiquez un chemin local complet, sans guillemet ni caractère spécial.";
+            }
+            if (folder.StartsWith(Settings.DataDir, StringComparison.OrdinalIgnoreCase))
+            {
+                return "Le dossier de Vigie est effacé par le mode Fantôme : choisissez-en un autre.";
+            }
             return null;
         }
 
         private static bool OnFixedDisk(string path)
         {
-            try { return new DriveInfo(Path.GetPathRoot(path)).DriveType == DriveType.Fixed; }
-            catch (Exception ex) when (ex is ArgumentException || ex is IOException) { return false; }
+            try
+            {
+                return new DriveInfo(Path.GetPathRoot(path)).DriveType == DriveType.Fixed;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException)
+            {
+                return false;
+            }
         }
 
         public static (int Files, long Bytes) Stock()
@@ -151,15 +174,26 @@ namespace Vigie.Core.Virt
         internal static List<WslImage> ParseManifest(string json)
         {
             var list = new List<WslImage>();
-            if (!(Json.ToRows(json).FirstOrDefault()?["ModernDistributions"] is Dictionary<string, object> families)) return list;
+            if (!(Json.ToRows(json).FirstOrDefault()?["ModernDistributions"] is Dictionary<string, object> families))
+            {
+                return list;
+            }
             foreach (var family in families.Values.OfType<System.Collections.IEnumerable>())
+            {
                 foreach (var entry in family.OfType<Dictionary<string, object>>().Select(d => new Row(d)))
                 {
                     var url = entry.Rows("Amd64Url").FirstOrDefault();
-                    if (url == null) continue;
+                    if (url == null)
+                    {
+                        continue;
+                    }
                     var image = new WslImage { Name = entry.S("Name"), Title = entry.S("FriendlyName"), Url = url.S("Url"), Sha256 = url.S("Sha256").ToLowerInvariant().Replace("0x", "") };
-                    if (IsUsable(image)) list.Add(image);
+                    if (IsUsable(image))
+                    {
+                        list.Add(image);
+                    }
                 }
+            }
             // « Ubuntu » n'est qu'un alias de la dernière LTS : on garde le nom qui dit la version.
             return list.GroupBy(i => i.Sha256).Select(g => g.Last()).ToList();
         }
@@ -181,7 +215,7 @@ namespace Vigie.Core.Virt
             return list;
         }
 
-        /// <summary>Le catalogue en ligne, sinon sa dernière copie : le Hangar doit rester utilisable sans réseau.</summary>
+        /// <summary>Le catalogue en ligne, sinon sa dernière copie. Passe par Internet : seulement sur un clic de l'utilisateur.</summary>
         public static async Task<(List<WslImage> Images, bool Online)> Images(CancellationToken ct = default)
         {
             try
@@ -199,7 +233,10 @@ namespace Vigie.Core.Virt
 
         private static void SaveCache(List<WslImage> list)
         {
-            if (!Wsl.WritesAllowed) return;
+            if (!Wsl.WritesAllowed)
+            {
+                return;
+            }
             try
             {
                 Directory.CreateDirectory(Folder);
@@ -208,7 +245,7 @@ namespace Vigie.Core.Virt
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
 
-        /// <summary>Dernière copie du catalogue, lue sur le disque : de quoi afficher une liste avant que la version en ligne n'arrive.</summary>
+        /// <summary>Dernière copie du catalogue, lue sur le disque, sans aucun accès au réseau.</summary>
         public static Task<List<WslImage>> CachedImages() => Task.Run(LoadCache);
 
         private static List<WslImage> LoadCache()
@@ -219,19 +256,46 @@ namespace Vigie.Core.Virt
                 return (Json.Read<List<WslImage>>(File.ReadAllText(CacheFile)) ?? new List<WslImage>())
                     .Where(i => IsUsable(i) || (i.Name == "alpine" && i.Sha256 != null && Sha.IsMatch(i.Sha256) && i.Url.StartsWith(OsCatalog.AlpineWsl.BaseUrl, StringComparison.Ordinal))).ToList();
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException) { return new List<WslImage>(); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is InvalidOperationException)
+            {
+                return new List<WslImage>();
+            }
         }
 
         private static string WslHint(WslImage i)
         {
-            if (i.Name.StartsWith("Ubuntu", StringComparison.OrdinalIgnoreCase)) return "Le plus répandu, le mieux documenté.";
-            if (i.Name.StartsWith("Fedora", StringComparison.OrdinalIgnoreCase)) return "Paquets récents, proche de Red Hat.";
-            if (i.Name.StartsWith("arch", StringComparison.OrdinalIgnoreCase)) return "Mises à jour continues, pour configurer soi-même.";
-            if (i.Name.IndexOf("SUSE", StringComparison.OrdinalIgnoreCase) >= 0) return "Famille SUSE, outils zypper et YaST.";
-            if (i.Name.StartsWith("Alma", StringComparison.OrdinalIgnoreCase) || i.Name.StartsWith("RLC", StringComparison.OrdinalIgnoreCase)) return "Compatible Red Hat, pour tester vos serveurs.";
-            if (i.Name == "alpine") return "Très léger : quelques Mo, session root directe.";
-            if (i.Name == "kali-linux") return "Outils de test d'intrusion.";
-            if (i.Name == "Debian") return "Stable et sobre.";
+            if (i.Name.StartsWith("Ubuntu", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Le plus répandu, le mieux documenté.";
+            }
+            if (i.Name.StartsWith("Fedora", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Paquets récents, proche de Red Hat.";
+            }
+            if (i.Name.StartsWith("arch", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Mises à jour continues, pour configurer soi-même.";
+            }
+            if (i.Name.IndexOf("SUSE", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "Famille SUSE, outils zypper et YaST.";
+            }
+            if (i.Name.StartsWith("Alma", StringComparison.OrdinalIgnoreCase) || i.Name.StartsWith("RLC", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Compatible Red Hat, pour tester vos serveurs.";
+            }
+            if (i.Name == "alpine")
+            {
+                return "Très léger : quelques Mo, session root directe.";
+            }
+            if (i.Name == "kali-linux")
+            {
+                return "Outils de test d'intrusion.";
+            }
+            if (i.Name == "Debian")
+            {
+                return "Stable et sobre.";
+            }
             return "Image publiée par l'éditeur.";
         }
 
@@ -282,7 +346,10 @@ namespace Vigie.Core.Virt
 
         private static string FindIso(OsEntry os)
         {
-            if (!Directory.Exists(IsoDir)) return null;
+            if (!Directory.Exists(IsoDir))
+            {
+                return null;
+            }
             return Directory.GetFiles(IsoDir).Where(f => os.File.IsMatch(Path.GetFileName(f)) && File.Exists(f + ".sha256"))
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).LastOrDefault();
         }
@@ -315,7 +382,10 @@ namespace Vigie.Core.Virt
 
             var path = await IsoFetcher.Get(os, release, IsoDir, log, ct, progress).ConfigureAwait(false);
             File.WriteAllText(path + ".sha256", release.Hash);
-            if (vmFolder == null || OnFixedDisk(path)) return path;
+            if (vmFolder == null || OnFixedDisk(path))
+            {
+                return path;
+            }
 
             var local = Path.Combine(vmFolder, "ISO", release.File);
             Directory.CreateDirectory(Path.GetDirectoryName(local));
@@ -329,8 +399,14 @@ namespace Vigie.Core.Virt
 
         public static void Forget(HangarItem item)
         {
-            if (item.WslStored) File.Delete(Path.Combine(ImageDir, item.Wsl.File));
-            if (item.IsoPath == null) return;
+            if (item.WslStored)
+            {
+                File.Delete(Path.Combine(ImageDir, item.Wsl.File));
+            }
+            if (item.IsoPath == null)
+            {
+                return;
+            }
             File.Delete(item.IsoPath);
             File.Delete(item.IsoPath + ".sha256");
         }
@@ -342,19 +418,25 @@ namespace Vigie.Core.Virt
 
         private static async Task<List<FleetItem>> FleetVms()
         {
-            if (!Entitlements.Allows(Feature.HyperV) || await HyperV.Ready().ConfigureAwait(false) != HvState.Ready) return new List<FleetItem>();
+            if (await HyperV.Ready().ConfigureAwait(false) != HvState.Ready)
+            {
+                return new List<FleetItem>();
+            }
             var rows = await HyperV.Rows(HyperV.ListScript + "; " + DiskScript).ConfigureAwait(false);
             var disks = new Dictionary<Guid, long>();
             foreach (var row in rows.Where(r => r.S("T") == "D"))
             {
-                if (!Guid.TryParse(row.S("Id"), out var id) || !File.Exists(row.S("Path"))) continue;
+                if (!Guid.TryParse(row.S("Id"), out var id) || !File.Exists(row.S("Path")))
+                {
+                    continue;
+                }
                 disks[id] = (disks.TryGetValue(id, out var sum) ? sum : 0) + new FileInfo(row.S("Path")).Length;
             }
             return HyperV.ToVms(rows).Select(v => new FleetItem { Vm = v, DiskBytes = disks.TryGetValue(v.Id, out var size) ? size : 0 }).ToList();
         }
 
         /// <summary>
-        /// Distributions et VM sur une même liste. Les VM n'y figurent qu'avec l'offre Pro, et si Hyper-V est prêt.
+        /// Distributions et VM sur une même liste. Les VM n'y figurent que si Hyper-V est prêt.
         /// WSL et Hyper-V se lisent en même temps : aucune des deux lectures n'attend l'autre.
         /// </summary>
         public static async Task<List<FleetItem>> Fleet()
@@ -363,7 +445,10 @@ namespace Vigie.Core.Virt
             var vms = FleetVms();
             await Task.WhenAll(wsl, vms).ConfigureAwait(false);
             var fleet = wsl.Result.Select(d => new FleetItem { Wsl = d, DiskBytes = d.DiskBytes }).ToList();
-            if (vms.Result.Count == 0) return fleet;
+            if (vms.Result.Count == 0)
+            {
+                return fleet;
+            }
             fleet.AddRange(vms.Result);
             return fleet.OrderByDescending(f => f.Running).ThenBy(f => f.Name).ToList();
         }
@@ -374,8 +459,14 @@ namespace Vigie.Core.Virt
 
         private static void Discard(string file)
         {
-            try { File.Delete(file); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Journal.Note("Fichier temporaire conservé", file + "\n" + ex.Message, JournalLevel.Warning); }
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Journal.Note("Fichier temporaire conservé", file + "\n" + ex.Message, JournalLevel.Warning);
+            }
         }
 
         /// <summary>Un import oublie l'utilisateur par défaut et ouvrirait la copie en root : il est reporté depuis l'original.</summary>
@@ -386,24 +477,36 @@ namespace Vigie.Core.Virt
             var tar = TempTar();
             try
             {
-                if (!await Wsl.Export(source, tar) || !await Wsl.Import(name, folder, tar)) return false;
+                if (!await Wsl.Export(source, tar) || !await Wsl.Import(name, folder, tar))
+                {
+                    return false;
+                }
                 return await Wsl.SetDefaultUser(name, user);
             }
-            finally { Discard(tar); }
+            finally
+            {
+                Discard(tar);
+            }
         }
 
         /// <summary>Réinstalle la distribution depuis une archive. Son utilisateur et son rôle par défaut sont conservés.</summary>
         private static async Task<bool> Replace(WslDistro distro, string folder, string file)
         {
             var user = await Wsl.DefaultUser(distro.Name);
-            if (!await Wsl.Remove(distro.Name)) return false;
+            if (!await Wsl.Remove(distro.Name))
+            {
+                return false;
+            }
             if (!await Wsl.Import(distro.Name, folder, file))
             {
                 Toast.Show(distro.Name + " n'a pas pu être réimportée. Son archive est conservée : " + file, ToastKind.Error);
                 return false;
             }
             await Wsl.SetDefaultUser(distro.Name, user);
-            if (distro.IsDefault) await Wsl.SetDefault(distro.Name);
+            if (distro.IsDefault)
+            {
+                await Wsl.SetDefault(distro.Name);
+            }
             return true;
         }
 
@@ -413,11 +516,21 @@ namespace Vigie.Core.Virt
         /// </summary>
         public static async Task<bool> Move(WslDistro distro, string folder)
         {
-            if (string.Equals(Wsl.BasePath(distro.Name)?.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("La distribution se trouve déjà dans ce dossier.");
+            if (string.Equals(Wsl.BasePath(distro.Name)?.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("La distribution se trouve déjà dans ce dossier.");
+            }
             Directory.CreateDirectory(Folder);
             var tar = TempTar();
-            if (!await Wsl.Export(distro.Name, tar)) { Discard(tar); return false; }
-            if (!await Replace(distro, folder, tar)) return false;
+            if (!await Wsl.Export(distro.Name, tar))
+            {
+                Discard(tar);
+                return false;
+            }
+            if (!await Replace(distro, folder, tar))
+            {
+                return false;
+            }
             Discard(tar);
             return true;
         }
@@ -425,7 +538,10 @@ namespace Vigie.Core.Virt
         public static List<RestorePoint> Points(string distro)
         {
             var dir = Path.Combine(PointDir, distro);
-            if (!Wsl.IsValidName(distro) || !Directory.Exists(dir)) return new List<RestorePoint>();
+            if (!Wsl.IsValidName(distro) || !Directory.Exists(dir))
+            {
+                return new List<RestorePoint>();
+            }
             return Directory.GetFiles(dir, "*.tar.gz").Select(f =>
             {
                 var stamp = Path.GetFileName(f).Substring(0, Math.Min(PointFormat.Length, Path.GetFileName(f).Length));
@@ -439,7 +555,10 @@ namespace Vigie.Core.Virt
             var dir = Path.Combine(PointDir, distro);
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, DateTime.Now.ToString(PointFormat) + ".tar.gz");
-            if (await Wsl.Snapshot(distro, file)) return file;
+            if (await Wsl.Snapshot(distro, file))
+            {
+                return file;
+            }
             Discard(file);
             return null;
         }
@@ -451,7 +570,10 @@ namespace Vigie.Core.Virt
         public static async Task<bool> Restore(WslDistro distro, RestorePoint point)
         {
             var folder = Wsl.BasePath(distro.Name);
-            if (folder == null) throw new ArgumentException("Emplacement de " + distro.Name + " introuvable.");
+            if (folder == null)
+            {
+                throw new ArgumentException("Emplacement de " + distro.Name + " introuvable.");
+            }
             return await CreatePoint(distro.Name) != null && await Replace(distro, folder, point.Path);
         }
     }

@@ -3,7 +3,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Vigie.Core;
-using Vigie.Core.Licensing;
+using Vigie.Core.Updates;
 using Vigie.Visual;
 
 namespace Vigie.Views.Pages
@@ -16,7 +16,6 @@ namespace Vigie.Views.Pages
             public string Id { get; set; }
             public string Name { get; set; }
             public string Tagline { get; set; }
-            public Feature? Gated => ThemeManager.IsFree(Id) ? (Feature?)null : Feature.AllThemes;
         }
 
         private bool _loading = true;
@@ -34,13 +33,71 @@ namespace Vigie.Views.Pages
             Tray.IsChecked = s.MinimizeToTray;
             SyncLayout();
             // La disposition se change aussi depuis le menu Démarrer ou la palette : les boutons suivent à chaque affichage.
-            IsVisibleChanged += (o, e) => { if (IsVisible) SyncLayout(); };
+            IsVisibleChanged += (o, e) =>
+            {
+                if (IsVisible)
+                {
+                    SyncLayout();
+                }
+            };
             // Fond d'écran : la galerie se remplit à l'affichage (le fond de Windows a pu changer) et rend ses vignettes en partant.
             WallpaperHost.Content = _wallpapers;
-            IsVisibleChanged += (o, e) => { if (IsVisible) _wallpapers.Build(); else _wallpapers.Release(); };
+            IsVisibleChanged += (o, e) =>
+            {
+                if (IsVisible)
+                {
+                    _wallpapers.Build();
+                }
+                else
+                {
+                    _wallpapers.Release();
+                }
+            };
             UpdateStorage();
-            VersionText.Text = "Version " + typeof(SettingsPage).Assembly.GetName().Version.ToString(3);
+            VersionText.Text = "Version " + VersionVigie.Texte;
+            CheckUpdates.IsChecked = s.CheckUpdates;
+            // La page est créée une seule fois et vit autant que Vigie : l'abonnement n'est jamais retiré.
+            UpdateService.Changed += ShowUpdateStatus;
+            ShowUpdateStatus();
             _loading = false;
+        }
+
+        private void ShowUpdateStatus()
+        {
+            UpdateStatus.Text = UpdateService.Status;
+            if (UpdateService.Available != null)
+            {
+                InstallUpdate.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                InstallUpdate.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void OnCheckUpdates(object sender, RoutedEventArgs arguments)
+        {
+            Settings.Current.CheckUpdates = CheckUpdates.IsChecked == true;
+            Settings.Save();
+        }
+
+        private async void OnCheckNow(object sender, RoutedEventArgs arguments)
+        {
+            CheckNow.IsEnabled = false;
+            UpdateStatus.Text = "Vérification…";
+            await UpdateService.Check();
+            ShowUpdateStatus();
+            CheckNow.IsEnabled = true;
+        }
+
+        private void OnInstallUpdate(object sender, RoutedEventArgs arguments)
+        {
+            MainWindow window = Window.GetWindow(this) as MainWindow;
+
+            if (window != null)
+            {
+                window.BeginUpdate();
+            }
         }
 
         private void UpdateStorage()
@@ -63,7 +120,10 @@ namespace Vigie.Views.Pages
 
         private void OnLayout(object s, RoutedEventArgs e)
         {
-            if (_loading) return;
+            if (_loading)
+            {
+                return;
+            }
             var layout = (string)((RadioButton)s).Tag;
             // Après le clic : la page va changer de parent (scène du dock ou fenêtre du bureau).
             Dispatcher.BeginInvoke(new Action(() => (Window.GetWindow(this) as MainWindow)?.SetLayout(layout)));
@@ -71,20 +131,29 @@ namespace Vigie.Views.Pages
 
         private void OnTheme(object s, RoutedEventArgs e)
         {
-            Gate.PickTheme((string)((Button)s).Tag);
+            ThemeManager.Pick((string)((Button)s).Tag);
         }
 
         private void OnWelcome(object s, RoutedEventArgs e)
         {
-            if (Window.GetWindow(this) is MainWindow w) w.ShowWelcome(true);
+            if (Window.GetWindow(this) is MainWindow w)
+            {
+                w.ShowWelcome(true);
+            }
         }
 
         private void OnMotion(object s, RoutedEventArgs e)
         {
-            if (_loading) return;
+            if (_loading)
+            {
+                return;
+            }
             Settings.Current.Motion = int.Parse((string)((RadioButton)s).Tag);
             Settings.Save();
-            if (Window.GetWindow(this) is MainWindow w) w.Living.Refresh();
+            if (Window.GetWindow(this) is MainWindow w)
+            {
+                w.Living.Refresh();
+            }
         }
 
         private void OnReactive(object s, RoutedEventArgs e)
@@ -104,7 +173,9 @@ namespace Vigie.Views.Pages
             Settings.SetGhost(Ghost.IsChecked == true);
             UpdateStorage();
             if (Window.GetWindow(this) is MainWindow w)
+            {
                 w.GhostChip.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
     }
 }

@@ -26,7 +26,11 @@ namespace Vigie.Views.Pages
 
     public sealed class DriverFilter
     {
-        public DriverFilter(string label, Func<DeviceReport, bool> accepts) { Label = label; Accepts = accepts; }
+        public DriverFilter(string label, Func<DeviceReport, bool> accepts)
+        {
+            Label = label;
+            Accepts = accepts;
+        }
         public string Label { get; }
         public Func<DeviceReport, bool> Accepts { get; }
         public override string ToString() => Label;
@@ -106,7 +110,10 @@ namespace Vigie.Views.Pages
             Dispatcher.ShutdownStarted += (s, e) =>
             {
                 _cancel?.Cancel();
-                foreach (var c in _downloads.Values) c.Cancel();
+                foreach (var c in _downloads.Values)
+                {
+                    c.Cancel();
+                }
             };
             _ready = true;
             ShowView();
@@ -120,7 +127,10 @@ namespace Vigie.Views.Pages
 
         private async Task LoadInventory()
         {
-            if (_loading || _scanning) return;
+            if (_loading || _scanning)
+            {
+                return;
+            }
             _loading = true;
             Status?.Invoke("Lecture des pilotes, quelques secondes…", true);
             UpdateButtons();
@@ -146,7 +156,10 @@ namespace Vigie.Views.Pages
         {
             var ordered = result.Reports.OrderBy(r => r.Name).ToList();
             _byId = new Dictionary<string, DeviceReport>(StringComparer.OrdinalIgnoreCase);
-            foreach (var r in ordered) _byId[r.Device.InstanceId] = r;
+            foreach (var r in ordered)
+            {
+                _byId[r.Device.InstanceId] = r;
+            }
             Replace(_reports, ordered);
             Replace(_store, result.StorePackages.OrderBy(p => p.ClassName).ThenBy(p => p.Provider));
             Replace(_sources, result.Sources);
@@ -170,7 +183,10 @@ namespace Vigie.Views.Pages
 
         private async Task Scan(bool ignoreCache)
         {
-            if (_scanning || _loading || _downloads.Count > 0) return;
+            if (_scanning || _loading || _downloads.Count > 0)
+            {
+                return;
+            }
 
             _scanning = true;
             _cancel = new CancellationTokenSource();
@@ -181,7 +197,10 @@ namespace Vigie.Views.Pages
 
             var progress = new Progress<DriverScanProgress>(p =>
             {
-                if (p.Percent >= 0) ScanBar.Value = p.Percent;
+                if (p.Percent >= 0)
+                {
+                    ScanBar.Value = p.Percent;
+                }
                 ScanText.Text = p.Message;
             });
             var inventory = new Progress<DriverScanResult>(ShowInventory);
@@ -191,7 +210,10 @@ namespace Vigie.Views.Pages
             {
                 var token = _cancel.Token;
                 var result = await Task.Run(() => _scan.RunAsync(progress, token, ignoreCache, inventory, verdicts), token);
-                foreach (var r in result.Reports) ShowVerdict(r);
+                foreach (var r in result.Reports)
+                {
+                    ShowVerdict(r);
+                }
                 Replace(_sources, result.Sources);
                 _verified = true;
                 var when = "Vérifié le " + result.CompletedAt.ToString("dd/MM/yyyy à HH:mm");
@@ -235,7 +257,10 @@ namespace Vigie.Views.Pages
         {
             if (_byId.TryGetValue(verdict.Device.InstanceId, out var shown))
             {
-                if (!ReferenceEquals(shown, verdict)) shown.CopyFrom(verdict);
+                if (!ReferenceEquals(shown, verdict))
+                {
+                    shown.CopyFrom(verdict);
+                }
             }
             else
             {
@@ -312,7 +337,10 @@ namespace Vigie.Views.Pages
 
         private void OnView(object s, RoutedEventArgs e)
         {
-            if (!_ready) return;
+            if (!_ready)
+            {
+                return;
+            }
             Select(null);
             ShowView();
         }
@@ -335,7 +363,10 @@ namespace Vigie.Views.Pages
         /// <summary>Ctrl+F : hors des listes, c'est « Tous les pilotes » qui se cherche.</summary>
         public void FocusSearch()
         {
-            if (SearchRow.Visibility != Visibility.Visible) ViewAll.IsChecked = true;
+            if (SearchRow.Visibility != Visibility.Visible)
+            {
+                ViewAll.IsChecked = true;
+            }
             Dispatcher.BeginInvoke(new Action(Bar.FocusInput), DispatcherPriority.Input);
         }
 
@@ -348,8 +379,14 @@ namespace Vigie.Views.Pages
 
         private bool MatchAll(DeviceReport r)
         {
-            if (FilterBox.SelectedItem is DriverFilter f && !f.Accepts(r)) return false;
-            if (HideInbox.IsChecked == true && r.IsMicrosoftDriver && !r.NeedsAttention) return false;
+            if (FilterBox.SelectedItem is DriverFilter f && !f.Accepts(r))
+            {
+                return false;
+            }
+            if (HideInbox.IsChecked == true && r.IsMicrosoftDriver && !r.NeedsAttention)
+            {
+                return false;
+            }
             return MatchesQuery(r);
         }
 
@@ -373,7 +410,10 @@ namespace Vigie.Views.Pages
 
         private void OnFilterChanged(object s, SelectionChangedEventArgs e)
         {
-            if (_ready) ApplyFilters();
+            if (_ready)
+            {
+                ApplyFilters();
+            }
         }
 
         private void ApplyFilters()
@@ -387,9 +427,18 @@ namespace Vigie.Views.Pages
         private void UpdateCount()
         {
             var filtered = Bar.Query.Length > 0;
-            if (ViewStore.IsChecked == true) Bar.Count = Counted(_storeView.Count, _store.Count, filtered, "paquets");
-            else if (ViewHardware.IsChecked == true) Bar.Count = _hwView.Count + " appareils";
-            else Bar.Count = Counted(_allView.Count, _reports.Count, filtered || !(FilterBox.SelectedIndex == 0 && HideInbox.IsChecked != true), "pilotes");
+            if (ViewStore.IsChecked == true)
+            {
+                Bar.Count = Counted(_storeView.Count, _store.Count, filtered, "paquets");
+            }
+            else if (ViewHardware.IsChecked == true)
+            {
+                Bar.Count = _hwView.Count + " appareils";
+            }
+            else
+            {
+                Bar.Count = Counted(_allView.Count, _reports.Count, filtered || !(FilterBox.SelectedIndex == 0 && HideInbox.IsChecked != true), "pilotes");
+            }
         }
 
         private static string Counted(int shown, int total, bool filtered, string unit) =>
@@ -399,7 +448,10 @@ namespace Vigie.Views.Pages
 
         private void OnRowSelected(object s, SelectionChangedEventArgs e)
         {
-            if (s is DataGrid g && g.SelectedItem is DeviceReport r) Select(r);
+            if (s is DataGrid g && g.SelectedItem is DeviceReport r)
+            {
+                Select(r);
+            }
         }
 
         private void OnDetails(object s, RoutedEventArgs e) => Select(Item(s));
@@ -410,7 +462,10 @@ namespace Vigie.Views.Pages
         {
             Detail.DataContext = r;
             Detail.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
-            if (r != null) return;
+            if (r != null)
+            {
+                return;
+            }
             AllGrid.SelectedItem = null;
             HwGrid.SelectedItem = null;
         }
@@ -422,40 +477,61 @@ namespace Vigie.Views.Pages
         private void OnDownload(object s, RoutedEventArgs e)
         {
             var r = Item(s);
-            if (r != null && r.CanDownload) _ = Download(r, false);
+            if (r != null && r.CanDownload)
+            {
+                _ = Download(r, false);
+            }
         }
 
         private void OnDownloadAll(object s, RoutedEventArgs e)
         {
-            foreach (var r in _updates.Where(x => x.CanDownload).ToList()) _ = Download(r, false);
+            foreach (var r in _updates.Where(x => x.CanDownload).ToList())
+            {
+                _ = Download(r, false);
+            }
         }
 
         private async void OnInstall(object s, RoutedEventArgs e)
         {
             var r = Item(s);
-            if (r == null || !r.CanInstall) return;
+            if (r == null || !r.CanInstall)
+            {
+                return;
+            }
             var text = "Installer " + r.AvailableVersionDisplay + " pour\u00A0: " + r.Name + "\u00A0?\n\n" +
                        (Elevation.IsAdmin ? "" : "Windows va demander votre autorisation. ") + "L'appareil peut se couper quelques secondes, et le paquet peut s'appliquer à d'autres appareils compatibles.\n\n" +
                        "En cas de problème : Gestionnaire de périphériques, Propriétés de l'appareil, onglet Pilote, Restaurer le pilote.";
-            if (await Dlg.Confirm("Installer le pilote", text, "Installer", Risk.Danger)) await Download(r, true);
+            if (await Dlg.Confirm("Installer le pilote", text, "Installer", Risk.Danger))
+            {
+                await Download(r, true);
+            }
         }
 
         private void OnCancelDownload(object s, RoutedEventArgs e)
         {
             var r = Item(s);
-            if (r != null && _downloads.TryGetValue(r, out var c)) c.Cancel();
+            if (r != null && _downloads.TryGetValue(r, out var c))
+            {
+                c.Cancel();
+            }
         }
 
         private void OnOpenFolder(object s, RoutedEventArgs e)
         {
             var r = Item(s);
-            if (r != null && r.HasDownloadFolder) Open(r.DownloadFolder);
+            if (r != null && r.HasDownloadFolder)
+            {
+                Open(r.DownloadFolder);
+            }
         }
 
         /// <summary>Installer repasse toujours par ici : le SHA-256 du paquet est revérifié juste avant.</summary>
         private async Task Download(DeviceReport report, bool install)
         {
-            if (_downloads.ContainsKey(report)) return;
+            if (_downloads.ContainsKey(report))
+            {
+                return;
+            }
 
             var cancellation = new CancellationTokenSource();
             _downloads[report] = cancellation;
@@ -479,9 +555,15 @@ namespace Vigie.Views.Pages
                     report.EndDownload("Téléchargé, SHA-256 vérifié. Prêt à installer.", result.Folder);
                     Journal.Note("Paquet de pilote téléchargé : " + report.Name, report.AvailableTitle + "\n" + result.Folder, JournalLevel.Success);
                 }
-                else await Install(report, result.Folder);
+                else
+                {
+                    await Install(report, result.Folder);
+                }
             }
-            catch (OperationCanceledException) { report.EndDownload("Téléchargement annulé."); }
+            catch (OperationCanceledException)
+            {
+                report.EndDownload("Téléchargement annulé.");
+            }
             catch (Exception ex)
             {
                 report.EndDownload(ex.Message);
@@ -526,22 +608,36 @@ namespace Vigie.Views.Pages
         private void OnOpenAvailable(object s, RoutedEventArgs e)
         {
             var r = Item(s);
-            if (r == null) return;
-            if (r.OpensWindowsUpdate) Open(OptionalUpdates);
-            else if (r.LinkUrl.Length > 0) Open(r.LinkUrl);
+            if (r == null)
+            {
+                return;
+            }
+            if (r.OpensWindowsUpdate)
+            {
+                Open(OptionalUpdates);
+            }
+            else if (r.LinkUrl.Length > 0)
+            {
+                Open(r.LinkUrl);
+            }
         }
 
         private void OnOpenVendor(object s, RoutedEventArgs e)
         {
             var r = Item(s);
-            if (r != null && r.HasVendorLink) Open(r.VendorLinkUrl);
+            if (r != null && r.HasVendorLink)
+            {
+                Open(r.VendorLinkUrl);
+            }
         }
 
         private void OnSearchCode(object s, RoutedEventArgs e)
         {
             var r = Item(s);
             if (r != null && r.HasProblemCode)
+            {
                 Open("https://www.bing.com/search?q=" + Uri.EscapeDataString("code " + r.Device.ProblemCode + " gestionnaire de périphériques " + r.Name));
+            }
         }
 
         private void OnWindowsUpdate(object s, RoutedEventArgs e) => Open(OptionalUpdates);
@@ -549,27 +645,42 @@ namespace Vigie.Views.Pages
 
         private void OnBoardSupport(object s, RoutedEventArgs e)
         {
-            if (_boardUrl != null) Open(_boardUrl);
+            if (_boardUrl != null)
+            {
+                Open(_boardUrl);
+            }
         }
 
         private static void Open(string file, string args = null)
         {
-            try { Process.Start(new ProcessStartInfo(file, args ?? "") { UseShellExecute = true }); }
-            catch (Exception ex) { Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error); }
+            try
+            {
+                Process.Start(new ProcessStartInfo(file, args ?? "") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error);
+            }
         }
 
         /// <summary>Ne touche la liste que si elle change, pour ne pas la faire remonter pendant la lecture.</summary>
         private static void SyncList<T>(ObservableCollection<T> target, IEnumerable<T> items)
         {
             var wanted = items.ToList();
-            if (!target.SequenceEqual(wanted)) Replace(target, wanted);
+            if (!target.SequenceEqual(wanted))
+            {
+                Replace(target, wanted);
+            }
         }
 
         private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
         {
             var list = items.ToList();
             target.Clear();
-            foreach (var x in list) target.Add(x);
+            foreach (var x in list)
+            {
+                target.Add(x);
+            }
         }
     }
 }

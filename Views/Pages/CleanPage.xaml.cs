@@ -48,18 +48,38 @@ namespace Vigie.Views.Pages
         public string SizeText
         {
             get => _size;
-            private set { _size = value; Raise(nameof(SizeText)); }
+            private set
+            {
+                _size = value;
+                Raise(nameof(SizeText));
+            }
         }
 
-        public void Pending() { Stats = null; SizeText = "…"; }
+        public void Pending()
+        {
+            Stats = null;
+            SizeText = "…";
+        }
 
         public void SetStats(CleanStats s)
         {
             Stats = s;
-            if (s.Bytes > 0) SizeText = Fmt.Size(s.Bytes);
-            else if (s.Items > 0 && T.CustomScan != null) SizeText = T.Id == "run-mru" || T.Id == "typed-paths" ? s.Items + " entrée" + (s.Items > 1 ? "s" : "") : "—";
-            else if (s.Denied) SizeText = "accès refusé";
-            else SizeText = "vide";
+            if (s.Bytes > 0)
+            {
+                SizeText = Fmt.Size(s.Bytes);
+            }
+            else if (s.Items > 0 && T.CustomScan != null)
+            {
+                SizeText = T.Id == "run-mru" || T.Id == "typed-paths" ? s.Items + " entrée" + (s.Items > 1 ? "s" : "") : "—";
+            }
+            else if (s.Denied)
+            {
+                SizeText = "accès refusé";
+            }
+            else
+            {
+                SizeText = "vide";
+            }
         }
     }
 
@@ -84,7 +104,10 @@ namespace Vigie.Views.Pages
 
         public void OnEnter()
         {
-            if (!_scanned && !_busy) _ = Scan();
+            if (!_scanned && !_busy)
+            {
+                _ = Scan();
+            }
         }
 
         // Un scan interrompu ne vaut pas un scan fait : il repartira au prochain retour sur la page.
@@ -92,18 +115,30 @@ namespace Vigie.Views.Pages
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch(Nav.CurrentId))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         private void OnProfiles(object s, RoutedEventArgs e)
         {
-            if (!_busy) _ = Scan();
+            if (!_busy)
+            {
+                _ = Scan();
+            }
         }
 
         private void OnScan(object s, RoutedEventArgs e)
         {
-            if (_scan != null) _scan.Cancel();
-            else if (!_busy) _ = Scan();
+            if (_scan != null)
+            {
+                _scan.Cancel();
+            }
+            else if (!_busy)
+            {
+                _ = Scan();
+            }
         }
 
         private void SetBusy(bool busy)
@@ -138,7 +173,10 @@ namespace Vigie.Views.Pages
             var cts = _scan = new CancellationTokenSource();
             ScanBtn.Content = "Annuler";
             Progress.Value = 0;
-            foreach (var r in _rows) r.Pending();
+            foreach (var r in _rows)
+            {
+                r.Pending();
+            }
             UpdateTotal();
 
             var ctx = CleanContext.Create(AllProfiles.IsChecked == true);
@@ -156,15 +194,24 @@ namespace Vigie.Views.Pages
                         var t = Thread.CurrentThread;
                         var previous = t.Priority;
                         t.Priority = ThreadPriority.BelowNormal;
-                        try { return CleanEngine.Scan(r.T, ctx, cts.Token); }
-                        finally { t.Priority = previous; }
+                        try
+                        {
+                            return CleanEngine.Scan(r.T, ctx, cts.Token);
+                        }
+                        finally
+                        {
+                            t.Priority = previous;
+                        }
                     });
                     r.SetStats(stats);
                     Progress.Value = ++done / (double)_rows.Count;
                     UpdateTotal();
                 }
             }
-            catch (OperationCanceledException) { ok = false; }
+            catch (OperationCanceledException)
+            {
+                ok = false;
+            }
 
             _scan = null;
             ScanBtn.Content = "Analyser";
@@ -177,7 +224,10 @@ namespace Vigie.Views.Pages
 
         private async void OnClean(object s, RoutedEventArgs e)
         {
-            if (_busy) return;
+            if (_busy)
+            {
+                return;
+            }
             var apps = (s as FrameworkElement)?.Tag as string == "apps";
             var block = apps ? "les applications" : "le système";
             var picks = _rows.Where(r => InBlock(r, apps) && r.Checked && r.Available && r.HasContent).ToList();
@@ -190,8 +240,14 @@ namespace Vigie.Views.Pages
             var msg = new StringBuilder();
             msg.Append("Nettoyer " + block + " : " + picks.Count + " élément" + (picks.Count > 1 ? "s" : "") + ", soit environ " + Fmt.Size(picks.Sum(r => r.Bytes)) + " ?");
             msg.Append("\nLes fichiers verrouillés seront ignorés.");
-            foreach (var w in picks.Where(r => r.T.Warning != null).Select(r => r.T.Warning)) msg.Append("\n\n" + w);
-            if (!await Dlg.Confirm(apps ? "Nettoyer les applications" : "Nettoyer le système", msg.ToString(), "Nettoyer", Risk.Danger)) return;
+            foreach (var w in picks.Where(r => r.T.Warning != null).Select(r => r.T.Warning))
+            {
+                msg.Append("\n\n" + w);
+            }
+            if (!await Dlg.Confirm(apps ? "Nettoyer les applications" : "Nettoyer le système", msg.ToString(), "Nettoyer", Risk.Danger))
+            {
+                return;
+            }
 
             // Navigateurs et applications ouverts : on demande, on ne tue jamais.
             var open = picks.Where(r => r.T.Running).ToList();
@@ -201,7 +257,10 @@ namespace Vigie.Views.Pages
                 var close = await Dlg.Confirm("Applications ouvertes",
                     string.Join(", ", labels) + " : ces données sont en cours d'utilisation.\n\nFermer demande à leurs fenêtres de se fermer, comme la croix, sans rien tuer : pensez à enregistrer votre travail. Sinon, ces éléments seront laissés de côté.",
                     "Fermer", Risk.Caution);
-                if (close) await CleanEngine.CloseGracefully(open.SelectMany(r => r.T.Procs.Where(CleanEngine.IsRunning)));
+                if (close)
+                {
+                    await CleanEngine.CloseGracefully(open.SelectMany(r => r.T.Procs.Where(CleanEngine.IsRunning)));
+                }
             }
             var skipped = picks.Where(r => r.T.Running).ToList();
             picks = picks.Except(skipped).ToList();
@@ -211,7 +270,10 @@ namespace Vigie.Views.Pages
             ScanBtn.IsEnabled = false;
             var ctx = CleanContext.Create(AllProfiles.IsChecked == true);
             var entry = Journal.Begin("Nettoyage de" + (apps ? "s applications" : " système") + " : " + picks.Count + " élément" + (picks.Count > 1 ? "s" : ""), true);
-            foreach (var r in skipped) entry.Append("Laissé de côté, application ouverte : " + r.Title);
+            foreach (var r in skipped)
+            {
+                entry.Append("Laissé de côté, application ouverte : " + r.Title);
+            }
 
             var total = new CleanStats();
             var errors = 0;
@@ -226,7 +288,11 @@ namespace Vigie.Views.Pages
                     total.Add(st);
                     entry.Append(r.Title + " : " + Fmt.Size(st.Bytes) + " récupérés, " + st.Files + " fichiers supprimés, " + st.Skipped + " ignorés");
                 }
-                catch (OperationCanceledException) { canceled = true; break; }
+                catch (OperationCanceledException)
+                {
+                    canceled = true;
+                    break;
+                }
                 catch (Exception ex)
                 {
                     // Une cible qui échoue ne doit pas priver les suivantes.

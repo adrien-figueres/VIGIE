@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using static Vigie.Core.ThemeManager;
 
 namespace Vigie.Visual
@@ -36,7 +35,7 @@ namespace Vigie.Visual
         private long _slot;
         private double _t, _shownScore;
         private double _dpi = 1;
-        private FormattedText _scoreText, _scoreLabel, _lock;
+        private FormattedText _scoreText, _scoreLabel;
         private int _lastScore = int.MinValue;
 
         public Constellation()
@@ -45,6 +44,7 @@ namespace Vigie.Visual
             ClipToBounds = false;
             var mods = Nav.Modules.Where(m => !m.Hidden && (m.Modes & AppMode.Poste) != 0 && m.Id != "home" && m.Id != "settings").ToList();
             for (var i = 0; i < mods.Count; i++)
+            {
                 _stars.Add(new Star
                 {
                     Mod = mods[i],
@@ -53,6 +53,7 @@ namespace Vigie.Visual
                     Phase = i * 1.7,
                     Metric = MetricFor(mods[i].Id)
                 });
+            }
 
             Loaded += (s, e) =>
             {
@@ -74,11 +75,20 @@ namespace Vigie.Visual
 
         private void Hook(bool on)
         {
-            if (on == _hooked) return;
+            if (on == _hooked)
+            {
+                return;
+            }
             _hooked = on;
             _last = TimeSpan.Zero;
-            if (on) CompositionTarget.Rendering += Tick;
-            else CompositionTarget.Rendering -= Tick;
+            if (on)
+            {
+                CompositionTarget.Rendering += Tick;
+            }
+            else
+            {
+                CompositionTarget.Rendering -= Tick;
+            }
         }
 
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -96,7 +106,11 @@ namespace Vigie.Visual
                 case "arsenal": return () => ActionCatalog.All.Count + " actions";
                 case "debloat": return () => "Windows 11";
                 case "clean": return () => "Sans résidu";
-                case "disks": return () => { var d = SysDrive(); return d == null ? "" : d.Name.TrimEnd('\\') + " " + Fmt.Pct(1 - (double)d.TotalFreeSpace / d.TotalSize); };
+                case "disks": return () =>
+                {
+                    var d = SysDrive();
+                    return d == null ? "" : d.Name.TrimEnd('\\') + " " + Fmt.Pct(1 - (double)d.TotalFreeSpace / d.TotalSize);
+                };
                 case "files": return () => "Autopsie";
                 case "network": return () => "↓ " + Fmt.Rate(Telemetry.NetDown);
                 case "system": return () => Telemetry.Processes + " processus";
@@ -110,15 +124,25 @@ namespace Vigie.Visual
 
         private static System.IO.DriveInfo SysDrive()
         {
-            try { return new System.IO.DriveInfo(Environment.GetFolderPath(Environment.SpecialFolder.Windows).Substring(0, 2)); }
-            catch { return null; }
+            try
+            {
+                return new System.IO.DriveInfo(Environment.GetFolderPath(Environment.SpecialFolder.Windows).Substring(0, 2));
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private void ResetText()
         {
-            foreach (var s in _stars) { s.Title = null; s.Value = null; s.LastValue = null; }
+            foreach (var s in _stars)
+            {
+                s.Title = null;
+                s.Value = null;
+                s.LastValue = null;
+            }
             _lastScore = int.MinValue;
-            _lock = null; // sa couleur vient du thème
         }
 
         protected override void OnRender(DrawingContext dc)
@@ -131,21 +155,33 @@ namespace Vigie.Visual
         {
             var now = ((RenderingEventArgs)e).RenderingTime;
             var w = _window ?? (_window = Window.GetWindow(this));
-            if (!IsVisible || w?.WindowState == WindowState.Minimized || _last == TimeSpan.Zero) { _last = now; return; }
+            if (!IsVisible || w?.WindowState == WindowState.Minimized || _last == TimeSpan.Zero)
+            {
+                _last = now;
+                return;
+            }
             // Mêmes cadences que le fond, sur la même horloge : les deux tombent sur les mêmes images.
             var fps = Settings.Motion == 0 ? 2 : w != null && !w.IsActive ? 10 : Settings.Motion == 1 ? 15 : 30;
-            if (!FrameClock.Due(now, fps, ref _slot)) return;
-            var dt = Math.Min((now - _last).TotalSeconds, .1); _last = now;
+            if (!FrameClock.Due(now, fps, ref _slot))
+            {
+                return;
+            }
+            var dt = Math.Min((now - _last).TotalSeconds, .1);
+            _last = now;
             _t += dt;
 
             Layout(dt);
-            using (var dc = _store.Open()) Paint(dc);
+            using (var dc = _store.Open())
+            {
+                Paint(dc);
+            }
         }
 
         private void Layout(double dt)
         {
             var c = new Point(ActualWidth / 2, ActualHeight / 2);
-            var rx = ActualWidth / 2 - 90; var ry = ActualHeight / 2 - 62;
+            var rx = ActualWidth / 2 - 90;
+            var ry = ActualHeight / 2 - 62;
             var drift = Settings.Motion == 0 ? 0 : 1;
             foreach (var s in _stars)
             {
@@ -171,13 +207,26 @@ namespace Vigie.Visual
 
             public Palette()
             {
-                Accent = Brush(T.Accent); Accent2 = Brush(T.Accent2);
-                Track = Brush(T.Text, .08); Disc = Brush(T.Bg, .88); StarDisc = Brush(T.Bg, .94); Label = Brush(T.Bg, .62);
-                Good = Brush(T.Good); Warn = Brush(T.Warn); Bad = Brush(T.Bad);
-                for (var i = 0; i <= GlowSteps; i++) _glow[i] = Radial(.42 * i / GlowSteps);
+                Accent = Brush(T.Accent);
+                Accent2 = Brush(T.Accent2);
+                Track = Brush(T.Text, .08);
+                Disc = Brush(T.Bg, .88);
+                StarDisc = Brush(T.Bg, .94);
+                Label = Brush(T.Bg, .62);
+                Good = Brush(T.Good);
+                Warn = Brush(T.Warn);
+                Bad = Brush(T.Bad);
+                for (var i = 0; i <= GlowSteps; i++)
+                {
+                    _glow[i] = Radial(.42 * i / GlowSteps);
+                }
                 CoreGlow = Radial(.22);
-                Link = P(Brush(T.Text, .05), 1); Filament = P(Brush(T.Accent, .20), 1); HotFilament = P(Brush(T.Accent, .70), 1.4);
-                Rim = P(Brush(T.Text, .08), 1); StarRim = P(Brush(T.Text, .28), 1.2); HotRim = P(Brush(T.Accent, .95), 1.2);
+                Link = P(Brush(T.Text, .05), 1);
+                Filament = P(Brush(T.Accent, .20), 1);
+                HotFilament = P(Brush(T.Accent, .70), 1.4);
+                Rim = P(Brush(T.Text, .08), 1);
+                StarRim = P(Brush(T.Text, .28), 1.2);
+                HotRim = P(Brush(T.Accent, .95), 1.2);
             }
 
             private Brush Radial(double a)
@@ -199,7 +248,10 @@ namespace Vigie.Visual
 
         private void Paint(DrawingContext dc)
         {
-            if (_p == null || _p.T != ThemeManager.Current) _p = new Palette();
+            if (_p == null || _p.T != ThemeManager.Current)
+            {
+                _p = new Palette();
+            }
             var p = _p;
             var t = p.T;
             var c = new Point(ActualWidth / 2, ActualHeight / 2);
@@ -207,7 +259,9 @@ namespace Vigie.Visual
 
             // Liaisons entre étoiles voisines, pour la lecture « carte du ciel ».
             for (var i = 0; i < _stars.Count; i++)
+            {
                 dc.DrawLine(p.Link, _stars[i].Pos, _stars[(i + 1) % _stars.Count].Pos);
+            }
 
             // Filaments noyau -> étoile et paquets.
             var rate = .12 + Telemetry.Cpu * .5;
@@ -229,7 +283,10 @@ namespace Vigie.Visual
             Ring.Draw(dc, c, coreR + 18, Telemetry.Ram, p.Accent2, p.Track, 4);
 
             var score = Health.Ready ? Health.Score : -1;
-            if (score >= 0) _shownScore += (score - _shownScore) * .08;
+            if (score >= 0)
+            {
+                _shownScore += (score - _shownScore) * .08;
+            }
             Ring.Draw(dc, c, coreR - 8, _shownScore / 100, score < 0 ? null : score >= 80 ? p.Good : score >= 50 ? p.Warn : p.Bad, null, 3);
 
             var shown = score < 0 ? -1 : (int)Math.Round(_shownScore);
@@ -242,7 +299,10 @@ namespace Vigie.Visual
             dc.DrawText(_scoreText, new Point(c.X - _scoreText.Width / 2, c.Y - _scoreText.Height / 2 - 6));
             dc.DrawText(_scoreLabel, new Point(c.X - _scoreLabel.Width / 2, c.Y + coreR * .42));
 
-            foreach (var s in _stars) PaintStar(dc, s, p);
+            foreach (var s in _stars)
+            {
+                PaintStar(dc, s, p);
+            }
         }
 
         private void PaintStar(DrawingContext dc, Star s, Palette p)
@@ -263,16 +323,12 @@ namespace Vigie.Visual
             var icon = hot ? s.HotIcon : s.Icon;
             dc.DrawText(icon, new Point(s.Pos.X - icon.Width / 2, s.Pos.Y - icon.Height / 2));
 
-            if (!Entitlements.Allows(s.Mod.Id))
-            {
-                if (_lock == null) _lock = new FormattedText("", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe MDL2 Assets"), 10, (Brush)FindResource("B.Lock"), _dpi);
-                var at = new Point(s.Pos.X + r * .72, s.Pos.Y - r * .72);
-                dc.DrawEllipse((Brush)FindResource("B.LockBack"), null, at, 8, 8);
-                dc.DrawText(_lock, new Point(at.X - _lock.Width / 2, at.Y - _lock.Height / 2));
-            }
-
             var v = s.Metric();
-            if (v != s.LastValue) { s.LastValue = v; s.Value = Text(v, 11, t.Dim, false); }
+            if (v != s.LastValue)
+            {
+                s.LastValue = v;
+                s.Value = Text(v, 11, t.Dim, false);
+            }
 
             var y = s.Pos.Y + r + 6;
             var labelW = Math.Max(s.Title.Width, s.Value.Width) + 14;
@@ -295,7 +351,10 @@ namespace Vigie.Visual
             base.OnMouseMove(e);
             var p = e.GetPosition(this);
             var hit = _stars.FirstOrDefault(s => (s.Pos - p).Length < 34);
-            if (hit == _hot) return;
+            if (hit == _hot)
+            {
+                return;
+            }
             _hot = hit;
             Cursor = hit != null ? Cursors.Hand : null;
             ToolTip = hit?.Mod.Tagline;
@@ -311,7 +370,10 @@ namespace Vigie.Visual
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
-            if (_hot != null) Nav.Go(_hot.Mod.Id, PointToScreen(_hot.Pos));
+            if (_hot != null)
+            {
+                Nav.Go(_hot.Mod.Id, PointToScreen(_hot.Pos));
+            }
         }
     }
 }

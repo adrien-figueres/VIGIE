@@ -36,7 +36,10 @@ namespace Vigie.Core
 
         public DriverHttpBody(Stream stream, long? length, Action abort = null, Action dispose = null)
         {
-            Stream = stream; Length = length; _abort = abort; _dispose = dispose;
+            Stream = stream;
+            Length = length;
+            _abort = abort;
+            _dispose = dispose;
         }
 
         public Stream Stream { get; }
@@ -121,8 +124,14 @@ namespace Vigie.Core
 
                 var reg = ct.Register(q.Abort);
                 HttpWebResponse a;
-                try { a = (HttpWebResponse)await q.GetResponseAsync().ConfigureAwait(false); }
-                catch (WebException ex) when (ex.Response is HttpWebResponse e && (int)e.StatusCode >= 300 && (int)e.StatusCode < 400) { a = e; }
+                try
+                {
+                    a = (HttpWebResponse)await q.GetResponseAsync().ConfigureAwait(false);
+                }
+                catch (WebException ex) when (ex.Response is HttpWebResponse e && (int)e.StatusCode >= 300 && (int)e.StatusCode < 400)
+                {
+                    a = e;
+                }
                 catch (WebException ex)
                 {
                     ex.Response?.Dispose();
@@ -137,13 +146,20 @@ namespace Vigie.Core
                     var location = a.Headers["Location"];
                     a.Dispose();
                     reg.Dispose();
-                    if (string.IsNullOrEmpty(location)) throw new DriverHttpException("Redirection sans destination.");
+                    if (string.IsNullOrEmpty(location))
+                    {
+                        throw new DriverHttpException("Redirection sans destination.");
+                    }
                     u = new Uri(u, location);
                     continue;
                 }
 
                 var length = a.ContentLength > 0 ? a.ContentLength : (long?)null;
-                return new DriverHttpBody(a.GetResponseStream(), length, q.Abort, () => { a.Dispose(); reg.Dispose(); });
+                return new DriverHttpBody(a.GetResponseStream(), length, q.Abort, () =>
+                {
+                    a.Dispose();
+                    reg.Dispose();
+                });
             }
             throw new DriverHttpException("Trop de redirections.");
         }
@@ -181,7 +197,9 @@ namespace Vigie.Core
         {
             var shownId = DownloadIdPattern.Match(html);
             if (!shownId.Success || !shownId.Groups["id"].Value.Equals(updateId, StringComparison.OrdinalIgnoreCase))
+            {
                 throw new CatalogException("Fenêtre de téléchargement non reconnue pour " + updateId + ".");
+            }
 
             var files = DownloadFilePattern.Matches(html).Cast<Match>()
                 .GroupBy(m => m.Groups["file"].Value)
@@ -193,22 +211,36 @@ namespace Vigie.Core
                 .Where(f => f.Url.Length > 0)
                 .ToList();
 
-            if (files.Count == 0) throw new CatalogException("Aucun fichier publié pour " + updateId + ".");
+            if (files.Count == 0)
+            {
+                throw new CatalogException("Aucun fichier publié pour " + updateId + ".");
+            }
             return files;
         }
 
         public static CatalogSearchPage ParseSearch(string html)
         {
-            if (html.Contains(NoResultsMarker)) return new CatalogSearchPage();
-            if (html.Contains(ThrottledMarker)) throw new CatalogThrottledException();
-            if (!html.Contains(ResultsMarker)) throw new CatalogException("Page de recherche du Catalogue non reconnue.");
+            if (html.Contains(NoResultsMarker))
+            {
+                return new CatalogSearchPage();
+            }
+            if (html.Contains(ThrottledMarker))
+            {
+                throw new CatalogThrottledException();
+            }
+            if (!html.Contains(ResultsMarker))
+            {
+                throw new CatalogException("Page de recherche du Catalogue non reconnue.");
+            }
 
             var entries = new List<CatalogEntry>();
             foreach (Match row in RowPattern.Matches(html))
             {
                 var cells = new Dictionary<int, string>();
                 foreach (Match c in CellPattern.Matches(row.Value))
+                {
                     cells[int.Parse(c.Groups["col"].Value, CultureInfo.InvariantCulture)] = Clean(c.Groups["value"].Value);
+                }
 
                 string Cell(int col) => cells.TryGetValue(col, out var v) ? v : "";
                 var title = Cell(1);
@@ -225,7 +257,10 @@ namespace Vigie.Core
                 });
             }
 
-            if (entries.Count == 0) throw new CatalogException("Tableau de résultats du Catalogue illisible.");
+            if (entries.Count == 0)
+            {
+                throw new CatalogException("Tableau de résultats du Catalogue illisible.");
+            }
             return new CatalogSearchPage { Entries = entries, HasNextPage = html.Contains(NextPageMarker) };
         }
 
@@ -233,16 +268,24 @@ namespace Vigie.Core
         {
             var shownId = ElementText(html, "ScopedViewHandler_UpdateID");
             if (shownId == null || !shownId.Equals(updateId, StringComparison.OrdinalIgnoreCase))
+            {
                 throw new CatalogException("Fiche du Catalogue non reconnue pour " + updateId + ".");
+            }
 
             var list = HardwareListPattern.Match(html);
-            if (!list.Success) throw new CatalogException("Liste de Hardware ID absente de la fiche " + updateId + ".");
+            if (!list.Success)
+            {
+                throw new CatalogException("Liste de Hardware ID absente de la fiche " + updateId + ".");
+            }
 
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (Match item in HardwareItemPattern.Matches(list.Groups["list"].Value))
             {
                 var id = Clean(item.Groups["id"].Value);
-                if (id.Length > 0) ids.Add(id);
+                if (id.Length > 0)
+                {
+                    ids.Add(id);
+                }
             }
 
             return new CatalogDetail
@@ -351,9 +394,19 @@ namespace Vigie.Core
         public void ResetAfterThrottle()
         {
             foreach (var s in _searches)
-                if (s.Value.IsValueCreated && s.Value.Value.IsFaulted) _searches.TryRemove(s.Key, out _);
+            {
+                if (s.Value.IsValueCreated && s.Value.Value.IsFaulted)
+                {
+                    _searches.TryRemove(s.Key, out _);
+                }
+            }
             foreach (var d in _details)
-                if (d.Value.IsValueCreated && d.Value.Value.IsFaulted) _details.TryRemove(d.Key, out _);
+            {
+                if (d.Value.IsValueCreated && d.Value.Value.IsFaulted)
+                {
+                    _details.TryRemove(d.Key, out _);
+                }
+            }
             _throttled = false;
         }
 
@@ -382,7 +435,10 @@ namespace Vigie.Core
             {
                 // Une réponse de quelques jours vaut mieux qu'un appareil non vérifié : les pilotes changent peu.
                 var stale = ReadCache<List<CachedEntry>>("search", query, StaleLifetime);
-                if (stale == null) throw;
+                if (stale == null)
+                {
+                    throw;
+                }
                 Interlocked.Increment(ref _staleHits);
                 return stale.Select(c => c.ToEntry()).ToList();
             }
@@ -399,10 +455,18 @@ namespace Vigie.Core
             {
                 var page = await FetchSearchPageAsync(index == 0 ? url : url + "&p=" + index, ct).ConfigureAwait(false);
                 foreach (var e in page.Entries)
-                    if (!entries.ContainsKey(e.UpdateId)) entries[e.UpdateId] = e;
+                {
+                    if (!entries.ContainsKey(e.UpdateId))
+                    {
+                        entries[e.UpdateId] = e;
+                    }
+                }
 
                 var hasNewer = installed != null && page.Entries.Any(e => e.Version != null && e.Version > installed);
-                if (!page.HasNextPage || !hasNewer) break;
+                if (!page.HasNextPage || !hasNewer)
+                {
+                    break;
+                }
             }
             return entries.Values.ToList();
         }
@@ -412,10 +476,16 @@ namespace Vigie.Core
             await _searchGate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                if (_throttled) throw new CatalogThrottledException();
+                if (_throttled)
+                {
+                    throw new CatalogThrottledException();
+                }
 
                 var delay = _nextSearchAt - DateTime.UtcNow;
-                if (delay > TimeSpan.Zero) await Task.Delay(delay, ct).ConfigureAwait(false);
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, ct).ConfigureAwait(false);
+                }
 
                 var page = await WithRetriesAsync(async () =>
                     CatalogParser.ParseSearch(await GetAsync(url, ct).ConfigureAwait(false)), ct).ConfigureAwait(false);
@@ -427,7 +497,10 @@ namespace Vigie.Core
                 _throttled = true;
                 throw;
             }
-            finally { _searchGate.Release(); }
+            finally
+            {
+                _searchGate.Release();
+            }
         }
 
         private async Task<CatalogDetail> LoadDetailAsync(string updateId, CancellationToken ct)
@@ -451,7 +524,10 @@ namespace Vigie.Core
                 WriteCache("detail", updateId, CachedDetail.From(detail));
                 return detail;
             }
-            finally { _detailGate.Release(); }
+            finally
+            {
+                _detailGate.Release();
+            }
         }
 
         private Task<string> GetAsync(string url, CancellationToken ct)
@@ -464,12 +540,20 @@ namespace Vigie.Core
         {
             for (var attempt = 1; ; attempt++)
             {
-                try { return await action().ConfigureAwait(false); }
-                catch (CatalogThrottledException) { throw; }
+                try
+                {
+                    return await action().ConfigureAwait(false);
+                }
+                catch (CatalogThrottledException)
+                {
+                    throw;
+                }
                 catch (Exception ex) when ((ex is DriverHttpException || ex is CatalogException) && !ct.IsCancellationRequested)
                 {
                     if (attempt >= MaxAttempts)
+                    {
                         throw ex as CatalogException ?? new CatalogException("Catalogue injoignable : " + ex.Message, ex);
+                    }
                     await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), ct).ConfigureAwait(false);
                 }
             }
@@ -484,10 +568,14 @@ namespace Vigie.Core
                 {
                     var info = new FileInfo(Path.Combine(_cacheDirectory, name));
                     if (info.Exists && DateTime.UtcNow - info.LastWriteTimeUtc <= maxAge)
+                    {
                         return Json.Read<T>(File.ReadAllText(info.FullName));
+                    }
                 }
                 else if (Memory.TryGetValue(name, out var e) && DateTime.UtcNow - e.Key <= maxAge)
+                {
                     return Json.Read<T>(e.Value);
+                }
             }
             catch { }
             return null;

@@ -55,14 +55,21 @@ namespace Vigie.Visual
 
         private void Animate(bool on)
         {
-            if (!on || Core.Settings.Motion == 0) { _turn.BeginAnimation(RotateTransform.AngleProperty, null); return; }
+            if (!on || Core.Settings.Motion == 0)
+            {
+                _turn.BeginAnimation(RotateTransform.AngleProperty, null);
+                return;
+            }
             _turn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(900)) { RepeatBehavior = RepeatBehavior.Forever });
         }
 
         /// <summary>Montre l'anneau avec sa phrase, ou le cache.</summary>
         public void Show(bool on, string text = null)
         {
-            if (text != null) Text = text;
+            if (text != null)
+            {
+                Text = text;
+            }
             Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         }
     }

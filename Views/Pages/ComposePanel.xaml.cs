@@ -13,7 +13,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using Vigie.Visual;
 using static Vigie.Views.Pages.PanelKit;
@@ -69,30 +68,49 @@ namespace Vigie.Views.Pages
         public void Resume()
         {
             ShowList();
-            if (_folder == null && ProjectList.Items.Count > 0) Load(((Entry)ProjectList.Items[0]).Folder);
+            if (_folder == null && ProjectList.Items.Count > 0)
+            {
+                Load(((Entry)ProjectList.Items[0]).Folder);
+            }
             _ = Discover();
         }
 
         /// <summary>Ouvre un projet venu d'ailleurs, par exemple d'un déploiement d'application.</summary>
         public async Task OpenFolder(string folder)
         {
-            if (string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase) || !await Leave()) { ShowList(); return; }
+            if (string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase) || !await Leave())
+            {
+                ShowList();
+                return;
+            }
             Load(folder);
             ShowList();
         }
 
         private async Task Discover()
         {
-            if (_discovering) return;
+            if (_discovering)
+            {
+                return;
+            }
             _discovering = true;
             try
             {
                 var found = await DockerPanel.Discover();
                 _machines = found.Machines;
-                if (_machines.All(m => m.Key != _target)) _target = "host";
-                if (_running == null) ShowSide();
+                if (_machines.All(m => m.Key != _target))
+                {
+                    _target = "host";
+                }
+                if (_running == null)
+                {
+                    ShowSide();
+                }
             }
-            finally { _discovering = false; }
+            finally
+            {
+                _discovering = false;
+            }
         }
 
         // ---------- Liste ----------
@@ -111,30 +129,57 @@ namespace Vigie.Views.Pages
 
         private async void OnPick(object s, SelectionChangedEventArgs e)
         {
-            if (_listing || !(ProjectList.SelectedItem is Entry entry) || string.Equals(entry.Folder, _folder, StringComparison.OrdinalIgnoreCase)) return;
-            if (!await Leave()) { ShowList(); return; }
+            if (_listing || !(ProjectList.SelectedItem is Entry entry) || string.Equals(entry.Folder, _folder, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            if (!await Leave())
+            {
+                ShowList();
+                return;
+            }
             Load(entry.Folder);
         }
 
         /// <summary>Quitter le projet ouvert : on demande avant de perdre des changements non enregistrés.</summary>
         private async Task<bool> Leave()
         {
-            if (_running != null) { Toast.Show("Une commande Compose est en cours sur ce projet.", ToastKind.Warn); return false; }
-            if (!_dirty && !_envDirty) return true;
+            if (_running != null)
+            {
+                Toast.Show("Une commande Compose est en cours sur ce projet.", ToastKind.Warn);
+                return false;
+            }
+            if (!_dirty && !_envDirty)
+            {
+                return true;
+            }
             return await Dlg.Confirm("Changements non enregistrés", "Les changements du projet " + ProjectName + " seront perdus.", "Abandonner", Risk.Caution);
         }
 
         private async void OnNew(object s, RoutedEventArgs e)
         {
-            if (!await Gate.Pass(Feature.Hangar) || !await Leave()) return;
             var name = await Dlg.Prompt("Nouveau projet", "Nom du projet : minuscules, chiffres et tirets", "mon-projet");
-            if (name == null) return;
+            if (name == null)
+            {
+                return;
+            }
             name = name.Trim().ToLowerInvariant();
-            if (!ComposeKit.IsValidName(name)) { Toast.Show("Nom refusé : minuscules, chiffres, tiret et souligné, 41 signes au plus.", ToastKind.Error); return; }
+            if (!ComposeKit.IsValidName(name))
+            {
+                Toast.Show("Nom refusé : minuscules, chiffres, tiret et souligné, 41 signes au plus.", ToastKind.Error);
+                return;
+            }
             var folder = await Dlg.Prompt("Nouveau projet", "Dossier du projet, chemin complet", ComposeFiles.DefaultFolder(name));
-            if (string.IsNullOrWhiteSpace(folder)) return;
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return;
+            }
             folder = folder.Trim().TrimEnd('\\');
-            if (!HyperV.IsSafePath(folder)) { Toast.Show("Dossier refusé : chemin local complet, sans guillemet ni caractère spécial.", ToastKind.Error); return; }
+            if (!HyperV.IsSafePath(folder))
+            {
+                Toast.Show("Dossier refusé : chemin local complet, sans guillemet ni caractère spécial.", ToastKind.Error);
+                return;
+            }
             if (ComposeFiles.ComposePath(folder) != null)
             {
                 Toast.Show("Ce dossier contient déjà un projet : il est ouvert tel quel.", ToastKind.Info);
@@ -149,19 +194,39 @@ namespace Vigie.Views.Pages
 
         private async void OnOpen(object s, RoutedEventArgs e)
         {
-            if (!await Leave()) return;
+            if (!await Leave())
+            {
+                return;
+            }
             using var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Dossier qui contient un fichier docker-compose.yml ou compose.yaml.", SelectedPath = Directory.Exists(Path.Combine(Hangar.Folder, "Projets")) ? Path.Combine(Hangar.Folder, "Projets") : "" };
-            if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            {
+                return;
+            }
             var folder = d.SelectedPath.TrimEnd('\\');
-            if (!HyperV.IsSafePath(folder)) { Toast.Show("Dossier refusé : chemin local complet, sans guillemet ni caractère spécial.", ToastKind.Error); return; }
-            if (ComposeFiles.ComposePath(folder) == null) { Toast.Show("Aucun fichier Compose dans ce dossier. Pour en créer un, choisissez Nouveau.", ToastKind.Warn); return; }
-            if (Wsl.WritesAllowed) ComposeFiles.Remember(folder);
+            if (!HyperV.IsSafePath(folder))
+            {
+                Toast.Show("Dossier refusé : chemin local complet, sans guillemet ni caractère spécial.", ToastKind.Error);
+                return;
+            }
+            if (ComposeFiles.ComposePath(folder) == null)
+            {
+                Toast.Show("Aucun fichier Compose dans ce dossier. Pour en créer un, choisissez Nouveau.", ToastKind.Warn);
+                return;
+            }
+            if (Wsl.WritesAllowed)
+            {
+                ComposeFiles.Remember(folder);
+            }
             Load(folder);
         }
 
         private void OnForget(object s, RoutedEventArgs e)
         {
-            if (_folder == null || _running != null) return;
+            if (_folder == null || _running != null)
+            {
+                return;
+            }
             ComposeFiles.Forget(_folder);
             _folder = null;
             _p = null;
@@ -171,15 +236,29 @@ namespace Vigie.Views.Pages
 
         private void OnExplore(object s, RoutedEventArgs e)
         {
-            if (_folder == null || !Directory.Exists(_folder)) { Toast.Show("Le dossier n'existe pas encore : enregistrez le projet.", ToastKind.Info); return; }
-            try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + _folder + "\"") { UseShellExecute = true }); }
-            catch (Exception ex) { Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error); }
+            if (_folder == null || !Directory.Exists(_folder))
+            {
+                Toast.Show("Le dossier n'existe pas encore : enregistrez le projet.", ToastKind.Info);
+                return;
+            }
+            try
+            {
+                Process.Start(new ProcessStartInfo(Sh.Explorer, "\"" + _folder + "\"") { UseShellExecute = false });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("Impossible d'ouvrir : " + ex.Message, ToastKind.Error);
+            }
         }
 
         private void Load(string folder)
         {
             var model = ComposeFiles.LoadModel(folder);
-            if (model == null && ComposeFiles.ComposePath(folder) == null) { Toast.Show("Aucun projet dans " + folder + ".", ToastKind.Warn); return; }
+            if (model == null && ComposeFiles.ComposePath(folder) == null)
+            {
+                Toast.Show("Aucun projet dans " + folder + ".", ToastKind.Warn);
+                return;
+            }
             Open(folder, model, ComposeFiles.LoadEnv(folder));
             ShowAll();
         }
@@ -201,8 +280,14 @@ namespace Vigie.Views.Pages
         {
             get
             {
-                if (_p != null) return _p.Name;
-                if (_folder == null) return null;
+                if (_p != null)
+                {
+                    return _p.Name;
+                }
+                if (_folder == null)
+                {
+                    return null;
+                }
                 var name = Regex.Replace(Path.GetFileName(_folder).ToLowerInvariant(), "[^a-z0-9_-]", "");
                 name = name.TrimStart('-', '_');
                 return name.Length > 41 ? name.Substring(0, 41) : name;
@@ -218,12 +303,25 @@ namespace Vigie.Views.Pages
             {
                 var host = await DockerMap.Read(HostRef);
                 foreach (var b in host.Boxes.Where(b => b.Project == name))
+                {
                     foreach (var c in DockerCanvas.PortChips(b.Ports))
-                        if (int.TryParse(c.Text.Split('→')[0], out var port)) busy.Remove(port);
+                    {
+                        if (int.TryParse(c.Text.Split('→')[0], out var port))
+                        {
+                            busy.Remove(port);
+                        }
+                    }
+                }
             }
-            if (name != ProjectName) return;
+            if (name != ProjectName)
+            {
+                return;
+            }
             _busy = busy;
-            if (_running == null) ShowSide();
+            if (_running == null)
+            {
+                ShowSide();
+            }
         }
 
         // ---------- Affichage ----------
@@ -255,10 +353,22 @@ namespace Vigie.Views.Pages
         /// <summary>Un réglage a changé : aperçu des fichiers et contrôle refaits, la liste des services seulement si sa forme change.</summary>
         private void Changed(bool services = false, bool env = false)
         {
-            if (env) _envDirty = true;
-            else _dirty = true;
-            if (services) ShowServices();
-            if (env && services) ShowEnv();
+            if (env)
+            {
+                _envDirty = true;
+            }
+            else
+            {
+                _dirty = true;
+            }
+            if (services)
+            {
+                ShowServices();
+            }
+            if (env && services)
+            {
+                ShowEnv();
+            }
             ShowFile();
             ShowSide();
             Marks();
@@ -266,8 +376,14 @@ namespace Vigie.Views.Pages
 
         private void OnPart(object s, SelectionChangedEventArgs e)
         {
-            if (e.OriginalSource != Parts) return;
-            if (Parts.SelectedIndex == 2) ShowFile();
+            if (e.OriginalSource != Parts)
+            {
+                return;
+            }
+            if (Parts.SelectedIndex == 2)
+            {
+                ShowFile();
+            }
         }
 
         // ---------- Services ----------
@@ -290,8 +406,14 @@ namespace Vigie.Views.Pages
             };
             ServicesBox.Children.Add(files);
 
-            if (_p.Services.Count == 0) ServicesBox.Children.Add(Note("Aucun service : choisissez-en un dans le catalogue ci-dessous.", "T.Sub", 8));
-            foreach (var svc in _p.Services.ToList()) ServicesBox.Children.Add(ServiceCard(svc));
+            if (_p.Services.Count == 0)
+            {
+                ServicesBox.Children.Add(Note("Aucun service : choisissez-en un dans le catalogue ci-dessous.", "T.Sub", 8));
+            }
+            foreach (var svc in _p.Services.ToList())
+            {
+                ServicesBox.Children.Add(ServiceCard(svc));
+            }
 
             ServicesBox.Children.Add(Note("Ajouter un service", "T.Label", 14));
             var pick = new ComboBox
@@ -307,8 +429,15 @@ namespace Vigie.Views.Pages
             ServicesBox.Children.Add(desc);
             ServicesBox.Children.Add(Knob("Ajouter au projet", (s, e) =>
             {
-                if (pick.SelectedIndex < 0) return;
-                if (_p.Services.Count >= 40) { Toast.Show("40 services au plus par projet.", ToastKind.Warn); return; }
+                if (pick.SelectedIndex < 0)
+                {
+                    return;
+                }
+                if (_p.Services.Count >= 40)
+                {
+                    Toast.Show("40 services au plus par projet.", ToastKind.Warn);
+                    return;
+                }
                 _p.Services.Add(ComposeKit.NewService(_p, ComposeKit.Catalog[pick.SelectedIndex], _busy));
                 _env = ComposeKit.Complete(_p, _env);
                 _envDirty = true;
@@ -396,7 +525,10 @@ namespace Vigie.Views.Pages
         private void Rename(ComposeService svc, SvcTemplate t, TextBox box)
         {
             var name = box.Text.Trim().ToLowerInvariant();
-            if (name == svc.Name) return;
+            if (name == svc.Name)
+            {
+                return;
+            }
             if (!ComposeKit.IsValidName(name) || _p.Services.Any(o => o != svc && o.Name == name))
             {
                 Toast.Show("Nom refusé ou déjà pris dans le projet.", ToastKind.Error);
@@ -404,13 +536,23 @@ namespace Vigie.Views.Pages
                 return;
             }
             var values = t.Vars.Select(v => _env.TryGetValue(ComposeKit.VarName(svc, v), out var x) ? x : null).ToList();
-            foreach (var v in t.Vars) _env.Remove(ComposeKit.VarName(svc, v));
+            foreach (var v in t.Vars)
+            {
+                _env.Remove(ComposeKit.VarName(svc, v));
+            }
             svc.Name = name;
             for (var i = 0; i < t.Vars.Length; i++)
-                if (values[i] != null) _env[ComposeKit.VarName(svc, t.Vars[i])] = values[i];
+            {
+                if (values[i] != null)
+                {
+                    _env[ComposeKit.VarName(svc, t.Vars[i])] = values[i];
+                }
+            }
             _env = ComposeKit.Complete(_p, _env);
             if (t.Volumes.Any(v => !v.StartsWith("./", StringComparison.Ordinal)))
+            {
                 Toast.Show("Le volume de données prend le nouveau nom : l'ancien reste sur la machine, inutilisé.", ToastKind.Warn);
+            }
             _envDirty = true;
             Changed(true);
             ShowEnv();
@@ -423,7 +565,10 @@ namespace Vigie.Views.Pages
         private void ShowEnv()
         {
             EnvBox.Children.Clear();
-            if (_folder == null) return;
+            if (_folder == null)
+            {
+                return;
+            }
 
             var writers = ExposedFolder();
             if (writers.Count > 0)
@@ -442,9 +587,18 @@ namespace Vigie.Views.Pages
                 EnvBox.Children.Add(Card(".env absent du .gitignore", "Un « git add . » l'enverrait dans le dépôt avec tous les mots de passe.", "B.WarnSoft"));
                 EnvBox.Children.Add(Knob("Ajouter .env et secrets/ au .gitignore", (s, e) =>
                 {
-                    if (!AllowWrites()) return;
-                    try { ComposeFiles.EnsureIgnored(_folder); }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Toast.Show(ex.Message, ToastKind.Error); }
+                    if (!AllowWrites())
+                    {
+                        return;
+                    }
+                    try
+                    {
+                        ComposeFiles.EnsureIgnored(_folder);
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        Toast.Show(ex.Message, ToastKind.Error);
+                    }
                     ShowEnv();
                     ShowSide();
                 }, "Btn", 0));
@@ -452,7 +606,10 @@ namespace Vigie.Views.Pages
 
             var required = _p != null ? ComposeKit.Variables(_p) : new List<KeyValuePair<string, VarKind>>();
             var keys = required.Select(v => v.Key).Concat(_env.Keys).Distinct().ToList();
-            if (keys.Count == 0) EnvBox.Children.Add(Note("Aucune variable. Ajoutez des services, ou une variable ci-dessous.", "T.Sub", 8));
+            if (keys.Count == 0)
+            {
+                EnvBox.Children.Add(Note("Aucune variable. Ajoutez des services, ou une variable ci-dessous.", "T.Sub", 8));
+            }
             foreach (var key in keys)
             {
                 var kind = required.Where(v => v.Key == key).Select(v => (VarKind?)v.Value).FirstOrDefault();
@@ -468,8 +625,15 @@ namespace Vigie.Views.Pages
                 Knob("Ajouter", (s, e) =>
                 {
                     var key = k.Text.Trim();
-                    if (!ComposeKit.IsValidKey(key)) { Toast.Show("Nom refusé : lettres, chiffres et souligné, sans commencer par un chiffre.", ToastKind.Error); return; }
-                    if (_env.Count >= 500) return;
+                    if (!ComposeKit.IsValidKey(key))
+                    {
+                        Toast.Show("Nom refusé : lettres, chiffres et souligné, sans commencer par un chiffre.", ToastKind.Error);
+                        return;
+                    }
+                    if (_env.Count >= 500)
+                    {
+                        return;
+                    }
                     _env[key] = val.Text.Length == 0 && ComposeKit.IsSecretKey(key) ? ComposeKit.NewSecret() : ComposeKit.Clean(val.Text);
                     Changed(false, true);
                     ShowEnv();
@@ -506,6 +670,7 @@ namespace Vigie.Views.Pages
             warn.Foreground = (Brush)FindResource("B.Warn");
             warn.Visibility = weak != null ? Visibility.Visible : Visibility.Collapsed;
             if (visible)
+            {
                 box.TextChanged += (s, e) =>
                 {
                     _env[key] = ComposeKit.Clean(box.Text);
@@ -514,13 +679,17 @@ namespace Vigie.Views.Pages
                     warn.Visibility = why != null ? Visibility.Visible : Visibility.Collapsed;
                     Changed(false, true);
                 };
+            }
 
             var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 0) };
             if (secret)
             {
                 tools.Children.Add(Icon(visible ? "" : "", visible ? "Masquer" : "Afficher et modifier", () =>
                 {
-                    if (!_shown.Remove(key)) _shown.Add(key);
+                    if (!_shown.Remove(key))
+                    {
+                        _shown.Add(key);
+                    }
                     ShowEnv();
                 }));
                 tools.Children.Add(Icon("", "Nouveau secret aléatoire de 32 signes", () =>
@@ -531,6 +700,7 @@ namespace Vigie.Views.Pages
                 }));
             }
             if (!required)
+            {
                 tools.Children.Add(Icon("", "Retirer cette variable", () =>
                 {
                     _env.Remove(key);
@@ -538,6 +708,7 @@ namespace Vigie.Views.Pages
                     Changed(false, true);
                     ShowEnv();
                 }));
+            }
             Grid.SetColumn(tools, 2);
             g.Children.Add(tools);
             row.Children.Add(g);
@@ -555,9 +726,19 @@ namespace Vigie.Views.Pages
         private void RegenerateWeak()
         {
             var keys = _env.Keys.Where(k => (_p != null && ComposeKit.Variables(_p).Any(v => v.Key == k && v.Value == VarKind.Secret) || ComposeKit.IsSecretKey(k)) && ComposeKit.WeakReason(_env[k]) != null).ToList();
-            if (_p != null) keys.AddRange(ComposeKit.Variables(_p).Where(v => v.Value == VarKind.Secret && !_env.ContainsKey(v.Key)).Select(v => v.Key));
-            if (keys.Count == 0) { Toast.Show("Aucun secret faible ou vide.", ToastKind.Info); return; }
-            foreach (var k in keys) _env[k] = ComposeKit.NewSecret();
+            if (_p != null)
+            {
+                keys.AddRange(ComposeKit.Variables(_p).Where(v => v.Value == VarKind.Secret && !_env.ContainsKey(v.Key)).Select(v => v.Key));
+            }
+            if (keys.Count == 0)
+            {
+                Toast.Show("Aucun secret faible ou vide.", ToastKind.Info);
+                return;
+            }
+            foreach (var k in keys)
+            {
+                _env[k] = ComposeKit.NewSecret();
+            }
             Toast.Show(keys.Count + (keys.Count > 1 ? " secrets régénérés" : " secret régénéré") + " : enregistrez pour les écrire.", ToastKind.Success);
             Changed(false, true);
             ShowEnv();
@@ -566,29 +747,44 @@ namespace Vigie.Views.Pages
         /// <summary>Comptes qui peuvent modifier le dossier ou le fichier Compose, en dehors de soi, du système et des administrateurs.</summary>
         private List<string> ExposedFolder()
         {
-            if (_folder == null || !Directory.Exists(_folder)) return new List<string>();
+            if (_folder == null || !Directory.Exists(_folder))
+            {
+                return new List<string>();
+            }
             var compose = ComposeFiles.ComposePath(_folder);
             return ComposeFiles.OtherWriters(_folder).Concat(compose != null ? ComposeFiles.OtherWriters(compose) : new List<string>()).Distinct().ToList();
         }
 
         private void SealFolder()
         {
-            if (!AllowWrites()) return;
+            if (!AllowWrites())
+            {
+                return;
+            }
             try
             {
                 Directory.SetAccessControl(_folder, VmKeys.SealedFolder());
                 var compose = ComposeFiles.ComposePath(_folder);
-                if (compose != null && ComposeFiles.OtherWriters(compose).Count > 0) ComposeFiles.Seal(compose);
+                if (compose != null && ComposeFiles.OtherWriters(compose).Count > 0)
+                {
+                    ComposeFiles.Seal(compose);
+                }
                 Journal.Note("Dossier du projet " + ProjectName + " fermé aux autres comptes", _folder, JournalLevel.Success);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) { Toast.Show("Impossible de fermer le dossier : " + ex.Message, ToastKind.Error); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                Toast.Show("Impossible de fermer le dossier : " + ex.Message, ToastKind.Error);
+            }
             ShowEnv();
             ShowSide();
         }
 
         private void Reseal()
         {
-            if (!AllowWrites()) return;
+            if (!AllowWrites())
+            {
+                return;
+            }
             try
             {
                 ComposeFiles.Seal(EnvFilePath);
@@ -596,11 +792,17 @@ namespace Vigie.Views.Pages
                 if (Directory.Exists(dir))
                 {
                     Directory.SetAccessControl(dir, VmKeys.SealedFolder());
-                    foreach (var f in Directory.GetFiles(dir)) ComposeFiles.Seal(f);
+                    foreach (var f in Directory.GetFiles(dir))
+                    {
+                        ComposeFiles.Seal(f);
+                    }
                 }
                 Journal.Note("Droits refermés sur les secrets du projet " + ProjectName, _folder, JournalLevel.Success);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) { Toast.Show("Impossible de refermer : " + ex.Message, ToastKind.Error); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                Toast.Show("Impossible de refermer : " + ex.Message, ToastKind.Error);
+            }
             ShowEnv();
             ShowSide();
         }
@@ -612,7 +814,10 @@ namespace Vigie.Views.Pages
         /// <summary>Aperçu de ce qui sera écrit, jamais le .env : ses valeurs restent dans l'onglet Secrets, masquées.</summary>
         private void ShowFile()
         {
-            if (_folder == null || FileView == null) return;
+            if (_folder == null || FileView == null)
+            {
+                return;
+            }
             var name = FileChoice.SelectedItem as string ?? GeneratedFiles[0];
             string text;
             if (_p != null)
@@ -627,7 +832,10 @@ namespace Vigie.Views.Pages
                         _ => ComposeFiles.Read(Path.Combine(_folder, ".gitignore")) ?? ComposeKit.GitIgnore
                     };
                 }
-                catch (ArgumentException ex) { text = "Aperçu impossible : " + ex.Message; }
+                catch (ArgumentException ex)
+                {
+                    text = "Aperçu impossible : " + ex.Message;
+                }
                 FileNote.Text = _dirty ? "Aperçu de ce qui sera écrit à l'enregistrement" : "Tel qu'enregistré";
             }
             else
@@ -643,19 +851,22 @@ namespace Vigie.Views.Pages
 
         private static bool AllowWrites()
         {
-            if (Wsl.WritesAllowed) return true;
+            if (Wsl.WritesAllowed)
+            {
+                return true;
+            }
             Toast.Show("Mode Fantôme actif : Vigie n'écrit rien sur le disque, cette action est désactivée.", ToastKind.Warn);
             return false;
         }
 
-        private async void OnSave(object s, RoutedEventArgs e)
-        {
-            if (await Gate.Pass(Feature.Hangar)) Save();
-        }
+        private void OnSave(object s, RoutedEventArgs e) => Save();
 
         private bool Save()
         {
-            if (_folder == null || !AllowWrites()) return false;
+            if (_folder == null || !AllowWrites())
+            {
+                return false;
+            }
             if (_p != null && (_p.Services.Any(x => !ComposeKit.IsValidName(x.Name)) || _p.Services.GroupBy(x => x.Name).Any(g => g.Count() > 1)))
             {
                 Toast.Show("Deux services portent le même nom, ou un nom est refusé.", ToastKind.Error);
@@ -668,7 +879,10 @@ namespace Vigie.Views.Pages
                     _env = ComposeKit.Complete(_p, _env);
                     ComposeFiles.Save(_folder, _p, _env);
                 }
-                else ComposeFiles.SaveEnv(_folder, null, _env);
+                else
+                {
+                    ComposeFiles.SaveEnv(_folder, null, _env);
+                }
                 ComposeFiles.Remember(_folder);
                 Journal.Note("Projet Compose " + ProjectName + " enregistré", _folder, JournalLevel.Success);
             }
@@ -688,23 +902,38 @@ namespace Vigie.Views.Pages
         private List<Finding> Findings()
         {
             var list = _p != null ? ComposeKit.Analyze(_p, _env, Telemetry.RamTotal, _target == "host" ? _busy : null) : new List<Finding>();
-            if (_folder == null) return list;
+            if (_folder == null)
+            {
+                return list;
+            }
             var compose = ComposeFiles.ComposePath(_folder);
             if (_p == null && compose != null)
             {
                 var inline = ComposeFiles.InlineSecrets(ComposeFiles.Read(compose));
                 if (inline.Count > 0)
+                {
                     list.Add(new Finding { Level = FindingLevel.Warn, Title = "Secrets en clair dans le fichier Compose", Text = string.Join(", ", inline.Take(6)) + ". Déplacez-les dans le .env et écrivez ${NOM} à leur place." });
+                }
                 foreach (var e in _env.Where(e => ComposeKit.IsSecretKey(e.Key)))
+                {
                     if (ComposeKit.WeakReason(e.Value) is string why)
+                    {
                         list.Add(new Finding { Level = FindingLevel.Warn, Title = e.Key + " faible", Text = "Secret " + why + "." });
+                    }
+                }
             }
             if (ExposedFolder().Count > 0)
+            {
                 list.Add(new Finding { Level = FindingLevel.Block, Title = "Dossier modifiable par d'autres comptes", Text = "Fermez-le dans l'onglet Secrets avant de lancer : Docker exécute le fichier Compose avec des droits d'administrateur." });
+            }
             if (ComposeFiles.OtherReaders(EnvFilePath).Count > 0)
+            {
                 list.Add(new Finding { Level = FindingLevel.Block, Title = ".env lisible par d'autres comptes", Text = "Refermez ses droits dans l'onglet Secrets." });
+            }
             if (File.Exists(EnvFilePath) && !ComposeFiles.Ignored(_folder))
+            {
                 list.Add(new Finding { Level = FindingLevel.Warn, Title = ".env absent du .gitignore" });
+            }
             return list;
         }
 
@@ -721,19 +950,29 @@ namespace Vigie.Views.Pages
 
             Side.Children.Add(Head("Lancer"));
             var targets = new ComboBox { Margin = new Thickness(0, 6, 0, 0), IsEnabled = _running == null };
-            foreach (var m in _machines) targets.Items.Add(new ComboBoxItem { Content = m.Name + (m.Kind == EngineKind.Host ? "" : " · " + m.KindText), Tag = m.Key });
+            foreach (var m in _machines)
+            {
+                targets.Items.Add(new ComboBoxItem { Content = m.Name + (m.Kind == EngineKind.Host ? "" : " · " + m.KindText), Tag = m.Key });
+            }
             targets.SelectedIndex = Math.Max(0, _machines.FindIndex(m => m.Key == _target));
             targets.SelectionChanged += (s, e) =>
             {
-                if (targets.SelectedItem is ComboBoxItem item) _target = (string)item.Tag;
+                if (targets.SelectedItem is ComboBoxItem item)
+                {
+                    _target = (string)item.Tag;
+                }
                 ShowSide();
             };
             Side.Children.Add(targets);
             var target = _machines.FirstOrDefault(m => m.Key == _target) ?? HostRef;
             if (target.Kind == EngineKind.Vm)
+            {
                 Side.Children.Add(Note("Le dossier est copié par SSH dans ~/vigie-projets/" + ProjectName + " sur la VM, .env et secrets compris, refermés pour son seul compte.", "T.Label"));
+            }
             else if (target.Kind == EngineKind.Wsl)
+            {
                 Side.Children.Add(Note("Lancé depuis le dossier Windows, vu par la distribution sous /mnt.", "T.Label"));
+            }
 
             var busy = _running != null;
             Button Verb(string label, string verb, string style = "Btn")
@@ -745,7 +984,9 @@ namespace Vigie.Views.Pages
             Side.Children.Add(Buttons(Verb("Démarrer", "up", "Btn.Primary"), Verb("Arrêter", "down"), Verb("Redémarrer", "restart")));
             Side.Children.Add(Buttons(Verb("Images", "pull"), Verb("Vérifier", "config"), Verb("État", "ps")));
             if (busy)
+            {
                 Side.Children.Add(Knob("Interrompre « " + _running + " »", (s, e) => _run?.Cancel(), "Btn.Danger"));
+            }
 
             if (_log.Length > 0 || busy)
             {
@@ -767,42 +1008,70 @@ namespace Vigie.Views.Pages
 
             Side.Children.Add(Note("Contrôle", "T.Label", 14));
             var findings = Findings();
-            if (findings.Count == 0) Side.Children.Add(Card("Rien à signaler", "Images épinglées, secrets hors du fichier Compose, ports limités, ressources bornées.", "B.GoodSoft"));
+            if (findings.Count == 0)
+            {
+                Side.Children.Add(Card("Rien à signaler", "Images épinglées, secrets hors du fichier Compose, ports limités, ressources bornées.", "B.GoodSoft"));
+            }
             foreach (var f in findings.OrderByDescending(f => f.Level))
+            {
                 Side.Children.Add(Card(f.Title, f.Text, f.Level == FindingLevel.Block ? "B.BadSoft" : f.Level == FindingLevel.Warn ? "B.WarnSoft" : "B.PanelHi"));
+            }
 
             if (_p != null)
+            {
                 Side.Children.Add(Note("Sans Vigie, le Makefile du dossier fait la même chose : make up, make logs, make backup… (make sous WSL, Linux ou macOS).", "T.Label", 8));
+            }
         }
 
         private void Append(string line)
         {
-            if (_log.Length > 200000) return;
+            if (_log.Length > 200000)
+            {
+                return;
+            }
             _log.AppendLine(DockerPanel.Trim(line));
-            if (_logBox == null) return;
+            if (_logBox == null)
+            {
+                return;
+            }
             _logBox.AppendText(DockerPanel.Trim(line) + Environment.NewLine);
             _logBox.ScrollToEnd();
         }
 
         private async Task Run(string verb)
         {
-            if (_running != null || _folder == null) return;
-            if (!await Gate.Pass(Feature.Hangar)) return;
+            if (_running != null || _folder == null)
+            {
+                return;
+            }
             var target = _machines.FirstOrDefault(m => m.Key == _target) ?? HostRef;
             var name = ProjectName;
-            if (!ComposeKit.IsValidName(name)) { Toast.Show("Nom de projet refusé : renommez le dossier en minuscules, chiffres et tirets.", ToastKind.Error); return; }
+            if (!ComposeKit.IsValidName(name))
+            {
+                Toast.Show("Nom de projet refusé : renommez le dossier en minuscules, chiffres et tirets.", ToastKind.Error);
+                return;
+            }
 
             if (_dirty || _envDirty)
             {
-                if (!await Dlg.Confirm("Enregistrer d'abord", "Le projet a des changements non enregistrés. Ils seront écrits avant de lancer « " + verb + " ».", "Enregistrer et lancer", Risk.Caution)) return;
-                if (!Save()) return;
+                if (!await Dlg.Confirm("Enregistrer d'abord", "Le projet a des changements non enregistrés. Ils seront écrits avant de lancer « " + verb + " ».", "Enregistrer et lancer", Risk.Caution))
+                {
+                    return;
+                }
+                if (!Save())
+                {
+                    return;
+                }
             }
             if (verb == "up" && Findings().FirstOrDefault(f => f.Level == FindingLevel.Block) is Finding block)
             {
                 Toast.Show("Lancement bloqué : " + block.Title + ".", ToastKind.Error);
                 return;
             }
-            if (verb == "down" && !await Dlg.Confirm("Arrêter le projet", "Les conteneurs et réseaux du projet " + name + " seront retirés de " + target.Name + ". Les volumes, donc les données, restent.", "Arrêter", Risk.Caution)) return;
+            if (verb == "down" && !await Dlg.Confirm("Arrêter le projet", "Les conteneurs et réseaux du projet " + name + " seront retirés de " + target.Name + ". Les volumes, donc les données, restent.", "Arrêter", Risk.Caution))
+            {
+                return;
+            }
 
             _run = new CancellationTokenSource();
             _running = verb;
@@ -810,8 +1079,14 @@ namespace Vigie.Views.Pages
             ShowSide();
             var dispatcher = Dispatcher;
             ShResult r;
-            try { r = await ComposeFiles.Run(target, _folder, name, verb, line => dispatcher.BeginInvoke(new Action(() => Append(line))), _run.Token); }
-            catch (ArgumentException ex) { r = new ShResult { Code = 1, Err = ex.Message }; }
+            try
+            {
+                r = await ComposeFiles.Run(target, _folder, name, verb, line => dispatcher.BeginInvoke(new Action(() => Append(line))), _run.Token);
+            }
+            catch (ArgumentException ex)
+            {
+                r = new ShResult { Code = 1, Err = ex.Message };
+            }
             finally
             {
                 _run.Dispose();
@@ -820,11 +1095,23 @@ namespace Vigie.Views.Pages
             }
             // Laisse passer les dernières lignes reçues avant de conclure.
             await dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
-            if (r.Err.Length > 0) foreach (var l in r.Err.Replace("\r", "").Split('\n').Where(l => l.Length > 0).Take(200)) Append(l);
+            if (r.Err.Length > 0)
+            {
+                foreach (var l in r.Err.Replace("\r", "").Split('\n').Where(l => l.Length > 0).Take(200))
+                {
+                    Append(l);
+                }
+            }
             Append(r.Canceled ? "Interrompu." : r.Ok ? "Terminé." : "Échec (code " + r.Code + ").");
             Journal.Note("Compose " + verb + " " + name + " sur " + target.Name, _log.ToString(), r.Ok ? JournalLevel.Success : JournalLevel.Error);
-            if (!r.Ok && !r.Canceled) Toast.Show("Compose " + verb + " a échoué : voir le journal à droite.", ToastKind.Error);
-            else if (r.Ok && verb == "up") Toast.Show("Projet " + name + " démarré sur " + target.Name + ". L'onglet Docker le montre sur la carte.", ToastKind.Success);
+            if (!r.Ok && !r.Canceled)
+            {
+                Toast.Show("Compose " + verb + " a échoué : voir le journal à droite.", ToastKind.Error);
+            }
+            else if (r.Ok && verb == "up")
+            {
+                Toast.Show("Projet " + name + " démarré sur " + target.Name + ". L'onglet Docker le montre sur la carte.", ToastKind.Success);
+            }
             await RefreshBusy();
             ShowSide();
         }

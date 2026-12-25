@@ -22,20 +22,31 @@ namespace Vigie.Core
 
         public static void Attach(Window window, Action<string> dropped)
         {
-            if (!Elevation.IsAdmin) return;
+            if (!Elevation.IsAdmin)
+            {
+                return;
+            }
             var hwnd = new WindowInteropHelper(window).Handle;
             foreach (var m in new[] { WmDropFiles, WmCopyData, WmCopyGlobalData })
+            {
                 ChangeWindowMessageFilterEx(hwnd, m, MsgFltAllow, IntPtr.Zero);
+            }
             RevokeDragDrop(hwnd);
             DragAcceptFiles(hwnd, true);
 
             HwndSource.FromHwnd(hwnd).AddHook((IntPtr h, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
             {
-                if (msg != WmDropFiles) return IntPtr.Zero;
+                if (msg != WmDropFiles)
+                {
+                    return IntPtr.Zero;
+                }
                 handled = true;
                 var path = First(wParam);
                 // Hors du message : l'analyse ouvre des dialogues et ne doit pas tenir l'Explorateur en attente.
-                if (path != null) window.Dispatcher.BeginInvoke(new Action(() => dropped(path)));
+                if (path != null)
+                {
+                    window.Dispatcher.BeginInvoke(new Action(() => dropped(path)));
+                }
                 return IntPtr.Zero;
             });
         }
@@ -45,13 +56,22 @@ namespace Vigie.Core
         {
             try
             {
-                if (DragQueryFile(drop, QueryCount, null, 0) == 0) return null;
+                if (DragQueryFile(drop, QueryCount, null, 0) == 0)
+                {
+                    return null;
+                }
                 var b = new StringBuilder(MaxPath);
-                if (DragQueryFile(drop, 0, b, (uint)b.Capacity) == 0) return null;
+                if (DragQueryFile(drop, 0, b, (uint)b.Capacity) == 0)
+                {
+                    return null;
+                }
                 var p = b.ToString();
                 return System.IO.File.Exists(p) || System.IO.Directory.Exists(p) ? p : null;
             }
-            finally { DragFinish(drop); }
+            finally
+            {
+                DragFinish(drop);
+            }
         }
 
         [DllImport("user32.dll", SetLastError = true)]

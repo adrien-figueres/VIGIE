@@ -70,9 +70,8 @@ Pare-feu. Les scripts d'écriture ont tourné sur un vrai poste, sur des règles
 | **Réinitialiser** jusqu'au bout | Règles d'origine, sauvegarde `.wfw` présente |
 | Règle IPsec créée dans la console, puis Connexions sécurisées | Listée, activable, supprimable |
 | VM en domaine avec une stratégie qui impose le pare-feu | Interrupteurs grisés, bandeau, règle de stratégie non modifiable |
-| Offre Gratuite (`--plan=free`), en administrateur | Aucun verrou d'offre : créer, modifier et supprimer une règle fonctionnent ; Sécurité reste verrouillé |
-| Offre Pro (Debug), un profil coupé, audit de la page Sécurité | « Activer le pare-feu » et les autres correctifs s'appliquent sans cadenas d'offre |
-| Couper un profil, puis cliquer le signal de santé du Pont | Le signal mène à la page Pare-feu, même en offre Gratuite |
+| Un profil coupé, audit de la page Sécurité | « Activer le pare-feu » et les autres correctifs s'appliquent |
+| Couper un profil, puis cliquer le signal de santé du Pont | Le signal mène à la page Pare-feu |
 
 Outils téléchargés, pour la première fois :
 
@@ -258,6 +257,10 @@ Déjà validé sur Windows 11 Pro avec Ubuntu 24.04 et un cycle complet sur une 
 | Projets : ouvrir un dossier Compose écrit à la main avec un mot de passe en clair | Signalé dans Contrôle, fichier non réécrit |
 | Ressources : VM arrêtée, **Proposer des réglages**, Appliquer | Mémoire dynamique active, valeurs relues dans le Gestionnaire Hyper-V |
 | Ressources : VM en marche, baisser le minimum et monter le maximum | Appliqué sans arrêt ; changer les processeurs est refusé avec explication |
+| Réglages d'une VM Windows en marche : limite du processeur, puis mémoire fixe à la hausse | Bouton « Appliquer à chaud », valeurs visibles aussitôt dans le Gestionnaire des tâches de l'invité |
+| Réglages d'une VM Windows en marche, écran ouvert : changer les processeurs et la résolution | Confirmation, arrêt propre, redémarrage, écran rouvert à la nouvelle taille |
+| Écran en presse-papiers partagé, **Résolution**, 1920 × 1080 puis Taille du panneau | Taille changée sans coupure de session ni nouvelle demande de compte |
+| Réglages : VM dont l'invité demande une confirmation avant de s'éteindre | Vigie rend la main au bout de 5 min, rien n'est modifié |
 
 ## Ensuite, sur d'autres systèmes
 

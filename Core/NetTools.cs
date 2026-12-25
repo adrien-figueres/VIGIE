@@ -81,12 +81,66 @@ namespace Vigie.Core
         private string _name = "", _mac = "", _latency = "", _ports = "", _services = "", _role = "", _roleNote = "";
         public uint Key { get; set; }
         public string Ip { get; set; }
-        public string Name { get => _name; set { _name = value; Raise(nameof(Name)); Raise(nameof(Title)); } }
-        public string Mac { get => _mac; set { _mac = value; Raise(nameof(Mac)); Raise(nameof(Vendor)); Raise(nameof(Sub)); Raise(nameof(Glyph)); } }
-        public string Latency { get => _latency; set { _latency = value; Raise(nameof(Latency)); } }
-        public string Ports { get => _ports; set { _ports = value; Raise(nameof(Ports)); } }
-        public string Services { get => _services; private set { _services = value; Raise(nameof(Services)); } }
-        public string Role { get => _role; private set { _role = value; Raise(nameof(Role)); Raise(nameof(Sub)); Raise(nameof(Glyph)); } }
+        public string Name
+        {
+            get => _name;
+            set
+            {
+                _name = value;
+                Raise(nameof(Name));
+                Raise(nameof(Title));
+            }
+        }
+        public string Mac
+        {
+            get => _mac;
+            set
+            {
+                _mac = value;
+                Raise(nameof(Mac));
+                Raise(nameof(Vendor));
+                Raise(nameof(Sub));
+                Raise(nameof(Glyph));
+            }
+        }
+        public string Latency
+        {
+            get => _latency;
+            set
+            {
+                _latency = value;
+                Raise(nameof(Latency));
+            }
+        }
+        public string Ports
+        {
+            get => _ports;
+            set
+            {
+                _ports = value;
+                Raise(nameof(Ports));
+            }
+        }
+        public string Services
+        {
+            get => _services;
+            private set
+            {
+                _services = value;
+                Raise(nameof(Services));
+            }
+        }
+        public string Role
+        {
+            get => _role;
+            private set
+            {
+                _role = value;
+                Raise(nameof(Role));
+                Raise(nameof(Sub));
+                Raise(nameof(Glyph));
+            }
+        }
         public string RoleNote => _roleNote;
         public long? Rtt { get; set; }
         public int Ttl { get; set; }
@@ -159,8 +213,32 @@ namespace Vigie.Core
         public bool Listening { get; set; }
         public bool Established { get; set; }
         public int LocalPort { get; set; }
-        public string State { get => _state; set { if (_state == value) return; _state = value; Raise(nameof(State)); } }
-        public string Process { get => _process; set { if (_process == value) return; _process = value; Raise(nameof(Process)); } }
+        public string State
+        {
+            get => _state;
+            set
+            {
+                if (_state == value)
+                {
+                    return;
+                }
+                _state = value;
+                Raise(nameof(State));
+            }
+        }
+        public string Process
+        {
+            get => _process;
+            set
+            {
+                if (_process == value)
+                {
+                    return;
+                }
+                _process = value;
+                Raise(nameof(Process));
+            }
+        }
         public event PropertyChangedEventHandler PropertyChanged;
         private void Raise(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
     }
@@ -190,9 +268,19 @@ namespace Vigie.Core
             Values[Length - 1] = v;
             _ok++;
             _sum += v;
-            if (v < Min) Min = v;
-            if (v > Max) Max = v;
-            if (_prev >= 0) { _deltaSum += Math.Abs(v - _prev); _deltas++; }
+            if (v < Min)
+            {
+                Min = v;
+            }
+            if (v > Max)
+            {
+                Max = v;
+            }
+            if (_prev >= 0)
+            {
+                _deltaSum += Math.Abs(v - _prev);
+                _deltas++;
+            }
             _prev = v;
         }
 
@@ -266,13 +354,19 @@ namespace Vigie.Core
         public static string FindSsh()
         {
             var own = System32(@"OpenSSH\ssh.exe");
-            if (File.Exists(own)) return own;
+            if (File.Exists(own))
+            {
+                return own;
+            }
             foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
             {
                 try
                 {
                     var p = Path.Combine(dir.Trim().Trim('"'), "ssh.exe");
-                    if (dir.Trim().Length > 0 && Path.IsPathRooted(p) && File.Exists(p)) return p;
+                    if (dir.Trim().Length > 0 && Path.IsPathRooted(p) && File.Exists(p))
+                    {
+                        return p;
+                    }
                 }
                 catch (ArgumentException) { }
             }
@@ -311,7 +405,10 @@ namespace Vigie.Core
         public static byte[] ParseMac(string mac)
         {
             var hex = Regex.Replace(mac ?? "", "[:\\-.]", "");
-            if (!Regex.IsMatch(hex, @"\A[0-9A-Fa-f]{12}\z")) return null;
+            if (!Regex.IsMatch(hex, @"\A[0-9A-Fa-f]{12}\z"))
+            {
+                return null;
+            }
             var b = Enumerable.Range(0, 6).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
             return b.All(x => x == 0) || b.All(x => x == 255) ? null : b;
         }
@@ -320,8 +417,14 @@ namespace Vigie.Core
         public static byte[] MagicPacket(byte[] mac)
         {
             var p = new byte[102];
-            for (var i = 0; i < 6; i++) p[i] = 255;
-            for (var i = 0; i < 16; i++) Buffer.BlockCopy(mac, 0, p, 6 + i * 6, 6);
+            for (var i = 0; i < 6; i++)
+            {
+                p[i] = 255;
+            }
+            for (var i = 0; i < 16; i++)
+            {
+                Buffer.BlockCopy(mac, 0, p, 6 + i * 6, 6);
+            }
             return p;
         }
 
@@ -334,7 +437,10 @@ namespace Vigie.Core
             var targets = new List<string>();
             var v = NetTools.ToUint(ip);
             var s = own.FirstOrDefault(n => (v & NetTools.PrefixMask(n.Prefix)) == n.Network);
-            if (s != null) targets.Add(NetTools.ToIp(v | ~NetTools.PrefixMask(s.RealPrefix > 0 ? s.RealPrefix : s.Prefix)));
+            if (s != null)
+            {
+                targets.Add(NetTools.ToIp(v | ~NetTools.PrefixMask(s.RealPrefix > 0 ? s.RealPrefix : s.Prefix)));
+            }
             targets.Add("255.255.255.255");
             return (s?.OwnIp, targets);
         }
@@ -350,12 +456,22 @@ namespace Vigie.Core
                 var sent = 0;
                 foreach (var t in targets)
                 {
-                    try { u.Send(packet, packet.Length, new IPEndPoint(IPAddress.Parse(t), port)); sent++; }
-                    catch (SocketException ex) { err = ex.Message; }
+                    try
+                    {
+                        u.Send(packet, packet.Length, new IPEndPoint(IPAddress.Parse(t), port));
+                        sent++;
+                    }
+                    catch (SocketException ex)
+                    {
+                        err = ex.Message;
+                    }
                 }
                 return sent > 0 ? null : err ?? "Aucune destination.";
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         });
     }
 
@@ -450,7 +566,10 @@ namespace Vigie.Core
         public static string Mbps(double bytesPerSecond)
         {
             var m = bytesPerSecond * 8 / 1e6;
-            if (m >= 1000) return (m / 1000).ToString("0.00", CultureInfo.CurrentCulture) + " Gb/s";
+            if (m >= 1000)
+            {
+                return (m / 1000).ToString("0.00", CultureInfo.CurrentCulture) + " Gb/s";
+            }
             return m.ToString(m >= 100 ? "0" : m >= 10 ? "0.0" : "0.00", CultureInfo.CurrentCulture) + " Mb/s";
         }
 
@@ -479,26 +598,46 @@ namespace Vigie.Core
 
                 progress?.Report(new SpeedTick { Phase = "Contact de " + plan.Host + "…" });
                 await Task.Run(() => ReadTrace(plan, res, ct)).ConfigureAwait(false);
-                if (res.Problem != null) return res;
+                if (res.Problem != null)
+                {
+                    return res;
+                }
 
                 progress?.Report(new SpeedTick { Phase = "Latence à vide…" });
                 await IdleLatency(plan, res, ct).ConfigureAwait(false);
 
                 res.Down = await Transfer(plan, true, progress, ct).ConfigureAwait(false);
-                if (!ct.IsCancellationRequested) res.Up = await Transfer(plan, false, progress, ct).ConfigureAwait(false);
-                else res.Up.Problem = "Annulé";
+                if (!ct.IsCancellationRequested)
+                {
+                    res.Up = await Transfer(plan, false, progress, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    res.Up.Problem = "Annulé";
+                }
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { res.Problem = ex.Message; }
+            catch (Exception ex)
+            {
+                res.Problem = ex.Message;
+            }
             res.Cancelled = ct.IsCancellationRequested;
-            try { sp?.CloseConnectionGroup(DataGroup); sp?.CloseConnectionGroup(ProbeGroup); } catch { }
+            try
+            {
+                sp?.CloseConnectionGroup(DataGroup);
+                sp?.CloseConnectionGroup(ProbeGroup);
+            }
+            catch { }
             return res;
         }
 
         /// <summary>Une adresse IPv6 écartée ainsi fait passer ServicePoint à l'adresse suivante du nom.</summary>
         private static IPEndPoint V4Only(ServicePoint sp, IPEndPoint remote, int retry)
         {
-            if (remote.AddressFamily != AddressFamily.InterNetwork) throw new NotSupportedException("IPv6 écarté");
+            if (remote.AddressFamily != AddressFamily.InterNetwork)
+            {
+                throw new NotSupportedException("IPv6 écarté");
+            }
             return new IPEndPoint(IPAddress.Any, 0);
         }
 
@@ -517,18 +656,36 @@ namespace Vigie.Core
         private static string Explain(int code, string retryAfter)
         {
             var wait = string.IsNullOrEmpty(retryAfter) ? "" : ", réessayer dans " + retryAfter + " s";
-            if (code == 403) return "Refusé par le serveur (403)";
-            if (code == 429) return "Limité par le serveur (429)" + wait;
-            if (code == 407) return "Le proxy exige une authentification (407)";
-            if (code >= 300 && code < 400) return "Redirection inattendue (" + code + ") : portail captif ou proxy ?";
+            if (code == 403)
+            {
+                return "Refusé par le serveur (403)";
+            }
+            if (code == 429)
+            {
+                return "Limité par le serveur (429)" + wait;
+            }
+            if (code == 407)
+            {
+                return "Le proxy exige une authentification (407)";
+            }
+            if (code >= 300 && code < 400)
+            {
+                return "Redirection inattendue (" + code + ") : portail captif ou proxy ?";
+            }
             return "Réponse inattendue du serveur (" + code + ")";
         }
 
         /// <summary>Motif du refus HTTP porté par l'exception, null pour une panne de transport.</summary>
         private static string Refusal(Exception ex)
         {
-            if (!(ex is WebException w) || !(w.Response is HttpWebResponse h)) return null;
-            using (h) return Explain((int)h.StatusCode, h.Headers["Retry-After"]);
+            if (!(ex is WebException w) || !(w.Response is HttpWebResponse h))
+            {
+                return null;
+            }
+            using (h)
+            {
+                return Explain((int)h.StatusCode, h.Headers["Retry-After"]);
+            }
         }
 
         private static void ReadTrace(SpeedPlan plan, SpeedResult res, CancellationToken ct)
@@ -538,17 +695,37 @@ namespace Vigie.Core
             try
             {
                 using var r = (HttpWebResponse)rq.GetResponse();
-                if ((int)r.StatusCode != 200) { res.Problem = Explain((int)r.StatusCode, r.Headers["Retry-After"]); return; }
+                if ((int)r.StatusCode != 200)
+                {
+                    res.Problem = Explain((int)r.StatusCode, r.Headers["Retry-After"]);
+                    return;
+                }
                 using var s = new StreamReader(r.GetResponseStream());
                 var d = ParseTrace(s.ReadToEnd());
-                if (!d.TryGetValue("colo", out var colo) || colo.Length == 0) { res.Problem = "Réponse inattendue du serveur : portail captif ou proxy ?"; return; }
+                if (!d.TryGetValue("colo", out var colo) || colo.Length == 0)
+                {
+                    res.Problem = "Réponse inattendue du serveur : portail captif ou proxy ?";
+                    return;
+                }
                 res.Colo = colo;
                 res.City = Airports.TryGetValue(colo, out var city) ? city : "";
-                if (d.TryGetValue("ip", out var ip)) res.SeenIp = ip;
-                if (d.TryGetValue("loc", out var loc)) res.Country = loc;
-                if (d.TryGetValue("tls", out var tls)) res.Tls = tls;
+                if (d.TryGetValue("ip", out var ip))
+                {
+                    res.SeenIp = ip;
+                }
+                if (d.TryGetValue("loc", out var loc))
+                {
+                    res.Country = loc;
+                }
+                if (d.TryGetValue("tls", out var tls))
+                {
+                    res.Tls = tls;
+                }
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested) { res.Problem = Refusal(ex) ?? "Serveur injoignable : " + ex.Message; }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                res.Problem = Refusal(ex) ?? "Serveur injoignable : " + ex.Message;
+            }
         }
 
         public static Dictionary<string, string> ParseTrace(string text)
@@ -557,7 +734,10 @@ namespace Vigie.Core
             foreach (var line in (text ?? "").Split('\n'))
             {
                 var i = line.IndexOf('=');
-                if (i > 0) d[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                if (i > 0)
+                {
+                    d[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                }
             }
             return d;
         }
@@ -576,20 +756,30 @@ namespace Vigie.Core
             {
                 using var r = (HttpWebResponse)rq.GetResponse();
                 var ms = sw.Elapsed.TotalMilliseconds;
-                if ((int)r.StatusCode != 200) { refused = Explain((int)r.StatusCode, r.Headers["Retry-After"]); return null; }
+                if ((int)r.StatusCode != 200)
+                {
+                    refused = Explain((int)r.StatusCode, r.Headers["Retry-After"]);
+                    return null;
+                }
                 using (r.GetResponseStream()) { }
                 return Math.Max(0, ms - ServerTime(r.Headers["Server-Timing"]));
             }
             catch (Exception ex)
             {
-                if (!ct.IsCancellationRequested) refused = Refusal(ex);
+                if (!ct.IsCancellationRequested)
+                {
+                    refused = Refusal(ex);
+                }
                 return null;
             }
         }
 
         public static double ServerTime(string header)
         {
-            if (string.IsNullOrEmpty(header)) return 0;
+            if (string.IsNullOrEmpty(header))
+            {
+                return 0;
+            }
             return Regex.Matches(header, @"cfSpeed(?:Edge|Worker);dur=([0-9.]+)").Cast<Match>()
                 .Sum(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
         }
@@ -608,11 +798,22 @@ namespace Vigie.Core
             {
                 string refused = null;
                 var ms = await Task.Run(() => Probe(plan, ct, out refused)).ConfigureAwait(false);
-                if (refused != null) { res.IdleNote = refused; break; }
-                if (ms.HasValue) all.Add(ms.Value);
+                if (refused != null)
+                {
+                    res.IdleNote = refused;
+                    break;
+                }
+                if (ms.HasValue)
+                {
+                    all.Add(ms.Value);
+                }
                 await Task.Delay(60, ct).ConfigureAwait(false);
             }
-            if (all.Count == 0) { res.IdleNote = res.IdleNote ?? "Aucune réponse"; return; }
+            if (all.Count == 0)
+            {
+                res.IdleNote = res.IdleNote ?? "Aucune réponse";
+                return;
+            }
             res.IdleMs = Median(all);
             res.JitterMs = all.Count < 2 ? 0 : all.Skip(1).Select((v, i) => Math.Abs(v - all[i])).Average();
         }
@@ -641,12 +842,35 @@ namespace Vigie.Core
             {
                 while (!stop.IsCancellationRequested)
                 {
-                    try { await Task.Delay(400, stop.Token).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
+                    try
+                    {
+                        await Task.Delay(400, stop.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
                     var ms = Probe(plan, stop.Token, out var refused);
-                    if (stop.IsCancellationRequested) return;
-                    if (refused != null) { probeRefused = refused; return; }
-                    if (ms.HasValue) lock (loads) loads.Add(ms.Value);
-                    else lost++;
+                    if (stop.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    if (refused != null)
+                    {
+                        probeRefused = refused;
+                        return;
+                    }
+                    if (ms.HasValue)
+                    {
+                        lock (loads)
+                        {
+                            loads.Add(ms.Value);
+                        }
+                    }
+                    else
+                    {
+                        lost++;
+                    }
                 }
             });
 
@@ -655,10 +879,18 @@ namespace Vigie.Core
             var duration = (double)plan.SecondsPerWay;
             var bestRate = 0.0;
             var nextRamp = 1.0;
-            Add(); Add();
+            Add();
+            Add();
             while (true)
             {
-                try { await Task.Delay(100, ct).ConfigureAwait(false); } catch (OperationCanceledException) { break; }
+                try
+                {
+                    await Task.Delay(100, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
                 var t = sw.Elapsed.TotalSeconds;
                 var b = Interlocked.Read(ref way.Bytes);
                 samples.Add((t, b));
@@ -668,19 +900,32 @@ namespace Vigie.Core
                 if (t >= nextRamp)
                 {
                     nextRamp += 1;
-                    if (workers.Count < plan.MaxConnections && rate >= bestRate * 1.1) { Add(); Add(); }
+                    if (workers.Count < plan.MaxConnections && rate >= bestRate * 1.1)
+                    {
+                        Add();
+                        Add();
+                    }
                     bestRate = Math.Max(bestRate, rate);
                 }
 
                 double? live = null;
-                lock (loads) if (loads.Count > 0) live = loads[loads.Count - 1];
+                lock (loads)
+                {
+                    if (loads.Count > 0)
+                    {
+                        live = loads[loads.Count - 1];
+                    }
+                }
                 progress?.Report(new SpeedTick
                 {
                     Phase = label, Down = down, Rate = rate, Elapsed = t, Bytes = b, Connections = workers.Count, LatencyMs = live,
                     Progress = Math.Min(1, Math.Max(t / duration, (double)b / way.Cap))
                 });
 
-                if (t >= duration || b >= way.Cap || way.Refused != null || Volatile.Read(ref way.Alive) == 0) break;
+                if (t >= duration || b >= way.Cap || way.Refused != null || Volatile.Read(ref way.Alive) == 0)
+                {
+                    break;
+                }
             }
 
             sw.Stop();
@@ -691,20 +936,43 @@ namespace Vigie.Core
             side.Connections = workers.Count;
             side.Bytes = Interlocked.Read(ref way.Bytes);
             side.Capped = side.Bytes >= way.Cap;
-            lock (loads) if (loads.Count > 0) side.LoadMs = Median(loads);
+            lock (loads)
+            {
+                if (loads.Count > 0)
+                {
+                    side.LoadMs = Median(loads);
+                }
+            }
             side.LoadNote = probeRefused ?? (lost > 0 ? lost + " sonde(s) sans réponse" : null);
 
-            if (ct.IsCancellationRequested) side.Problem = "Annulé";
-            else if (way.Refused == null && !side.Capped && sw.Elapsed.TotalSeconds < duration) { side.Problem = "Transfert interrompu"; side.Detail = way.Failure; }
+            if (ct.IsCancellationRequested)
+            {
+                side.Problem = "Annulé";
+            }
+            else if (way.Refused == null && !side.Capped && sw.Elapsed.TotalSeconds < duration)
+            {
+                side.Problem = "Transfert interrompu";
+                side.Detail = way.Failure;
+            }
             else
             {
                 var end = samples[samples.Count - 1];
                 var start = samples.First(s => s.T >= end.T * .4);
                 side.Seconds = end.T - start.T;
                 // Après un refus, seules des données couvrant assez de temps restent une vraie mesure.
-                if (way.Refused != null && side.Seconds < 1) side.Problem = way.Refused;
-                else if (side.Seconds < .8 || end.B <= start.B) side.Problem = "Mesure trop courte pour donner un chiffre fiable";
-                else { side.Rate = (end.B - start.B) / side.Seconds; side.Limited = way.Refused; }
+                if (way.Refused != null && side.Seconds < 1)
+                {
+                    side.Problem = way.Refused;
+                }
+                else if (side.Seconds < .8 || end.B <= start.B)
+                {
+                    side.Problem = "Mesure trop courte pour donner un chiffre fiable";
+                }
+                else
+                {
+                    side.Rate = (end.B - start.B) / side.Seconds;
+                    side.Limited = way.Refused;
+                }
             }
             return side;
         }
@@ -720,29 +988,51 @@ namespace Vigie.Core
                 while (!w.Stop.IsCancellationRequested && w.Refused == null)
                 {
                     var room = w.Cap - Interlocked.Read(ref w.Bytes);
-                    if (room <= 0) return;
+                    if (room <= 0)
+                    {
+                        return;
+                    }
                     var n = Math.Min(size, Math.Max(room, Block));
                     var sw = Stopwatch.StartNew();
                     try
                     {
-                        if (w.Down) Pull(w, n, buffer);
-                        else Push(w, n);
+                        if (w.Down)
+                        {
+                            Pull(w, n, buffer);
+                        }
+                        else
+                        {
+                            Push(w, n);
+                        }
                         fails = 0;
                         var pace = n / Math.Max(.01, sw.Elapsed.TotalSeconds);
                         size = Math.Max(1L << 18, Math.Min(w.Down ? MaxDownChunk : MaxUpChunk, (long)(pace * 2)));
                     }
                     catch (Exception ex)
                     {
-                        if (w.Stop.IsCancellationRequested) return;
+                        if (w.Stop.IsCancellationRequested)
+                        {
+                            return;
+                        }
                         var refused = Refusal(ex);
-                        if (refused != null) { Interlocked.CompareExchange(ref w.Refused, refused, null); return; }
+                        if (refused != null)
+                        {
+                            Interlocked.CompareExchange(ref w.Refused, refused, null);
+                            return;
+                        }
                         w.Failure = ex.Message;
-                        if (++fails >= 3) return;
+                        if (++fails >= 3)
+                        {
+                            return;
+                        }
                         Thread.Sleep(200);
                     }
                 }
             }
-            finally { Interlocked.Decrement(ref w.Alive); }
+            finally
+            {
+                Interlocked.Decrement(ref w.Alive);
+            }
         }
 
         private static void Pull(Way w, long n, byte[] buffer)
@@ -750,8 +1040,17 @@ namespace Vigie.Core
             var rq = Make(w.Plan.BaseUrl + "/__down?bytes=" + n + "&measId=" + Stopwatch.GetTimestamp(), DataGroup, 8000);
             using var reg = w.Stop.Token.Register(rq.Abort);
             using var r = (HttpWebResponse)rq.GetResponse();
-            if ((int)r.StatusCode != 200) { Interlocked.CompareExchange(ref w.Refused, Explain((int)r.StatusCode, r.Headers["Retry-After"]), null); return; }
-            if (r.ContentLength != n) { Interlocked.CompareExchange(ref w.Refused, "Réponse inattendue du serveur : proxy ou filtrage ?", null); rq.Abort(); return; }
+            if ((int)r.StatusCode != 200)
+            {
+                Interlocked.CompareExchange(ref w.Refused, Explain((int)r.StatusCode, r.Headers["Retry-After"]), null);
+                return;
+            }
+            if (r.ContentLength != n)
+            {
+                Interlocked.CompareExchange(ref w.Refused, "Réponse inattendue du serveur : proxy ou filtrage ?", null);
+                rq.Abort();
+                return;
+            }
             using var s = r.GetResponseStream();
             int read;
             var got = 0L;
@@ -759,9 +1058,16 @@ namespace Vigie.Core
             {
                 got += read;
                 Interlocked.Add(ref w.Bytes, read);
-                if (w.Stop.IsCancellationRequested) { rq.Abort(); return; }
+                if (w.Stop.IsCancellationRequested)
+                {
+                    rq.Abort();
+                    return;
+                }
             }
-            if (got < n) throw new IOException("Réponse tronquée par le réseau.");
+            if (got < n)
+            {
+                throw new IOException("Réponse tronquée par le réseau.");
+            }
         }
 
         private static void Push(Way w, long n)
@@ -779,16 +1085,26 @@ namespace Vigie.Core
                 for (var left = n; left > 0;)
                 {
                     var chunk = (int)Math.Min(Block, left);
-                    if (offset + chunk > noise.Length) offset = 0;
+                    if (offset + chunk > noise.Length)
+                    {
+                        offset = 0;
+                    }
                     s.Write(noise, offset, chunk);
                     offset += chunk;
                     left -= chunk;
                     Interlocked.Add(ref w.Bytes, chunk);
-                    if (w.Stop.IsCancellationRequested) { rq.Abort(); return; }
+                    if (w.Stop.IsCancellationRequested)
+                    {
+                        rq.Abort();
+                        return;
+                    }
                 }
             }
             using var r = (HttpWebResponse)rq.GetResponse();
-            if ((int)r.StatusCode != 200) Interlocked.CompareExchange(ref w.Refused, Explain((int)r.StatusCode, r.Headers["Retry-After"]), null);
+            if ((int)r.StatusCode != 200)
+            {
+                Interlocked.CompareExchange(ref w.Refused, Explain((int)r.StatusCode, r.Headers["Retry-After"]), null);
+            }
         }
     }
 
@@ -832,11 +1148,23 @@ namespace Vigie.Core
 
         public static int MaskToPrefix(string mask)
         {
-            if (!IsIPv4(mask)) return -1;
+            if (!IsIPv4(mask))
+            {
+                return -1;
+            }
             var m = ToUint(mask);
             var n = 0;
-            while (n < 32 && (m & (0x80000000u >> n)) != 0) n++;
-            for (var i = n; i < 32; i++) if ((m & (0x80000000u >> i)) != 0) return -1;
+            while (n < 32 && (m & (0x80000000u >> n)) != 0)
+            {
+                n++;
+            }
+            for (var i = n; i < 32; i++)
+            {
+                if ((m & (0x80000000u >> i)) != 0)
+                {
+                    return -1;
+                }
+            }
             return n;
         }
 
@@ -845,19 +1173,40 @@ namespace Vigie.Core
         /// <summary>Contrôle complet d'une configuration statique. Retourne null si elle est valide, sinon le motif du refus.</summary>
         public static string CheckStatic(string ip, string mask, string gateway)
         {
-            if (!IsIPv4(ip)) return "L'adresse IPv4 n'est pas valide.";
+            if (!IsIPv4(ip))
+            {
+                return "L'adresse IPv4 n'est pas valide.";
+            }
             var prefix = MaskToPrefix(mask);
-            if (prefix < 8 || prefix > 30) return "Le masque n'est pas valide (bits contigus, /8 à /30).";
+            if (prefix < 8 || prefix > 30)
+            {
+                return "Le masque n'est pas valide (bits contigus, /8 à /30).";
+            }
             var a = ToUint(ip);
             var m = PrefixMask(prefix);
-            if (a >> 24 == 0 || a >> 24 == 127 || a >> 28 >= 14 || (a >> 16) == 0xA9FE) return "Cette adresse n'est pas attribuable à une carte.";
-            if ((a & ~m) == 0 || (a & ~m) == ~m) return "Cette adresse est celle du réseau ou de diffusion.";
+            if (a >> 24 == 0 || a >> 24 == 127 || a >> 28 >= 14 || (a >> 16) == 0xA9FE)
+            {
+                return "Cette adresse n'est pas attribuable à une carte.";
+            }
+            if ((a & ~m) == 0 || (a & ~m) == ~m)
+            {
+                return "Cette adresse est celle du réseau ou de diffusion.";
+            }
             if (!string.IsNullOrEmpty(gateway))
             {
-                if (!IsIPv4(gateway)) return "La passerelle n'est pas une IPv4 valide.";
+                if (!IsIPv4(gateway))
+                {
+                    return "La passerelle n'est pas une IPv4 valide.";
+                }
                 var g = ToUint(gateway);
-                if ((g & m) != (a & m)) return "La passerelle n'est pas dans le sous-réseau de l'adresse.";
-                if (g == a) return "La passerelle ne peut pas être l'adresse de la carte.";
+                if ((g & m) != (a & m))
+                {
+                    return "La passerelle n'est pas dans le sous-réseau de l'adresse.";
+                }
+                if (g == a)
+                {
+                    return "La passerelle ne peut pas être l'adresse de la carte.";
+                }
             }
             return null;
         }
@@ -866,10 +1215,26 @@ namespace Vigie.Core
         public static string CleanHost(string s)
         {
             s = (s ?? "").Trim();
-            if (s.Length == 0 || s.Length > 253) return null;
-            if (IsIp(s)) return s;
-            if (s.StartsWith("-")) return null;
-            try { s = new IdnMapping().GetAscii(s); } catch { return null; }
+            if (s.Length == 0 || s.Length > 253)
+            {
+                return null;
+            }
+            if (IsIp(s))
+            {
+                return s;
+            }
+            if (s.StartsWith("-", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            try
+            {
+                s = new IdnMapping().GetAscii(s);
+            }
+            catch
+            {
+                return null;
+            }
             return Regex.IsMatch(s, @"^[A-Za-z0-9_]([A-Za-z0-9._\-]*[A-Za-z0-9_])?\.?$") ? s : null;
         }
 
@@ -897,8 +1262,14 @@ namespace Vigie.Core
 
         private static string KindOf(NetworkInterfaceType t, string desc)
         {
-            if (Regex.IsMatch(desc ?? "", "wi-?fi|wireless|802\\.11|wlan", RegexOptions.IgnoreCase) || t == NetworkInterfaceType.Wireless80211) return "Wi-Fi";
-            if (Regex.IsMatch(desc ?? "", "bluetooth", RegexOptions.IgnoreCase)) return "Bluetooth";
+            if (Regex.IsMatch(desc ?? "", "wi-?fi|wireless|802\\.11|wlan", RegexOptions.IgnoreCase) || t == NetworkInterfaceType.Wireless80211)
+            {
+                return "Wi-Fi";
+            }
+            if (Regex.IsMatch(desc ?? "", "bluetooth", RegexOptions.IgnoreCase))
+            {
+                return "Bluetooth";
+            }
             switch (t)
             {
                 case NetworkInterfaceType.Tunnel: return "Tunnel";
@@ -920,7 +1291,9 @@ namespace Vigie.Core
             try
             {
                 foreach (var o in Health.Query("SELECT InterfaceIndex,DHCPEnabled,DHCPServer,DHCPLeaseObtained,DHCPLeaseExpires FROM Win32_NetworkAdapterConfiguration"))
+                {
                     configs[Convert.ToInt32(o["InterfaceIndex"])] = o;
+                }
 
                 foreach (var o in Health.Query("SELECT Name,NetConnectionID,NetEnabled,NetConnectionStatus,MACAddress,Speed,InterfaceIndex,PNPDeviceID,GUID,ConfigManagerErrorCode FROM Win32_NetworkAdapter WHERE NetConnectionID IS NOT NULL"))
                 {
@@ -941,7 +1314,10 @@ namespace Vigie.Core
                         IfIndex = o["InterfaceIndex"] == null ? 0 : Convert.ToInt32(o["InterfaceIndex"]),
                         Up = enabled && status == 2,
                     };
-                    if (long.TryParse(o["Speed"]?.ToString(), out var sp) && sp > 0 && sp < long.MaxValue) n.Speed = sp;
+                    if (long.TryParse(o["Speed"]?.ToString(), out var sp) && sp > 0 && sp < long.MaxValue)
+                    {
+                        n.Speed = sp;
+                    }
                     n.Level = n.Up ? "Good" : n.Disabled ? "Off" : "Warn";
                     n.Kind = KindOf(NetworkInterfaceType.Ethernet, desc);
                     n.IsWifi = n.Kind == "Wi-Fi";
@@ -959,12 +1335,21 @@ namespace Vigie.Core
             catch { }   // WMI cassé : les interfaces actives restent listées par l'API native ci-dessous
 
             NetworkInterface[] natives;
-            try { natives = NetworkInterface.GetAllNetworkInterfaces(); }
-            catch { natives = new NetworkInterface[0]; }
+            try
+            {
+                natives = NetworkInterface.GetAllNetworkInterfaces();
+            }
+            catch
+            {
+                natives = new NetworkInterface[0];
+            }
 
             foreach (var ni in natives)
             {
-                if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                {
+                    continue;
+                }
                 if (!list.TryGetValue(ni.Id, out var n))
                 {
                     var up = ni.OperationalStatus == OperationalStatus.Up;
@@ -978,8 +1363,15 @@ namespace Vigie.Core
                     list[ni.Id] = n;
                 }
                 n.Native = ni;
-                if (n.Speed <= 0 && ni.Speed > 0) n.Speed = ni.Speed;
-                try { FillIp(n, ni); } catch { }
+                if (n.Speed <= 0 && ni.Speed > 0)
+                {
+                    n.Speed = ni.Speed;
+                }
+                try
+                {
+                    FillIp(n, ni);
+                }
+                catch { }
             }
 
             return list.Values.OrderByDescending(n => n.Up).ThenBy(n => n.IsVirtual).ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -996,23 +1388,46 @@ namespace Vigie.Core
                     n.V4Prefix.Add(u.PrefixLength);
                     n.V4Masks.Add(ToIp(PrefixMask(u.PrefixLength)));
                 }
-                else if (u.Address.AddressFamily == AddressFamily.InterNetworkV6) n.V6.Add(u.Address.ToString());
+                else if (u.Address.AddressFamily == AddressFamily.InterNetworkV6)
+                {
+                    n.V6.Add(u.Address.ToString());
+                }
             }
             n.Gateways.AddRange(p.GatewayAddresses.Select(g => g.Address.ToString()).OrderBy(g => g.IndexOf(':') >= 0));
             n.Dns.AddRange(p.DnsAddresses.Select(d => d.ToString()));
             try
             {
                 var v4 = p.GetIPv4Properties();
-                if (v4 != null) { n.Mtu = v4.Mtu; if (n.IfIndex == 0) n.IfIndex = v4.Index; if (v4.IsDhcpEnabled) n.Dhcp = true; }
+                if (v4 != null)
+                {
+                    n.Mtu = v4.Mtu;
+                    if (n.IfIndex == 0)
+                    {
+                        n.IfIndex = v4.Index;
+                    }
+                    if (v4.IsDhcpEnabled)
+                    {
+                        n.Dhcp = true;
+                    }
+                }
             }
             catch { }
-            if (string.IsNullOrEmpty(n.DhcpServer)) n.DhcpServer = p.DhcpServerAddresses.FirstOrDefault()?.ToString() ?? "";
+            if (string.IsNullOrEmpty(n.DhcpServer))
+            {
+                n.DhcpServer = p.DhcpServerAddresses.FirstOrDefault()?.ToString() ?? "";
+            }
         }
 
         private static DateTime? Dmtf(object o)
         {
-            try { return o == null ? (DateTime?)null : ManagementDateTimeConverter.ToDateTime(o.ToString()); }
-            catch { return null; }
+            try
+            {
+                return o == null ? (DateTime?)null : ManagementDateTimeConverter.ToDateTime(o.ToString());
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static string FormatMac(PhysicalAddress a)
@@ -1027,33 +1442,58 @@ namespace Vigie.Core
             rx = tx = 0;
             try
             {
-                if (n?.Native == null) return false;
+                if (n?.Native == null)
+                {
+                    return false;
+                }
                 var s = n.Native.GetIPStatistics();
-                rx = s.BytesReceived; tx = s.BytesSent;
+                rx = s.BytesReceived;
+                tx = s.BytesSent;
                 return true;
             }
-            catch { return false; }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>Indice de l'interface portant la route par défaut. Ne génère aucun trafic.</summary>
         public static int BestInterface()
         {
-            try { return GetBestInterface(0x08080808, out var i) == 0 ? (int)i : 0; }
-            catch { return 0; }
+            try
+            {
+                return GetBestInterface(0x08080808, out var i) == 0 ? (int)i : 0;
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
         public static bool IsRemoteSession()
         {
-            try { return GetSystemMetrics(0x1000) != 0; }
-            catch { return false; }
+            try
+            {
+                return GetSystemMetrics(0x1000) != 0;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>Vrai si couper cette carte coupe la session Bureau à distance en cours.</summary>
         public static bool CarriesRemoteSession(NicInfo n)
         {
-            if (!IsRemoteSession()) return false;
+            if (!IsRemoteSession())
+            {
+                return false;
+            }
             var peers = Connections(new Dictionary<int, string>()).Where(c => c.Established && c.LocalPort == 3389).Select(c => c.Local).ToList();
-            if (peers.Count == 0) return n.IfIndex == BestInterface();
+            if (peers.Count == 0)
+            {
+                return n.IfIndex == BestInterface();
+            }
             return n.V4.Concat(n.V6).Any(a => peers.Any(p => p.StartsWith(a + ":", StringComparison.OrdinalIgnoreCase) || p.StartsWith("[" + a + "]", StringComparison.OrdinalIgnoreCase)));
         }
 
@@ -1062,7 +1502,9 @@ namespace Vigie.Core
             var d = new Dictionary<string, bool>();
             foreach (var r in await Sh.PsRows("Get-NetAdapterBinding -Name " + NetCmd.Q(alias) +
                 " -ErrorAction SilentlyContinue | Where-Object { $_.ComponentID -in 'ms_tcpip6','ms_bridge' } | Select-Object ComponentID,Enabled").ConfigureAwait(false))
+            {
                 d[r.S("ComponentID")] = r.B("Enabled");
+            }
             return d;
         }
 
@@ -1085,21 +1527,59 @@ namespace Vigie.Core
             foreach (var raw in (text ?? "").Split('\n'))
             {
                 var i = raw.IndexOf(':');
-                if (i <= 0) continue;
+                if (i <= 0)
+                {
+                    continue;
+                }
                 var key = raw.Substring(0, i).Replace(' ', ' ').Trim().ToLowerInvariant();
                 var val = raw.Substring(i + 1).Trim();
-                if (key == "nom" || key == "name") { cur = new WifiInfo { Name = val }; list.Add(cur); continue; }
-                if (cur == null) continue;
+                if (key == "nom" || key == "name")
+                {
+                    cur = new WifiInfo { Name = val };
+                    list.Add(cur);
+                    continue;
+                }
+                if (cur == null)
+                {
+                    continue;
+                }
 
-                if (key == "ssid") cur.Ssid = val;
-                else if (key.Contains("bssid")) cur.Bssid = val;
-                else if (key == "signal") cur.Signal = val;
-                else if (key == "canal" || key == "channel") cur.Channel = val;
-                else if (key.StartsWith("type de radio") || key.StartsWith("radio type")) cur.Radio = val;
-                else if (key.StartsWith("réception") || key.StartsWith("reception") || key.StartsWith("receive")) cur.RxRate = val;
-                else if (key.StartsWith("transmission") || key.StartsWith("transmit")) cur.TxRate = val;
-                else if (key.StartsWith("authentification") || key.StartsWith("authentication")) cur.Auth = val;
-                else if (key == "état" || key == "etat" || key == "state") cur.State = val;
+                if (key == "ssid")
+                {
+                    cur.Ssid = val;
+                }
+                else if (key.Contains("bssid"))
+                {
+                    cur.Bssid = val;
+                }
+                else if (key == "signal")
+                {
+                    cur.Signal = val;
+                }
+                else if (key == "canal" || key == "channel")
+                {
+                    cur.Channel = val;
+                }
+                else if (key.StartsWith("type de radio", StringComparison.Ordinal) || key.StartsWith("radio type", StringComparison.Ordinal))
+                {
+                    cur.Radio = val;
+                }
+                else if (key.StartsWith("réception", StringComparison.Ordinal) || key.StartsWith("reception", StringComparison.Ordinal) || key.StartsWith("receive", StringComparison.Ordinal))
+                {
+                    cur.RxRate = val;
+                }
+                else if (key.StartsWith("transmission", StringComparison.Ordinal) || key.StartsWith("transmit", StringComparison.Ordinal))
+                {
+                    cur.TxRate = val;
+                }
+                else if (key.StartsWith("authentification", StringComparison.Ordinal) || key.StartsWith("authentication", StringComparison.Ordinal))
+                {
+                    cur.Auth = val;
+                }
+                else if (key == "état" || key == "etat" || key == "state")
+                {
+                    cur.State = val;
+                }
             }
             return list;
         }
@@ -1113,7 +1593,10 @@ namespace Vigie.Core
         public static async Task Trace(string host, Action<TraceHop> onHop, CancellationToken ct, int maxHops = 30)
         {
             var dest = (await Resolve(host).ConfigureAwait(false)).FirstOrDefault();
-            if (dest == null) throw new InvalidOperationException("Nom introuvable.");
+            if (dest == null)
+            {
+                throw new InvalidOperationException("Nom introuvable.");
+            }
             var buffer = new byte[32];
             for (var ttl = 1; ttl <= maxHops; ttl++)
             {
@@ -1133,23 +1616,42 @@ namespace Vigie.Core
                         if (r.Status == IPStatus.Success || r.Status == IPStatus.TtlExpired)
                         {
                             from = r.Address;
-                            if (best == null || sw.ElapsedMilliseconds < best) best = sw.ElapsedMilliseconds;
-                            if (r.Status == IPStatus.Success) reached = true;
+                            if (best == null || sw.ElapsedMilliseconds < best)
+                            {
+                                best = sw.ElapsedMilliseconds;
+                            }
+                            if (r.Status == IPStatus.Success)
+                            {
+                                reached = true;
+                            }
                         }
                     }
                     catch (PingException) { }
                 }
                 var hop = new TraceHop { Hop = ttl, Address = from?.ToString() ?? "*", Rtt = best, Name = "" };
                 onHop(hop);
-                if (from != null) _ = NameOf(from, n => { hop.Name = n; onHop(hop); });
-                if (reached) return;
+                if (from != null)
+                {
+                    _ = NameOf(from, n =>
+                    {
+                        hop.Name = n;
+                        onHop(hop);
+                    });
+                }
+                if (reached)
+                {
+                    return;
+                }
             }
         }
 
         private static async Task NameOf(IPAddress ip, Action<string> done)
         {
             var n = await ReverseName(ip).ConfigureAwait(false);
-            if (!string.IsNullOrEmpty(n)) done(n);
+            if (!string.IsNullOrEmpty(n))
+            {
+                done(n);
+            }
         }
 
         public static async Task<string> ReverseName(IPAddress ip, int timeoutMs = 1500)
@@ -1157,23 +1659,38 @@ namespace Vigie.Core
             try
             {
                 var t = Dns.GetHostEntryAsync(ip);
-                if (await Task.WhenAny(t, Task.Delay(timeoutMs)).ConfigureAwait(false) != t) return "";
+                if (await Task.WhenAny(t, Task.Delay(timeoutMs)).ConfigureAwait(false) != t)
+                {
+                    return "";
+                }
                 var name = (await t.ConfigureAwait(false)).HostName;
                 return name == ip.ToString() ? "" : name;
             }
-            catch { return ""; }
+            catch
+            {
+                return "";
+            }
         }
 
         private static async Task<IPAddress[]> Resolve(string host)
         {
-            if (IPAddress.TryParse(host, out var ip)) return new[] { ip };
+            if (IPAddress.TryParse(host, out var ip))
+            {
+                return new[] { ip };
+            }
             try
             {
                 var t = Dns.GetHostAddressesAsync(host);
-                if (await Task.WhenAny(t, Task.Delay(5000)).ConfigureAwait(false) != t) return new IPAddress[0];
+                if (await Task.WhenAny(t, Task.Delay(5000)).ConfigureAwait(false) != t)
+                {
+                    return new IPAddress[0];
+                }
                 return await t.ConfigureAwait(false);
             }
-            catch { return new IPAddress[0]; }
+            catch
+            {
+                return new IPAddress[0];
+            }
         }
 
         // ---------- Ping unitaire ----------
@@ -1188,7 +1705,10 @@ namespace Vigie.Core
                 var r = await p.SendPingAsync(host, timeoutMs).ConfigureAwait(false);
                 return r.Status == IPStatus.Success ? (r.RoundtripTime, r.Options?.Ttl ?? 0) : ((long?)null, 0);
             }
-            catch { return (null, 0); }
+            catch
+            {
+                return (null, 0);
+            }
         }
 
         // ---------- DNS comparé ----------
@@ -1226,14 +1746,22 @@ namespace Vigie.Core
             var blocks = Regex.Split((text ?? "").Replace("\r", ""), "\n[ \t]*\n");
             var ips = new List<string>();
             foreach (var b in blocks.Skip(1))
+            {
                 foreach (var line in b.Split('\n'))
                 {
-                    if (line.TrimStart().StartsWith("***")) continue;
+                    if (line.TrimStart().StartsWith("***", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
                     // Les valeurs sont après « : » ; les lignes de suite (adresses multiples) sont indentées.
                     var i = line.IndexOf(": ", StringComparison.Ordinal);
                     var v = (i >= 0 ? line.Substring(i + 1) : line).Trim().TrimEnd(',');
-                    if (IsIp(v) && !ips.Contains(v)) ips.Add(v);
+                    if (IsIp(v) && !ips.Contains(v))
+                    {
+                        ips.Add(v);
+                    }
                 }
+            }
             ips.Sort(StringComparer.Ordinal);
             return ips;
         }
@@ -1243,15 +1771,33 @@ namespace Vigie.Core
         {
             var sys = a[0];
             var pub = a.Skip(1).Where(x => !x.Failed).ToList();
-            if (sys.Failed && pub.Count > 0) return "Le résolveur système échoue alors que les serveurs publics répondent : DNS local en panne ou filtrage probable.";
-            if (sys.Failed) return "Aucune réponse nulle part : nom inexistant ou DNS sortant bloqué.";
-            if (pub.Count == 0) return "Les serveurs publics ne répondent pas, le système oui : le port 53 sortant est sans doute filtré ou redirigé.";
-            var sinkhole = sys.Ips.Any(i => i == "0.0.0.0" || i == "::" || i.StartsWith("127.")) && !pub.Any(p => p.Ips.Any(i => i == "0.0.0.0" || i.StartsWith("127.")));
-            if (sinkhole) return "Le résolveur système renvoie une adresse nulle : nom bloqué par un filtrage DNS.";
+            if (sys.Failed && pub.Count > 0)
+            {
+                return "Le résolveur système échoue alors que les serveurs publics répondent : DNS local en panne ou filtrage probable.";
+            }
+            if (sys.Failed)
+            {
+                return "Aucune réponse nulle part : nom inexistant ou DNS sortant bloqué.";
+            }
+            if (pub.Count == 0)
+            {
+                return "Les serveurs publics ne répondent pas, le système oui : le port 53 sortant est sans doute filtré ou redirigé.";
+            }
+            var sinkhole = sys.Ips.Any(i => i == "0.0.0.0" || i == "::" || i.StartsWith("127.", StringComparison.Ordinal)) && !pub.Any(p => p.Ips.Any(i => i == "0.0.0.0" || i.StartsWith("127.", StringComparison.Ordinal)));
+            if (sinkhole)
+            {
+                return "Le résolveur système renvoie une adresse nulle : nom bloqué par un filtrage DNS.";
+            }
             var sysPrivate = sys.Ips.Where(IsIPv4).Any(i => IsRfc1918(ToUint(i)));
             var pubPrivate = pub.Any(p => p.Ips.Where(IsIPv4).Any(i => IsRfc1918(ToUint(i))));
-            if (sysPrivate && !pubPrivate) return "Le résolveur système renvoie une adresse privée, pas les serveurs publics : DNS interne ou redirection locale.";
-            if (pub.Any(p => p.Ips.Intersect(sys.Ips).Any())) return "Réponses cohérentes : pas de signe de redirection.";
+            if (sysPrivate && !pubPrivate)
+            {
+                return "Le résolveur système renvoie une adresse privée, pas les serveurs publics : DNS interne ou redirection locale.";
+            }
+            if (pub.Any(p => p.Ips.Intersect(sys.Ips).Any()))
+            {
+                return "Réponses cohérentes : pas de signe de redirection.";
+            }
             return "Adresses différentes : normal pour un site sur CDN, à vérifier s'il s'agit d'un site simple.";
         }
 
@@ -1267,9 +1813,18 @@ namespace Vigie.Core
         public static string HttpsUrl(string input)
         {
             input = (input ?? "").Trim();
-            if (input.Length == 0) return null;
-            if (!input.Contains("://")) input = "https://" + input;
-            if (!Uri.TryCreate(input, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) return null;
+            if (input.Length == 0)
+            {
+                return null;
+            }
+            if (!input.Contains("://"))
+            {
+                input = "https://" + input;
+            }
+            if (!Uri.TryCreate(input, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)
+            {
+                return null;
+            }
             return CleanHost(u.IdnHost) == null ? null : u.AbsoluteUri;
         }
 
@@ -1307,9 +1862,15 @@ namespace Vigie.Core
             }
             catch (WebException ex) when (ex.Response is HttpWebResponse h)
             {
-                using (h) res.Status = (int)h.StatusCode + " " + h.StatusDescription;
+                using (h)
+                {
+                    res.Status = (int)h.StatusCode + " " + h.StatusDescription;
+                }
             }
-            catch (Exception ex) { res.Error = ex.Message; }
+            catch (Exception ex)
+            {
+                res.Error = ex.Message;
+            }
             res.Ms = sw.ElapsedMilliseconds;
             return res;
         });
@@ -1339,7 +1900,10 @@ namespace Vigie.Core
             {
                 return (false, sw.ElapsedMilliseconds, "Nom introuvable");
             }
-            catch (Exception ex) { return (false, sw.ElapsedMilliseconds, ex.Message); }
+            catch (Exception ex)
+            {
+                return (false, sw.ElapsedMilliseconds, ex.Message);
+            }
         }
 
         /// <summary>Sonde de connectivité de Windows : tout écart à la réponse attendue trahit un portail. Sur clic explicite uniquement.</summary>
@@ -1353,14 +1917,23 @@ namespace Vigie.Core
                 using var r = (HttpWebResponse)rq.GetResponse();
                 using var s = new StreamReader(r.GetResponseStream());
                 var body = s.ReadToEnd();
-                if ((int)r.StatusCode >= 300) return "Portail captif probable : redirection vers " + r.Headers["Location"];
+                if ((int)r.StatusCode >= 300)
+                {
+                    return "Portail captif probable : redirection vers " + r.Headers["Location"];
+                }
                 return body.Trim() == "Microsoft Connect Test" ? "Pas de portail captif : accès Internet direct." : "Portail captif probable : réponse réécrite par le réseau.";
             }
             catch (WebException ex) when (ex.Response is HttpWebResponse h)
             {
-                using (h) return "Portail captif probable : le réseau répond " + (int)h.StatusCode + ".";
+                using (h)
+                {
+                    return "Portail captif probable : le réseau répond " + (int)h.StatusCode + ".";
+                }
             }
-            catch (Exception ex) { return "Test impossible : " + ex.Message; }
+            catch (Exception ex)
+            {
+                return "Test impossible : " + ex.Message;
+            }
         });
 
         /// <summary>Sur clic explicite uniquement : contacte api.ipify.org.</summary>
@@ -1375,7 +1948,10 @@ namespace Vigie.Core
                 var ip = s.ReadToEnd().Trim();
                 return IsIp(ip) ? "IP publique : " + ip : "Réponse inattendue du service.";
             }
-            catch (Exception ex) { return "Test impossible : " + ex.Message; }
+            catch (Exception ex)
+            {
+                return "Test impossible : " + ex.Message;
+            }
         });
 
         // ---------- Voisinage ----------
@@ -1389,20 +1965,43 @@ namespace Vigie.Core
             var best = BestInterface();
             var res = new List<(NetSubnet S, bool Active)>();
             NetworkInterface[] all;
-            try { all = NetworkInterface.GetAllNetworkInterfaces(); }
-            catch { return new List<NetSubnet>(); }
+            try
+            {
+                all = NetworkInterface.GetAllNetworkInterfaces();
+            }
+            catch
+            {
+                return new List<NetSubnet>();
+            }
             foreach (var ni in all.Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback))
             {
                 IPInterfaceProperties p;
-                try { p = ni.GetIPProperties(); } catch { continue; }
+                try
+                {
+                    p = ni.GetIPProperties();
+                }
+                catch
+                {
+                    continue;
+                }
                 var idx = 0;
-                try { idx = p.GetIPv4Properties()?.Index ?? 0; } catch { }
+                try
+                {
+                    idx = p.GetIPv4Properties()?.Index ?? 0;
+                }
+                catch { }
                 foreach (var u in p.UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork))
                 {
                     var ip = ToUint(u.Address);
-                    if (!IsRfc1918(ip)) continue;
+                    if (!IsRfc1918(ip))
+                    {
+                        continue;
+                    }
                     var s = SubnetFor(ip, u.PrefixLength, ni.Name);
-                    if (s != null && !res.Any(r => r.S.Network == s.Network && r.S.Prefix == s.Prefix)) res.Add((s, idx == best));
+                    if (s != null && !res.Any(r => r.S.Network == s.Network && r.S.Prefix == s.Prefix))
+                    {
+                        res.Add((s, idx == best));
+                    }
                 }
             }
             return res.OrderByDescending(r => r.Active).Select(r => r.S).ToList();
@@ -1410,7 +2009,10 @@ namespace Vigie.Core
 
         public static NetSubnet SubnetFor(uint ip, int prefix, string alias)
         {
-            if (prefix <= 0 || prefix > 30) return null;
+            if (prefix <= 0 || prefix > 30)
+            {
+                return null;
+            }
             var reduced = prefix < 22;
             var p = reduced ? 24 : prefix;
             return new NetSubnet { Network = ip & PrefixMask(p), Prefix = p, RealPrefix = prefix, Reduced = reduced, OwnIp = ToIp(ip), Alias = alias };
@@ -1419,22 +2021,40 @@ namespace Vigie.Core
         /// <summary>Garde-fou final avant tout balayage. Retourne null si autorisé, sinon le motif.</summary>
         public static string CheckScan(NetSubnet s, IEnumerable<NetSubnet> own)
         {
-            if (s == null) return "Aucun sous-réseau sélectionné.";
-            if (s.Prefix < 22) return "Balayage plus large que /22 refusé.";
-            if (!IsRfc1918(s.Network) || !IsRfc1918(s.Network | ~PrefixMask(s.Prefix))) return "Seules les plages privées RFC1918 sont autorisées.";
-            if (!own.Any(o => o.Network == s.Network && o.Prefix == s.Prefix)) return "Ce sous-réseau n'est pas celui d'une carte de ce poste.";
+            if (s == null)
+            {
+                return "Aucun sous-réseau sélectionné.";
+            }
+            if (s.Prefix < 22)
+            {
+                return "Balayage plus large que /22 refusé.";
+            }
+            if (!IsRfc1918(s.Network) || !IsRfc1918(s.Network | ~PrefixMask(s.Prefix)))
+            {
+                return "Seules les plages privées RFC1918 sont autorisées.";
+            }
+            if (!own.Any(o => o.Network == s.Network && o.Prefix == s.Prefix))
+            {
+                return "Ce sous-réseau n'est pas celui d'une carte de ce poste.";
+            }
             return null;
         }
 
         public static IEnumerable<uint> Hosts(uint network, int prefix)
         {
             var size = 1u << (32 - prefix);
-            for (uint i = 1; i < size - 1; i++) yield return network + i;
+            for (uint i = 1; i < size - 1; i++)
+            {
+                yield return network + i;
+            }
         }
 
         public static bool InOwnSubnet(string ip, IEnumerable<NetSubnet> own)
         {
-            if (!IsIPv4(ip)) return false;
+            if (!IsIPv4(ip))
+            {
+                return false;
+            }
             var v = ToUint(ip);
             return own.Any(s => (v & PrefixMask(s.Prefix)) == s.Network);
         }
@@ -1443,7 +2063,10 @@ namespace Vigie.Core
         public static async Task Sweep(NetSubnet s, IProgress<int> progress, Action<LanHost> onHost, CancellationToken ct, bool services = false, IProgress<string> phase = null)
         {
             var err = CheckScan(s, OwnSubnets());
-            if (err != null) throw new InvalidOperationException(err);
+            if (err != null)
+            {
+                throw new InvalidOperationException(err);
+            }
             var gateway = GatewayOf(s);
 
             using var gate = new SemaphoreSlim(64);
@@ -1460,7 +2083,10 @@ namespace Vigie.Core
                     if (ms != null)
                     {
                         var host = new LanHost { Key = h, Ip = ToIp(h), Latency = ms + " ms", Rtt = ms, Ttl = ttl, Mine = ToIp(h) == s.OwnIp, Gateway = ToIp(h) == gateway };
-                        if (host.Mine) host.Name = "(ce poste)";
+                        if (host.Mine)
+                        {
+                            host.Name = "(ce poste)";
+                        }
                         found[h] = host;
                         onHost(host);
                     }
@@ -1472,14 +2098,23 @@ namespace Vigie.Core
                 }
             }).ToList();
 
-            try { await Task.WhenAll(tasks).ConfigureAwait(false); }
+            try
+            {
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+            }
             catch (OperationCanceledException) { }
 
             var arp = ArpTable();
             foreach (var kv in arp)
             {
-                if ((kv.Key & PrefixMask(s.Prefix)) != s.Network || !hosts.Contains(kv.Key)) continue;
-                if (found.TryGetValue(kv.Key, out var h)) h.Mac = kv.Value;
+                if ((kv.Key & PrefixMask(s.Prefix)) != s.Network || !hosts.Contains(kv.Key))
+                {
+                    continue;
+                }
+                if (found.TryGetValue(kv.Key, out var h))
+                {
+                    h.Mac = kv.Value;
+                }
                 else
                 {
                     var host = new LanHost { Key = kv.Key, Ip = ToIp(kv.Key), Mac = kv.Value, Latency = "muet", Gateway = ToIp(kv.Key) == gateway };
@@ -1489,18 +2124,30 @@ namespace Vigie.Core
             }
 
             // La table ARP ne contient jamais le poste lui-même.
-            foreach (var mine in found.Values.Where(h => h.Mine && h.Mac.Length == 0)) mine.Mac = OwnMac(mine.Ip);
+            foreach (var mine in found.Values.Where(h => h.Mine && h.Mac.Length == 0))
+            {
+                mine.Mac = OwnMac(mine.Ip);
+            }
 
             ct.ThrowIfCancellationRequested();
             phase?.Report("Résolution des noms…");
             var names = found.Values.Where(h => !h.Mine).Select(async h =>
             {
                 await gate.WaitAsync(ct).ConfigureAwait(false);
-                try { h.Name = await ReverseName(IPAddress.Parse(h.Ip)).ConfigureAwait(false); }
-                finally { gate.Release(); }
+                try
+                {
+                    h.Name = await ReverseName(IPAddress.Parse(h.Ip)).ConfigureAwait(false);
+                }
+                finally
+                {
+                    gate.Release();
+                }
             }).ToList();
             await Task.WhenAll(names).ConfigureAwait(false);
-            if (!services) return;
+            if (!services)
+            {
+                return;
+            }
 
             // Peu d'hôtes à la fois : treize connexions par hôte, sur le réseau de quelqu'un d'autre que ce poste.
             phase?.Report("Détection des services…");
@@ -1513,7 +2160,10 @@ namespace Vigie.Core
                     var tests = AdminPorts.Select(async p => new PortResult { Port = p.Port, Service = p.Name, Open = (await TestPort(h.Ip, p.Port, 500, ct).ConfigureAwait(false)).Open }).ToList();
                     h.SetPorts(await Task.WhenAll(tests).ConfigureAwait(false));
                 }
-                finally { slots.Release(); }
+                finally
+                {
+                    slots.Release();
+                }
             }).ToList();
             await Task.WhenAll(probes).ConfigureAwait(false);
         }
@@ -1525,7 +2175,10 @@ namespace Vigie.Core
                 return NetworkInterface.GetAllNetworkInterfaces().Where(n => n.Name == s.Alias)
                     .SelectMany(n => n.GetIPProperties().GatewayAddresses).Select(g => g.Address.ToString()).FirstOrDefault(IsIPv4) ?? "";
             }
-            catch { return ""; }
+            catch
+            {
+                return "";
+            }
         }
 
         private static string OwnMac(string ip)
@@ -1535,14 +2188,19 @@ namespace Vigie.Core
                 var ni = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.GetIPProperties().UnicastAddresses.Any(u => u.Address.ToString() == ip));
                 return ni == null ? "" : FormatMac(ni.GetPhysicalAddress());
             }
-            catch { return ""; }
+            catch
+            {
+                return "";
+            }
         }
 
         /// <summary>Scan TCP connect d'un seul hôte de ses propres sous-réseaux (ou de la boucle locale).</summary>
         public static async Task<List<PortResult>> ScanHost(string ip, IEnumerable<NetSubnet> own, CancellationToken ct)
         {
             if (!IsIPv4(ip) || !(IPAddress.IsLoopback(IPAddress.Parse(ip)) || InOwnSubnet(ip, own)))
+            {
                 throw new InvalidOperationException("Hôte hors des sous-réseaux de ce poste.");
+            }
             var tasks = AdminPorts.Select(async p =>
             {
                 var r = await TestPort(ip, p.Port, 700, ct).ConfigureAwait(false);
@@ -1555,23 +2213,56 @@ namespace Vigie.Core
         public static string GuessRole(IEnumerable<PortResult> ports)
         {
             var o = new HashSet<int>(ports.Where(p => p.Open).Select(p => p.Port));
-            if (o.Count == 0) return "Aucun port d'administration ouvert ou pare-feu strict.";
-            if (o.Contains(9100) || o.Contains(631) || o.Contains(515)) return "Probablement une imprimante.";
-            if (o.Contains(3389) || o.Contains(5985)) return o.Contains(445) ? "Probablement un poste ou serveur Windows administrable." : "Probablement une machine Windows administrable.";
-            if (o.Contains(445) || o.Contains(139)) return "Partage de fichiers : Windows, NAS ou Samba.";
-            if (o.Contains(22)) return o.Contains(80) || o.Contains(443) ? "Probablement un équipement ou serveur Linux avec interface web." : "Probablement un serveur Linux ou un équipement réseau.";
-            if (o.Contains(80) || o.Contains(443)) return "Interface web : routeur, NAS, caméra ou serveur.";
+            if (o.Count == 0)
+            {
+                return "Aucun port d'administration ouvert ou pare-feu strict.";
+            }
+            if (o.Contains(9100) || o.Contains(631) || o.Contains(515))
+            {
+                return "Probablement une imprimante.";
+            }
+            if (o.Contains(3389) || o.Contains(5985))
+            {
+                return o.Contains(445) ? "Probablement un poste ou serveur Windows administrable." : "Probablement une machine Windows administrable.";
+            }
+            if (o.Contains(445) || o.Contains(139))
+            {
+                return "Partage de fichiers : Windows, NAS ou Samba.";
+            }
+            if (o.Contains(22))
+            {
+                return o.Contains(80) || o.Contains(443) ? "Probablement un équipement ou serveur Linux avec interface web." : "Probablement un serveur Linux ou un équipement réseau.";
+            }
+            if (o.Contains(80) || o.Contains(443))
+            {
+                return "Interface web : routeur, NAS, caméra ou serveur.";
+            }
             return "Rôle indéterminé.";
         }
 
         /// <summary>Le même raisonnement en deux mots, pour la liste des hôtes.</summary>
         public static string ShortRole(ICollection<int> o)
         {
-            if (o.Contains(9100) || o.Contains(631) || o.Contains(515)) return "Imprimante";
-            if (o.Contains(3389) || o.Contains(5985)) return "Poste Windows";
-            if (o.Contains(445) || o.Contains(139)) return "Partage de fichiers";
-            if (o.Contains(22)) return "Serveur ou équipement";
-            if (o.Contains(80) || o.Contains(443)) return "Interface web";
+            if (o.Contains(9100) || o.Contains(631) || o.Contains(515))
+            {
+                return "Imprimante";
+            }
+            if (o.Contains(3389) || o.Contains(5985))
+            {
+                return "Poste Windows";
+            }
+            if (o.Contains(445) || o.Contains(139))
+            {
+                return "Partage de fichiers";
+            }
+            if (o.Contains(22))
+            {
+                return "Serveur ou équipement";
+            }
+            if (o.Contains(80) || o.Contains(443))
+            {
+                return "Interface web";
+            }
             return "";
         }
 
@@ -1580,21 +2271,33 @@ namespace Vigie.Core
             var d = new Dictionary<uint, string>();
             var size = 0;
             GetIpNetTable(IntPtr.Zero, ref size, false);
-            if (size <= 0) return d;
+            if (size <= 0)
+            {
+                return d;
+            }
             var buf = Marshal.AllocHGlobal(size);
             try
             {
-                if (GetIpNetTable(buf, ref size, false) != 0) return d;
+                if (GetIpNetTable(buf, ref size, false) != 0)
+                {
+                    return d;
+                }
                 var n = Marshal.ReadInt32(buf);
                 for (var i = 0; i < n; i++)
                 {
                     var row = buf + 4 + i * 24;
                     var len = Marshal.ReadInt32(row, 4);
                     var type = Marshal.ReadInt32(row, 20);   // 3 dynamique, 4 statique ; 2 invalide
-                    if (len != 6 || (type != 3 && type != 4)) continue;
+                    if (len != 6 || (type != 3 && type != 4))
+                    {
+                        continue;
+                    }
                     var mac = new byte[6];
                     Marshal.Copy(row + 8, mac, 0, 6);
-                    if (mac.All(b => b == 0) || mac.All(b => b == 255)) continue;
+                    if (mac.All(b => b == 0) || mac.All(b => b == 255))
+                    {
+                        continue;
+                    }
                     var b0 = Marshal.ReadByte(row, 16);
                     var b1 = Marshal.ReadByte(row, 17);
                     var b2 = Marshal.ReadByte(row, 18);
@@ -1602,7 +2305,10 @@ namespace Vigie.Core
                     d[((uint)b0 << 24) | ((uint)b1 << 16) | ((uint)b2 << 8) | b3] = string.Join(":", mac.Select(x => x.ToString("X2")));
                 }
             }
-            finally { Marshal.FreeHGlobal(buf); }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
             return d;
         }
 
@@ -1635,13 +2341,25 @@ namespace Vigie.Core
                 try
                 {
                     var code = call(buf, ref size);
-                    if (code == 122) continue;   // table grossie entre deux appels
-                    if (code != 0) return;
+                    if (code == 122)
+                    {
+                        continue;   // table grossie entre deux appels
+                    }
+                    if (code != 0)
+                    {
+                        return;
+                    }
                     var n = Marshal.ReadInt32(buf);
-                    for (var i = 0; i < n; i++) onRow(buf + 4 + i * rowSize);
+                    for (var i = 0; i < n; i++)
+                    {
+                        onRow(buf + 4 + i * rowSize);
+                    }
                     return;
                 }
-                finally { Marshal.FreeHGlobal(buf); }
+                finally
+                {
+                    Marshal.FreeHGlobal(buf);
+                }
             }
         }
 
@@ -1651,8 +2369,8 @@ namespace Vigie.Core
             var list = new List<ConnRow>();
             void Add(string proto, string la, int lp, string ra, int rp, int state, int pid)
             {
-                var udp = proto.StartsWith("UDP");
-                var six = proto.EndsWith("6");
+                var udp = proto.StartsWith("UDP", StringComparison.Ordinal);
+                var six = proto.EndsWith("6", StringComparison.Ordinal);
                 string Ep(string a, int p) => (six ? "[" + a + "]" : a) + ":" + p;
                 list.Add(new ConnRow
                 {

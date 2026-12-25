@@ -2,7 +2,6 @@
   "id": "arsenal",
   "title": "Arsenal",
   "tagline": "Toutes les commandes utiles, classées et expliquées",
-  "plan": "Pro",
   "summary": "L'Arsenal réunit 166 outils et commandes Windows, rangés en dix catégories (outils Windows, réparation, mises à jour, matériel, réseau, disques, sécurité, domaine et stratégies, processus et système, impression). Chaque entrée affiche ce qu'elle fait, ses conséquences concrètes, les droits nécessaires et la commande exacte exécutée. Le module s'adresse au technicien ou à l'utilisateur averti qui veut lancer la bonne commande sans la chercher ni la retaper. Chaque exécution est tracée dans la Boîte noire de Vigie.",
   "fundamentals": [
     {
@@ -40,10 +39,6 @@
       "text": "ActionTip construit pour chaque action une info-bulle en sections : ce que ça fait, conséquences, droits, et la commande ou la cible ouverte. Le texte des conséquences vient d'ActionNotes ; sans note dédiée, un texte par défaut dépend du type et du niveau de risque."
     },
     {
-      "title": "Contrôle de l'offre",
-      "text": "Avant toute exécution, depuis la page comme depuis la palette, Gate.Pass(Feature.Commands) vérifie que l'offre en cours autorise les commandes de l'Arsenal."
-    },
-    {
       "title": "Élévation, paramètres et confirmation",
       "text": "ActionRunner.Execute est le point d'entrée unique. Si l'action exige l'élévation et que Vigie n'est pas administrateur, il propose de relancer Vigie élevé et s'arrête. Sinon il demande les éventuels paramètres (hôte, port, dossier, lecteur), refuse toute valeur hors liste blanche, les substitue dans le script, puis demande une confirmation pour les actions Danger."
     },
@@ -54,13 +49,13 @@
   ],
   "files": [
     { "path": "Views/Pages/ArsenalPage.xaml", "role": "Mise en page : catégories, recherche, tuiles des Essentiels et liste groupée." },
-    { "path": "Views/Pages/ArsenalPage.xaml.cs", "role": "Filtrage par catégorie et par mots, contrôle de l'offre et lancement d'une action." },
+    { "path": "Views/Pages/ArsenalPage.xaml.cs", "role": "Filtrage par catégorie et par mots et lancement d'une action." },
     { "path": "Core/ActionCatalog.cs", "role": "Catalogue des 166 actions, des dix catégories et des groupes d'Essentiels." },
     { "path": "Core/ActionNotes.cs", "role": "Conséquences concrètes de chaque action, avec un texte par défaut selon le type et le risque." },
     { "path": "Core/Actions.cs", "role": "Modèle ToolAction et ActionRunner : élévation, paramètres validés, confirmation, exécution tracée." },
     { "path": "Views/ActionTip.cs", "role": "Info-bulle commune d'une action : effet, conséquences, droits, commande." },
     { "path": "Core/Sh.cs", "role": "Exécution de cmd et de PowerShell, résolution du chemin absolu des outils Windows." },
-    { "path": "Views/MainWindow.xaml.cs", "role": "Palette Ctrl+K qui expose aussi les actions du catalogue, avec le même contrôle d'offre." }
+    { "path": "Views/MainWindow.xaml.cs", "role": "Palette Ctrl+K qui expose aussi les actions du catalogue." }
   ],
   "system_calls": [
     { "what": "cmd.exe /d /s /c (chemin System32)", "why": "Exécuter les actions de type Cmd, avec System32 comme dossier courant." },
@@ -81,7 +76,6 @@
     "Une action qui exige l'élévation n'est jamais lancée sans droits : Vigie propose de se relancer en administrateur.",
     "Les outils Windows sont lancés par chemin absolu (System32, dossier Windows, PowerShell, alias du Store) et cmd démarre dans System32, pour que Windows ne cherche pas d'abord un exécutable placé à côté de Vigie.",
     "Toutes les exécutions sont tracées dans la Boîte noire avec la commande, la sortie et le code de retour.",
-    "Le contrôle d'offre Gate.Pass(Feature.Commands) s'applique aussi bien à la page qu'à la palette Ctrl+K.",
     "Les actions qui ont un contraire en proposent une : annuler le mode sans échec, annuler le redémarrage, réactiver l'hibernation.",
     "La note de la clé BitLocker avertit qu'elle s'affiche en clair, et que Vigie la retire des fiches d'intervention."
   ],

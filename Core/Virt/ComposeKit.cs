@@ -291,7 +291,10 @@ namespace Vigie.Core.Virt
         {
             var stem = t.Role == SvcRole.Data ? (t.Engine == "redis" ? "cache" : "db") : t.Id;
             var name = stem;
-            for (var i = 2; p.Services.Any(s => s.Name == name); i++) name = stem + i;
+            for (var i = 2; p.Services.Any(s => s.Name == name); i++)
+            {
+                name = stem + i;
+            }
             var published = t.Role != SvcRole.Data && t.Port > 0;
             return new ComposeService { Name = name, Template = t.Id, HostPort = published ? FreePort(p, t.Port < 1024 ? 8080 : t.Port, busy) : 0, Cpus = t.Cpus, MemMb = t.MemMb };
         }
@@ -300,7 +303,10 @@ namespace Vigie.Core.Virt
         public static int FreePort(ComposeProject p, int from, ICollection<int> busy = null)
         {
             var port = from;
-            while (port < 65535 && (p.Services.Any(s => s.HostPort == port) || busy?.Contains(port) == true)) port++;
+            while (port < 65535 && (p.Services.Any(s => s.HostPort == port) || busy?.Contains(port) == true))
+            {
+                port++;
+            }
             return port;
         }
 
@@ -322,7 +328,10 @@ namespace Vigie.Core.Virt
             while (b.Length < length)
             {
                 rng.GetBytes(buf);
-                if (buf[0] < 256 - 256 % Alphabet.Length) b.Append(Alphabet[buf[0] % Alphabet.Length]); // sans biais
+                if (buf[0] < 256 - 256 % Alphabet.Length)
+                {
+                    b.Append(Alphabet[buf[0] % Alphabet.Length]); // sans biais
+                }
             }
             return b.ToString();
         }
@@ -333,7 +342,9 @@ namespace Vigie.Core.Virt
             var result = new Dictionary<string, string>(env ?? new Dictionary<string, string>());
             var user = p.Name.Replace('-', '_');
             foreach (var v in Variables(p).Where(v => !result.ContainsKey(v.Key) || string.IsNullOrEmpty(result[v.Key])))
+            {
                 result[v.Key] = v.Value == VarKind.Secret ? NewSecret() : v.Value == VarKind.Admin ? "admin" : user;
+            }
             return result;
         }
 
@@ -344,11 +355,23 @@ namespace Vigie.Core.Virt
         /// <summary>Raison pour laquelle une valeur de secret est faible, ou null.</summary>
         public static string WeakReason(string value)
         {
-            if (string.IsNullOrEmpty(value)) return "vide";
-            if (value.Length < 16) return "trop court (" + value.Length + " signes, 16 au moins)";
+            if (string.IsNullOrEmpty(value))
+            {
+                return "vide";
+            }
+            if (value.Length < 16)
+            {
+                return "trop court (" + value.Length + " signes, 16 au moins)";
+            }
             var low = value.ToLowerInvariant();
-            if (Weak.Any(w => low.Contains(w))) return "contient un mot courant";
-            if (value.Distinct().Count() < 6) return "trop répétitif";
+            if (Weak.Any(w => low.Contains(w)))
+            {
+                return "contient un mot courant";
+            }
+            if (value.Distinct().Count() < 6)
+            {
+                return "trop répétitif";
+            }
             return null;
         }
 
@@ -361,7 +384,10 @@ namespace Vigie.Core.Virt
 
         public static string Compose(ComposeProject p)
         {
-            if (!IsValidName(p.Name)) throw new ArgumentException("Nom de projet refusé.");
+            if (!IsValidName(p.Name))
+            {
+                throw new ArgumentException("Nom de projet refusé.");
+            }
             var b = new StringBuilder();
             b.AppendLine("# Généré par Vigie. Aucun secret ici : ils sont dans " + (p.FileSecrets ? "secrets/ et .env" : ".env") + ", hors de tout dépôt.");
             b.AppendLine("name: " + p.Name);
@@ -378,12 +404,21 @@ namespace Vigie.Core.Virt
             foreach (var s in p.Services)
             {
                 var t = Template(s.Template);
-                if (t == null || !IsValidName(s.Name)) continue;
+                if (t == null || !IsValidName(s.Name))
+                {
+                    continue;
+                }
                 b.AppendLine("  " + s.Name + ":");
                 b.AppendLine("    image: " + (IsValidImage(s.Image) ? s.Image : t.Image));
                 b.AppendLine("    restart: unless-stopped");
-                if (t.WorkDir != null) b.AppendLine("    working_dir: " + t.WorkDir);
-                if (t.Command != null) b.AppendLine("    command: " + Q(t.Command));
+                if (t.WorkDir != null)
+                {
+                    b.AppendLine("    working_dir: " + t.WorkDir);
+                }
+                if (t.Command != null)
+                {
+                    b.AppendLine("    command: " + Q(t.Command));
+                }
 
                 var env = new List<string>();
                 var mine = new List<string>();
@@ -395,25 +430,59 @@ namespace Vigie.Core.Virt
                         env.Add(v.Env + "_FILE: /run/secrets/" + name);
                         mine.Add(name);
                     }
-                    else env.Add(v.Env + ": " + Q("${" + VarName(s, v) + ":?Variable manquante dans .env}"));
+                    else
+                    {
+                        env.Add(v.Env + ": " + Q("${" + VarName(s, v) + ":?Variable manquante dans .env}"));
+                    }
                 }
-                foreach (var f in t.Fixed) env.Add(f);
+                foreach (var f in t.Fixed)
+                {
+                    env.Add(f);
+                }
                 var own = s.Env ?? new Dictionary<string, string>();
                 foreach (var raw in t.Link)
                 {
                     // « ?db » ou « ?cache » en tête : la ligne n'a de sens qu'avec une base, ou un Redis, dans le projet.
                     var l = raw;
-                    if (l.StartsWith("?db ", StringComparison.Ordinal)) { if (firstDb == null) continue; l = l.Substring(4); }
-                    else if (l.StartsWith("?cache ", StringComparison.Ordinal)) { if (cache == null) continue; l = l.Substring(7); }
+                    if (l.StartsWith("?db ", StringComparison.Ordinal))
+                    {
+                        if (firstDb == null)
+                        {
+                            continue;
+                        }
+                        l = l.Substring(4);
+                    }
+                    else if (l.StartsWith("?cache ", StringComparison.Ordinal))
+                    {
+                        if (cache == null)
+                        {
+                            continue;
+                        }
+                        l = l.Substring(7);
+                    }
                     var eq = l.IndexOf('=');
                     var key = l.Substring(0, eq);
-                    if (own.ContainsKey(key)) continue; // le réglage saisi l'emporte, une clé en double casserait le YAML
+                    if (own.ContainsKey(key))
+                    {
+                        continue; // le réglage saisi l'emporte, une clé en double casserait le YAML
+                    }
                     var value = Resolve(l.Substring(eq + 1), s, firstDb, cache, host, zone);
-                    if (value != null) env.Add(key + ": " + Q(value));
+                    if (value != null)
+                    {
+                        env.Add(key + ": " + Q(value));
+                    }
                 }
                 foreach (var e in s.Env ?? new Dictionary<string, string>())
-                    if (IsValidKey(e.Key) && t.Vars.All(v => v.Env != e.Key)) env.Add(e.Key + ": " + Q(Clean(e.Value)));
-                if (t.Id == "adminer" && firstDb != null) env.Add("ADMINER_DEFAULT_SERVER: " + firstDb.Name);
+                {
+                    if (IsValidKey(e.Key) && t.Vars.All(v => v.Env != e.Key))
+                    {
+                        env.Add(e.Key + ": " + Q(Clean(e.Value)));
+                    }
+                }
+                if (t.Id == "adminer" && firstDb != null)
+                {
+                    env.Add("ADMINER_DEFAULT_SERVER: " + firstDb.Name);
+                }
                 // L'application reçoit de quoi joindre la première base du projet, par les mêmes variables.
                 if (t.Role == SvcRole.App && firstDb != null && Template(firstDb.Template) is SvcTemplate dt)
                 {
@@ -426,18 +495,27 @@ namespace Vigie.Core.Virt
                             env.Add("DB_" + v.Suffix + "_FILE: /run/secrets/" + SecretName(firstDb, v));
                             mine.Add(SecretName(firstDb, v));
                         }
-                        else env.Add("DB_" + v.Suffix + ": " + Q("${" + VarName(firstDb, v) + ":?Variable manquante dans .env}"));
+                        else
+                        {
+                            env.Add("DB_" + v.Suffix + ": " + Q("${" + VarName(firstDb, v) + ":?Variable manquante dans .env}"));
+                        }
                     }
                 }
                 if (env.Count > 0)
                 {
                     b.AppendLine("    environment:");
-                    foreach (var e in env) b.AppendLine("      " + e);
+                    foreach (var e in env)
+                    {
+                        b.AppendLine("      " + e);
+                    }
                 }
                 if (mine.Count > 0)
                 {
                     b.AppendLine("    secrets:");
-                    foreach (var m in mine.Distinct()) b.AppendLine("      - " + m);
+                    foreach (var m in mine.Distinct())
+                    {
+                        b.AppendLine("      - " + m);
+                    }
                     secrets.AddRange(mine);
                 }
 
@@ -448,35 +526,62 @@ namespace Vigie.Core.Virt
                     {
                         var spec = Volume(s, v);
                         b.AppendLine("      - " + spec);
-                        if (!spec.StartsWith("./", StringComparison.Ordinal)) volumes.Add(spec.Split(':')[0]);
+                        if (!spec.StartsWith("./", StringComparison.Ordinal))
+                        {
+                            volumes.Add(spec.Split(':')[0]);
+                        }
                     }
                 }
 
                 // Une base n'a pas d'accès sortant : le réseau back est interne. Publier son port exige aussi front.
                 var nets = new List<string>();
                 var joins = data.Count > 0 && (t.Role == SvcRole.App || t.Role == SvcRole.Tool || UsesData(t));
-                if (t.Role != SvcRole.Data || s.HostPort > 0) nets.Add("front");
-                if (t.Role == SvcRole.Data || joins) nets.Add("back");
+                if (t.Role != SvcRole.Data || s.HostPort > 0)
+                {
+                    nets.Add("front");
+                }
+                if (t.Role == SvcRole.Data || joins)
+                {
+                    nets.Add("back");
+                }
                 b.AppendLine("    networks:");
-                foreach (var n in nets) b.AppendLine("      - " + n);
+                foreach (var n in nets)
+                {
+                    b.AppendLine("      - " + n);
+                }
 
                 if (s.HostPort > 0 || t.Extra.Length > 0)
                 {
                     b.AppendLine("    ports:");
-                    if (s.HostPort > 0) b.AppendLine("      - " + Q((s.Lan ? "" : "127.0.0.1:") + s.HostPort + ":" + t.Port));
-                    foreach (var x in t.Extra) b.AppendLine("      - " + Q((s.Lan ? "" : "127.0.0.1:") + x));
+                    if (s.HostPort > 0)
+                    {
+                        b.AppendLine("      - " + Q((s.Lan ? "" : "127.0.0.1:") + s.HostPort + ":" + t.Port));
+                    }
+                    foreach (var x in t.Extra)
+                    {
+                        b.AppendLine("      - " + Q((s.Lan ? "" : "127.0.0.1:") + x));
+                    }
                 }
                 if (t.Caps.Length > 0)
                 {
                     b.AppendLine("    cap_add:");
-                    foreach (var c in t.Caps) b.AppendLine("      - " + c);
+                    foreach (var c in t.Caps)
+                    {
+                        b.AppendLine("      - " + c);
+                    }
                 }
                 if (t.Sysctls.Length > 0)
                 {
                     b.AppendLine("    sysctls:");
-                    foreach (var c in t.Sysctls) b.AppendLine("      - " + c);
+                    foreach (var c in t.Sysctls)
+                    {
+                        b.AppendLine("      - " + c);
+                    }
                 }
-                if (t.Shm != null) b.AppendLine("    shm_size: " + Q(t.Shm));
+                if (t.Shm != null)
+                {
+                    b.AppendLine("    shm_size: " + Q(t.Shm));
+                }
 
                 if (joins && t.Id != "rabbitmq")
                 {
@@ -524,7 +629,10 @@ namespace Vigie.Core.Virt
             {
                 b.AppendLine();
                 b.AppendLine("volumes:");
-                foreach (var v in volumes.Distinct()) b.AppendLine("  " + v + ": {}");
+                foreach (var v in volumes.Distinct())
+                {
+                    b.AppendLine("  " + v + ": {}");
+                }
             }
             if (secrets.Count > 0)
             {
@@ -548,19 +656,42 @@ namespace Vigie.Core.Virt
             var result = TokenRx.Replace(text, m =>
             {
                 var token = m.Groups[1].Value;
-                if (token == "host") return host;
-                if (token == "tz") return zone;
-                if (token == "url") return "http://" + host + (s.HostPort > 0 && s.HostPort != 80 ? ":" + s.HostPort.ToString(CultureInfo.InvariantCulture) : "");
+                if (token == "host")
+                {
+                    return host;
+                }
+                if (token == "tz")
+                {
+                    return zone;
+                }
+                if (token == "url")
+                {
+                    return "http://" + host + (s.HostPort > 0 && s.HostPort != 80 ? ":" + s.HostPort.ToString(CultureInfo.InvariantCulture) : "");
+                }
                 var dot = token.IndexOf('.');
                 var scope = token.Substring(0, dot);
                 var what = token.Substring(dot + 1);
                 var target = scope == "db" ? db : scope == "cache" ? cache : s;
                 var tt = target == null ? null : Template(target.Template);
-                if (tt == null) { missing = true; return ""; }
-                if (what == "host") return target.Name;
-                if (what == "port") return tt.Port.ToString(CultureInfo.InvariantCulture);
+                if (tt == null)
+                {
+                    missing = true;
+                    return "";
+                }
+                if (what == "host")
+                {
+                    return target.Name;
+                }
+                if (what == "port")
+                {
+                    return tt.Port.ToString(CultureInfo.InvariantCulture);
+                }
                 var v = tt.Vars.FirstOrDefault(x => x.Suffix == what);
-                if (v == null) { missing = true; return ""; }
+                if (v == null)
+                {
+                    missing = true;
+                    return "";
+                }
                 return "${" + VarName(target, v) + ":?Variable manquante dans .env}";
             });
             return missing ? null : result;
@@ -570,13 +701,21 @@ namespace Vigie.Core.Virt
         public static List<KeyValuePair<string, string>> SecretFiles(ComposeProject p)
         {
             var list = new List<KeyValuePair<string, string>>();
-            if (!p.FileSecrets) return list;
+            if (!p.FileSecrets)
+            {
+                return list;
+            }
             foreach (var s in p.Services)
             {
                 var t = Template(s.Template);
-                if (t == null) continue;
+                if (t == null)
+                {
+                    continue;
+                }
                 foreach (var v in t.Vars.Where(v => v.File && v.Kind == VarKind.Secret))
+                {
                     list.Add(new KeyValuePair<string, string>(SecretName(s, v), VarName(s, v)));
+                }
             }
             return list;
         }
@@ -589,7 +728,9 @@ namespace Vigie.Core.Virt
                 : "# Secrets du projet " + p.Name + ", générés par Vigie. Ne jamais versionner ni partager ce fichier.");
             var keys = Variables(p).Select(v => v.Key).Concat(env.Keys).Where(IsValidKey).Distinct().ToList();
             foreach (var k in keys)
+            {
                 b.AppendLine(k + "=" + (example ? "" : Quote(Clean(env.TryGetValue(k, out var v) ? v : ""))));
+            }
             return b.ToString();
         }
 
@@ -598,8 +739,14 @@ namespace Vigie.Core.Virt
         /// <summary>Compose interpole $ et coupe à « # » dans une valeur nue : entre apostrophes, elle est prise telle quelle.</summary>
         public static string Quote(string value)
         {
-            if (PlainRx.IsMatch(value)) return value;
-            if (value.IndexOf('\'') < 0) return "'" + value + "'";
+            if (PlainRx.IsMatch(value))
+            {
+                return value;
+            }
+            if (value.IndexOf('\'') < 0)
+            {
+                return "'" + value + "'";
+            }
             return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("$", "$$") + "\"";
         }
 
@@ -612,17 +759,33 @@ namespace Vigie.Core.Virt
             foreach (var raw in (text ?? "").Split('\n').Take(2000))
             {
                 var line = raw.TrimEnd('\r').Trim();
-                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
-                if (line.StartsWith("export ", StringComparison.Ordinal)) line = line.Substring(7).TrimStart();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                if (line.StartsWith("export ", StringComparison.Ordinal))
+                {
+                    line = line.Substring(7).TrimStart();
+                }
                 var eq = line.IndexOf('=');
-                if (eq <= 0) continue;
+                if (eq <= 0)
+                {
+                    continue;
+                }
                 var key = line.Substring(0, eq).Trim();
                 var value = line.Substring(eq + 1).Trim();
                 if (value.Length >= 2 && value[0] == '\'' && value[value.Length - 1] == '\'')
+                {
                     value = value.Substring(1, value.Length - 2);
+                }
                 else if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"')
+                {
                     value = value.Substring(1, value.Length - 2).Replace("$$", "$").Replace("\\\"", "\"").Replace("\\\\", "\\");
-                if (IsValidKey(key)) env[key] = value;
+                }
+                if (IsValidKey(key))
+                {
+                    env[key] = value;
+                }
             }
             return env;
         }
@@ -692,24 +855,46 @@ namespace Vigie.Core.Virt
         public static List<Finding> Analyze(ComposeProject p, Dictionary<string, string> env, long hostMemBytes = 0, ICollection<int> busyPorts = null)
         {
             var found = new List<Finding>();
-            if (!IsValidName(p.Name)) found.Add(new Finding { Level = FindingLevel.Block, Title = "Nom de projet refusé", Text = "Minuscules, chiffres, tiret et souligné, 41 signes au plus." });
-            if (p.Services.Count == 0) found.Add(new Finding { Level = FindingLevel.Info, Title = "Projet vide", Text = "Ajoutez des services depuis le catalogue." });
+            if (!IsValidName(p.Name))
+            {
+                found.Add(new Finding { Level = FindingLevel.Block, Title = "Nom de projet refusé", Text = "Minuscules, chiffres, tiret et souligné, 41 signes au plus." });
+            }
+            if (p.Services.Count == 0)
+            {
+                found.Add(new Finding { Level = FindingLevel.Info, Title = "Projet vide", Text = "Ajoutez des services depuis le catalogue." });
+            }
 
             foreach (var g in p.Services.GroupBy(s => s.Name).Where(g => g.Count() > 1))
+            {
                 found.Add(new Finding { Level = FindingLevel.Block, Title = "Service « " + g.Key + " » en double", Subject = g.Key });
+            }
             foreach (var s in p.Services.Where(s => !IsValidName(s.Name)))
+            {
                 found.Add(new Finding { Level = FindingLevel.Block, Title = "Nom de service refusé : " + s.Name, Subject = s.Name });
+            }
             foreach (var g in p.Services.Where(s => s.HostPort > 0).GroupBy(s => s.HostPort).Where(g => g.Count() > 1))
+            {
                 found.Add(new Finding { Level = FindingLevel.Block, Title = "Port " + g.Key + " publié deux fois", Text = string.Join(", ", g.Select(s => s.Name)) });
+            }
 
             foreach (var s in p.Services)
             {
                 var t = Template(s.Template);
-                if (t == null) { found.Add(new Finding { Level = FindingLevel.Block, Title = s.Name + " : modèle inconnu", Subject = s.Name }); continue; }
-                if (s.HostPort < 0 || s.HostPort > 65535) found.Add(new Finding { Level = FindingLevel.Block, Title = s.Name + " : port refusé", Subject = s.Name });
+                if (t == null)
+                {
+                    found.Add(new Finding { Level = FindingLevel.Block, Title = s.Name + " : modèle inconnu", Subject = s.Name });
+                    continue;
+                }
+                if (s.HostPort < 0 || s.HostPort > 65535)
+                {
+                    found.Add(new Finding { Level = FindingLevel.Block, Title = s.Name + " : port refusé", Subject = s.Name });
+                }
                 if (s.HostPort > 0 && busyPorts?.Contains(s.HostPort) == true)
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = s.Name + " : port " + s.HostPort + " déjà pris", Text = "Un programme écoute déjà sur ce port de la machine : le service ne démarrera pas.", Subject = s.Name });
+                }
                 if (t.Role == SvcRole.Data && s.HostPort > 0)
+                {
                     found.Add(new Finding
                     {
                         Level = s.Lan ? FindingLevel.Block : FindingLevel.Info,
@@ -717,25 +902,39 @@ namespace Vigie.Core.Virt
                         Text = s.Lan ? "Une base ouverte au réseau local est une cible : publiez-la sur 127.0.0.1, ou passez par Adminer." : "Pratique pour un client de base de données local. Retirez le port si personne n'en a besoin.",
                         Subject = s.Name
                     });
+                }
                 else if (s.Lan && s.HostPort > 0)
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = s.Name + " : ouvert au réseau local", Text = "Port " + s.HostPort + " joignable par les autres appareils si le pare-feu le laisse passer.", Subject = s.Name });
+                }
                 if (t.Role == SvcRole.Tool && s.Lan)
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = s.Name + " : outil d'administration exposé", Text = "Gardez-le sur 127.0.0.1 : il donne accès aux données.", Subject = s.Name });
-                if (s.MemMb > 0 && s.MemMb < 64) found.Add(new Finding { Level = FindingLevel.Warn, Title = s.Name + " : mémoire très basse", Text = s.MemMb + " Mo : le service risque d'être tué au démarrage.", Subject = s.Name });
+                }
+                if (s.MemMb > 0 && s.MemMb < 64)
+                {
+                    found.Add(new Finding { Level = FindingLevel.Warn, Title = s.Name + " : mémoire très basse", Text = s.MemMb + " Mo : le service risque d'être tué au démarrage.", Subject = s.Name });
+                }
             }
 
             foreach (var v in Variables(p))
             {
                 env.TryGetValue(v.Key, out var value);
                 if (string.IsNullOrEmpty(value))
+                {
                     found.Add(new Finding { Level = FindingLevel.Block, Title = v.Key + " vide", Text = "Compose refusera de démarrer : régénérez les secrets manquants." });
+                }
                 else if (v.Value == VarKind.Secret && WeakReason(value) is string why)
+                {
                     found.Add(new Finding { Level = FindingLevel.Warn, Title = v.Key + " faible", Text = "Secret " + why + ". Régénérez-le avant le premier lancement : une base déjà créée garde l'ancien." });
+                }
             }
 
             var mem = p.Services.Sum(s => (long)(s.MemMb > 0 ? s.MemMb : Template(s.Template)?.MemMb ?? 0)) << 20;
             if (hostMemBytes > 0 && mem > hostMemBytes / 2)
+            {
                 found.Add(new Finding { Level = FindingLevel.Warn, Title = "Mémoire réservée élevée", Text = "Les limites additionnées (" + Fmt.Size(mem) + ") dépassent la moitié de la mémoire de la machine (" + Fmt.Size(hostMemBytes) + ")." });
+            }
             return found;
         }
     }

@@ -2,7 +2,6 @@
   "id": "network",
   "title": "Réseau",
   "tagline": "Cartes, IP, DNS, outils et balayage LAN",
-  "plan": "Pro",
   "summary": "Le module Réseau réunit sur une seule page l'inventaire des cartes réseau, leur configuration (IP, DNS, MTU, liaisons), une batterie de tests de connectivité et une vue du voisinage local. Il s'adresse au technicien ou à l'utilisateur averti qui doit comprendre pourquoi une machine n'accède pas au réseau, à Internet ou à un appareil voisin. Les lectures se font sans droits administrateur ; la modification d'une carte exige l'élévation. Il est organisé en quatre onglets : Cartes, Diagnostic, Voisinage et Connexions.",
   "fundamentals": [
     {

@@ -13,7 +13,6 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Views
 {
@@ -23,7 +22,6 @@ namespace Vigie.Views
         public string Title { get; set; }
         public string Sub { get; set; }
         public string Kind { get; set; }
-        public Feature? Gated { get; set; }
         public string Module { get; set; }
         public bool NeedsAdmin { get; set; }
         public string Script;
@@ -37,9 +35,7 @@ namespace Vigie.Views
         private readonly Dictionary<string, Button> _dockButtons = new Dictionary<string, Button>();
         private readonly Dictionary<string, TextBlock> _dockIcons = new Dictionary<string, TextBlock>();
         private readonly List<PaletteItem> _paletteAll = new List<PaletteItem>();
-        private const string LockedKey = "locked";
         private UserControl _current;
-        private PlanTier _shownPlan = LicenseManager.Plan;
         private TaskCompletionSource<string> _dlg;
         private readonly Desktop.DesktopShell _desktop;
         internal Desktop.DesktopShell Desk => _desktop;
@@ -48,7 +44,7 @@ namespace Vigie.Views
         public MainWindow()
         {
             InitializeComponent();
-            _desktop = new Desktop.DesktopShell(ResolvePage) { Visibility = Visibility.Collapsed };
+            _desktop = new Desktop.DesktopShell(GetPage) { Visibility = Visibility.Collapsed };
             Grid.SetRow(_desktop, 2);
             Grid.SetRowSpan(_desktop, 2);
             ((Grid)Stage.Parent).Children.Add(_desktop);
@@ -61,17 +57,24 @@ namespace Vigie.Views
             ElevateText.Text = Elevation.IsAdmin ? "Admin" : "Élever";
             ElevateBtn.IsHitTestVisible = !Elevation.IsAdmin;
             ShowAdminBanner();
-            if (Elevation.IsAdmin) _ = WarnUnsafeFolder();
+            if (Elevation.IsAdmin)
+            {
+                _ = WarnUnsafeFolder();
+            }
             GhostChip.Visibility = Settings.Current.Ghost ? Visibility.Visible : Visibility.Collapsed;
 
             BuildDock();
-            UpdateDock();
-            UpdateAccount();
             UpdateModeButton();
             BuildPalette();
 
             JournalList.ItemsSource = Journal.Entries;
-            JournalList.SelectionChanged += (s, e) => { foreach (JournalEntry x in JournalList.Items) x.Expanded = JournalList.SelectedItem == x; };
+            JournalList.SelectionChanged += (s, e) =>
+            {
+                foreach (JournalEntry x in JournalList.Items)
+                {
+                    x.Expanded = JournalList.SelectedItem == x;
+                }
+            };
             Journal.Entries.CollectionChanged += (s, e) => JournalEmpty.Visibility = Journal.Entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             Journal.Started += OnEntryStarted;
 
@@ -80,20 +83,26 @@ namespace Vigie.Views
             Dlg.PromptSink = PromptAsync;
             Nav.Navigated += ShowPage;
             Nav.ModeChanged += OnModeChanged;
-            Core.Ad.AdLink.Changed += () => { if (Nav.Mode == AppMode.Domaine) UpdateRailDomain(); };
-            Core.Ad.AdPresence.Updated += () => { if (Nav.Mode == AppMode.Domaine) UpdateRailDomain(); };
-            LicenseManager.Changed += OnLicenseChanged;
-            AccountClient.ReachableChanged += () => Dispatcher.BeginInvoke(new Action(UpdateAccount));
-            // Ne relance que ce qui a déjà échoué : sans appel préalable, Vigie ne contacte aucun serveur.
-            var retry = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            retry.Tick += (s, e) => { if (AccountClient.Reachable == false) _ = AccountClient.Probe(); };
-            retry.Start();
-
+            Core.Ad.AdLink.Changed += () =>
+            {
+                if (Nav.Mode == AppMode.Domaine)
+                {
+                    UpdateRailDomain();
+                }
+            };
+            Core.Ad.AdPresence.Updated += () =>
+            {
+                if (Nav.Mode == AppMode.Domaine)
+                {
+                    UpdateRailDomain();
+                }
+            };
             Telemetry.Tick += () =>
             {
                 CpuText.Text = Fmt.Pct(Telemetry.Cpu);
                 RamText.Text = Fmt.Pct(Telemetry.Ram);
             };
+            Core.Updates.UpdateService.Changed += OnUpdateChanged;
             ThemeManager.Changed += ApplyVignette;
             ApplyVignette();
 
@@ -114,23 +123,39 @@ namespace Vigie.Views
             Loaded += (s, e) =>
             {
                 ElevatedDrop.Attach(this, OnFileDropped);
-                var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page="))?.Substring(7);
+                var page = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--page=", StringComparison.Ordinal))?.Substring(7);
                 // En disposition Bureau, l'accueil est le bureau lui-même : aucune fenêtre ouverte d'office.
-                if (page != null || !Nav.Desktop) Nav.Go(page ?? Nav.HomeId);
+                if (page != null || !Nav.Desktop)
+                {
+                    Nav.Go(page ?? Nav.HomeId);
+                }
                 _ = Health.Refresh();
-                if (WelcomeWizard.Needed) ShowWelcome(false);
-                else if (!Nav.ModeChosen) Root.Children.Add(new ModeChooser(true, Nav.SetMode));
+                if (WelcomeWizard.Needed)
+                {
+                    ShowWelcome(false);
+                }
+                else if (!Nav.ModeChosen)
+                {
+                    Root.Children.Add(new ModeChooser(true, Nav.SetMode));
+                }
             };
             PreviewKeyDown += OnGlobalKey;
             Root.SizeChanged += (s, e) => PlaceShell();
             Closing += (s, e) => Vigie.Visual.AppHost.ReleaseAll();
-            Closed += (s, e) => { _cmd?.CloseAll(); _ps?.CloseAll(); };
+            Closed += (s, e) =>
+            {
+                _cmd?.CloseAll();
+                _ps?.CloseAll();
+            };
         }
 
         /// <summary>Assistant de bienvenue par-dessus tout le reste ; relancé depuis les Réglages, il se ferme à tout moment.</summary>
         internal void ShowWelcome(bool replay)
         {
-            foreach (var w in Root.Children.OfType<WelcomeWizard>().ToList()) Root.Children.Remove(w);
+            foreach (var w in Root.Children.OfType<WelcomeWizard>().ToList())
+            {
+                Root.Children.Remove(w);
+            }
             Root.Children.Add(new WelcomeWizard(replay));
         }
 
@@ -145,14 +170,17 @@ namespace Vigie.Views
             _dockButtons.Clear();
             _dockIcons.Clear();
             ApplyShell();
-            if (Nav.Mode == AppMode.Domaine) { BuildRail(); return; }
+            if (Nav.Mode == AppMode.Domaine)
+            {
+                BuildRail();
+                return;
+            }
             foreach (var m in Nav.Visible)
             {
                 var icon = new TextBlock { Text = m.Glyph, Style = (Style)FindResource("T.Icon"), FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
                 var dot = new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2), Background = (Brush)FindResource("B.Accent"), Margin = new Thickness(0, 5, 0, 0), Opacity = 0 };
                 dot.SetResourceReference(Border.BackgroundProperty, "B.Accent");
-                var mark = new Vigie.Visual.LockMark { Module = m.Id, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -9, 0) };
-                var panel = new StackPanel { Children = { new Grid { Children = { icon, mark } }, dot } };
+                var panel = new StackPanel { Children = { icon, dot } };
                 var scale = new ScaleTransform(1, 1);
                 var b = new Button
                 {
@@ -177,7 +205,7 @@ namespace Vigie.Views
 
         // Le mode Serveur AD a sa propre allure : barre latérale rangée par usage, fond « plan » statique, pas de constellation.
         private static readonly string[] RailDirectory = { "adhome", "domain" };
-        private static readonly string[] RailBottom = { "account", "settings" };
+        private static readonly string[] RailBottom = { "settings" };
 
         private void ApplyShell()
         {
@@ -195,22 +223,35 @@ namespace Vigie.Views
             System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight = desk ? 0 : 52;
             Drawer.Margin = desk ? new Thickness(0, 0, 0, 62) : new Thickness(0, 52, 0, 0);
             ShowAdminBanner();
-            if (!desk) _desktop.Reset();
+            ShowUpdateBanner();
+            if (!desk)
+            {
+                _desktop.Reset();
+            }
             else
             {
                 Scrim.BeginAnimation(OpacityProperty, null);
                 Scrim.Opacity = 0;
                 Scrim.Visibility = Visibility.Hidden;
-                if (WindowState == WindowState.Normal) WindowState = WindowState.Maximized;
+                if (WindowState == WindowState.Normal)
+                {
+                    WindowState = WindowState.Maximized;
+                }
                 _desktop.UpdateTray();
             }
             var wallpaper = !ad && desk && ApplyWallpaper();
-            if (ad || !desk) WallpaperLayer.Visibility = Visibility.Collapsed;
+            if (ad || !desk)
+            {
+                WallpaperLayer.Visibility = Visibility.Collapsed;
+            }
             // Un fond fixe choisi : la scène animée s'arrête, elle ne coûte plus rien.
             Living.Visibility = ad || wallpaper ? Visibility.Collapsed : Visibility.Visible;
             Blueprint.Visibility = ad ? Visibility.Visible : Visibility.Collapsed;
             Stage.Margin = ad ? new Thickness(256, 8, 20, 14) : new Thickness(20, 8, 20, 4);
-            if (ad) UpdateRailDomain();
+            if (ad)
+            {
+                UpdateRailDomain();
+            }
         }
 
         /// <summary>Pose le fond d'écran du Bureau. False pour le fond animé du thème, ou si l'image n'est plus lisible.</summary>
@@ -226,17 +267,26 @@ namespace Vigie.Views
 
         private void OnWallpaperChanged()
         {
-            if (Nav.Mode == AppMode.Domaine || !Nav.Desktop) return;
+            if (Nav.Mode == AppMode.Domaine || !Nav.Desktop)
+            {
+                return;
+            }
             Living.Visibility = ApplyWallpaper() ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>Dock resserré pour une page en plein écran (Application Embarquée) : plus petit, marges réduites, crédit masqué.</summary>
         public void CompactDock(bool on)
         {
-            if (Nav.Desktop) return;
+            if (Nav.Desktop)
+            {
+                return;
+            }
             DockBar.LayoutTransform = on ? new ScaleTransform(.82, .82) : Transform.Identity;
             DockBar.Margin = on ? new Thickness(0, 2, 0, 6) : new Thickness(0, 4, 0, 12);
-            if (Nav.Mode != AppMode.Domaine) Credit.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            if (Nav.Mode != AppMode.Domaine)
+            {
+                Credit.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
 
         private void BuildRail()
@@ -245,7 +295,10 @@ namespace Vigie.Views
             void Section(string title, IEnumerable<Module> items, double top)
             {
                 RailItems.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("T.Label"), FontSize = 10, Margin = new Thickness(10, top, 0, 6) });
-                foreach (var m in items) RailItems.Children.Add(RailButton(m));
+                foreach (var m in items)
+                {
+                    RailItems.Children.Add(RailButton(m));
+                }
             }
             Section("ACTIVE DIRECTORY", modules.Where(m => RailDirectory.Contains(m.Id)), 2);
             Section("DIAGNOSTIC", modules.Where(m => !RailDirectory.Contains(m.Id) && !RailBottom.Contains(m.Id)), 16);
@@ -262,12 +315,9 @@ namespace Vigie.Views
 
             var icon = new TextBlock { Text = m.Glyph, Style = (Style)FindResource("T.Icon"), FontSize = 15, Width = 22, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 10, 0) };
             var title = new TextBlock { Text = m.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            var mark = new Vigie.Visual.LockMark { Module = m.Id, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 8, 0) };
             var row = new DockPanel { Height = 38, LastChildFill = true };
             DockPanel.SetDock(icon, System.Windows.Controls.Dock.Left);
-            DockPanel.SetDock(mark, System.Windows.Controls.Dock.Right);
             row.Children.Add(icon);
-            row.Children.Add(mark);
             row.Children.Add(title);
 
             var b = new Button
@@ -314,11 +364,13 @@ namespace Vigie.Views
         private void OnModeChanged()
         {
             BuildDock();
-            UpdateDock();
             UpdateModeButton();
             _paletteAll.Clear();
             BuildPalette();
-            if (!Nav.Desktop) Nav.Go(Nav.HomeId);
+            if (!Nav.Desktop)
+            {
+                Nav.Go(Nav.HomeId);
+            }
         }
 
         private void UpdateModeButton()
@@ -327,44 +379,6 @@ namespace Vigie.Views
             ModeIcon.Text = domain ? "" : "";
             ModeText.Text = domain ? "Serveur AD" : "Poste";
             ModeBtn.ToolTip = (domain ? "Mode Serveur Active Directory" : "Mode Poste de travail") + ". Cliquer pour changer de mode.";
-        }
-
-        private void UpdateDock()
-        {
-            foreach (var kv in _dockIcons) kv.Value.Opacity = Entitlements.Allows(kv.Key) ? 1 : .45;
-        }
-
-        // Le renouvellement périodique lève aussi cet événement : seul un vrai changement d'offre touche l'interface.
-        private void OnLicenseChanged()
-        {
-            UpdateAccount();
-            if (LicenseManager.Plan == _shownPlan) return;
-            _shownPlan = LicenseManager.Plan;
-            ThemeManager.Apply(Settings.Current.Theme);
-            Living.Refresh();
-            UpdateDock();
-            if (Nav.Desktop) _desktop.Refresh();
-            else Nav.Go(Nav.CurrentId);
-        }
-
-        private void UpdateAccount()
-        {
-            var signedIn = LicenseManager.SignedIn;
-            AccountBtn.Style = (Style)FindResource(signedIn ? "Btn" : "Btn.Primary");
-            AccountText.Text = !signedIn ? "Se connecter" : string.IsNullOrEmpty(LicenseManager.Email) ? "Compte" : LicenseManager.Email;
-            PlanBadge.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
-            PlanText.Text = Entitlements.PlanName(LicenseManager.Plan).ToUpperInvariant();
-            AccountBtn.ToolTip = signedIn ? LicenseManager.Email : "Connexion, offres et appareils";
-            var server = LicenseConfig.Current;
-            var offline = AccountClient.Reachable == false;
-            OfflineMark.Visibility = offline ? Visibility.Visible : Visibility.Collapsed;
-            if (offline) AccountBtn.ToolTip = server.Host + " est injoignable. Nouvelle tentative chaque minute.";
-
-            if (!LicenseConfig.Switchable) return;
-            ServerBtn.Visibility = Visibility.Visible;
-            ServerBtn.ToolTip = "Serveur de test : " + server.ApiUrl + ". Se change dans la page Compte.";
-            ServerText.Text = server.Name;
-            ServerDot.SetResourceReference(Shape.FillProperty, offline ? "B.Bad" : server.Id.Length == 0 ? "B.Warn" : "B.Good");
         }
 
         private static void Zoom(ScaleTransform t, double to)
@@ -380,10 +394,17 @@ namespace Vigie.Views
         /// Page du module, créée une seule fois puis gardée : la même instance passe de la scène du dock aux fenêtres du bureau.
         /// Null si le module n'a pas pu s'ouvrir.
         /// </summary>
-        private UserControl GetPage(Module module, string key)
+        private UserControl GetPage(Module module)
         {
-            if (_pages.TryGetValue(key, out var page)) return page;
-            try { page = key.StartsWith(LockedKey) ? new Pages.LockedPage() : module.Create(); }
+            var key = module.Id;
+            if (_pages.TryGetValue(key, out var page))
+            {
+                return page;
+            }
+            try
+            {
+                page = module.Create();
+            }
             catch (Exception ex)
             {
                 Journal.Note("Module " + module.Title + " indisponible", ex.ToString(), JournalLevel.Error);
@@ -393,24 +414,25 @@ namespace Vigie.Views
             _pages[key] = page;
             // Page outil gardée en texture devant le fond animé. L'accueil s'en passe : sa constellation la repeindrait à chaque image.
             // L'arborescence AD aussi : ses pastilles pulsent.
-            if (key != "home" && key != "adhome") page.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
+            if (key != "home" && key != "adhome")
+            {
+                page.CacheMode = new BitmapCache { SnapsToDevicePixels = true };
+            }
             page.Visibility = Visibility.Collapsed;
-            return page;
-        }
-
-        /// <summary>Bureau : chaque fenêtre a sa page, verrouillée comprise, puisque plusieurs modules s'affichent à la fois.</summary>
-        private UserControl ResolvePage(Module module)
-        {
-            var page = GetPage(module, Entitlements.Allows(module.Id) ? module.Id : LockedKey + ":" + module.Id);
-            (page as Pages.LockedPage)?.Show(module);
             return page;
         }
 
         /// <summary>Passe de la disposition dock à la disposition Bureau, ou l'inverse, sans relancer Vigie.</summary>
         public void SetLayout(string layout)
         {
-            if (layout != "dock" && layout != "bureau") return;
-            if (Settings.Current.Layout == layout) return;
+            if (layout != "dock" && layout != "bureau")
+            {
+                return;
+            }
+            if (Settings.Current.Layout == layout)
+            {
+                return;
+            }
             var keep = Nav.CurrentId;
             Settings.Current.Layout = layout;
             Settings.Save();
@@ -421,19 +443,31 @@ namespace Vigie.Views
                 _current = null;
             }
             BuildDock();
-            UpdateDock();
-            if (Nav.Mode == AppMode.Domaine) { Toast.Show("La disposition Bureau s'applique au mode Poste.", ToastKind.Info); return; }
+            if (Nav.Mode == AppMode.Domaine)
+            {
+                Toast.Show("La disposition Bureau s'applique au mode Poste.", ToastKind.Info);
+                return;
+            }
             // Le bureau tient lieu d'accueil : depuis le Pont, on arrive sur un bureau sans fenêtre.
-            if (!(Nav.Desktop && keep == Nav.HomeId)) Nav.Go(keep);
+            if (!(Nav.Desktop && keep == Nav.HomeId))
+            {
+                Nav.Go(keep);
+            }
         }
 
         private void ShowPage(string id, Point? origin)
         {
             var module = Nav.Modules.First(m => m.Id == id);
-            if (Nav.Desktop) { _desktop.Open(module, origin); return; }
-            var key = Entitlements.Allows(id) ? id : LockedKey;
-            var page = GetPage(module, key);
-            if (page == null) return;
+            if (Nav.Desktop)
+            {
+                _desktop.Open(module, origin);
+                return;
+            }
+            var page = GetPage(module);
+            if (page == null)
+            {
+                return;
+            }
             if (page.Parent != Stage)
             {
                 // Revenue du bureau, la page quitte sa fenêtre pour la scène du dock.
@@ -447,20 +481,33 @@ namespace Vigie.Views
                 (_current as IPage)?.OnLeave();
                 _current.Visibility = Visibility.Collapsed;
             }
-            (page as Pages.LockedPage)?.Show(module);
             _current = page;
             page.Visibility = Visibility.Visible;
             (page as IPage)?.OnEnter();
 
             foreach (var kv in _dockButtons)
+            {
                 ((Border)kv.Value.Tag).Opacity = kv.Key == id ? 1 : 0;
+            }
 
             // Voile retiré de l'arbre une fois effacé : même transparent, un rectangle plein écran se recompose à chaque image du fond.
             // En mode Serveur AD, le fond est déjà calme : pas de voile.
             var home = id == "home" || Nav.Mode == AppMode.Domaine;
             var fade = new DoubleAnimation(home ? 0 : .62, TimeSpan.FromMilliseconds(320));
-            if (home) fade.Completed += (s, e) => { if (_current == page) Scrim.Visibility = Visibility.Hidden; };
-            else Scrim.Visibility = Visibility.Visible;
+            if (home)
+            {
+                fade.Completed += (s, e) =>
+                {
+                    if (_current == page)
+                    {
+                        Scrim.Visibility = Visibility.Hidden;
+                    }
+                };
+            }
+            else
+            {
+                Scrim.Visibility = Visibility.Visible;
+            }
             Scrim.BeginAnimation(OpacityProperty, fade);
             Living.Dimmed = !home;
 
@@ -470,7 +517,10 @@ namespace Vigie.Views
         /// <summary>La page jaillit depuis l'étoile ou l'icône cliquée, comme un zoom de caméra.</summary>
         private void FlyIn(Point? origin)
         {
-            if (Settings.Motion == 0) return;
+            if (Settings.Motion == 0)
+            {
+                return;
+            }
             var p = origin.HasValue ? Stage.PointFromScreen(origin.Value) : new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2);
             StageScale.CenterX = p.X;
             StageScale.CenterY = p.Y;
@@ -484,14 +534,16 @@ namespace Vigie.Views
         // ---------- Barre du haut ----------
 
         private void OnSearch(object s, RoutedEventArgs e) => OpenPalette();
-        private void OnAccount(object s, RoutedEventArgs e) => Nav.Go("account");
         private void OnMinimize(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
         private void OnMaximize(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         private void OnClose(object s, RoutedEventArgs e) => Close();
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (!Elevation.Relaunch(Nav.CurrentId)) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch(Nav.CurrentId))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         private void OnAdminBannerClose(object s, RoutedEventArgs e)
@@ -527,7 +579,10 @@ namespace Vigie.Views
         private async Task WarnUnsafeFolder()
         {
             var writers = await Task.Run(Elevation.ExeWriters);
-            if (writers.Count == 0) return;
+            if (writers.Count == 0)
+            {
+                return;
+            }
             AdminTitle.Text = "Vigie tourne en administrateur depuis un dossier modifiable sans droits.";
             AdminDetail.Text = "Un programme lancé avec votre compte pourrait remplacer Vigie.exe : rangez-le dans Program Files.";
             AdminAction.Content = "Ouvrir le dossier";
@@ -546,7 +601,11 @@ namespace Vigie.Views
         /// <summary>Dépôt reçu en élévation : la page ouverte le prend si elle sait quoi en faire, sinon il part à l'Autopsie.</summary>
         private void OnFileDropped(string path)
         {
-            if ((Nav.Desktop ? _desktop.ActiveBody : _current) is IFileDrop target) { target.AcceptFile(path); return; }
+            if ((Nav.Desktop ? _desktop.ActiveBody : _current) is IFileDrop target)
+            {
+                target.AcceptFile(path);
+                return;
+            }
             Pages.FilesPage.PendingFile = path;
             Nav.Go("files");
         }
@@ -555,15 +614,35 @@ namespace Vigie.Views
         {
             // Dans un terminal, Ctrl+K et Ctrl+J appartiennent au shell (kill-line, saut de ligne).
             var inTerminal = Keyboard.FocusedElement is Vigie.Visual.TerminalView;
-            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.K && !inTerminal) { OpenPalette(); e.Handled = true; }
-            else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.J && !inTerminal) { ToggleDrawer(); e.Handled = true; }
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.K && !inTerminal)
+            {
+                OpenPalette();
+                e.Handled = true;
+            }
+            else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.J && !inTerminal)
+            {
+                ToggleDrawer();
+                e.Handled = true;
+            }
             else if (e.Key == Key.Escape)
             {
-                if (DialogHost.Visibility == Visibility.Visible) CloseDialog(null);
-                else if (Palette.Visibility == Visibility.Visible) ClosePalette();
-                else if (Drawer.Visibility == Visibility.Visible) ToggleDrawer();
+                if (DialogHost.Visibility == Visibility.Visible)
+                {
+                    CloseDialog(null);
+                }
+                else if (Palette.Visibility == Visibility.Visible)
+                {
+                    ClosePalette();
+                }
+                else if (Drawer.Visibility == Visibility.Visible)
+                {
+                    ToggleDrawer();
+                }
                 // Dans le shell, Échap lui appartient (effacer la ligne) : le panneau se masque seulement hors du terminal.
-                else if (_shellOpen != null && !inTerminal) HideShell(_shellOpen);
+                else if (_shellOpen != null && !inTerminal)
+                {
+                    HideShell(_shellOpen);
+                }
             }
         }
 
@@ -585,8 +664,15 @@ namespace Vigie.Views
                 p.Emptied += () => HideShell(p);
                 ShellHost.Children.Add(p);
             }
-            if (_shellOpen == panel) { HideShell(panel); return; }
-            if (_shellOpen != null) HideShell(_shellOpen);
+            if (_shellOpen == panel)
+            {
+                HideShell(panel);
+                return;
+            }
+            if (_shellOpen != null)
+            {
+                HideShell(_shellOpen);
+            }
             _shellOpen = panel;
             _shellAnchor = anchor;
             PlaceShell();
@@ -601,19 +687,32 @@ namespace Vigie.Views
 
         private void HideShell(ShellPanel panel)
         {
-            if (panel == null) return;
+            if (panel == null)
+            {
+                return;
+            }
             panel.Visibility = Visibility.Collapsed;
-            if (_shellOpen == panel) { _shellOpen = null; _shellAnchor = null; }
+            if (_shellOpen == panel)
+            {
+                _shellOpen = null;
+                _shellAnchor = null;
+            }
         }
 
         /// <summary>Le panneau s'aligne sur le bord droit de son bouton, juste dessous, et tient dans la fenêtre.</summary>
         private void PlaceShell()
         {
-            if (_shellOpen == null || _shellAnchor == null || Root.ActualWidth < 1) return;
+            if (_shellOpen == null || _shellAnchor == null || Root.ActualWidth < 1)
+            {
+                return;
+            }
             var corner = _shellAnchor.TranslatePoint(new Point(_shellAnchor.ActualWidth, _shellAnchor.ActualHeight), Root);
             var width = Math.Min(860, Root.ActualWidth - 32);
             var right = Math.Max(16, Root.ActualWidth - corner.X);
-            if (Root.ActualWidth - right - width < 16) right = Math.Max(16, Root.ActualWidth - width - 16);
+            if (Root.ActualWidth - right - width < 16)
+            {
+                right = Math.Max(16, Root.ActualWidth - width - 16);
+            }
             _shellOpen.Width = width;
             // Bouton de la barre des tâches, en bas : le panneau s'ouvre au-dessus, aligné sur son bord gauche.
             if (corner.Y > Root.ActualHeight / 2)
@@ -636,11 +735,20 @@ namespace Vigie.Views
         private void ToggleDrawer(bool? open = null)
         {
             var show = open ?? Drawer.Visibility != Visibility.Visible;
-            if (show == (Drawer.Visibility == Visibility.Visible)) return;
+            if (show == (Drawer.Visibility == Visibility.Visible))
+            {
+                return;
+            }
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             var a = new DoubleAnimation(show ? 460 : 0, show ? 0 : 460, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease };
-            if (show) Drawer.Visibility = Visibility.Visible;
-            else a.Completed += (x, y) => Drawer.Visibility = Visibility.Collapsed;
+            if (show)
+            {
+                Drawer.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                a.Completed += (x, y) => Drawer.Visibility = Visibility.Collapsed;
+            }
             DrawerShift.BeginAnimation(TranslateTransform.XProperty, a);
         }
 
@@ -654,7 +762,10 @@ namespace Vigie.Views
 
         private void OnStopEntry(object s, RoutedEventArgs e)
         {
-            if (((FrameworkElement)s).DataContext is JournalEntry x) x.Cancel?.Cancel();
+            if (((FrameworkElement)s).DataContext is JournalEntry x)
+            {
+                x.Cancel?.Cancel();
+            }
         }
 
         private void OnCopyJournal(object s, RoutedEventArgs e)
@@ -668,22 +779,30 @@ namespace Vigie.Views
         private void BuildPalette()
         {
             foreach (var m in Nav.Visible)
+            {
                 _paletteAll.Add(new PaletteItem { Glyph = m.Glyph, Title = m.Title, Sub = m.Tagline, Kind = "MODULE", Module = m.Id, Run = () => Nav.Go(m.Id) });
+            }
             if (Nav.Mode == AppMode.Poste)
             {
                 _paletteAll.Add(new PaletteItem { Glyph = "\uE7F4", Title = "Disposition Bureau", Sub = "Fenêtres, barre des tâches et menu Démarrer, modules rangés par dossier", Kind = "DISPOSITION", Run = () => SetLayout("bureau") });
                 _paletteAll.Add(new PaletteItem { Glyph = "\uE8A1", Title = "Disposition Dock", Sub = "Une page à la fois, modules dans le dock du bas", Kind = "DISPOSITION", Run = () => SetLayout("dock") });
             }
             foreach (var t in ThemeManager.All)
+            {
                 _paletteAll.Add(new PaletteItem
                 {
                     Glyph = "", Title = "Thème " + t.Name, Sub = t.Tagline, Kind = "THÈME",
-                    Gated = t.Free ? (Feature?)null : Feature.AllThemes,
-                    Run = () => Gate.PickTheme(t.Id)
+                    Run = () => ThemeManager.Pick(t.Id)
                 });
+            }
             foreach (var a in ActionCatalog.All)
-                _paletteAll.Add(new PaletteItem { Glyph = "", Title = a.Title, Sub = a.Desc, Kind = a.Category.ToUpperInvariant(), Gated = Feature.Commands, NeedsAdmin = a.Locked, Script = a.Id + " " + a.Script, Run = async () => { if (await Gate.Pass(Feature.Commands)) await ActionRunner.Execute(a); } });
-            foreach (var x in _paletteAll) x.Haystack = Normalize(x.Title + " " + x.Sub + " " + x.Kind + " " + x.Script);
+            {
+                _paletteAll.Add(new PaletteItem { Glyph = "", Title = a.Title, Sub = a.Desc, Kind = a.Category.ToUpperInvariant(), NeedsAdmin = a.Locked, Script = a.Id + " " + a.Script, Run = async () => await ActionRunner.Execute(a) });
+            }
+            foreach (var x in _paletteAll)
+            {
+                x.Haystack = Normalize(x.Title + " " + x.Sub + " " + x.Kind + " " + x.Script);
+            }
         }
 
         private static string Normalize(string s)
@@ -710,7 +829,11 @@ namespace Vigie.Views
             Palette.Visibility = Visibility.Visible;
             PaletteInput.Text = "";
             FilterPalette("");
-            Dispatcher.BeginInvoke(new Action(() => { PaletteInput.Focus(); Keyboard.Focus(PaletteInput); }), DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                PaletteInput.Focus();
+                Keyboard.Focus(PaletteInput);
+            }), DispatcherPriority.Input);
         }
 
         internal void ClosePalette() => Palette.Visibility = Visibility.Collapsed;
@@ -719,10 +842,13 @@ namespace Vigie.Views
         {
             var words = Normalize(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var res = _paletteAll.Where(x => words.All(w => x.Haystack.Contains(w)))
-                .OrderByDescending(x => words.Length > 0 && Normalize(x.Title).StartsWith(words[0]))
+                .OrderByDescending(x => words.Length > 0 && Normalize(x.Title).StartsWith(words[0], StringComparison.Ordinal))
                 .Take(40).ToList();
             PaletteList.ItemsSource = res;
-            if (res.Count > 0) PaletteList.SelectedIndex = 0;
+            if (res.Count > 0)
+            {
+                PaletteList.SelectedIndex = 0;
+            }
         }
 
         private void OnPaletteText(object s, TextChangedEventArgs e) => FilterPalette(PaletteInput.Text);
@@ -730,14 +856,32 @@ namespace Vigie.Views
         private void OnPaletteKey(object s, KeyEventArgs e)
         {
             var i = PaletteList.SelectedIndex;
-            if (e.Key == Key.Down) { PaletteList.SelectedIndex = Math.Min(i + 1, PaletteList.Items.Count - 1); PaletteList.ScrollIntoView(PaletteList.SelectedItem); e.Handled = true; }
-            else if (e.Key == Key.Up) { PaletteList.SelectedIndex = Math.Max(i - 1, 0); PaletteList.ScrollIntoView(PaletteList.SelectedItem); e.Handled = true; }
-            else if (e.Key == Key.Enter) { RunPaletteSelection(); e.Handled = true; }
+            if (e.Key == Key.Down)
+            {
+                PaletteList.SelectedIndex = Math.Min(i + 1, PaletteList.Items.Count - 1);
+                PaletteList.ScrollIntoView(PaletteList.SelectedItem);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Up)
+            {
+                PaletteList.SelectedIndex = Math.Max(i - 1, 0);
+                PaletteList.ScrollIntoView(PaletteList.SelectedItem);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter)
+            {
+                RunPaletteSelection();
+                e.Handled = true;
+            }
         }
 
         internal void RunPaletteSelection()
         {
-            if (PaletteList.SelectedItem is PaletteItem p) { ClosePalette(); p.Run(); }
+            if (PaletteList.SelectedItem is PaletteItem p)
+            {
+                ClosePalette();
+                p.Run();
+            }
         }
 
         private void OnPalettePick(object s, MouseButtonEventArgs e) => RunPaletteSelection();
@@ -756,7 +900,14 @@ namespace Vigie.Views
             DlgInput.Text = input ?? "";
             DialogHost.Visibility = Visibility.Visible;
             _dlg = new TaskCompletionSource<string>();
-            if (input != null) Dispatcher.BeginInvoke(new Action(() => { DlgInput.Focus(); DlgInput.SelectAll(); }), DispatcherPriority.Input);
+            if (input != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    DlgInput.Focus();
+                    DlgInput.SelectAll();
+                }), DispatcherPriority.Input);
+            }
             return _dlg.Task;
         }
 
@@ -774,7 +925,14 @@ namespace Vigie.Views
 
         private void OnDlgOk(object s, RoutedEventArgs e) => CloseDialog(DlgInput.Visibility == Visibility.Visible ? DlgInput.Text : "ok");
         private void OnDlgCancel(object s, RoutedEventArgs e) => CloseDialog(null);
-        private void OnDlgKey(object s, KeyEventArgs e) { if (e.Key == Key.Enter) { CloseDialog(DlgInput.Text); e.Handled = true; } }
+        private void OnDlgKey(object s, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                CloseDialog(DlgInput.Text);
+                e.Handled = true;
+            }
+        }
 
         // ---------- Notifications ----------
 

@@ -60,7 +60,10 @@ namespace Vigie.Views.Pages
         private void Rescale()
         {
             var z = Math.Round(Math.Max(.8, Math.Min(2.2, Math.Min(ActualWidth / 1320, ActualHeight / 720))), 2);
-            if (z == _zoom) return;
+            if (z == _zoom)
+            {
+                return;
+            }
             _zoom = z;
             Zoom = new ScaleTransform(z, z);
         }
@@ -100,7 +103,12 @@ namespace Vigie.Views.Pages
             var d = (s ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD);
             var b = new StringBuilder(d.Length);
             foreach (var c in d)
-                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                {
+                    b.Append(c);
+                }
+            }
             return b.ToString();
         }
 
@@ -131,38 +139,62 @@ namespace Vigie.Views.Pages
 
         private void OnSearchKey(object s, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter) return;
+            if (e.Key != Key.Enter)
+            {
+                return;
+            }
             var best = _cards.Where(c => c.Score > 0).OrderByDescending(c => c.Score).FirstOrDefault();
-            if (best == null) return;
+            if (best == null)
+            {
+                return;
+            }
             e.Handled = true;
             Launch(best.Id);
         }
 
         private async void OnForget(object s, RoutedEventArgs e)
         {
-            if (!await Dlg.Confirm("Oublier les passages", "Les diagnostics précédents ne serviront plus de point de comparaison. Le Rapport de cette session n'est pas touché.", "Oublier", Risk.Caution)) return;
+            if (!await Dlg.Confirm("Oublier les passages", "Les diagnostics précédents ne serviront plus de point de comparaison. Le Rapport de cette session n'est pas touché.", "Oublier", Risk.Caution))
+            {
+                return;
+            }
             Runbooks.ForgetArchive();
             FillCards();
         }
 
         private void OnCopy(object s, RoutedEventArgs e)
         {
-            if (_last == null) return;
+            if (_last == null)
+            {
+                return;
+            }
             try
             {
                 Clipboard.SetText(Runbooks.Text(_last));
                 Toast.Show("Compte rendu copié dans le presse-papiers.", ToastKind.Success);
             }
-            catch (System.Runtime.InteropServices.ExternalException) { Toast.Show("Presse-papiers occupé par une autre application, réessayer.", ToastKind.Warn); }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                Toast.Show("Presse-papiers occupé par une autre application, réessayer.", ToastKind.Warn);
+            }
         }
 
         private void OnElevate(object s, RoutedEventArgs e)
         {
-            if (!Elevation.Relaunch("triage")) Toast.Show("Élévation refusée.", ToastKind.Warn);
+            if (!Elevation.Relaunch("triage"))
+            {
+                Toast.Show("Élévation refusée.", ToastKind.Warn);
+            }
         }
 
         private void OnCard(object s, RoutedEventArgs e) => Launch((string)((Button)s).Tag);
-        private void OnAgain(object s, RoutedEventArgs e) { if (_book != null) Launch(_book.Id); }
+        private void OnAgain(object s, RoutedEventArgs e)
+        {
+            if (_book != null)
+            {
+                Launch(_book.Id);
+            }
+        }
         private void OnStop(object s, RoutedEventArgs e) => _cts?.Cancel();
 
         private void OnBack(object s, RoutedEventArgs e)
@@ -187,7 +219,10 @@ namespace Vigie.Views.Pages
         {
             var args = Environment.GetCommandLineArgs();
             var id = args.FirstOrDefault(a => a.StartsWith("--triage=", StringComparison.OrdinalIgnoreCase))?.Substring(9);
-            if (_shot || id == null || !args.Any(a => a.StartsWith("--shots=", StringComparison.OrdinalIgnoreCase))) return;
+            if (_shot || id == null || !args.Any(a => a.StartsWith("--shots=", StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
             _shot = true;
             ShotMode.Holds++;
             try
@@ -196,7 +231,10 @@ namespace Vigie.Views.Pages
                 await System.Threading.Tasks.Task.Delay(800);
                 ShotMode.Capture("triage-" + id);
             }
-            finally { ShotMode.Holds--; }
+            finally
+            {
+                ShotMode.Holds--;
+            }
         }
 
         private bool _shot;
@@ -204,7 +242,10 @@ namespace Vigie.Views.Pages
         private async System.Threading.Tasks.Task Start(string id)
         {
             var book = Runbooks.All.FirstOrDefault(b => b.Id == id);
-            if (book == null) return;
+            if (book == null)
+            {
+                return;
+            }
             _cts?.Cancel();
             var cts = new CancellationTokenSource();
             _cts = cts;
@@ -241,10 +282,16 @@ namespace Vigie.Views.Pages
 
             var res = await Runbooks.Run(book, (i, st) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (_cts == cts) Show(i, st, book.Count);
+                if (_cts == cts)
+                {
+                    Show(i, st, book.Count);
+                }
             })), cts.Token, Motion ? 320 : 0);
 
-            if (_cts != cts) return;
+            if (_cts != cts)
+            {
+                return;
+            }
             _last = res.Interrupted ? null : res;
             StopBtn.Visibility = Visibility.Collapsed;
             AgainBtn.Visibility = Visibility.Visible;
@@ -266,8 +313,13 @@ namespace Vigie.Views.Pages
                 _rows[i].BringIntoView();
             }
             else if (Motion)
+            {
                 Progress.BeginAnimation(Ring.ValueProperty, new DoubleAnimation((i + 1.0) / total, TimeSpan.FromMilliseconds(300)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            else Progress.Value = (i + 1.0) / total;
+            }
+            else
+            {
+                Progress.Value = (i + 1.0) / total;
+            }
         }
 
         private void Conclude(RunbookResult r)
@@ -292,7 +344,10 @@ namespace Vigie.Views.Pages
                 TrendText.Text = r.Trend;
                 TrendText.Visibility = Visibility.Visible;
             }
-            if (Motion) VerdictBox.BeginAnimation(OpacityProperty, new DoubleAnimation(.35, 1, TimeSpan.FromMilliseconds(420)));
+            if (Motion)
+            {
+                VerdictBox.BeginAnimation(OpacityProperty, new DoubleAnimation(.35, 1, TimeSpan.FromMilliseconds(420)));
+            }
 
             FixList.Children.Clear();
             if (r.Interrupted)
@@ -311,7 +366,10 @@ namespace Vigie.Views.Pages
             {
                 var tile = FixTile(r.Fixes[i], i == 0);
                 FixList.Children.Add(tile);
-                if (!Motion) continue;
+                if (!Motion)
+                {
+                    continue;
+                }
                 tile.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { BeginTime = TimeSpan.FromMilliseconds(delay) });
                 delay += 70;
             }
@@ -328,10 +386,15 @@ namespace Vigie.Views.Pages
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = f.Title, Style = (Style)FindResource("T.Body"), FontWeight = FontWeights.SemiBold, FontSize = 15 });
             var why = f.Why ?? a?.Desc;
-            if (!string.IsNullOrEmpty(why)) text.Children.Add(new TextBlock { Text = why, Style = (Style)FindResource("T.Sub"), FontSize = 13.5, Margin = new Thickness(0, 2, 0, 0) });
+            if (!string.IsNullOrEmpty(why))
+            {
+                text.Children.Add(new TextBlock { Text = why, Style = (Style)FindResource("T.Sub"), FontSize = 13.5, Margin = new Thickness(0, 2, 0, 0) });
+            }
             // Why dit pourquoi ce correctif ici ; Desc rappelle ce que fait la commande dans l'absolu.
             if (a != null && f.Why != null && !string.IsNullOrEmpty(a.Desc) && f.Why != a.Desc)
+            {
                 text.Children.Add(new TextBlock { Text = a.Desc, Style = (Style)FindResource("T.Sub"), FontSize = 13.5, Margin = new Thickness(0, 2, 0, 0) });
+            }
             var tag = a == null ? "Ouvre un module de Vigie" : a.RiskLabel + (a.Admin ? " · administrateur" : "");
             text.Children.Add(new TextBlock { Text = tag, Style = (Style)FindResource("T.Label"), FontSize = 12, Margin = new Thickness(0, 4, 0, 0) });
             g.Children.Add(text);
@@ -380,11 +443,16 @@ namespace Vigie.Views.Pages
                 return;
             }
             var a = f.Action;
-            if (a == null) return;
+            if (a == null)
+            {
+                return;
+            }
             // Execute ne confirme que Danger et l'élévation : un correctif proposé par un verdict se confirme toujours.
             if (a.Risk == Risk.Caution && (!a.Admin || Elevation.IsAdmin) &&
                 !await Dlg.Confirm(a.Title, a.Desc + "\n\nCette action modifie le système. Continuer ?", "Exécuter", Risk.Caution))
+            {
                 return;
+            }
             await ActionRunner.Execute(a);
         }
 
@@ -481,7 +549,11 @@ namespace Vigie.Views.Pages
                     _title.Opacity = 1;
                     _dot.SetResourceReference(Shape.StrokeProperty, "B.Accent");
                     _state.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent");
-                    if (!Motion) { _halo.Opacity = .25; return; }
+                    if (!Motion)
+                    {
+                        _halo.Opacity = .25;
+                        return;
+                    }
                     _halo.BeginAnimation(OpacityProperty, new DoubleAnimation(.5, 0, TimeSpan.FromMilliseconds(1100)) { RepeatBehavior = RepeatBehavior.Forever });
                     var grow = new DoubleAnimation(1, 2, TimeSpan.FromMilliseconds(1100)) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
                     _haloScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
@@ -502,7 +574,10 @@ namespace Vigie.Views.Pages
                 _dot.SetResourceReference(Shape.FillProperty, skipped ? "B.Bg" : key);
                 _glyph.Text = GlyphFor(st.Status);
                 _glyph.SetResourceReference(TextBlock.ForegroundProperty, skipped ? "B.Dim" : "B.OnAccent");
-                if (!_last) _fill.SetResourceReference(Shape.FillProperty, key);
+                if (!_last)
+                {
+                    _fill.SetResourceReference(Shape.FillProperty, key);
+                }
 
                 if (!string.IsNullOrEmpty(st.Finding))
                 {

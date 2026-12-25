@@ -26,11 +26,17 @@ namespace Vigie.Views.Pages
             Detail.Children.Add(Note("Carte physique", "T.Label", 10));
             var pick = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
             var free = _snap.Adapters.Where(a => !a.Bridged).OrderByDescending(a => a.Up).ThenBy(a => a.Wifi).ToList();
-            foreach (var a in free) pick.Items.Add(a.Text);
+            foreach (var a in free)
+            {
+                pick.Items.Add(a.Text);
+            }
             pick.SelectedIndex = free.FindIndex(a => a.Index == net.Adapter);
             pick.SelectionChanged += (s, e) =>
             {
-                if (pick.SelectedIndex < 0) return;
+                if (pick.SelectedIndex < 0)
+                {
+                    return;
+                }
                 net.Adapter = free[pick.SelectedIndex].Index;
                 Rebuild();
             };
@@ -45,13 +51,19 @@ namespace Vigie.Views.Pages
         private void AddCards(VmInfo vm)
         {
             var nets = NetPlanner.AllNets(_snap, _draft).Where(n => !_draft.DeleteNets.Contains(n.Id)).ToList();
-            if (nets.Count == 0) return;
+            if (nets.Count == 0)
+            {
+                return;
+            }
             Detail.Children.Add(Note("Ajouter une carte réseau", "T.Label", 12));
             var row = new Grid { Margin = new Thickness(0, 4, 0, 0) };
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var pick = new ComboBox();
-            foreach (var n in nets) pick.Items.Add(n.Name);
+            foreach (var n in nets)
+            {
+                pick.Items.Add(n.Name);
+            }
             pick.SelectedIndex = 0;
             var add = new Button { Content = "Ajouter", Style = (Style)Application.Current.FindResource("Btn"), Margin = new Thickness(8, 0, 0, 0) };
             add.Click += (s, e) =>
@@ -96,16 +108,43 @@ namespace Vigie.Views.Pages
                 var newName = name.Text.Trim();
                 if (newName != nic.Name)
                 {
-                    if (!HyperV.IsValidLabel(newName)) { Toast.Show("Nom refusé : lettres, chiffres, espace, point, tiret et souligné.", ToastKind.Error); return; }
+                    if (!HyperV.IsValidLabel(newName))
+                    {
+                        Toast.Show("Nom refusé : lettres, chiffres, espace, point, tiret et souligné.", ToastKind.Error);
+                        return;
+                    }
                     edit.Rename = newName;
                 }
-                if (!ReadInt(vlan.Text, 0, 4094, out var vl)) { Toast.Show("VLAN refusé : de 1 à 4094, ou vide.", ToastKind.Error); return; }
-                if (vl != nic.Vlan) edit.Vlan = vl;
-                if (!ReadInt(max.Text, 0, 100000, out var mb)) { Toast.Show("Débit refusé : de 1 à 100000 Mbit/s, ou vide.", ToastKind.Error); return; }
-                if (mb != nic.MaxMbps) edit.MaxMbps = mb;
-                if (guards.IsChecked != nic.Guards) edit.Guards = guards.IsChecked == true;
-                if (edit.Empty) _draft.NicEdits.Remove(nic.Id);
-                else _draft.NicEdits[nic.Id] = edit;
+                if (!ReadInt(vlan.Text, 0, 4094, out var vl))
+                {
+                    Toast.Show("VLAN refusé : de 1 à 4094, ou vide.", ToastKind.Error);
+                    return;
+                }
+                if (vl != nic.Vlan)
+                {
+                    edit.Vlan = vl;
+                }
+                if (!ReadInt(max.Text, 0, 100000, out var mb))
+                {
+                    Toast.Show("Débit refusé : de 1 à 100000 Mbit/s, ou vide.", ToastKind.Error);
+                    return;
+                }
+                if (mb != nic.MaxMbps)
+                {
+                    edit.MaxMbps = mb;
+                }
+                if (guards.IsChecked != nic.Guards)
+                {
+                    edit.Guards = guards.IsChecked == true;
+                }
+                if (edit.Empty)
+                {
+                    _draft.NicEdits.Remove(nic.Id);
+                }
+                else
+                {
+                    _draft.NicEdits[nic.Id] = edit;
+                }
                 System.Windows.Input.Keyboard.ClearFocus();
                 Changed();
             }));
@@ -128,7 +167,10 @@ namespace Vigie.Views.Pages
         {
             value = 0;
             text = (text ?? "").Trim();
-            if (text.Length == 0) return true;
+            if (text.Length == 0)
+            {
+                return true;
+            }
             return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value >= min && value <= max;
         }
 
@@ -137,11 +179,17 @@ namespace Vigie.Views.Pages
         /// <summary>Lecture par SSH, à son rythme : la configuration d'un invité change rarement.</summary>
         private async Task ReadGuestNet(Guid vm, bool force = false)
         {
-            if (!force && _guestNetRead.TryGetValue(vm, out var at) && DateTime.UtcNow - at < GuestNetEvery) return;
+            if (!force && _guestNetRead.TryGetValue(vm, out var at) && DateTime.UtcNow - at < GuestNetEvery)
+            {
+                return;
+            }
             _guestNetRead[vm] = DateTime.UtcNow;
             var ip = _snap.Nics.Where(n => n.Vm == vm).Select(n => n.Ip).FirstOrDefault(x => x != null);
             var user = VmNet.SshUser(vm);
-            if (ip == null || string.IsNullOrEmpty(user) || !DockerProbe.SshAvailable) return;
+            if (ip == null || string.IsNullOrEmpty(user) || !DockerProbe.SshAvailable)
+            {
+                return;
+            }
             try
             {
                 var r = await DockerProbe.RunPinned(ip, user, GuestNet.Remote(GuestNet.ProbeScript, false), VmKeys.Options(vm), 12);
@@ -149,7 +197,10 @@ namespace Vigie.Views.Pages
                     ? new GuestNetState { Problem = "SSH refusé : autorisez Vigie dans le panneau Paquets de la VM." }
                     : GuestNet.Parse(r.Out);
             }
-            catch (ArgumentException ex) { _guestNets[vm] = new GuestNetState { Problem = ex.Message }; }
+            catch (ArgumentException ex)
+            {
+                _guestNets[vm] = new GuestNetState { Problem = ex.Message };
+            }
             _snap.GuestNets[vm] = _guestNets[vm];
         }
 
@@ -170,7 +221,10 @@ namespace Vigie.Views.Pages
             if (vm.Running && (g == null || !g.Read))
             {
                 Detail.Children.Add(Note(g?.Problem ?? "Lecture de la configuration de la VM…"));
-                if (g == null) _ = ReadGuestNet(vm.Id).ContinueWith(_ => ShowDetail(), TaskScheduler.FromCurrentSynchronizationContext());
+                if (g == null)
+                {
+                    _ = ReadGuestNet(vm.Id).ContinueWith(_ => ShowDetail(), TaskScheduler.FromCurrentSynchronizationContext());
+                }
             }
             else if (card != null)
             {
@@ -216,15 +270,31 @@ namespace Vigie.Views.Pages
                 if (!ip.Dhcp)
                 {
                     var parts = ipBox.Text.Trim().Split('/');
-                    if (parts.Length != 2 || !Cidr.TryParseIp(parts[0], out ip.Ip) || !int.TryParse(parts[1], out ip.Bits)) { Toast.Show("Adresse refusée : écrivez-la avec son préfixe, par exemple 10.42.1.200/24.", ToastKind.Error); return; }
-                    if (gwBox.Text.Trim().Length > 0 && !Cidr.TryParseIp(gwBox.Text.Trim(), out ip.Gateway)) { Toast.Show("Passerelle refusée.", ToastKind.Error); return; }
+                    if (parts.Length != 2 || !Cidr.TryParseIp(parts[0], out ip.Ip) || !int.TryParse(parts[1], out ip.Bits))
+                    {
+                        Toast.Show("Adresse refusée : écrivez-la avec son préfixe, par exemple 10.42.1.200/24.", ToastKind.Error);
+                        return;
+                    }
+                    if (gwBox.Text.Trim().Length > 0 && !Cidr.TryParseIp(gwBox.Text.Trim(), out ip.Gateway))
+                    {
+                        Toast.Show("Passerelle refusée.", ToastKind.Error);
+                        return;
+                    }
                     foreach (var d in dnsBox.Text.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries).Take(3))
                     {
-                        if (!Cidr.TryParseIp(d, out var dns)) { Toast.Show("DNS refusé : " + d, ToastKind.Error); return; }
+                        if (!Cidr.TryParseIp(d, out var dns))
+                        {
+                            Toast.Show("DNS refusé : " + d, ToastKind.Error);
+                            return;
+                        }
                         ip.Dns.Add(dns);
                     }
                     var error = ip.Check(net.Subnet);
-                    if (error != null) { Toast.Show(error, ToastKind.Error); return; }
+                    if (error != null)
+                    {
+                        Toast.Show(error, ToastKind.Error);
+                        return;
+                    }
                     Repoint(vm.Id, nic, Cidr.Format(ip.Ip));
                 }
                 _draft.GuestIps[nic.Id] = ip;
@@ -242,7 +312,10 @@ namespace Vigie.Views.Pages
                 _draft.AddForwards.RemoveAll(a => a.Key == f.Key);
                 _draft.AddForwards.Add(new PortForward { Listen = f.Listen, Port = f.Port, To = ip, ToPort = f.ToPort, Vm = vm });
             }
-            foreach (var f in _draft.AddForwards.Where(f => f.Vm == vm && f.To == nic.Ip)) f.To = ip;
+            foreach (var f in _draft.AddForwards.Where(f => f.Vm == vm && f.To == nic.Ip))
+            {
+                f.To = ip;
+            }
         }
 
         // ---------- Ports ouverts sur l'hôte ----------
@@ -254,7 +327,10 @@ namespace Vigie.Views.Pages
         {
             Detail.Children.Add(Note("Ouvert au réseau de l'hôte", "T.Label", 12));
             var list = ForwardsOf(where).OrderBy(f => f.Port).ToList();
-            if (list.Count == 0) Detail.Children.Add(Note("Aucun port. Une VM de réseau NAT n'est joignable que depuis l'hôte : ouvrez-lui un port pour les autres appareils."));
+            if (list.Count == 0)
+            {
+                Detail.Children.Add(Note("Aucun port. Une VM de réseau NAT n'est joignable que depuis l'hôte : ouvrez-lui un port pour les autres appareils."));
+            }
             foreach (var f in list)
             {
                 var removing = _draft.RemoveForwards.Contains(f.Key);
@@ -272,8 +348,14 @@ namespace Vigie.Views.Pages
                 var x = new Button { Content = removing ? "" : "", Style = (Style)Application.Current.FindResource("Btn.Icon"), ToolTip = removing ? "Garder" : "Fermer ce port" };
                 x.Click += (s, e) =>
                 {
-                    if (adding) _draft.AddForwards.Remove(f);
-                    else if (!_draft.RemoveForwards.Remove(f.Key)) _draft.RemoveForwards.Add(f.Key);
+                    if (adding)
+                    {
+                        _draft.AddForwards.Remove(f);
+                    }
+                    else if (!_draft.RemoveForwards.Remove(f.Key))
+                    {
+                        _draft.RemoveForwards.Add(f.Key);
+                    }
                     Changed();
                 };
                 Grid.SetColumn(x, 1);
@@ -282,10 +364,16 @@ namespace Vigie.Views.Pages
             }
 
             targets = targets.Where(n => n.Ip != null || _draft.GuestIps.ContainsKey(n.Id)).ToList();
-            if (targets.Count == 0) return;
+            if (targets.Count == 0)
+            {
+                return;
+            }
 
             var pick = new ComboBox { Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var n in targets) pick.Items.Add(Vm(n.Vm)?.Name + " · " + TargetIp(n));
+            foreach (var n in targets)
+            {
+                pick.Items.Add(Vm(n.Vm)?.Name + " · " + TargetIp(n));
+            }
             pick.SelectedIndex = 0;
             Detail.Children.Add(pick);
             var vmPort = Field("Port de la VM", "80", "Port du service dans la VM, en TCP.");

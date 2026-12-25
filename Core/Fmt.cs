@@ -9,9 +9,16 @@ namespace Vigie.Core
 
         public static string Size(double bytes)
         {
-            if (bytes <= 0) return "0 o";
+            if (bytes <= 0)
+            {
+                return "0 o";
+            }
             var i = 0;
-            while (bytes >= 1024 && i < Units.Length - 1) { bytes /= 1024; i++; }
+            while (bytes >= 1024 && i < Units.Length - 1)
+            {
+                bytes /= 1024;
+                i++;
+            }
             return bytes.ToString(i == 0 ? "0" : bytes < 10 ? "0.00" : bytes < 100 ? "0.0" : "0", CultureInfo.CurrentCulture) + " " + Units[i];
         }
 
@@ -21,8 +28,14 @@ namespace Vigie.Core
 
         public static string Span(TimeSpan t)
         {
-            if (t.TotalDays >= 1) return (int)t.TotalDays + " j " + t.Hours + " h";
-            if (t.TotalHours >= 1) return (int)t.TotalHours + " h " + t.Minutes + " min";
+            if (t.TotalDays >= 1)
+            {
+                return (int)t.TotalDays + " j " + t.Hours + " h";
+            }
+            if (t.TotalHours >= 1)
+            {
+                return (int)t.TotalHours + " h " + t.Minutes + " min";
+            }
             return t.Minutes + " min";
         }
     }

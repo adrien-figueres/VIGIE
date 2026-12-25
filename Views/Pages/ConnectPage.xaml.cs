@@ -15,7 +15,6 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Vigie.Core;
 using Vigie.Core.Connect;
-using Vigie.Core.Licensing;
 using Vigie.Core.Term;
 using Vigie.Visual;
 using static Vigie.Views.Pages.PanelKit;
@@ -50,7 +49,13 @@ namespace Vigie.Views.Pages
             Term?.Detach();
             Session?.Dispose();
             Files?.Close();
-            try { if (Tunnel != null && !Tunnel.HasExited) Tunnel.Kill(); }
+            try
+            {
+                if (Tunnel != null && !Tunnel.HasExited)
+                {
+                    Tunnel.Kill();
+                }
+            }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { }
             Tunnel?.Dispose();
             Plan?.Dispose();
@@ -83,7 +88,11 @@ namespace Vigie.Views.Pages
             PreviewKeyDown += (s, e) => ConnVault.Touch();
             PreviewMouseDown += (s, e) => ConnVault.Touch();
             Tree.Drop += OnTreeDrop;
-            Tree.DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DragFormat) ? DragDropEffects.Move : DragDropEffects.None; e.Handled = true; };
+            Tree.DragOver += (s, e) =>
+            {
+                e.Effects = e.Data.GetDataPresent(DragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+                e.Handled = true;
+            };
             Tree.ContextMenu = RootMenu();
             // Une fermeture brutale de Vigie a pu laisser une configuration ou une clé déchiffrée : rien n'est encore ouvert ici.
             SshLaunch.CleanLeftovers();
@@ -97,7 +106,10 @@ namespace Vigie.Views.Pages
             {
                 _tried = true;
                 var error = ConnVault.OpenAuto();
-                if (error != null) LockText.Text = error;
+                if (error != null)
+                {
+                    LockText.Text = error;
+                }
             }
             Rebuild();
         }
@@ -114,7 +126,10 @@ namespace Vigie.Views.Pages
             var locked = d == null;
             LockPane.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
             Tree.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
-            if (locked && string.IsNullOrEmpty(LockText.Text)) LockText.Text = "Entrez le mot de passe maître. Les connexions ouvertes continuent.";
+            if (locked && string.IsNullOrEmpty(LockText.Text))
+            {
+                LockText.Text = "Entrez le mot de passe maître. Les connexions ouvertes continuent.";
+            }
             VaultLine.Text = !ConnVault.Persistent ? "Mode Fantôme ou dossier en lecture seule : le coffre ne vit qu'en mémoire."
                 : locked ? "Coffre chiffré, verrouillé."
                 : "Coffre chiffré (AES-256) · " + (ConnVault.HasMaster ? ConnVault.AutoUnlock ? "mot de passe maître et compte Windows" : "mot de passe maître" : "ouvert par votre compte Windows");
@@ -123,7 +138,10 @@ namespace Vigie.Views.Pages
                 : d.Entries.Count + " session(s) · " + d.Folders.Count + " dossier(s)" + (open > 0 ? " · " + open + " ouverte(s)" : "");
             Tree.Items.Clear();
             TreeEmpty.Visibility = !locked && d.Entries.Count == 0 && d.Folders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (locked) return;
+            if (locked)
+            {
+                return;
+            }
             var filter = Search.Text.Trim();
             Fill(Tree.Items, null, filter, new HashSet<Guid>());
         }
@@ -134,17 +152,29 @@ namespace Vigie.Views.Pages
             var any = false;
             foreach (var f in d.Folders.Where(f => f.Parent == parent).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase))
             {
-                if (!seen.Add(f.Id)) continue;
+                if (!seen.Add(f.Id))
+                {
+                    continue;
+                }
                 var node = FolderNode(f);
                 var has = Fill(node.Items, f.Id, filter, seen);
-                if (filter.Length > 0 && !has && !Match(f.Name, filter)) continue;
-                if (filter.Length > 0) node.IsExpanded = true;
+                if (filter.Length > 0 && !has && !Match(f.Name, filter))
+                {
+                    continue;
+                }
+                if (filter.Length > 0)
+                {
+                    node.IsExpanded = true;
+                }
                 into.Add(node);
                 any = true;
             }
             foreach (var e in d.Entries.Where(e => e.Folder == parent).OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
             {
-                if (filter.Length > 0 && !Match(e.Name, filter) && !Match(e.Host, filter) && !Match(e.User, filter) && !Match(ConnCatalog.Info(e.Kind).Title, filter)) continue;
+                if (filter.Length > 0 && !Match(e.Name, filter) && !Match(e.Host, filter) && !Match(e.User, filter) && !Match(ConnCatalog.Info(e.Kind).Title, filter))
+                {
+                    continue;
+                }
                 into.Add(EntryNode(e));
                 any = true;
             }
@@ -161,8 +191,20 @@ namespace Vigie.Views.Pages
             head.Children.Add(icon);
             head.Children.Add(new TextBlock { Text = f.Name, Style = Style("T.Body"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             var node = new TreeViewItem { Header = head, Tag = f, IsExpanded = f.Expanded, AllowDrop = true };
-            node.Expanded += (s, e) => { if (e.OriginalSource == node) f.Expanded = true; };
-            node.Collapsed += (s, e) => { if (e.OriginalSource == node) f.Expanded = false; };
+            node.Expanded += (s, e) =>
+            {
+                if (e.OriginalSource == node)
+                {
+                    f.Expanded = true;
+                }
+            };
+            node.Collapsed += (s, e) =>
+            {
+                if (e.OriginalSource == node)
+                {
+                    f.Expanded = false;
+                }
+            };
             node.ContextMenu = FolderMenu(f);
             Draggable(node);
             return node;
@@ -186,14 +228,26 @@ namespace Vigie.Views.Pages
                 warn.SetResourceReference(TextBlock.ForegroundProperty, "B.Warn");
                 title.Children.Add(warn);
             }
-            if (e.Kind != ConnKind.Ssh) title.Children.Add(new LockMark { Feature = Feature.Connections, Margin = new Thickness(6, 0, 0, 0) });
             text.Children.Add(title);
             text.Children.Add(new TextBlock { Text = Describe(e), Style = Style("T.Label"), TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetColumn(text, 1);
             head.Children.Add(text);
             var node = new TreeViewItem { Header = head, Tag = e, ToolTip = e.Notes };
-            node.MouseDoubleClick += (s, a) => { if (node.IsSelected) { a.Handled = true; _ = Open(e); } };
-            node.KeyDown += (s, a) => { if (a.Key == Key.Enter) _ = Open(e); };
+            node.MouseDoubleClick += (s, a) =>
+            {
+                if (node.IsSelected)
+                {
+                    a.Handled = true;
+                    _ = Open(e);
+                }
+            };
+            node.KeyDown += (s, a) =>
+            {
+                if (a.Key == Key.Enter)
+                {
+                    _ = Open(e);
+                }
+            };
             node.ContextMenu = EntryMenu(e);
             Draggable(node);
             return node;
@@ -202,7 +256,10 @@ namespace Vigie.Views.Pages
         private static string Describe(ConnEntry e)
         {
             var kind = ConnCatalog.Info(e.Kind).Title;
-            if (e.Vm != null) return kind + " · VM de ce poste";
+            if (e.Vm != null)
+            {
+                return kind + " · VM de ce poste";
+            }
             switch (e.Kind)
             {
                 case ConnKind.Serial: return kind + " · " + e.Opt("com") + " " + e.Opt("baud", "115200");
@@ -227,10 +284,19 @@ namespace Vigie.Views.Pages
             node.PreviewMouseLeftButtonDown += (s, e) => _dragStart = e.GetPosition(Tree);
             node.MouseMove += (s, e) =>
             {
-                if (e.LeftButton != MouseButtonState.Pressed || e.OriginalSource is TextBox) return;
+                if (e.LeftButton != MouseButtonState.Pressed || e.OriginalSource is TextBox)
+                {
+                    return;
+                }
                 var p = e.GetPosition(Tree);
-                if (Math.Abs(p.X - _dragStart.X) < 6 && Math.Abs(p.Y - _dragStart.Y) < 6) return;
-                if (!node.IsSelected) return;
+                if (Math.Abs(p.X - _dragStart.X) < 6 && Math.Abs(p.Y - _dragStart.Y) < 6)
+                {
+                    return;
+                }
+                if (!node.IsSelected)
+                {
+                    return;
+                }
                 e.Handled = true;
                 DragDrop.DoDragDrop(node, new DataObject(DragFormat, node.Tag), DragDropEffects.Move);
             };
@@ -238,17 +304,28 @@ namespace Vigie.Views.Pages
 
         private void OnTreeDrop(object sender, DragEventArgs e)
         {
-            if (ConnVault.Data == null || !e.Data.GetDataPresent(DragFormat)) return;
+            if (ConnVault.Data == null || !e.Data.GetDataPresent(DragFormat))
+            {
+                return;
+            }
             var moved = e.Data.GetData(DragFormat);
             var target = (e.OriginalSource as DependencyObject)?.ParentOf<TreeViewItem>()?.Tag;
             Guid? folder = target is ConnFolder f ? f.Id : target is ConnEntry te ? te.Folder : null;
             e.Handled = true;
-            if (moved is ConnEntry me) me.Folder = folder;
+            if (moved is ConnEntry me)
+            {
+                me.Folder = folder;
+            }
             else if (moved is ConnFolder mf)
             {
                 // Un dossier ne se range pas dans l'un de ses descendants.
                 for (var x = folder; x != null; x = ConnVault.Data.Folders.FirstOrDefault(y => y.Id == x)?.Parent)
-                    if (x == mf.Id) return;
+                {
+                    if (x == mf.Id)
+                    {
+                        return;
+                    }
+                }
                 mf.Parent = folder;
             }
             Persist();
@@ -280,11 +357,19 @@ namespace Vigie.Views.Pages
                 Persist();
             }));
             var move = new MenuItem { Header = "Déplacer vers" };
-            move.Items.Add(Item("Racine", () => { e.Folder = null; Persist(); }));
+            move.Items.Add(Item("Racine", () =>
+            {
+                e.Folder = null;
+                Persist();
+            }));
             foreach (var f in ConnVault.Data.Folders.OrderBy(ConnEditor.FolderPath))
             {
                 var id = f.Id;
-                move.Items.Add(Item(ConnEditor.FolderPath(f), () => { e.Folder = id; Persist(); }));
+                move.Items.Add(Item(ConnEditor.FolderPath(f), () =>
+                {
+                    e.Folder = id;
+                    Persist();
+                }));
             }
             m.Items.Add(move);
             m.Items.Add(new Separator());
@@ -300,7 +385,10 @@ namespace Vigie.Views.Pages
             m.Items.Add(Item("Renommer…", async () =>
             {
                 var name = await Dlg.Prompt("Renommer le dossier", "Nom", f.Name);
-                if (string.IsNullOrWhiteSpace(name)) return;
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    return;
+                }
                 f.Name = name.Trim();
                 Persist();
             }));
@@ -310,9 +398,18 @@ namespace Vigie.Views.Pages
             {
                 var d = ConnVault.Data;
                 var inside = d.Entries.Count(x => x.Folder == f.Id) + d.Folders.Count(x => x.Parent == f.Id);
-                if (!await Dlg.Confirm("Supprimer « " + f.Name + " »", inside == 0 ? "Le dossier est vide." : "Ses " + inside + " éléments remontent d'un niveau : aucune session n'est supprimée.", "Supprimer", Risk.Caution)) return;
-                foreach (var x in d.Entries.Where(x => x.Folder == f.Id)) x.Folder = f.Parent;
-                foreach (var x in d.Folders.Where(x => x.Parent == f.Id)) x.Parent = f.Parent;
+                if (!await Dlg.Confirm("Supprimer « " + f.Name + " »", inside == 0 ? "Le dossier est vide." : "Ses " + inside + " éléments remontent d'un niveau : aucune session n'est supprimée.", "Supprimer", Risk.Caution))
+                {
+                    return;
+                }
+                foreach (var x in d.Entries.Where(x => x.Folder == f.Id))
+                {
+                    x.Folder = f.Parent;
+                }
+                foreach (var x in d.Folders.Where(x => x.Parent == f.Id))
+                {
+                    x.Parent = f.Parent;
+                }
                 d.Folders.Remove(f);
                 Persist();
             }));
@@ -331,7 +428,10 @@ namespace Vigie.Views.Pages
         private void Persist()
         {
             var error = ConnVault.Save();
-            if (error != null) Toast.Show(error, ToastKind.Error);
+            if (error != null)
+            {
+                Toast.Show(error, ToastKind.Error);
+            }
             Rebuild();
         }
 
@@ -339,44 +439,51 @@ namespace Vigie.Views.Pages
 
         private bool Ready()
         {
-            if (ConnVault.Data != null) return true;
+            if (ConnVault.Data != null)
+            {
+                return true;
+            }
             Toast.Show("Déverrouillez d'abord le coffre.", ToastKind.Warn);
             MasterBox.Focus();
             return false;
         }
 
-        /// <summary>SSH est ouvert à tous ; les autres protocoles sont dans Pro. Passe par Gate pour revérifier le jeton signé.</summary>
-        internal static async Task<bool> Allowed(ConnKind kind) => kind == ConnKind.Ssh || await Gate.Pass(Feature.Connections);
-
-        // Une session de VM suit l'offre des VM, même en SSH.
-        private static async Task<bool> Allowed(ConnEntry e) => await Allowed(e.Kind) && (e.Vm == null || await Gate.Pass(Feature.HyperV));
-
         private void OnNew(object s, RoutedEventArgs e)
         {
-            if (Ready()) Edit(new ConnEntry { Kind = ConnKind.Ssh, Folder = SelectedFolder }, true);
+            if (Ready())
+            {
+                Edit(new ConnEntry { Kind = ConnKind.Ssh, Folder = SelectedFolder }, true);
+            }
         }
 
         private void OnNewFolder(object s, RoutedEventArgs e)
         {
-            if (Ready()) _ = NewFolder(SelectedFolder);
+            if (Ready())
+            {
+                _ = NewFolder(SelectedFolder);
+            }
         }
 
         private async Task NewFolder(Guid? parent)
         {
             var name = await Dlg.Prompt("Nouveau dossier", "Nom du dossier", "");
-            if (string.IsNullOrWhiteSpace(name)) return;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return;
+            }
             ConnVault.Data.Folders.Add(new ConnFolder { Name = name.Trim(), Parent = parent });
             Persist();
         }
 
         private async void OnImport(object s, RoutedEventArgs e)
         {
-            // VM et distributions WSL deviennent des sessions SSH de VM ou des shells locaux : réservées à Pro, comme tout protocole autre que SSH.
-            if (!Ready() || !await Gate.Pass(Feature.Connections)) return;
-            var vms = Entitlements.Allows(Feature.HyperV);
+            if (!Ready())
+            {
+                return;
+            }
             try
             {
-                var n = await ConnImport.FromMachines(vms);
+                var n = await ConnImport.FromMachines(true);
                 Persist();
                 Toast.Show(n == 0 ? "Rien de nouveau : chaque machine de ce poste a déjà sa session." : n + " session(s) ajoutée(s) dans « " + ConnImport.FolderName + " ».", n == 0 ? ToastKind.Info : ToastKind.Success);
             }
@@ -388,19 +495,39 @@ namespace Vigie.Views.Pages
 
         private void Edit(ConnEntry e, bool isNew)
         {
-            if (!Ready()) return;
+            if (!Ready())
+            {
+                return;
+            }
             ShowSide(new ConnEditor(e, isNew, async (saved, open) =>
             {
                 var d = ConnVault.Data;
-                if (d == null) { Toast.Show("Coffre verrouillé pendant l'édition : rien n'a été enregistré.", ToastKind.Error); return; }
+                if (d == null)
+                {
+                    Toast.Show("Coffre verrouillé pendant l'édition : rien n'a été enregistré.", ToastKind.Error);
+                    return;
+                }
                 var i = d.Entries.FindIndex(x => x.Id == saved.Id);
-                if (i >= 0) d.Entries[i] = saved; else d.Entries.Add(saved);
+                if (i >= 0)
+                {
+                    d.Entries[i] = saved;
+                }
+                else
+                {
+                    d.Entries.Add(saved);
+                }
                 HideSide();
                 Persist();
-                if (open) await Open(saved);
+                if (open)
+                {
+                    await Open(saved);
+                }
             }, HideSide, async gone =>
             {
-                if (await Delete(Lookup(gone.Id) ?? gone)) HideSide();
+                if (await Delete(Lookup(gone.Id) ?? gone))
+                {
+                    HideSide();
+                }
             }));
         }
 
@@ -408,7 +535,10 @@ namespace Vigie.Views.Pages
         {
             var users = ConnVault.Data.Entries.Where(x => x.Opt("jump") == e.Id.ToString() || x.Opt(ConnKeys.Tunnel) == e.Id.ToString()).Select(x => x.Name).ToList();
             var msg = "La session et ses secrets sont retirés du coffre." + (users.Count > 0 ? " Elle sert de rebond ou de tunnel à : " + string.Join(", ", users) + "." : "");
-            if (!await Dlg.Confirm("Supprimer « " + e.Name + " »", msg, "Supprimer", Risk.Danger)) return false;
+            if (!await Dlg.Confirm("Supprimer « " + e.Name + " »", msg, "Supprimer", Risk.Danger))
+            {
+                return false;
+            }
             ConnVault.Data.Entries.RemoveAll(x => x.Id == e.Id);
             Persist();
             return true;
@@ -422,7 +552,10 @@ namespace Vigie.Views.Pages
             panel.Children.Add(ConnEditor.IconPicker(() => icon, v => icon = v));
             var colors = new ComboBox { Margin = new Thickness(0, 8, 0, 0) };
             colors.Items.Add("Grise");
-            foreach (var c in ConnCatalog.Colors) colors.Items.Add(c.Substring(2));
+            foreach (var c in ConnCatalog.Colors)
+            {
+                colors.Items.Add(c.Substring(2));
+            }
             colors.SelectedIndex = f.Color == null ? 0 : Array.IndexOf(ConnCatalog.Colors, f.Color) + 1;
             panel.Children.Add(colors);
             var ok = new Button { Content = "Enregistrer", Style = Style("Btn.Primary") };
@@ -452,15 +585,23 @@ namespace Vigie.Views.Pages
                 var text = new StackPanel();
                 var name = new StackPanel { Orientation = Orientation.Horizontal };
                 name.Children.Add(new TextBlock { Text = k.Title, Style = Style("T.Body"), FontWeight = FontWeights.SemiBold });
-                if (k.Kind != ConnKind.Ssh) name.Children.Add(new LockMark { Feature = Feature.Connections, Margin = new Thickness(6, 0, 0, 0) });
                 text.Children.Add(name);
                 text.Children.Add(new TextBlock { Text = k.Tagline, Style = Style("T.Label"), TextWrapping = TextWrapping.Wrap });
-                if (!k.Encrypted) text.Children.Add(new TextBlock { Text = k.Kind == ConnKind.Browser ? "Chiffré en https:// seulement" : k.Kind == ConnKind.Ftp ? "Chiffré en FTPS seulement" : "Non chiffré : tunnel SSH conseillé", Style = Style("T.Label"), Foreground = (Brush)FindResource("B.Warn"), TextWrapping = TextWrapping.Wrap });
+                if (!k.Encrypted)
+                {
+                    text.Children.Add(new TextBlock { Text = k.Kind == ConnKind.Browser ? "Chiffré en https:// seulement" : k.Kind == ConnKind.Ftp ? "Chiffré en FTPS seulement" : "Non chiffré : tunnel SSH conseillé", Style = Style("T.Label"), Foreground = (Brush)FindResource("B.Warn"), TextWrapping = TextWrapping.Wrap });
+                }
                 Grid.SetColumn(text, 1);
                 body.Children.Add(text);
                 var tile = new Border { Style = Style("Tile"), Width = 230, MinHeight = 74, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(12, 10, 12, 10), Cursor = Cursors.Hand, Child = body };
                 var kind = k.Kind;
-                tile.MouseLeftButtonUp += async (s, e) => { if (Ready() && await Allowed(kind)) Edit(new ConnEntry { Kind = kind, Folder = SelectedFolder }, true); };
+                tile.MouseLeftButtonUp += async (s, e) =>
+                {
+                    if (Ready())
+                    {
+                        Edit(new ConnEntry { Kind = kind, Folder = SelectedFolder }, true);
+                    }
+                };
                 Kinds.Children.Add(tile);
             }
         }
@@ -483,7 +624,10 @@ namespace Vigie.Views.Pages
 
         private void UpdatePanes()
         {
-            if (SidePane.Visibility == Visibility.Visible) return;
+            if (SidePane.Visibility == Visibility.Visible)
+            {
+                return;
+            }
             TabsPane.Visibility = _tabs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             Welcome.Visibility = _tabs.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -500,13 +644,20 @@ namespace Vigie.Views.Pages
             var error = await Task.Run(() => ConnVault.Unlock(pass));
             UnlockButton.IsEnabled = true;
             UnlockButton.Content = "Déverrouiller";
-            if (error != null) { LockText.Text = error; Toast.Show(error, ToastKind.Error); }
+            if (error != null)
+            {
+                LockText.Text = error;
+                Toast.Show(error, ToastKind.Error);
+            }
             Rebuild();
         }
 
         private void OnMasterKey(object s, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter) OnUnlock(s, e);
+            if (e.Key == Key.Enter)
+            {
+                OnUnlock(s, e);
+            }
         }
 
         private void OnVault(object s, RoutedEventArgs e) => ShowSide(VaultPanel());
@@ -529,7 +680,9 @@ namespace Vigie.Views.Pages
             }
 
             if (!ConnVault.HasMaster)
+            {
                 p.Children.Add(Card("Conseil : posez un mot de passe maître", "Sans lui, tout programme lancé sous votre compte Windows peut ouvrir ce coffre, et il ne s'ouvre que sur ce PC. Avec lui, le coffre suit Vigie sur une clé USB et résiste au vol du compte.", "B.WarnSoft"));
+            }
 
             p.Children.Add(new TextBlock { Text = ConnVault.HasMaster ? "Changer le mot de passe maître" : "Poser un mot de passe maître", Style = Style("T.H2"), Margin = new Thickness(0, 14, 0, 0) });
             var first = new PasswordBox { Margin = new Thickness(0, 6, 0, 0) };
@@ -544,7 +697,11 @@ namespace Vigie.Views.Pages
             var set = new Button { Content = ConnVault.HasMaster ? "Changer" : "Protéger le coffre", Style = Style("Btn.Primary") };
             set.Click += async (a, b) =>
             {
-                if (first.Password != again.Password) { Toast.Show("Les deux saisies diffèrent.", ToastKind.Error); return; }
+                if (first.Password != again.Password)
+                {
+                    Toast.Show("Les deux saisies diffèrent.", ToastKind.Error);
+                    return;
+                }
                 var pass = first.Password;
                 var keepAuto = auto.IsChecked == true;
                 first.Clear();
@@ -552,7 +709,11 @@ namespace Vigie.Views.Pages
                 set.IsEnabled = false;
                 var error = await Task.Run(() => ConnVault.SetMaster(pass, keepAuto));
                 set.IsEnabled = true;
-                if (error != null) { Toast.Show(error, ToastKind.Error); return; }
+                if (error != null)
+                {
+                    Toast.Show(error, ToastKind.Error);
+                    return;
+                }
                 Journal.Note("Coffre des connexions protégé par un mot de passe maître", keepAuto ? "Ouverture automatique gardée pour ce compte." : "Mot de passe demandé à chaque ouverture.", JournalLevel.Success);
                 Toast.Show("Coffre protégé.", ToastKind.Success);
                 ShowSide(VaultPanel());
@@ -563,9 +724,15 @@ namespace Vigie.Views.Pages
                 var remove = new Button { Content = "Retirer", Style = Style("Btn.Danger") };
                 remove.Click += async (a, b) =>
                 {
-                    if (!await Dlg.Confirm("Retirer le mot de passe maître", "Le coffre ne s'ouvrira plus qu'avec votre compte Windows, sur ce PC, et sans question.", "Retirer", Risk.Danger)) return;
+                    if (!await Dlg.Confirm("Retirer le mot de passe maître", "Le coffre ne s'ouvrira plus qu'avec votre compte Windows, sur ce PC, et sans question.", "Retirer", Risk.Danger))
+                    {
+                        return;
+                    }
                     var error = ConnVault.SetMaster(null, true);
-                    if (error != null) Toast.Show(error, ToastKind.Error);
+                    if (error != null)
+                    {
+                        Toast.Show(error, ToastKind.Error);
+                    }
                     ShowSide(VaultPanel());
                 };
                 buttons.Add(remove);
@@ -577,9 +744,20 @@ namespace Vigie.Views.Pages
                 p.Children.Add(new TextBlock { Text = "Verrouillage", Style = Style("T.H2"), Margin = new Thickness(0, 14, 0, 0) });
                 var delays = new[] { 0, 5, 15, 30, 60 };
                 var combo = new ComboBox { ItemsSource = delays.Select(m => m == 0 ? "Jamais" : "Après " + m + " min d'inactivité").ToList(), SelectedIndex = Math.Max(0, Array.IndexOf(delays, ConnVault.Data.AutoLock)), Margin = new Thickness(0, 6, 0, 0) };
-                combo.SelectionChanged += (a, b) => { ConnVault.Data.AutoLock = delays[combo.SelectedIndex]; Persist(); };
+                combo.SelectionChanged += (a, b) =>
+                {
+                    ConnVault.Data.AutoLock = delays[combo.SelectedIndex];
+                    Persist();
+                };
                 p.Children.Add(combo);
-                if (!ConnVault.AutoUnlock) p.Children.Add(Knob("Verrouiller maintenant", (a, b) => { HideSide(); ConnVault.Lock(); }));
+                if (!ConnVault.AutoUnlock)
+                {
+                    p.Children.Add(Knob("Verrouiller maintenant", (a, b) =>
+                    {
+                        HideSide();
+                        ConnVault.Lock();
+                    }));
+                }
             }
             p.Children.Add(Knob("Fermer", (a, b) => HideSide(), "Btn.Ghost", 16));
             return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = p };
@@ -589,11 +767,17 @@ namespace Vigie.Views.Pages
 
         private async Task Open(ConnEntry e)
         {
-            if (!await Allowed(e)) return;
             var error = ConnCheck.Validate(e);
-            if (error != null) { Toast.Show(error, ToastKind.Error); return; }
+            if (error != null)
+            {
+                Toast.Show(error, ToastKind.Error);
+                return;
+            }
             var risks = ConnSecurity.Analyze(e, Lookup).Where(r => r.Level == RiskLevel.Danger).ToList();
-            if (risks.Count > 0 && !await Dlg.Confirm("Connexion exposée : " + e.Name, string.Join("\n\n", risks.Select(r => r.Title + " " + r.Advice)), "Ouvrir quand même", Risk.Caution)) return;
+            if (risks.Count > 0 && !await Dlg.Confirm("Connexion exposée : " + e.Name, string.Join("\n\n", risks.Select(r => r.Title + " " + r.Advice)), "Ouvrir quand même", Risk.Caution))
+            {
+                return;
+            }
 
             e.LastUsed = DateTime.UtcNow;
             ConnVault.Save();
@@ -603,9 +787,15 @@ namespace Vigie.Views.Pages
             {
                 switch (ConnCatalog.Info(e.Kind).Surface)
                 {
-                    case ConnSurface.External: await OpenExternal(e); break;
-                    case ConnSurface.Files: OpenFiles(e); break;
-                    default: await OpenTerminal(e); break;
+                    case ConnSurface.External:
+                        await OpenExternal(e);
+                        break;
+                    case ConnSurface.Files:
+                        OpenFiles(e);
+                        break;
+                    default:
+                        await OpenTerminal(e);
+                        break;
                 }
             }
             catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException || ex is OperationCanceledException || ex is System.Net.Sockets.SocketException)
@@ -631,7 +821,9 @@ namespace Vigie.Views.Pages
         private async Task OpenTerminal(ConnEntry e)
         {
             if (!ConPty.Supported && (e.Kind == ConnKind.Ssh || e.Kind == ConnKind.Shell || e.Kind == ConnKind.Mosh))
+            {
                 throw new InvalidOperationException("Terminal intégré indisponible : Windows 10 1809 ou plus récent requis.");
+            }
             TermSession session;
             SshPlan plan = null;
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -640,8 +832,16 @@ namespace Vigie.Views.Pages
                 case ConnKind.Ssh:
                     plan = await SshLaunch.Prepare(e, Lookup, SshMode.Terminal);
                     session = new TermSession(e.Name, 100, 30);
-                    try { session.Start(SshLaunch.Exe, plan.Args, null, plan.Env); }
-                    catch { plan.Dispose(); session.Dispose(); throw; }
+                    try
+                    {
+                        session.Start(SshLaunch.Exe, plan.Args, null, plan.Env);
+                    }
+                    catch
+                    {
+                        plan.Dispose();
+                        session.Dispose();
+                        throw;
+                    }
                     break;
                 case ConnKind.Telnet:
                     session = new TermSession(e.Name, 100, 30, await TelnetTransport.Connect(e.Host, e.Port, e.Opt("term", "xterm-256color"), e.Opt("newline", "crlf"), cts.Token));
@@ -713,12 +913,26 @@ namespace Vigie.Views.Pages
             {
                 lock (seen)
                 {
-                    if (seen.Length < 16_000) seen.Append(t);
+                    if (seen.Length < 16_000)
+                    {
+                        seen.Append(t);
+                    }
                     var all = seen.ToString();
                     if (all.Contains("REMOTE HOST IDENTIFICATION HAS CHANGED") && Interlocked.Exchange(ref alerted, 1) == 0)
+                    {
                         Dispatcher.BeginInvoke(new Action(() => ConnFiles.Alert(e.Name)));
+                    }
                     if (tab.Files != null && seen.Length > 120 && alerted == 0 && Interlocked.Exchange(ref started, 1) == 0)
-                        Dispatcher.BeginInvoke(new Action(async () => { await Task.Delay(1200); if (tab.Alive) await tab.Files.Start(); }));
+                    {
+                        Dispatcher.BeginInvoke(new Action(async () =>
+                        {
+                            await Task.Delay(1200);
+                            if (tab.Alive)
+                            {
+                                await tab.Files.Start();
+                            }
+                        }));
+                    }
                 }
             };
         }
@@ -740,8 +954,15 @@ namespace Vigie.Views.Pages
                 plan.Dispose();
                 throw;
             }
-            if (tab != null) { tab.FilesPlan?.Dispose(); tab.FilesPlan = plan; }
-            else plan.Dispose();
+            if (tab != null)
+            {
+                tab.FilesPlan?.Dispose();
+                tab.FilesPlan = plan;
+            }
+            else
+            {
+                plan.Dispose();
+            }
             return fs;
         }
 
@@ -768,14 +989,21 @@ namespace Vigie.Views.Pages
         {
             string host = e.Host;
             var port = e.Port;
-            if (e.Kind == ConnKind.Browser && Uri.TryCreate(e.Opt("url"), UriKind.Absolute, out var url)) { host = url.Host.Trim('[', ']'); port = url.Port; }
+            if (e.Kind == ConnKind.Browser && Uri.TryCreate(e.Opt("url"), UriKind.Absolute, out var url))
+            {
+                host = url.Host.Trim('[', ']');
+                port = url.Port;
+            }
 
             ConnTab tab = null;
             if (Guid.TryParse(e.Opt(ConnKeys.Tunnel), out var gid))
             {
                 var gw = Lookup(gid) ?? throw new ArgumentException("La session de tunnel n'existe plus.");
                 tab = await OpenTunnel(e, gw, host, port);
-                if (tab == null) return;
+                if (tab == null)
+                {
+                    return;
+                }
                 host = "127.0.0.1";
                 port = int.Parse(tab.Name.Substring(tab.Name.LastIndexOf(':') + 1));
             }
@@ -783,12 +1011,24 @@ namespace Vigie.Views.Pages
             string error;
             switch (e.Kind)
             {
-                case ConnKind.Rdp: error = await ExternalLaunch.Rdp(e, host, port, tab != null); break;
-                case ConnKind.Vnc: error = await ExternalLaunch.Vnc(e, host, port, tab != null); break;
-                case ConnKind.Xdmcp: error = await ExternalLaunch.Xdmcp(e); break;
-                default: error = await ExternalLaunch.Browser(e, tab != null ? "127.0.0.1:" + port : null); break;
+                case ConnKind.Rdp:
+                    error = await ExternalLaunch.Rdp(e, host, port, tab != null);
+                    break;
+                case ConnKind.Vnc:
+                    error = await ExternalLaunch.Vnc(e, host, port, tab != null);
+                    break;
+                case ConnKind.Xdmcp:
+                    error = await ExternalLaunch.Xdmcp(e);
+                    break;
+                default:
+                    error = await ExternalLaunch.Browser(e, tab != null ? "127.0.0.1:" + port : null);
+                    break;
             }
-            if (error != null) { Toast.Show(error, ToastKind.Error); return; }
+            if (error != null)
+            {
+                Toast.Show(error, ToastKind.Error);
+                return;
+            }
             var note = ExternalLaunch.LastNote;
             Toast.Show(e.Name + " : programme lancé." + (note != null ? " " + note : ""), note != null ? ToastKind.Info : ToastKind.Success);
         }
@@ -803,21 +1043,53 @@ namespace Vigie.Views.Pages
             try
             {
                 p = SshLaunch.StartHidden(plan, false);
-                p.ErrorDataReceived += (s, a) => { if (a.Data != null) lock (err) if (err.Length < 8000) err.AppendLine(a.Data); };
+                p.ErrorDataReceived += (s, a) =>
+                {
+                    if (a.Data != null)
+                    {
+                        lock (err)
+                        {
+                            if (err.Length < 8000)
+                            {
+                                err.AppendLine(a.Data);
+                            }
+                        }
+                    }
+                };
                 p.OutputDataReceived += (s, a) => { };
                 p.BeginErrorReadLine();
                 p.BeginOutputReadLine();
             }
-            catch { plan.Dispose(); throw; }
+            catch
+            {
+                plan.Dispose();
+                throw;
+            }
 
             Toast.Show("Ouverture du tunnel par « " + gw.Name + " »…", ToastKind.Info);
-            var problem = await SshLaunch.WaitTunnel(p, local, () => { lock (err) return err.ToString(); }, CancellationToken.None);
+            var problem = await SshLaunch.WaitTunnel(p, local, () =>
+            {
+                lock (err)
+                {
+                    return err.ToString();
+                }
+            }, CancellationToken.None);
             if (problem != null)
             {
-                try { if (!p.HasExited) p.Kill(); } catch (InvalidOperationException) { }
+                try
+                {
+                    if (!p.HasExited)
+                    {
+                        p.Kill();
+                    }
+                }
+                catch (InvalidOperationException) { }
                 p.Dispose();
                 plan.Dispose();
-                if (err.ToString().Contains("HAS CHANGED")) ConnFiles.Alert(gw.Name);
+                if (err.ToString().Contains("HAS CHANGED"))
+                {
+                    ConnFiles.Alert(gw.Name);
+                }
                 Toast.Show(problem, ToastKind.Error);
                 return null;
             }
@@ -832,7 +1104,10 @@ namespace Vigie.Views.Pages
                 var error = e.Kind == ConnKind.Rdp ? await ExternalLaunch.Rdp(e, "127.0.0.1", local, true)
                     : e.Kind == ConnKind.Vnc ? await ExternalLaunch.Vnc(e, "127.0.0.1", local, true)
                     : await ExternalLaunch.Browser(e, "127.0.0.1:" + local);
-                if (error != null) Toast.Show(error, ToastKind.Error);
+                if (error != null)
+                {
+                    Toast.Show(error, ToastKind.Error);
+                }
             }, "Btn", 12);
             card.Children.Add(again);
 
@@ -853,19 +1128,34 @@ namespace Vigie.Views.Pages
 
         private void OnTabPicked(object s, SelectionChangedEventArgs e)
         {
-            foreach (var t in _tabs) t.View.Visibility = t == Tabs.SelectedItem ? Visibility.Visible : Visibility.Collapsed;
-            if (Tabs.SelectedItem is ConnTab tab && tab.Term != null) Dispatcher.BeginInvoke(new Action(() => tab.Term.Focus()), DispatcherPriority.Input);
+            foreach (var t in _tabs)
+            {
+                t.View.Visibility = t == Tabs.SelectedItem ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (Tabs.SelectedItem is ConnTab tab && tab.Term != null)
+            {
+                Dispatcher.BeginInvoke(new Action(() => tab.Term.Focus()), DispatcherPriority.Input);
+            }
         }
 
         private async void OnCloseTab(object s, RoutedEventArgs e)
         {
-            if (!(((FrameworkElement)s).DataContext is ConnTab tab)) return;
-            if (tab.Alive && (tab.Session != null || tab.Tunnel != null) && !await Dlg.Confirm("Fermer « " + tab.Name + " »", "La connexion sera coupée.", "Fermer", Risk.Caution)) return;
+            if (!(((FrameworkElement)s).DataContext is ConnTab tab))
+            {
+                return;
+            }
+            if (tab.Alive && (tab.Session != null || tab.Tunnel != null) && !await Dlg.Confirm("Fermer « " + tab.Name + " »", "La connexion sera coupée.", "Fermer", Risk.Caution))
+            {
+                return;
+            }
             var index = _tabs.IndexOf(tab);
             tab.Close();
             TabHost.Children.Remove(tab.View);
             _tabs.Remove(tab);
-            if (_tabs.Count > 0) Tabs.SelectedIndex = Math.Min(index, _tabs.Count - 1);
+            if (_tabs.Count > 0)
+            {
+                Tabs.SelectedIndex = Math.Min(index, _tabs.Count - 1);
+            }
             UpdatePanes();
             Rebuild();
         }
@@ -877,7 +1167,10 @@ namespace Vigie.Views.Pages
             await _askGate.WaitAsync();
             try
             {
-                if (Nav.CurrentId != "connect") Nav.Go("connect");
+                if (Nav.CurrentId != "connect")
+                {
+                    Nav.Go("connect");
+                }
                 _askKind = kind;
                 _ask = new TaskCompletionSource<string>();
                 AskPrompt.Text = prompt;
@@ -910,7 +1203,10 @@ namespace Vigie.Views.Pages
                     entry.Secrets[prompt.IndexOf("passphrase", StringComparison.OrdinalIgnoreCase) >= 0 ? ConnKeys.Passphrase : ConnKeys.Password] = answer;
                     Persist();
                 }
-                if (kind == AskKind.Confirm && answer == "yes") Journal.Note("Empreinte SSH acceptée", ctx.Title, JournalLevel.Info);
+                if (kind == AskKind.Confirm && answer == "yes")
+                {
+                    Journal.Note("Empreinte SSH acceptée", ctx.Title, JournalLevel.Info);
+                }
                 return answer;
             }
             finally
@@ -929,8 +1225,14 @@ namespace Vigie.Views.Pages
 
         private void OnAskKey(object s, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter) OnAskYes(s, e);
-            else if (e.Key == Key.Escape) OnAskNo(s, e);
+            if (e.Key == Key.Enter)
+            {
+                OnAskYes(s, e);
+            }
+            else if (e.Key == Key.Escape)
+            {
+                OnAskNo(s, e);
+            }
         }
     }
 }

@@ -9,7 +9,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using static Vigie.Views.Pages.PanelKit;
 
@@ -50,24 +49,35 @@ namespace Vigie.Views.Pages
 
         private async Task Refresh()
         {
-            if (_reading) return;
+            if (_reading)
+            {
+                return;
+            }
             _reading = true;
             try
             {
                 _hyperV = false;
                 _hvProblem = null;
-                if (!Entitlements.Allows(Feature.HyperV)) _hvProblem = "Le réglage des VM Hyper-V fait partie de l'offre Pro.";
+                var state = await HyperV.Ready();
+                if (state == HvState.Ready)
+                {
+                    _hyperV = true;
+                }
                 else
                 {
-                    var state = await HyperV.Ready();
-                    if (state == HvState.Ready) _hyperV = true;
-                    else _hvProblem = "Hyper-V n'est pas prêt sur ce poste : voir l'onglet Machines virtuelles.";
+                    _hvProblem = "Hyper-V n'est pas prêt sur ce poste : voir l'onglet Machines virtuelles.";
                 }
                 _vms = _hyperV ? await HostResources.Read() : new List<VmRes>();
-                foreach (var id in _edits.Keys.Where(id => _vms.All(v => v.Id != id)).ToList()) _edits.Remove(id);
+                foreach (var id in _edits.Keys.Where(id => _vms.All(v => v.Id != id)).ToList())
+                {
+                    _edits.Remove(id);
+                }
                 Show();
             }
-            finally { _reading = false; }
+            finally
+            {
+                _reading = false;
+            }
         }
 
         private void Show()
@@ -86,14 +96,31 @@ namespace Vigie.Views.Pages
             Body.Children.Add(Bar(hostMb, (vmMb, "B.Accent", "VM Hyper-V"), (wslMb, "B.Accent2", "WSL et Docker Desktop"), (otherMb, "B.Dim", "Windows et applications")));
 
             var budget = HostResources.Budget(_vms, wsl);
-            if (budget.Count > 0) Body.Children.Add(Note("Contrôle", "T.Label", 12));
-            foreach (var f in budget) Body.Children.Add(Card(f.Title, f.Text, Soft(f.Level)));
+            if (budget.Count > 0)
+            {
+                Body.Children.Add(Note("Contrôle", "T.Label", 12));
+            }
+            foreach (var f in budget)
+            {
+                Body.Children.Add(Card(f.Title, f.Text, Soft(f.Level)));
+            }
 
             Body.Children.Add(Note("Machines virtuelles", "T.H2", 16));
-            if (_hvProblem != null) { Body.Children.Add(Note(_hvProblem)); Summarize(); return; }
-            if (_vms.Count == 0) Body.Children.Add(Note("Aucune VM sur ce poste."));
-            foreach (var vm in _vms) Body.Children.Add(VmCard(vm));
-            Body.Children.Add(Note("Processeurs et mémoire au démarrage se changent VM arrêtée. En marche, la mémoire dynamique accepte un minimum plus bas et un maximum plus haut.", "T.Label", 8));
+            if (_hvProblem != null)
+            {
+                Body.Children.Add(Note(_hvProblem));
+                Summarize();
+                return;
+            }
+            if (_vms.Count == 0)
+            {
+                Body.Children.Add(Note("Aucune VM sur ce poste."));
+            }
+            foreach (var vm in _vms)
+            {
+                Body.Children.Add(VmCard(vm));
+            }
+            Body.Children.Add(Note("En marche, une mémoire fixe change à chaud si l'invité le gère, et une mémoire dynamique accepte un minimum plus bas et un maximum plus haut. Le reste se change VM arrêtée. Threads, limite du processeur et résolution : bouton Réglages de l'onglet Machines virtuelles.", "T.Label", 8));
             Summarize();
         }
 
@@ -168,7 +195,10 @@ namespace Vigie.Views.Pages
                 findings.Children.Clear();
                 var changed = HostResources.ApplyScript(vm, edit) != HostResources.ApplyScript(vm, vm);
                 var check = changed ? HostResources.Check(vm, edit) : new List<Finding>();
-                foreach (var f in check) findings.Children.Add(Card(f.Title, f.Text, Soft(f.Level)));
+                foreach (var f in check)
+                {
+                    findings.Children.Add(Card(f.Title, f.Text, Soft(f.Level)));
+                }
                 apply.IsEnabled = changed && !_applying && check.All(f => f.Level != FindingLevel.Block);
             }
 
@@ -217,9 +247,15 @@ namespace Vigie.Views.Pages
 
         private async Task Apply(VmRes vm)
         {
-            if (_applying || !_edits.TryGetValue(vm.Id, out var edit)) return;
-            if (!await Gate.Pass(Feature.HyperV)) return;
-            if (!Wsl.WritesAllowed) { Toast.Show("Mode Fantôme actif : Vigie ne modifie rien, cette action est désactivée.", ToastKind.Warn); return; }
+            if (_applying || !_edits.TryGetValue(vm.Id, out var edit))
+            {
+                return;
+            }
+            if (!Wsl.WritesAllowed)
+            {
+                Toast.Show("Mode Fantôme actif : Vigie ne modifie rien, cette action est désactivée.", ToastKind.Warn);
+                return;
+            }
             _applying = true;
             try
             {
@@ -228,9 +264,15 @@ namespace Vigie.Views.Pages
                     _edits.Remove(vm.Id);
                     Toast.Show("Ressources de " + vm.Name + " modifiées.", ToastKind.Success);
                 }
-                else Toast.Show("Hyper-V a refusé le changement : voir la Boîte noire.", ToastKind.Error);
+                else
+                {
+                    Toast.Show("Hyper-V a refusé le changement : voir la Boîte noire.", ToastKind.Error);
+                }
             }
-            finally { _applying = false; }
+            finally
+            {
+                _applying = false;
+            }
             await Refresh();
         }
     }

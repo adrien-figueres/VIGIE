@@ -12,7 +12,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 using Vigie.Core.Virt;
 using Vigie.Visual;
 
@@ -30,7 +29,12 @@ namespace Vigie.Views.Pages
         public VmInfo Vm
         {
             get => _vm;
-            internal set { _vm = value; _state = ""; Notify(); }
+            internal set
+            {
+                _vm = value;
+                _state = "";
+                Notify();
+            }
         }
 
         public string Caption => (_vm?.Name ?? "") + Where + _state;
@@ -53,7 +57,10 @@ namespace Vigie.Views.Pages
 
         private void Notify()
         {
-            if (HeaderText != null) HeaderText.Text = Caption;
+            if (HeaderText != null)
+            {
+                HeaderText.Text = Caption;
+            }
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Caption)));
         }
 
@@ -103,15 +110,37 @@ namespace Vigie.Views.Pages
             foreach (var id in ids)
             {
                 var vm = list?.FirstOrDefault(v => v.Id == id);
-                if (vm != null && !vm.Off && !vm.Saved) Open(vm);
+                if (vm != null && !vm.Off && !vm.Saved)
+                {
+                    Open(vm);
+                }
             }
             var back = _screens.FirstOrDefault(t => t.Vm.Id == pick);
-            if (back != null) ScreenTabs.SelectedItem = back;
+            if (back != null)
+            {
+                ScreenTabs.SelectedItem = back;
+            }
             // Vigie a pu être fermée pendant un premier démarrage : le disque qui porte la clé d'hôte ne doit pas rester branché.
-            foreach (var v in (Vms.ItemsSource as List<VmInfo>)?.Where(x => x.Running && VmNet.FirstBoot(x.Id)).ToList() ?? new List<VmInfo>()) _ = WatchFirstBoot(v);
+            foreach (var v in (Vms.ItemsSource as List<VmInfo>)?.Where(x => x.Running && VmNet.FirstBoot(x.Id)).ToList() ?? new List<VmInfo>())
+            {
+                _ = WatchFirstBoot(v);
+            }
 #if DEBUG
-            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=vm")) { _auto = true; await AutoWizard(); }
-            if (!_auto && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--screen=")) is string sa) { _auto = true; await AutoScreen(sa.Substring(9)); }
+            if (!_auto && Environment.GetCommandLineArgs().Contains("--wizard=vm"))
+            {
+                _auto = true;
+                await AutoWizard();
+            }
+            if (!_auto && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--screen=", StringComparison.Ordinal)) is string sa)
+            {
+                _auto = true;
+                await AutoScreen(sa.Substring(9));
+            }
+            if (!_auto && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--tune=", StringComparison.Ordinal)) is string tuned)
+            {
+                _auto = true;
+                await AutoTune(tuned.Substring(7));
+            }
 #endif
         }
 
@@ -124,11 +153,17 @@ namespace Vigie.Views.Pages
             ShotMode.Holds++;
             try
             {
-                var os = OsCatalog.All.FirstOrDefault(o => o.Id == Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--wizard-os="))?.Substring(12));
+                var os = OsCatalog.All.FirstOrDefault(o => o.Id == Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--wizard-os=", StringComparison.Ordinal))?.Substring(12));
                 await ShowWizard(os);
-                if (Wizard.Host.Content is StepWizard w) await w.Autopilot("vm");
+                if (Wizard.Host.Content is StepWizard w)
+                {
+                    await w.Autopilot("vm");
+                }
             }
-            finally { ShotMode.Holds--; }
+            finally
+            {
+                ShotMode.Holds--;
+            }
         }
 
         /// <summary>
@@ -141,8 +176,15 @@ namespace Vigie.Views.Pages
             void Note(string m) => System.IO.File.AppendAllText(log, DateTime.Now.ToString("HH:mm:ss ") + m + Environment.NewLine);
             System.IO.File.WriteAllText(log, "");
             VmInfo vm = null;
-            for (var i = 0; i < 60 && (vm = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(v => v.Name == name)) == null; i++) await Task.Delay(500);
-            if (vm == null) { Note("VM introuvable : " + name); return; }
+            for (var i = 0; i < 60 && (vm = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(v => v.Name == name)) == null; i++)
+            {
+                await Task.Delay(500);
+            }
+            if (vm == null)
+            {
+                Note("VM introuvable : " + name);
+                return;
+            }
             Open(vm);
             var tab = _screens.First(t => t.Vm.Id == vm.Id);
             var n = 0;
@@ -153,7 +195,10 @@ namespace Vigie.Views.Pages
                 var b = System.Windows.Forms.SystemInformation.VirtualScreen;
                 using (var bmp = new System.Drawing.Bitmap(b.Width, b.Height))
                 {
-                    using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(b.Left, b.Top, 0, 0, bmp.Size);
+                    using (var g = System.Drawing.Graphics.FromImage(bmp))
+                    {
+                        g.CopyFromScreen(b.Left, b.Top, 0, 0, bmp.Size);
+                    }
                     bmp.Save(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "vigie-screen-" + ++n + ".png"));
                 }
                 await Task.Delay(2500);
@@ -183,14 +228,29 @@ namespace Vigie.Views.Pages
             // Les écrans détachés vivent dans leur propre fenêtre : ils restent ouverts, seuls ceux du panneau se ferment.
             var docked = _screens.Where(t => t.Console.Place == ConsolePlace.Docked).ToList();
             var ids = docked.Select(t => t.Vm.Id).ToList();
-            foreach (var tab in docked) CloseTab(tab);
-            foreach (var id in ids) if (!_resume.Contains(id)) _resume.Add(id);
-            if (pick != null) _resumePick = pick;
+            foreach (var tab in docked)
+            {
+                CloseTab(tab);
+            }
+            foreach (var id in ids)
+            {
+                if (!_resume.Contains(id))
+                {
+                    _resume.Add(id);
+                }
+            }
+            if (pick != null)
+            {
+                _resumePick = pick;
+            }
         }
 
         public async Task Refresh()
         {
-            if (_busy || _reading) return;
+            if (_busy || _reading)
+            {
+                return;
+            }
             _reading = true;
             // État gardé une fois prêt : le diagnostic complet énumère toutes les fonctionnalités de Windows, trop cher toutes les 8 secondes.
             _state = await HyperV.Ready();
@@ -198,8 +258,14 @@ namespace Vigie.Views.Pages
             if (_state == HvState.Ready)
             {
                 VmLoad.Show(Vms.ItemsSource == null);
-                try { await RefreshList(); }
-                finally { VmLoad.Show(false); }
+                try
+                {
+                    await RefreshList();
+                }
+                finally
+                {
+                    VmLoad.Show(false);
+                }
             }
             _reading = false;
         }
@@ -233,7 +299,10 @@ namespace Vigie.Views.Pages
             var ready = _state == HvState.Ready;
             Manager.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
             StateCard.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
-            if (!ready) Summary?.Invoke("Hyper-V non disponible");
+            if (!ready)
+            {
+                Summary?.Invoke("Hyper-V non disponible");
+            }
         }
 
         private void Show(string title, string text, string action = null)
@@ -248,7 +317,10 @@ namespace Vigie.Views.Pages
 
         private async void OnAct(object s, RoutedEventArgs e)
         {
-            if (_busy) return;
+            if (_busy)
+            {
+                return;
+            }
             var enable = _state == HvState.Disabled;
             var script = enable ? VirtElevation.EnableScript : VirtElevation.GrantScript;
             var intro = enable
@@ -257,7 +329,9 @@ namespace Vigie.Views.Pages
             if (!await Dlg.Confirm(enable ? "Activer Hyper-V" : "Autoriser ce compte",
                     intro + "Ce groupe donne un contrôle total sur les VM et leurs disques, ce qui équivaut en pratique à des droits d'administrateur sur ce poste.\n\nScript exécuté :\n" + script,
                     "Continuer", Risk.Caution))
+            {
                 return;
+            }
 
             _busy = true;
             ActBtn.IsEnabled = false;
@@ -270,7 +344,10 @@ namespace Vigie.Views.Pages
             _busy = false;
             ActBtn.IsEnabled = true;
 
-            if (enable && result == ElevatedResult.RebootRequired) HyperV.ActivatedThisRun = true;
+            if (enable && result == ElevatedResult.RebootRequired)
+            {
+                HyperV.ActivatedThisRun = true;
+            }
             Toast.Show(Outcome(result), result == ElevatedResult.Failed ? ToastKind.Error : result == ElevatedResult.Refused ? ToastKind.Warn : ToastKind.Success);
             await Refresh();
         }
@@ -303,7 +380,10 @@ namespace Vigie.Views.Pages
             Actions.IsEnabled = v != null && !_busy;
             Snaps.IsEnabled = v != null && !_busy;
             VigieOffer(v);
-            if (v == null) return;
+            if (v == null)
+            {
+                return;
+            }
             OpenBtn.IsEnabled = v.Stable;
             PkgBtn.IsEnabled = v.Running;
             ShutdownBtn.IsEnabled = v.Running;
@@ -321,10 +401,17 @@ namespace Vigie.Views.Pages
         private async Task RefreshSnaps()
         {
             var v = Picked;
-            if (v == null) { SnapList.ItemsSource = null; return; }
+            if (v == null)
+            {
+                SnapList.ItemsSource = null;
+                return;
+            }
             var keep = PickedSnap?.Id;
             var list = await HyperV.Snapshots(v.Id);
-            if (Picked?.Id != v.Id) return;
+            if (Picked?.Id != v.Id)
+            {
+                return;
+            }
             SnapList.ItemsSource = list;
             SnapList.SelectedItem = list.FirstOrDefault(x => x.Id == keep);
         }
@@ -334,11 +421,20 @@ namespace Vigie.Views.Pages
         /// <summary>Une seule action à la fois : Hyper-V refuse deux opérations simultanées sur une même VM.</summary>
         private async Task Do(Func<Task<bool>> action)
         {
-            if (_busy) return;
+            if (_busy)
+            {
+                return;
+            }
             _busy = true;
             UpdateActions();
-            try { await action(); }
-            catch (ArgumentException ex) { Toast.Show(ex.Message, ToastKind.Error); }
+            try
+            {
+                await action();
+            }
+            catch (ArgumentException ex)
+            {
+                Toast.Show(ex.Message, ToastKind.Error);
+            }
             _busy = false;
             await RefreshList();
             await RefreshSnaps();
@@ -349,31 +445,46 @@ namespace Vigie.Views.Pages
         private async void OnOpen(object s, RoutedEventArgs e)
         {
             var v = Picked;
-            if (v == null) return;
+            if (v == null)
+            {
+                return;
+            }
             if (v.Off || v.Saved)
             {
                 await Do(() => HyperV.Start(v));
                 v = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(x => x.Id == v.Id);
-                if (v == null || v.Off || v.Saved) return;
+                if (v == null || v.Off || v.Saved)
+                {
+                    return;
+                }
             }
             Open(v);
         }
 
         private void OnVmOpen(object s, MouseButtonEventArgs e)
         {
-            if (Picked?.Stable == true) OnOpen(s, e);
+            if (Picked?.Stable == true)
+            {
+                OnOpen(s, e);
+            }
         }
 
         private async void OnShutdown(object s, RoutedEventArgs e)
         {
             var v = Picked;
-            if (v != null) await Do(() => HyperV.Shutdown(v));
+            if (v != null)
+            {
+                await Do(() => HyperV.Shutdown(v));
+            }
         }
 
         private async void OnSave(object s, RoutedEventArgs e)
         {
             var v = Picked;
-            if (v == null) return;
+            if (v == null)
+            {
+                return;
+            }
             CloseScreen(v);
             await Do(() => HyperV.Save(v));
         }
@@ -382,7 +493,9 @@ namespace Vigie.Views.Pages
         {
             var v = Picked;
             if (v == null || !await Dlg.Confirm("Couper " + v.Name, "L'alimentation est coupée sans prévenir le système invité : ce qui n'est pas enregistré dans la VM est perdu.", "Couper", Risk.Caution))
+            {
                 return;
+            }
             CloseScreen(v);
             await Do(() => HyperV.TurnOff(v));
         }
@@ -390,23 +503,45 @@ namespace Vigie.Views.Pages
         private async void OnRemove(object s, RoutedEventArgs e)
         {
             var v = Picked;
-            if (v == null) return;
+            if (v == null)
+            {
+                return;
+            }
             var typed = await Dlg.Prompt("Supprimer " + v.Name,
                 "La VM et ses instantanés seront retirés de Hyper-V. Ses disques virtuels restent sur le disque. Saisissez son nom pour confirmer.");
-            if (typed == null) return;
-            if (typed.Trim() != v.Name) { Toast.Show("Nom différent : rien n'a été supprimé.", ToastKind.Warn); return; }
+            if (typed == null)
+            {
+                return;
+            }
+            if (typed.Trim() != v.Name)
+            {
+                Toast.Show("Nom différent : rien n'a été supprimé.", ToastKind.Warn);
+                return;
+            }
             CloseScreen(v);
-            if (VmNet.FirstBoot(v.Id)) await CloudVm.Forget(v.Id);
+            if (VmNet.FirstBoot(v.Id))
+            {
+                await CloudVm.Forget(v.Id);
+            }
             await Do(() => HyperV.Remove(v));
-            if ((Vms.ItemsSource as List<VmInfo>)?.All(x => x.Id != v.Id) == true) VmKeys.Forget(v.Id);
+            if ((Vms.ItemsSource as List<VmInfo>)?.All(x => x.Id != v.Id) == true)
+            {
+                VmKeys.Forget(v.Id);
+            }
         }
 
         private async void OnSnapCreate(object s, RoutedEventArgs e)
         {
             var v = Picked;
-            if (v == null) return;
+            if (v == null)
+            {
+                return;
+            }
             var label = await Dlg.Prompt("Créer un instantané", "Nom de l'instantané", "Avant modification");
-            if (label != null) await Do(() => HyperV.CreateSnapshot(v, label.Trim()));
+            if (label != null)
+            {
+                await Do(() => HyperV.CreateSnapshot(v, label.Trim()));
+            }
         }
 
         private async void OnSnapRestore(object s, RoutedEventArgs e)
@@ -414,12 +549,17 @@ namespace Vigie.Views.Pages
             var v = Picked;
             var x = PickedSnap;
             if (v == null || x == null || !await Dlg.Confirm("Restaurer " + x.Name, "La VM revient à cet instantané. Tout ce qui a été fait depuis, sans autre instantané, est perdu.", "Restaurer", Risk.Danger))
+            {
                 return;
+            }
             var reopen = _screens.Any(t => t.Vm.Id == v.Id);
             CloseScreen(v); // la restauration coupe la session de toute façon
             await Do(() => HyperV.RestoreSnapshot(v, x));
             var now = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(i => i.Id == v.Id);
-            if (reopen && now?.Running == true) Open(now);
+            if (reopen && now?.Running == true)
+            {
+                Open(now);
+            }
         }
 
         private async void OnSnapRemove(object s, RoutedEventArgs e)
@@ -427,7 +567,9 @@ namespace Vigie.Views.Pages
             var v = Picked;
             var x = PickedSnap;
             if (v == null || x == null || !await Dlg.Confirm("Supprimer " + x.Name, "L'état enregistré dans cet instantané ne pourra plus être restauré. L'état actuel de la VM ne change pas.", "Supprimer", Risk.Caution))
+            {
                 return;
+            }
             await Do(() => HyperV.RemoveSnapshot(v, x));
         }
 
@@ -440,16 +582,23 @@ namespace Vigie.Views.Pages
         {
             // Les écrans restent connectés derrière l'assistant : ils réapparaissent à sa fermeture.
             Packages.Visibility = Visibility.Collapsed;
+            Tuning.Visibility = Visibility.Collapsed;
             Wizard.Visibility = Visibility.Visible;
             ShowScreens();
             await Wizard.Prepare(((Vms.ItemsSource as List<VmInfo>) ?? new List<VmInfo>()).Select(v => v.Name));
-            if (os != null) Wizard.Pick(os);
+            if (os != null)
+            {
+                Wizard.Pick(os);
+            }
         }
 
         /// <summary>L'écran de cette VM s'ouvrira au prochain <see cref="Resume"/>, en plus de ceux déjà ouverts, et sera affiché.</summary>
         public void ShowNext(Guid id)
         {
-            if (!_resume.Contains(id)) _resume.Add(id);
+            if (!_resume.Contains(id))
+            {
+                _resume.Add(id);
+            }
             _resumePick = id;
         }
 
@@ -466,24 +615,42 @@ namespace Vigie.Views.Pages
             HideWizard();
             await RefreshList();
             var vm = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(v => v.Id == id);
-            if (vm == null) return;
+            if (vm == null)
+            {
+                return;
+            }
             Vms.SelectedItem = vm;
             // L'assistant l'a déjà démarrée : elle n'est relancée que si elle s'est arrêtée depuis.
-            if (vm.Off) await Do(() => HyperV.Start(vm));
+            if (vm.Off)
+            {
+                await Do(() => HyperV.Start(vm));
+            }
             vm = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(v => v.Id == id);
             if (vm != null && !vm.Off && !vm.Saved)
             {
                 Open(vm);
-                if (VmNet.FirstBoot(id)) _ = WatchFirstBoot(vm);
+                if (VmNet.FirstBoot(id))
+                {
+                    _ = WatchFirstBoot(vm);
+                }
             }
-            else Toast.Show("La VM est créée mais n'a pas démarré, voir la Boîte noire.", ToastKind.Error);
+            else
+            {
+                Toast.Show("La VM est créée mais n'a pas démarré, voir la Boîte noire.", ToastKind.Error);
+            }
         }
 
         private async Task WatchFirstBoot(VmInfo v)
         {
             var ready = await CloudVm.Finish(v.Id, CloudVm.WaitSeconds);
-            if (ready) Toast.Show(v.Name + " est prête : Paquets s'y connecte sans mot de passe.", ToastKind.Success);
-            else if (VmNet.FirstBoot(v.Id) && !CloudVm.Watching(v.Id)) Toast.Show(v.Name + " n'a pas répondu en SSH. Sur un commutateur externe, Vigie peut ne pas trouver son adresse. Réessayez avec Paquets.", ToastKind.Warn);
+            if (ready)
+            {
+                Toast.Show(v.Name + " est prête : Paquets s'y connecte sans mot de passe.", ToastKind.Success);
+            }
+            else if (VmNet.FirstBoot(v.Id) && !CloudVm.Watching(v.Id))
+            {
+                Toast.Show(v.Name + " n'a pas répondu en SSH. Sur un commutateur externe, Vigie peut ne pas trouver son adresse. Réessayez avec Paquets.", ToastKind.Warn);
+            }
         }
 
         // ---------- Paquets ----------
@@ -491,17 +658,30 @@ namespace Vigie.Views.Pages
         private async void OnPackages(object s, RoutedEventArgs e)
         {
             var v = Picked;
-            if (v == null || !await Gate.Pass(Feature.HyperV)) return;
+            if (v == null)
+            {
+                return;
+            }
             var user = VmNet.SshUser(v.Id);
-            if (string.IsNullOrEmpty(user) && (user = await AskAccount(v)) == null) return;
+            if (string.IsNullOrEmpty(user) && (user = await AskAccount(v)) == null)
+            {
+                return;
+            }
             await ShowPackages(v, user);
         }
 
         private async Task<string> AskAccount(VmInfo v)
         {
             var typed = await Dlg.Prompt("Paquets de " + v.Name, "Compte SSH de la VM, connexion par clé uniquement", VmNet.SshUser(v.Id) ?? "");
-            if (typed == null) return null;
-            if (!DockerProbe.IsValidUser(typed.Trim())) { Toast.Show("Compte refusé : lettres, chiffres, point, tiret et souligné.", ToastKind.Error); return null; }
+            if (typed == null)
+            {
+                return null;
+            }
+            if (!DockerProbe.IsValidUser(typed.Trim()))
+            {
+                Toast.Show("Compte refusé : lettres, chiffres, point, tiret et souligné.", ToastKind.Error);
+                return null;
+            }
             VmNet.VmEntry(v.Id).SshUser = typed.Trim();
             VmNet.Save();
             return typed.Trim();
@@ -511,9 +691,18 @@ namespace Vigie.Views.Pages
         {
             var net = await VmNet.Read();
             var ip = net.Nics.FirstOrDefault(n => n.Vm == v.Id && n.Ip != null)?.Ip;
-            if (ip == null) { Toast.Show("Aucune adresse connue pour cette VM : vérifiez qu'elle est reliée à un réseau.", ToastKind.Warn); return; }
-            if (VmNet.FirstBoot(v.Id) && !await CloudVm.Finish(v.Id, 0)) { Toast.Show(v.Name + " termine son premier démarrage.", ToastKind.Info); return; }
+            if (ip == null)
+            {
+                Toast.Show("Aucune adresse connue pour cette VM : vérifiez qu'elle est reliée à un réseau.", ToastKind.Warn);
+                return;
+            }
+            if (VmNet.FirstBoot(v.Id) && !await CloudVm.Finish(v.Id, 0))
+            {
+                Toast.Show(v.Name + " termine son premier démarrage.", ToastKind.Info);
+                return;
+            }
             Wizard.Visibility = Visibility.Collapsed;
+            Tuning.Visibility = Visibility.Collapsed;
             Packages.BeforeChange = () => Snapshot(v);
             Packages.Visibility = Visibility.Visible;
             ShowScreens();
@@ -530,9 +719,15 @@ namespace Vigie.Views.Pages
         private async void OnPackagesAccount()
         {
             var v = (Vms.ItemsSource as List<VmInfo>)?.FirstOrDefault(x => x.Name == Packages.Target?.Name);
-            if (v == null) return;
+            if (v == null)
+            {
+                return;
+            }
             var user = await AskAccount(v);
-            if (user != null) await ShowPackages(v, user);
+            if (user != null)
+            {
+                await ShowPackages(v, user);
+            }
         }
 
         private void OnPackagesClosed()
@@ -548,7 +743,7 @@ namespace Vigie.Views.Pages
         /// <summary>Ouvre l'écran de cette VM dans un nouvel onglet, ou affiche celui déjà ouvert : une console Hyper-V par VM.</summary>
         private void Open(VmInfo vm)
         {
-            Wizard.Visibility = Packages.Visibility = Visibility.Collapsed;
+            Wizard.Visibility = Packages.Visibility = Tuning.Visibility = Visibility.Collapsed;
             var tab = _screens.FirstOrDefault(t => t.Vm.Id == vm.Id);
             if (tab == null)
             {
@@ -566,7 +761,10 @@ namespace Vigie.Views.Pages
             Arrange();
             ShowScreens();
             // Pas encore chargé : Loaded fera la connexion.
-            if (tab.Console.IsLoaded) ConnectScreen(tab);
+            if (tab.Console.IsLoaded)
+            {
+                ConnectScreen(tab);
+            }
         }
 
         /// <summary>Une case libre de la réserve, ou une nouvelle. Elle entre une fois pour toutes dans la grille des écrans.</summary>
@@ -583,18 +781,39 @@ namespace Vigie.Views.Pages
             tab.Console.StateChanged += (st, reason) => OnScreenState(tab, st, reason);
             tab.Console.Fatal += code => Journal.Note("Écran de " + (tab.Vm?.Name ?? "VM") + " : erreur " + code, null, JournalLevel.Error);
             // Un écran détaché garde sa session pendant que le panneau est caché : le retour du panneau ne la relance pas.
-            tab.Console.Loaded += (s, e) => { if (tab.Vm != null && tab.Console.Place == ConsolePlace.Docked) ConnectScreen(tab); };
+            tab.Console.Loaded += (s, e) =>
+            {
+                if (tab.Vm != null && tab.Console.Place == ConsolePlace.Docked)
+                {
+                    ConnectScreen(tab);
+                }
+            };
             tab.Console.PlaceChanged += () => OnPlace(tab);
             tab.Console.DockRequested += () => OnDockRequested(tab);
-            tab.Console.CtrlAltDelRequested += async () => { if (tab.Vm is VmInfo v) await HyperV.CtrlAltDel(v); };
+            tab.Console.CtrlAltDelRequested += async () =>
+            {
+                if (tab.Vm is VmInfo v)
+                {
+                    await HyperV.CtrlAltDel(v);
+                }
+            };
             tab.Console.Activated += () => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (_side && tab.Vm != null && Shown != tab) ScreenTabs.SelectedItem = tab;
+                if (_side && tab.Vm != null && Shown != tab)
+                {
+                    ScreenTabs.SelectedItem = tab;
+                }
             }));
 
             tab.HeaderText = new TextBlock { Style = (Style)FindResource("T.Body"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             tab.Header = new Border { Padding = new Thickness(8, 3, 8, 4), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = tab.HeaderText, ToolTip = "Choisir cet écran" };
-            tab.Header.MouseLeftButtonDown += (s, e) => { if (tab.Vm != null) ScreenTabs.SelectedItem = tab; };
+            tab.Header.MouseLeftButtonDown += (s, e) =>
+            {
+                if (tab.Vm != null)
+                {
+                    ScreenTabs.SelectedItem = tab;
+                }
+            };
 
             var body = new Grid();
             body.Children.Add(new TextBlock { Text = "L'écran de la VM revient à la fermeture de ce panneau.", Style = (Style)FindResource("T.Sub"), Margin = new Thickness(4, 8, 0, 0), TextWrapping = TextWrapping.Wrap });
@@ -614,7 +833,11 @@ namespace Vigie.Views.Pages
         {
             var vm = tab.Vm;
             tab.Up = false;
-            try { tab.Console.Connect(vm.Id, _enhancedVms.Contains(vm.Id)); }
+            RestoreSessionSize(tab);
+            try
+            {
+                tab.Console.Connect(vm.Id, _enhancedVms.Contains(vm.Id));
+            }
             catch (Exception ex) when (ex is COMException || ex is TargetInvocationException || ex is InvalidCastException || ex is System.Windows.Forms.AxHost.InvalidActiveXStateException)
             {
                 Journal.Note("Écran intégré indisponible", ex.ToString(), JournalLevel.Error);
@@ -626,11 +849,26 @@ namespace Vigie.Views.Pages
 
         private void OnScreenState(VmScreen tab, ConsoleState st, int reason)
         {
-            if (tab.Vm == null) return;
-            if (st == ConsoleState.Connecting) { tab.SetState(" (connexion…)"); return; }
-            if (st == ConsoleState.Connected) { tab.Up = true; tab.SetState(tab.Console.Enhanced ? " (presse-papiers partagé)" : ""); return; }
+            if (tab.Vm == null)
+            {
+                return;
+            }
+            if (st == ConsoleState.Connecting)
+            {
+                tab.SetState(" (connexion…)");
+                return;
+            }
+            if (st == ConsoleState.Connected)
+            {
+                tab.Up = true;
+                tab.SetState(tab.Console.Enhanced ? " (presse-papiers partagé)" : "");
+                return;
+            }
             // Vm encore posée : personne n'a demandé la fermeture, elle vient de la VM ou du service.
-            if (st != ConsoleState.Idle) return;
+            if (st != ConsoleState.Idle)
+            {
+                return;
+            }
             if (tab.Console.Enhanced && !tab.Up)
             {
                 // L'invité a refusé la session améliorée avant de s'afficher : retour à la console de base.
@@ -649,7 +887,10 @@ namespace Vigie.Views.Pages
         /// <summary>Ferme l'écran : la session RDP est coupée, la case et son contrôle retournent en réserve.</summary>
         private void CloseTab(VmScreen tab)
         {
-            if (tab.Vm == null) return;
+            if (tab.Vm == null)
+            {
+                return;
+            }
             var index = _screens.IndexOf(tab);
             tab.Console.Dock(); // la fenêtre se ferme, le cadre revient dans sa case pour le prochain écran
             tab.Vm = null;
@@ -657,7 +898,10 @@ namespace Vigie.Views.Pages
             _screens.Remove(tab);
             tab.Console.Disconnect();
             _spare.Add(tab);
-            if (_screens.Count > 0 && Shown == null) ScreenTabs.SelectedIndex = Math.Min(index, _screens.Count - 1);
+            if (_screens.Count > 0 && Shown == null)
+            {
+                ScreenTabs.SelectedIndex = Math.Min(index, _screens.Count - 1);
+            }
             Arrange();
             ShowScreens();
         }
@@ -665,14 +909,24 @@ namespace Vigie.Views.Pages
         /// <summary>Ferme l'écran de cette VM s'il est ouvert, ou tous les écrans sans argument.</summary>
         private void CloseScreen(VmInfo only = null)
         {
-            if (only == null) { CloseAll(); return; }
+            if (only == null)
+            {
+                CloseAll();
+                return;
+            }
             var tab = _screens.FirstOrDefault(t => t.Vm.Id == only.Id);
-            if (tab != null) CloseTab(tab);
+            if (tab != null)
+            {
+                CloseTab(tab);
+            }
         }
 
         private void CloseAll()
         {
-            foreach (var tab in _screens.ToList()) CloseTab(tab);
+            foreach (var tab in _screens.ToList())
+            {
+                CloseTab(tab);
+            }
         }
 
         /// <summary>
@@ -690,8 +944,14 @@ namespace Vigie.Views.Pages
             var rows = side ? (n + cols - 1) / cols : 1;
             ScreenHost.ColumnDefinitions.Clear();
             ScreenHost.RowDefinitions.Clear();
-            for (var c = 0; c < cols; c++) ScreenHost.ColumnDefinitions.Add(new ColumnDefinition());
-            for (var r = 0; r < rows; r++) ScreenHost.RowDefinitions.Add(new RowDefinition());
+            for (var c = 0; c < cols; c++)
+            {
+                ScreenHost.ColumnDefinitions.Add(new ColumnDefinition());
+            }
+            for (var r = 0; r < rows; r++)
+            {
+                ScreenHost.RowDefinitions.Add(new RowDefinition());
+            }
 
             var accent = (Brush)FindResource("B.Accent");
             foreach (var tab in _screens)
@@ -713,10 +973,10 @@ namespace Vigie.Views.Pages
             DetachBtn.Content = shown != null && shown.Console.Place != ConsolePlace.Docked ? "Rattacher" : "Détacher";
         }
 
-        /// <summary>Le volet des écrans, ou l'invite vide, sauf quand l'assistant ou les paquets occupent la place.</summary>
+        /// <summary>Le volet des écrans, ou l'invite vide, sauf quand l'assistant, les paquets ou les réglages occupent la place.</summary>
         private void ShowScreens()
         {
-            var busy = Wizard.Visibility == Visibility.Visible || Packages.Visibility == Visibility.Visible;
+            var busy = Wizard.Visibility == Visibility.Visible || Packages.Visibility == Visibility.Visible || Tuning.Visibility == Visibility.Visible;
             ScreenPane.Visibility = !busy && _screens.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             ScreenEmpty.Visibility = !busy && _screens.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -725,7 +985,10 @@ namespace Vigie.Views.Pages
         {
             Arrange();
             ShowClipboardMode();
-            if (Shown is VmScreen tab) Dispatcher.BeginInvoke(new Action(() => tab.Console.TakeKeyboard()), DispatcherPriority.Input);
+            if (Shown is VmScreen tab)
+            {
+                Dispatcher.BeginInvoke(new Action(() => tab.Console.TakeKeyboard()), DispatcherPriority.Input);
+            }
         }
 
         private void OnSideBySide(object s, RoutedEventArgs e)
@@ -736,17 +999,26 @@ namespace Vigie.Views.Pages
 
         private void OnCloseScreenTab(object s, RoutedEventArgs e)
         {
-            if (((FrameworkElement)s).DataContext is VmScreen tab) CloseTab(tab);
+            if (((FrameworkElement)s).DataContext is VmScreen tab)
+            {
+                CloseTab(tab);
+            }
         }
 
         private void OnCloseScreen(object s, RoutedEventArgs e)
         {
-            if (Shown is VmScreen tab) CloseTab(tab);
+            if (Shown is VmScreen tab)
+            {
+                CloseTab(tab);
+            }
         }
 
         private async void OnCtrlAltDel(object s, RoutedEventArgs e)
         {
-            if (Shown?.Vm is VmInfo vm) await HyperV.CtrlAltDel(vm);
+            if (Shown?.Vm is VmInfo vm)
+            {
+                await HyperV.CtrlAltDel(vm);
+            }
         }
 
         // ---------- Fenêtre détachée et plein écran ----------
@@ -757,7 +1029,13 @@ namespace Vigie.Views.Pages
         {
             tab.AwayText = new TextBlock { Style = (Style)FindResource("T.Sub"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 12) };
             var show = new Button { Content = "Montrer la fenêtre", Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 8, 0) };
-            show.Click += (s, e) => { if (tab.Vm != null) tab.Console.Undock(WindowTitle(tab)); };
+            show.Click += (s, e) =>
+            {
+                if (tab.Vm != null)
+                {
+                    tab.Console.Undock(WindowTitle(tab));
+                }
+            };
             var back = new Button { Content = "Rattacher ici", Style = (Style)FindResource("Btn") };
             back.Click += (s, e) => tab.Console.Dock();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
@@ -775,8 +1053,10 @@ namespace Vigie.Views.Pages
         {
             tab.Touch();
             if (tab.AwayText != null)
+            {
                 tab.AwayText.Text = "L'écran de " + tab.Vm?.Name + (tab.Console.Place == ConsolePlace.FullScreen ? " est en plein écran." : " est dans sa propre fenêtre.")
                                     + " La session continue, même en changeant de page.";
+            }
             Arrange();
         }
 
@@ -786,7 +1066,11 @@ namespace Vigie.Views.Pages
         /// </summary>
         private void OnDockRequested(VmScreen tab)
         {
-            if (tab.Vm == null) { tab.Console.Dock(); return; }
+            if (tab.Vm == null)
+            {
+                tab.Console.Dock();
+                return;
+            }
             if (IsLoaded && IsVisible)
             {
                 tab.Console.Dock();
@@ -801,14 +1085,26 @@ namespace Vigie.Views.Pages
 
         private void OnDetach(object s, RoutedEventArgs e)
         {
-            if (!(Shown is VmScreen tab) || tab.Vm == null) return;
-            if (tab.Console.Place == ConsolePlace.Docked) tab.Console.Undock(WindowTitle(tab));
-            else tab.Console.Dock();
+            if (!(Shown is VmScreen tab) || tab.Vm == null)
+            {
+                return;
+            }
+            if (tab.Console.Place == ConsolePlace.Docked)
+            {
+                tab.Console.Undock(WindowTitle(tab));
+            }
+            else
+            {
+                tab.Console.Dock();
+            }
         }
 
         private void OnFullScreen(object s, RoutedEventArgs e)
         {
-            if (Shown is VmScreen tab && tab.Vm != null) tab.Console.EnterFullScreen(WindowTitle(tab));
+            if (Shown is VmScreen tab && tab.Vm != null)
+            {
+                tab.Console.EnterFullScreen(WindowTitle(tab));
+            }
         }
 
         // ---------- Presse-papiers ----------
@@ -849,7 +1145,10 @@ namespace Vigie.Views.Pages
                     VmNet.VmEntry(vm.Id).Keyboard = k.ToString();
                     VmNet.Save();
                     ShowClipboardMode();
-                    if (thenPaste) PasteTo(vm);
+                    if (thenPaste)
+                    {
+                        PasteTo(vm);
+                    }
                 };
                 menu.Items.Add(item);
             }
@@ -859,15 +1158,26 @@ namespace Vigie.Views.Pages
         private void OnPasteKeyboard(object s, MouseButtonEventArgs e)
         {
             e.Handled = true;
-            if (Shown?.Vm is VmInfo vm) AskKeyboard(vm, false);
+            if (Shown?.Vm is VmInfo vm)
+            {
+                AskKeyboard(vm, false);
+            }
         }
 
         private async void OnEnhanced(object s, RoutedEventArgs e)
         {
             var tab = Shown;
             var vm = tab?.Vm;
-            if (vm == null) return;
-            if (_enhancedVms.Remove(vm.Id)) { ShowClipboardMode(); ConnectScreen(tab); return; }
+            if (vm == null)
+            {
+                return;
+            }
+            if (_enhancedVms.Remove(vm.Id))
+            {
+                ShowClipboardMode();
+                ConnectScreen(tab);
+                return;
+            }
 
             EnhancedBtn.IsEnabled = false;
             try
@@ -876,11 +1186,21 @@ namespace Vigie.Views.Pages
                 if (st == EnhancedState.HostOff)
                 {
                     if (!await Dlg.Confirm("Session améliorée", "Elle est désactivée sur cet ordinateur. L'activer pour toutes les VM ?\n\n" +
-                                           "Chaque VM la propose ensuite seulement si son système la gère.", "Activer")) return;
-                    if (!await VmClipboard.EnableOnHost()) { Toast.Show("Activation impossible, voir la Boîte noire.", ToastKind.Error); return; }
+                                           "Chaque VM la propose ensuite seulement si son système la gère.", "Activer"))
+                    {
+                        return;
+                    }
+                    if (!await VmClipboard.EnableOnHost())
+                    {
+                        Toast.Show("Activation impossible, voir la Boîte noire.", ToastKind.Error);
+                        return;
+                    }
                     st = await VmClipboard.Enhanced(vm.Id);
                 }
-                if (tab.Vm?.Id != vm.Id) return; // onglet fermé ou réutilisé pendant l'attente
+                if (tab.Vm?.Id != vm.Id)
+                {
+                    return; // onglet fermé ou réutilisé pendant l'attente
+                }
                 switch (st)
                 {
                     case EnhancedState.Available:
@@ -897,24 +1217,46 @@ namespace Vigie.Views.Pages
                         break;
                 }
             }
-            finally { EnhancedBtn.IsEnabled = true; }
+            finally
+            {
+                EnhancedBtn.IsEnabled = true;
+            }
         }
 
         private void OnPasteToVm(object s, RoutedEventArgs e)
         {
             var vm = Shown?.Vm;
-            if (vm == null) return;
-            if (KeyboardOf(vm.Id) == null) AskKeyboard(vm, true);
-            else PasteTo(vm);
+            if (vm == null)
+            {
+                return;
+            }
+            if (KeyboardOf(vm.Id) == null)
+            {
+                AskKeyboard(vm, true);
+            }
+            else
+            {
+                PasteTo(vm);
+            }
         }
 
         private async void PasteTo(VmInfo vm)
         {
             var guest = KeyboardOf(vm.Id) ?? GuestKeyboard.Host;
             string text;
-            try { text = Clipboard.ContainsText() ? Clipboard.GetText() : null; }
-            catch (COMException) { text = null; }
-            if (string.IsNullOrEmpty(text)) { Toast.Show("Le presse-papiers de cet ordinateur ne contient pas de texte.", ToastKind.Info); return; }
+            try
+            {
+                text = Clipboard.ContainsText() ? Clipboard.GetText() : null;
+            }
+            catch (COMException)
+            {
+                text = null;
+            }
+            if (string.IsNullOrEmpty(text))
+            {
+                Toast.Show("Le presse-papiers de cet ordinateur ne contient pas de texte.", ToastKind.Info);
+                return;
+            }
             if (text.Length > VmClipboard.MaxChars)
             {
                 Toast.Show("Texte trop long pour être tapé (" + text.Length + " caractères, " + VmClipboard.MaxChars + " au plus). Passez par la session améliorée ou le réseau.", ToastKind.Warn);
@@ -931,23 +1273,35 @@ namespace Vigie.Views.Pages
                         + (keys.Skipped > 0 ? keys.Skipped + " caractère(s) absent(s) du clavier " + KeyboardName(guest) + " seront ignorés.\n"
                         + "Texte déformé dans la VM ? Clic droit sur le bouton pour changer de clavier.\n" : "")
                         + "\n" + preview;
-                if (!await Dlg.Confirm("Coller dans la VM", msg, "Taper")) return;
+                if (!await Dlg.Confirm("Coller dans la VM", msg, "Taper"))
+                {
+                    return;
+                }
             }
-            if (keys.Strokes.Count == 0) return;
+            if (keys.Strokes.Count == 0)
+            {
+                return;
+            }
 
             PasteBtn.IsEnabled = false;
             try
             {
                 var sent = await VmClipboard.Type(vm.Id, keys);
                 Journal.Note("Texte tapé dans " + vm.Name, sent + " caractères", JournalLevel.Success);
-                if (sent > 200) Toast.Show(sent + " caractères tapés dans " + vm.Name + ".", ToastKind.Success);
+                if (sent > 200)
+                {
+                    Toast.Show(sent + " caractères tapés dans " + vm.Name + ".", ToastKind.Success);
+                }
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.Management.ManagementException || ex is COMException || ex is UnauthorizedAccessException)
             {
                 Journal.Note("Frappe dans " + vm.Name + " impossible", ex.ToString(), JournalLevel.Error);
                 Toast.Show("Frappe impossible : " + ex.Message, ToastKind.Error);
             }
-            finally { PasteBtn.IsEnabled = true; }
+            finally
+            {
+                PasteBtn.IsEnabled = true;
+            }
         }
     }
 }

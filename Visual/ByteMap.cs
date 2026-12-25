@@ -34,12 +34,20 @@ namespace Vigie.Visual
 
         public ByteMap()
         {
-            ThemeManager.Changed += () => { _ramp = null; InvalidateVisual(); };
+            ThemeManager.Changed += () =>
+            {
+                _ramp = null;
+                InvalidateVisual();
+            };
         }
 
         public void SetData(float[] blocks, int done, long blockSize, long total, long[] hist)
         {
-            _blocks = blocks; _done = done; _blockSize = blockSize; _total = total; _hist = hist;
+            _blocks = blocks;
+            _done = done;
+            _blockSize = blockSize;
+            _total = total;
+            _hist = hist;
             InvalidateVisual();
         }
 
@@ -51,7 +59,11 @@ namespace Vigie.Visual
 
         public void Reset()
         {
-            _blocks = new float[0]; _done = 0; _total = 0; _hist = new long[256]; _marks = new List<Mark>();
+            _blocks = new float[0];
+            _done = 0;
+            _total = 0;
+            _hist = new long[256];
+            _marks = new List<Mark>();
             InvalidateVisual();
         }
 
@@ -60,18 +72,36 @@ namespace Vigie.Visual
         {
             var t = ThemeManager.Current;
             var cold = ThemeManager.Mix(t.Bg, t.Accent2, t.Light ? .55 : .5);
-            if (e < 1) return ThemeManager.Mix(ThemeManager.Mix(t.Bg, t.Dim, .4), cold, e);
-            if (e < 4.5) return ThemeManager.Mix(cold, t.Accent2, (e - 1) / 3.5);
-            if (e < 6.2) return ThemeManager.Mix(t.Accent2, t.Accent, (e - 4.5) / 1.7);
-            if (e < 7.4) return ThemeManager.Mix(t.Accent, t.Warn, (e - 6.2) / 1.2);
+            if (e < 1)
+            {
+                return ThemeManager.Mix(ThemeManager.Mix(t.Bg, t.Dim, .4), cold, e);
+            }
+            if (e < 4.5)
+            {
+                return ThemeManager.Mix(cold, t.Accent2, (e - 1) / 3.5);
+            }
+            if (e < 6.2)
+            {
+                return ThemeManager.Mix(t.Accent2, t.Accent, (e - 4.5) / 1.7);
+            }
+            if (e < 7.4)
+            {
+                return ThemeManager.Mix(t.Accent, t.Warn, (e - 6.2) / 1.2);
+            }
             return ThemeManager.Mix(t.Warn, t.Bad, Math.Min(1, (e - 7.4) / .55));
         }
 
         private SolidColorBrush[] Brushes_()
         {
-            if (_ramp != null) return _ramp;
+            if (_ramp != null)
+            {
+                return _ramp;
+            }
             _ramp = new SolidColorBrush[65];
-            for (var i = 0; i <= 64; i++) _ramp[i] = ThemeManager.Brush(Ramp(i / 8.0));
+            for (var i = 0; i <= 64; i++)
+            {
+                _ramp[i] = ThemeManager.Brush(Ramp(i / 8.0));
+            }
             return _ramp;
         }
 
@@ -88,7 +118,10 @@ namespace Vigie.Visual
         protected override void OnRender(DrawingContext dc)
         {
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-            if (ActualWidth < 80 || ActualHeight < 40) return;
+            if (ActualWidth < 80 || ActualHeight < 40)
+            {
+                return;
+            }
             var t = ThemeManager.Current;
             var ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             DrawWave(dc, t, ppd);
@@ -115,7 +148,10 @@ namespace Vigie.Visual
                 dc.DrawLine(guide, new Point(r.X, mid + dy), new Point(r.Right, mid + dy));
             }
 
-            if (_blocks.Length == 0) return;
+            if (_blocks.Length == 0)
+            {
+                return;
+            }
             const double Step = 3.0, Bar = 2.0;
             var s = VisualTreeHelper.GetDpi(this).DpiScaleX;
             var cols = (int)(r.Width / Step);
@@ -124,9 +160,18 @@ namespace Vigie.Visual
             {
                 var b0 = (int)((long)c * totalBlocks / cols);
                 var b1 = Math.Max(b0 + 1, (int)((long)(c + 1) * totalBlocks / cols));
-                if (b0 >= _done) break;
-                double max = 0, sum = 0; var n = 0;
-                for (var b = b0; b < b1 && b < _done; b++) { max = Math.Max(max, _blocks[b]); sum += _blocks[b]; n++; }
+                if (b0 >= _done)
+                {
+                    break;
+                }
+                double max = 0, sum = 0;
+                var n = 0;
+                for (var b = b0; b < b1 && b < _done; b++)
+                {
+                    max = Math.Max(max, _blocks[b]);
+                    sum += _blocks[b];
+                    n++;
+                }
                 var v = sum / Math.Max(1, n);
                 var h = Math.Max(1, max / 8 * (r.Height / 2 - 3));
                 // Colonnes calées sur le pixel physique : sinon l'anticrénelage crée un moiré.
@@ -146,11 +191,17 @@ namespace Vigie.Visual
             line.Freeze();
             foreach (var m in _marks)
             {
-                if (_total <= 0 || m.Size <= 0) continue;
+                if (_total <= 0 || m.Size <= 0)
+                {
+                    continue;
+                }
                 var x = r.X + (double)m.Offset / _total * r.Width;
                 var x2 = Math.Min(r.Right, r.X + (double)(m.Offset + m.Size) / _total * r.Width);
                 dc.DrawLine(line, new Point(x, r.Bottom - 1), new Point(x, r.Bottom + 4));
-                if (x2 - x < 26) continue;
+                if (x2 - x < 26)
+                {
+                    continue;
+                }
                 var ft = Txt(m.Label, 9.5, ThemeManager.Brush(t.Dim), ppd);
                 ft.MaxTextWidth = x2 - x - 3;
                 ft.MaxLineCount = 1;
@@ -164,7 +215,13 @@ namespace Vigie.Visual
             var r = SpecRect;
             dc.DrawRoundedRectangle(ThemeManager.Brush(t.Dim, .05), null, r, 6, 6);
             long max = 1;
-            for (var i = 0; i < 256; i++) if (_hist[i] > max) max = _hist[i];
+            for (var i = 0; i < 256; i++)
+            {
+                if (_hist[i] > max)
+                {
+                    max = _hist[i];
+                }
+            }
             // Racine carrée : sinon 0x00 écrase tout le reste sur un binaire.
             var scale = (r.Height - 6) / Math.Sqrt(max);
             var bw = r.Width / 256;
@@ -174,7 +231,10 @@ namespace Vigie.Visual
             var edge = ThemeManager.Brush(t.Warn);
             for (var i = 0; i < 256; i++)
             {
-                if (_hist[i] == 0) continue;
+                if (_hist[i] == 0)
+                {
+                    continue;
+                }
                 var h = Math.Max(1, Math.Sqrt(_hist[i]) * scale);
                 var b = i == 0 || i == 255 ? edge : i >= 0x20 && i < 0x7F ? print : i >= 0x80 ? high : control;
                 dc.DrawRectangle(b, null, new Rect(r.X + i * bw, r.Bottom - 3 - h, Math.Max(.8, bw - .2), h));
@@ -190,10 +250,14 @@ namespace Vigie.Visual
 
         private void DrawTip(DrawingContext dc, ThemeDef t, double ppd)
         {
-            if (_mouse == null) return;
+            if (_mouse == null)
+            {
+                return;
+            }
             var m = _mouse.Value;
             string text = null;
-            var wave = WaveRect; var spec = SpecRect;
+            var wave = WaveRect;
+            var spec = SpecRect;
             if (wave.Contains(m) && _blocks.Length > 0 && _done > 0)
             {
                 var b = (int)((m.X - wave.X) / wave.Width * _blocks.Length);
@@ -203,7 +267,12 @@ namespace Vigie.Visual
                     var o = b * _blockSize;
                     text = "Décalage 0x" + o.ToString("X") + "  (" + Fmt.Size(o) + ")\nEntropie " + _blocks[b].ToString("0.00", CultureInfo.CurrentCulture) + " / 8 · " + Label(_blocks[b]);
                     foreach (var mk in _marks)
-                        if (o >= mk.Offset && o < mk.Offset + mk.Size) text += "\nSection " + mk.Label;
+                    {
+                        if (o >= mk.Offset && o < mk.Offset + mk.Size)
+                        {
+                            text += "\nSection " + mk.Label;
+                        }
+                    }
                 }
             }
             else if (spec.Contains(m))
@@ -213,10 +282,14 @@ namespace Vigie.Visual
                 var ch = v >= 0x20 && v < 0x7F ? "  « " + (char)v + " »" : "";
                 text = "Octet 0x" + v.ToString("X2") + ch + "\n" + _hist[v].ToString("N0") + " occurrences";
             }
-            if (text == null) return;
+            if (text == null)
+            {
+                return;
+            }
             var ft = Txt(text, 11.5, ThemeManager.Brush(t.Text), ppd);
             ft.MaxTextWidth = 280;
-            var w = ft.Width + 18; var h = ft.Height + 12;
+            var w = ft.Width + 18;
+            var h = ft.Height + 12;
             var x = m.X + 14 + w > ActualWidth ? m.X - w - 8 : m.X + 14;
             var y = Math.Max(2, Math.Min(ActualHeight - h - 2, m.Y - h / 2));
             var pen = new Pen(ThemeManager.Brush(t.Text, .16), 1);
@@ -227,10 +300,22 @@ namespace Vigie.Visual
 
         private static string Label(double e)
         {
-            if (e < .5) return "vide ou répétitif";
-            if (e < 4.5) return "texte ou données structurées";
-            if (e < 6.8) return "code ou données mêlées";
-            if (e < 7.6) return "très dense";
+            if (e < .5)
+            {
+                return "vide ou répétitif";
+            }
+            if (e < 4.5)
+            {
+                return "texte ou données structurées";
+            }
+            if (e < 6.8)
+            {
+                return "code ou données mêlées";
+            }
+            if (e < 7.6)
+            {
+                return "très dense";
+            }
             return "compressé ou chiffré";
         }
 
@@ -265,7 +350,10 @@ namespace Vigie.Visual
         {
             var w = ActualWidth;
             var h = ActualHeight;
-            if (w < 2) return;
+            if (w < 2)
+            {
+                return;
+            }
             var cols = (int)w;
             for (var i = 0; i < cols; i++)
             {

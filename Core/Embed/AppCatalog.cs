@@ -52,19 +52,39 @@ namespace Vigie.Core.Embed
             try
             {
                 foreach (var root in roots.Where(Directory.Exists))
+                {
                     foreach (var lnk in SafeFiles(root, "*.lnk"))
                     {
                         var name = System.IO.Path.GetFileNameWithoutExtension(lnk);
-                        if (Noise.Any(n => name.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
+                        if (Noise.Any(n => name.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0))
+                        {
+                            continue;
+                        }
                         var e = Resolve(shell, lnk, name);
-                        if (e == null || string.Equals(e.Path, self, StringComparison.OrdinalIgnoreCase)) continue;
-                        if (System.IO.Path.GetFileName(e.Path).StartsWith("unins", StringComparison.OrdinalIgnoreCase)) continue;
-                        if (!found.ContainsKey(e.Key)) found[e.Key] = e;
+                        if (e == null || string.Equals(e.Path, self, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                        if (System.IO.Path.GetFileName(e.Path).StartsWith("unins", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                        if (!found.ContainsKey(e.Key))
+                        {
+                            found[e.Key] = e;
+                        }
                     }
+                }
             }
-            finally { Marshal.FinalReleaseComObject(shell); }
+            finally
+            {
+                Marshal.FinalReleaseComObject(shell);
+            }
             var list = found.Values.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-            foreach (var e in list) e.Icon = IconOf(e.Path);
+            foreach (var e in list)
+            {
+                e.Icon = IconOf(e.Path);
+            }
             return list;
         });
 
@@ -76,9 +96,26 @@ namespace Vigie.Core.Embed
             {
                 var dir = stack.Pop();
                 string[] files = null, subs = null;
-                try { files = Directory.GetFiles(dir, pattern); subs = Directory.GetDirectories(dir); } catch { }
-                if (files != null) foreach (var f in files) yield return f;
-                if (subs != null) foreach (var s in subs) stack.Push(s);
+                try
+                {
+                    files = Directory.GetFiles(dir, pattern);
+                    subs = Directory.GetDirectories(dir);
+                }
+                catch { }
+                if (files != null)
+                {
+                    foreach (var f in files)
+                    {
+                        yield return f;
+                    }
+                }
+                if (subs != null)
+                {
+                    foreach (var s in subs)
+                    {
+                        stack.Push(s);
+                    }
+                }
             }
         }
 
@@ -91,12 +128,21 @@ namespace Vigie.Core.Embed
                 {
                     string Prop(string p) => sc.GetType().InvokeMember(p, BindingFlags.GetProperty, null, sc, null) as string;
                     var target = Prop("TargetPath");
-                    if (string.IsNullOrEmpty(target) || !target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(target)) return null;
+                    if (string.IsNullOrEmpty(target) || !target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(target))
+                    {
+                        return null;
+                    }
                     return new AppEntry { Name = name, Path = target, Args = Prop("Arguments") ?? "", WorkDir = Prop("WorkingDirectory"), Lnk = lnk };
                 }
-                finally { Marshal.FinalReleaseComObject(sc); }
+                finally
+                {
+                    Marshal.FinalReleaseComObject(sc);
+                }
             }
-            catch { return null; }
+            catch
+            {
+                return null;
+            }
         }
 
         /// <summary>Icône de l'exécutable, gelée pour passer d'un fil à l'autre ; null si Windows n'en donne pas.</summary>
@@ -106,13 +152,19 @@ namespace Vigie.Core.Embed
             {
                 using (var ico = System.Drawing.Icon.ExtractAssociatedIcon(path))
                 {
-                    if (ico == null) return null;
+                    if (ico == null)
+                    {
+                        return null;
+                    }
                     var src = Imaging.CreateBitmapSourceFromHIcon(ico.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
                     src.Freeze();
                     return src;
                 }
             }
-            catch { return null; }
+            catch
+            {
+                return null;
+            }
         }
 
         /// <summary>Entrée pour un exécutable choisi à la main.</summary>
@@ -131,29 +183,44 @@ namespace Vigie.Core.Embed
         {
             try
             {
-                if (!File.Exists(PinFile)) return new List<AppEntry>();
+                if (!File.Exists(PinFile))
+                {
+                    return new List<AppEntry>();
+                }
                 var list = Json.Read<List<AppEntry>>(File.ReadAllText(PinFile)) ?? new List<AppEntry>();
                 // Un fichier retouché ne doit jamais faire lancer autre chose qu'un exécutable présent.
                 list = list.Where(e => e != null && !string.IsNullOrEmpty(e.Path) && e.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(e.Path)).ToList();
                 foreach (var e in list)
                 {
-                    if (e.Lnk != null && (!e.Lnk.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || !File.Exists(e.Lnk))) e.Lnk = null;
+                    if (e.Lnk != null && (!e.Lnk.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || !File.Exists(e.Lnk)))
+                    {
+                        e.Lnk = null;
+                    }
                     e.Icon = IconOf(e.Path);
                 }
                 return list;
             }
-            catch { return new List<AppEntry>(); }
+            catch
+            {
+                return new List<AppEntry>();
+            }
         }
 
         public static void SavePinned(IEnumerable<AppEntry> pinned)
         {
-            if (!Settings.Writable) return; // mode Fantôme ou emplacement en lecture seule : tout reste en mémoire
+            if (!Settings.Writable)
+            {
+                return; // mode Fantôme ou emplacement en lecture seule : tout reste en mémoire
+            }
             try
             {
                 Directory.CreateDirectory(Settings.DataDir);
                 File.WriteAllText(PinFile, Json.Write(pinned.Select(e => new AppEntry { Name = e.Name, Path = e.Path, Args = e.Args, WorkDir = e.WorkDir, Lnk = e.Lnk }).ToList()));
             }
-            catch (Exception ex) { Journal.Note("Applications épinglées non enregistrées", ex.Message, JournalLevel.Warning); }
+            catch (Exception ex)
+            {
+                Journal.Note("Applications épinglées non enregistrées", ex.Message, JournalLevel.Warning);
+            }
         }
     }
 }

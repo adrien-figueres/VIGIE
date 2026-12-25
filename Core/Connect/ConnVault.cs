@@ -52,7 +52,10 @@ namespace Vigie.Core.Connect
         {
             lock (Gate)
             {
-                if (Data != null) return null;
+                if (Data != null)
+                {
+                    return null;
+                }
                 if (!Exists)
                 {
                     _key = Random(64);
@@ -65,33 +68,61 @@ namespace Vigie.Core.Connect
                 try
                 {
                     var file = Read();
-                    if (file.Dpapi.Length == 0) return "Coffre protégé par un mot de passe maître.";
+                    if (file.Dpapi.Length == 0)
+                    {
+                        return "Coffre protégé par un mot de passe maître.";
+                    }
                     var key = ProtectedData.Unprotect(file.Dpapi, Entropy, DataProtectionScope.CurrentUser);
                     return Finish(file, key);
                 }
-                catch (CryptographicException) { return "Coffre créé sur un autre compte ou un autre PC : entrez le mot de passe maître."; }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException) { return "Coffre illisible : " + ex.Message; }
+                catch (CryptographicException)
+                {
+                    return "Coffre créé sur un autre compte ou un autre PC : entrez le mot de passe maître.";
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+                {
+                    return "Coffre illisible : " + ex.Message;
+                }
             }
         }
 
         public static string Unlock(string master)
         {
-            if (string.IsNullOrEmpty(master)) return "Mot de passe maître vide.";
+            if (string.IsNullOrEmpty(master))
+            {
+                return "Mot de passe maître vide.";
+            }
             lock (Gate)
             {
-                if (Data != null) return null;
+                if (Data != null)
+                {
+                    return null;
+                }
                 try
                 {
                     var file = Read();
-                    if (file.Master == null) return "Ce coffre n'a pas de mot de passe maître.";
+                    if (file.Master == null)
+                    {
+                        return "Ce coffre n'a pas de mot de passe maître.";
+                    }
                     var key = UnwrapMaster(master, file.Salt, file.Iterations, file.Master);
-                    if (key == null) return "Mot de passe maître incorrect.";
+                    if (key == null)
+                    {
+                        return "Mot de passe maître incorrect.";
+                    }
                     var error = Finish(file, key);
                     // Le coffre suit Vigie sur un autre poste : DPAPI d'ici ne peut pas lire l'ancienne enveloppe, on la refait.
-                    if (error == null && file.Dpapi.Length > 0 && !CanUnprotect(file.Dpapi)) { _wrapDpapi = Protect(_key); Save(); }
+                    if (error == null && file.Dpapi.Length > 0 && !CanUnprotect(file.Dpapi))
+                    {
+                        _wrapDpapi = Protect(_key);
+                        Save();
+                    }
                     return error;
                 }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException) { return "Coffre illisible : " + ex.Message; }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+                {
+                    return "Coffre illisible : " + ex.Message;
+                }
             }
         }
 
@@ -113,7 +144,10 @@ namespace Vigie.Core.Connect
                 Array.Clear(key, 0, key.Length);
                 return "Coffre illisible : contenu inattendu.";
             }
-            finally { Array.Clear(plain, 0, plain.Length); }
+            finally
+            {
+                Array.Clear(plain, 0, plain.Length);
+            }
             _key = key;
             _wrapDpapi = file.Dpapi;
             _wrapMaster = file.Master;
@@ -135,8 +169,20 @@ namespace Vigie.Core.Connect
             }
             // Un dossier dont le parent a disparu remonte à la racine plutôt que de disparaître avec ses sessions.
             var ids = d.Folders.Select(f => f.Id).ToList();
-            foreach (var f in d.Folders) if (f.Parent is Guid p && (!ids.Contains(p) || p == f.Id)) f.Parent = null;
-            foreach (var e in d.Entries) if (e.Folder is Guid p && !ids.Contains(p)) e.Folder = null;
+            foreach (var f in d.Folders)
+            {
+                if (f.Parent is Guid p && (!ids.Contains(p) || p == f.Id))
+                {
+                    f.Parent = null;
+                }
+            }
+            foreach (var e in d.Entries)
+            {
+                if (e.Folder is Guid p && !ids.Contains(p))
+                {
+                    e.Folder = null;
+                }
+            }
         }
 
         /// <summary>Oublie le contenu et la clé. Les sessions déjà ouvertes continuent.</summary>
@@ -144,8 +190,14 @@ namespace Vigie.Core.Connect
         {
             lock (Gate)
             {
-                if (!HasMaster && AutoUnlock) return; // sans mot de passe maître, verrouiller ne protégerait rien
-                if (_key != null) Array.Clear(_key, 0, _key.Length);
+                if (!HasMaster && AutoUnlock)
+                {
+                    return; // sans mot de passe maître, verrouiller ne protégerait rien
+                }
+                if (_key != null)
+                {
+                    Array.Clear(_key, 0, _key.Length);
+                }
                 _key = null;
                 Data = null;
             }
@@ -156,7 +208,10 @@ namespace Vigie.Core.Connect
         public static void LockIfIdle()
         {
             var minutes = Data?.AutoLock ?? 0;
-            if (HasMaster && !AutoUnlock && minutes > 0 && DateTime.UtcNow - LastActivity > TimeSpan.FromMinutes(minutes)) Lock();
+            if (HasMaster && !AutoUnlock && minutes > 0 && DateTime.UtcNow - LastActivity > TimeSpan.FromMinutes(minutes))
+            {
+                Lock();
+            }
         }
 
         /// <summary>
@@ -167,7 +222,10 @@ namespace Vigie.Core.Connect
         {
             lock (Gate)
             {
-                if (Data == null) return "Coffre verrouillé.";
+                if (Data == null)
+                {
+                    return "Coffre verrouillé.";
+                }
                 if (master == null)
                 {
                     _wrapMaster = _masterSalt = null;
@@ -176,7 +234,10 @@ namespace Vigie.Core.Connect
                 else
                 {
                     var weak = Weakness(master);
-                    if (weak != null) return weak;
+                    if (weak != null)
+                    {
+                        return weak;
+                    }
                     _masterSalt = Random(16);
                     _masterIterations = Iterations;
                     _wrapMaster = WrapMaster(master, _masterSalt, _masterIterations, _key);
@@ -188,10 +249,19 @@ namespace Vigie.Core.Connect
 
         public static string Weakness(string master)
         {
-            if (master.Length < 12) return "Au moins 12 signes : ce mot de passe protège toutes vos connexions.";
+            if (master.Length < 12)
+            {
+                return "Au moins 12 signes : ce mot de passe protège toutes vos connexions.";
+            }
             var kinds = new[] { master.Any(char.IsLower), master.Any(char.IsUpper), master.Any(char.IsDigit), master.Any(c => !char.IsLetterOrDigit(c)) }.Count(b => b);
-            if (kinds < 3 && master.Length < 20) return "Mélangez au moins trois sortes de signes (minuscules, majuscules, chiffres, symboles), ou passez à 20 signes.";
-            if (master.Distinct().Count() < 6) return "Trop de signes répétés.";
+            if (kinds < 3 && master.Length < 20)
+            {
+                return "Mélangez au moins trois sortes de signes (minuscules, majuscules, chiffres, symboles), ou passez à 20 signes.";
+            }
+            if (master.Distinct().Count() < 6)
+            {
+                return "Trop de signes répétés.";
+            }
             return null;
         }
 
@@ -201,9 +271,15 @@ namespace Vigie.Core.Connect
             lock (Gate)
             {
                 Touch();
-                if (Data == null || _key == null) return "Coffre verrouillé.";
+                if (Data == null || _key == null)
+                {
+                    return "Coffre verrouillé.";
+                }
                 Changed?.Invoke();
-                if (!Persistent) return null;
+                if (!Persistent)
+                {
+                    return null;
+                }
                 byte[] plain = null;
                 try
                 {
@@ -218,10 +294,19 @@ namespace Vigie.Core.Connect
                         f.Write(body, 0, body.Length);
                         f.Flush(true);
                     }
-                    try { File.SetAccessControl(tmp, Virt.VmKeys.SealedFile()); }
+                    try
+                    {
+                        File.SetAccessControl(tmp, Virt.VmKeys.SealedFile());
+                    }
                     catch (Exception ex) when (ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is PlatformNotSupportedException) { } // FAT : pas d'ACL, le chiffrement suffit
-                    if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".precedent", true);
-                    else File.Move(tmp, FilePath);
+                    if (File.Exists(FilePath))
+                    {
+                        File.Replace(tmp, FilePath, FilePath + ".precedent", true);
+                    }
+                    else
+                    {
+                        File.Move(tmp, FilePath);
+                    }
                     return null;
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is CryptographicException)
@@ -229,7 +314,13 @@ namespace Vigie.Core.Connect
                     Journal.Note("Coffre des connexions non enregistré", ex.Message, JournalLevel.Error);
                     return "Coffre non enregistré : " + ex.Message;
                 }
-                finally { if (plain != null) Array.Clear(plain, 0, plain.Length); }
+                finally
+                {
+                    if (plain != null)
+                    {
+                        Array.Clear(plain, 0, plain.Length);
+                    }
+                }
             }
         }
 
@@ -268,13 +359,19 @@ namespace Vigie.Core.Connect
             var all = File.ReadAllBytes(FilePath);
             using var ms = new MemoryStream(all);
             using var r = new BinaryReader(ms);
-            if (!r.ReadBytes(4).SequenceEqual(Magic) || r.ReadByte() != Version) throw new InvalidDataException("format inconnu");
+            if (!r.ReadBytes(4).SequenceEqual(Magic) || r.ReadByte() != Version)
+            {
+                throw new InvalidDataException("format inconnu");
+            }
             var file = new VaultFile { Dpapi = Bounded(r, 4096) };
             if (r.ReadByte() == 1)
             {
                 file.Salt = r.ReadBytes(16);
                 file.Iterations = r.ReadInt32();
-                if (file.Iterations < 100_000 || file.Iterations > 10_000_000) throw new InvalidDataException("paramètres de dérivation refusés");
+                if (file.Iterations < 100_000 || file.Iterations > 10_000_000)
+                {
+                    throw new InvalidDataException("paramètres de dérivation refusés");
+                }
                 file.Master = Bounded(r, 256);
             }
             var at = (int)ms.Position;
@@ -286,9 +383,15 @@ namespace Vigie.Core.Connect
         private static byte[] Bounded(BinaryReader r, int max)
         {
             var n = r.ReadInt32();
-            if (n < 0 || n > max) throw new InvalidDataException("en-tête altéré");
+            if (n < 0 || n > max)
+            {
+                throw new InvalidDataException("en-tête altéré");
+            }
             var b = r.ReadBytes(n);
-            if (b.Length != n) throw new InvalidDataException("fichier tronqué");
+            if (b.Length != n)
+            {
+                throw new InvalidDataException("fichier tronqué");
+            }
             return b;
         }
 
@@ -306,8 +409,16 @@ namespace Vigie.Core.Connect
 
         private static bool CanUnprotect(byte[] wrap)
         {
-            try { var k = ProtectedData.Unprotect(wrap, Entropy, DataProtectionScope.CurrentUser); Array.Clear(k, 0, k.Length); return true; }
-            catch (CryptographicException) { return false; }
+            try
+            {
+                var k = ProtectedData.Unprotect(wrap, Entropy, DataProtectionScope.CurrentUser);
+                Array.Clear(k, 0, k.Length);
+                return true;
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
         }
 
         /// <summary>IV aléatoire, AES-256-CBC, puis HMAC-SHA256 sur en-tête, IV et chiffré : rien n'est déchiffré avant contrôle.</summary>
@@ -319,7 +430,10 @@ namespace Vigie.Core.Connect
             aes.Mode = CipherMode.CBC;
             aes.Padding = PaddingMode.PKCS7;
             byte[] cipher;
-            using (var enc = aes.CreateEncryptor()) cipher = enc.TransformFinalBlock(plain, 0, plain.Length);
+            using (var enc = aes.CreateEncryptor())
+            {
+                cipher = enc.TransformFinalBlock(plain, 0, plain.Length);
+            }
             var body = aes.IV.Concat(cipher).ToArray();
             using var mac = new HMACSHA256(key.Skip(32).Take(32).ToArray());
             var tag = mac.ComputeHash(header.Concat(body).ToArray());
@@ -328,13 +442,19 @@ namespace Vigie.Core.Connect
 
         private static byte[] Decrypt(byte[] key, byte[] header, byte[] body)
         {
-            if (body.Length < 16 + 16 + 32) return null;
+            if (body.Length < 16 + 16 + 32)
+            {
+                return null;
+            }
             var tag = body.Skip(body.Length - 32).ToArray();
             var data = body.Take(body.Length - 32).ToArray();
             using (var mac = new HMACSHA256(key.Skip(32).Take(32).ToArray()))
             {
                 var expected = mac.ComputeHash(header.Concat(data).ToArray());
-                if (!SameBytes(expected, tag)) return null;
+                if (!SameBytes(expected, tag))
+                {
+                    return null;
+                }
             }
             using var aes = Aes.Create();
             aes.Key = key.Take(32).ToArray();
@@ -342,8 +462,14 @@ namespace Vigie.Core.Connect
             aes.Mode = CipherMode.CBC;
             aes.Padding = PaddingMode.PKCS7;
             using var dec = aes.CreateDecryptor();
-            try { return dec.TransformFinalBlock(data, 16, data.Length - 16); }
-            catch (CryptographicException) { return null; }
+            try
+            {
+                return dec.TransformFinalBlock(data, 16, data.Length - 16);
+            }
+            catch (CryptographicException)
+            {
+                return null;
+            }
         }
 
         private static byte[] Derive(string master, byte[] salt, int iterations)
@@ -355,8 +481,14 @@ namespace Vigie.Core.Connect
         private static byte[] WrapMaster(string master, byte[] salt, int iterations, byte[] key)
         {
             var kek = Derive(master, salt, iterations);
-            try { return Encrypt(kek, salt, key); }
-            finally { Array.Clear(kek, 0, kek.Length); }
+            try
+            {
+                return Encrypt(kek, salt, key);
+            }
+            finally
+            {
+                Array.Clear(kek, 0, kek.Length);
+            }
         }
 
         private static byte[] UnwrapMaster(string master, byte[] salt, int iterations, byte[] wrap)
@@ -367,15 +499,24 @@ namespace Vigie.Core.Connect
                 var key = Decrypt(kek, salt, wrap);
                 return key != null && key.Length == 64 ? key : null;
             }
-            finally { Array.Clear(kek, 0, kek.Length); }
+            finally
+            {
+                Array.Clear(kek, 0, kek.Length);
+            }
         }
 
         /// <summary>Comparaison en temps constant : la durée ne doit rien révéler de l'étiquette attendue.</summary>
         private static bool SameBytes(byte[] a, byte[] b)
         {
-            if (a.Length != b.Length) return false;
+            if (a.Length != b.Length)
+            {
+                return false;
+            }
             var diff = 0;
-            for (var i = 0; i < a.Length; i++) diff |= a[i] ^ b[i];
+            for (var i = 0; i < a.Length; i++)
+            {
+                diff |= a[i] ^ b[i];
+            }
             return diff == 0;
         }
     }

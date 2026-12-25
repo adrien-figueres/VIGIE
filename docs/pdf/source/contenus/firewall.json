@@ -2,8 +2,7 @@
   "id": "firewall",
   "title": "Pare-feu",
   "tagline": "Profils, règles, journal et sauvegarde du pare-feu Windows",
-  "plan": "Gratuite",
-  "summary": "Le module Pare-feu donne accès au pare-feu Windows Defender sans passer par la console Windows : profils et réseaux, règles, journal des connexions et connexions sécurisées IPsec, avec sauvegarde, restauration et réinitialisation. Il est gratuit, consultation et modification comprises. Il s'adresse à l'utilisateur ou au technicien qui doit comprendre pourquoi une application est bloquée, ouvrir un port proprement ou remettre un pare-feu en état. Après chaque geste, l'affichage est relu depuis Windows et non déduit du geste ; la consultation se fait sans droits, la modification exige l'élévation.",
+  "summary": "Le module Pare-feu donne accès au pare-feu Windows Defender sans passer par la console Windows : profils et réseaux, règles, journal des connexions et connexions sécurisées IPsec, avec sauvegarde, restauration et réinitialisation. Il s'adresse à l'utilisateur ou au technicien qui doit comprendre pourquoi une application est bloquée, ouvrir un port proprement ou remettre un pare-feu en état. Après chaque geste, l'affichage est relu depuis Windows et non déduit du geste ; la consultation se fait sans droits, la modification exige l'élévation.",
   "fundamentals": [
     {
       "title": "Les trois profils et la catégorie du réseau",

@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using Vigie.Core;
-using Vigie.Core.Licensing;
 
 namespace Vigie.Views.Desktop
 {
@@ -35,7 +34,10 @@ namespace Vigie.Views.Desktop
             var p = m != null && Palette.TryGetValue(m.Group ?? "", out var v) ? v : ("#9AA7B8", "#5B6778");
             var top = ThemeDef.C(p.Item1);
             var bottom = ThemeDef.C(p.Item2);
-            if (m == null) return (top, bottom);
+            if (m == null)
+            {
+                return (top, bottom);
+            }
             var siblings = Nav.Modules.Where(x => x.Group == m.Group).ToList();
             var i = siblings.IndexOf(m);
             if (i > 0)
@@ -55,12 +57,11 @@ namespace Vigie.Views.Desktop
             return b;
         }
 
-        /// <summary>Tuile en relief de la taille demandée ; grisée si l'offre ne comprend pas le module.</summary>
+        /// <summary>Tuile en relief de la taille demandée.</summary>
         public static FrameworkElement Tile(Module m, double size, string glyph = null)
         {
             var (top, bottom) = ColorsOf(m);
             var radius = size * .27;
-            var allowed = m == null || Entitlements.Allows(m.Id);
 
             var fill = new LinearGradientBrush(top, bottom, new Point(.2, 0), new Point(.8, 1));
             fill.Freeze();
@@ -94,9 +95,7 @@ namespace Vigie.Views.Desktop
                 Effect = size > 30 ? new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1.2, Direction = 270, Opacity = .45, Color = Colors.Black } : null
             };
 
-            var tile = new Grid { Width = size, Height = size, Children = { body, shine, g } };
-            if (!allowed) tile.Opacity = .55;
-            return tile;
+            return new Grid { Width = size, Height = size, Children = { body, shine, g } };
         }
     }
 }

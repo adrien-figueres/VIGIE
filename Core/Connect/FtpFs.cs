@@ -33,8 +33,14 @@ namespace Vigie.Core.Connect
 
         public FtpFs(ConnEntry e)
         {
-            if (!ConnCheck.IsHost(e.Host)) throw new ArgumentException("Hôte FTP refusé.");
-            if (!ConnCheck.IsPort(e.Port)) throw new ArgumentException("Port FTP refusé.");
+            if (!ConnCheck.IsHost(e.Host))
+            {
+                throw new ArgumentException("Hôte FTP refusé.");
+            }
+            if (!ConnCheck.IsPort(e.Port))
+            {
+                throw new ArgumentException("Port FTP refusé.");
+            }
             _host = e.Host.IndexOf(':') >= 0 ? "[" + e.Host + "]" : e.Host;
             _port = e.Port;
             _user = string.IsNullOrEmpty(e.User) ? "anonymous" : e.User;
@@ -59,9 +65,15 @@ namespace Vigie.Core.Connect
                 while ((line = r.ReadLine()) != null && items.Count < MaxEntries)
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (line.Length > 2000) continue;
+                    if (line.Length > 2000)
+                    {
+                        continue;
+                    }
                     var item = Parse(line);
-                    if (item == null || item.Name == "." || item.Name == ".." || item.Name.IndexOf('/') >= 0) continue;
+                    if (item == null || item.Name == "." || item.Name == ".." || item.Name.IndexOf('/') >= 0)
+                    {
+                        continue;
+                    }
                     item.Path = Join(path, item.Name);
                     items.Add(item);
                 }
@@ -71,7 +83,10 @@ namespace Vigie.Core.Connect
 
         public Task Download(RemoteItem item, string localFile, IProgress<long> progress, CancellationToken ct) => Run(ct, () =>
         {
-            if (item.Dir) throw new IOException("Seuls les fichiers se téléchargent.");
+            if (item.Dir)
+            {
+                throw new IOException("Seuls les fichiers se téléchargent.");
+            }
             var part = localFile + ".part";
             var ok = false;
             try
@@ -81,11 +96,22 @@ namespace Vigie.Core.Connect
                 using (var resp = (FtpWebResponse)req.GetResponse())
                 using (var src = resp.GetResponseStream())
                 using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
                     Copy(src, dst, progress, ct);
+                }
                 ok = true;
             }
-            finally { if (!ok) TryDelete(part); }
-            if (File.Exists(localFile)) File.Delete(localFile);
+            finally
+            {
+                if (!ok)
+                {
+                    TryDelete(part);
+                }
+            }
+            if (File.Exists(localFile))
+            {
+                File.Delete(localFile);
+            }
             File.Move(part, localFile);
             return true;
         });
@@ -117,10 +143,19 @@ namespace Vigie.Core.Connect
         {
             if (item.Dir)
             {
-                try { Simple(DirUri(item.Path), WebRequestMethods.Ftp.RemoveDirectory); }
-                catch (IOException) { throw new IOException("Le dossier « " + item.Name + " » n'a pas pu être supprimé : il doit être vide."); }
+                try
+                {
+                    Simple(DirUri(item.Path), WebRequestMethods.Ftp.RemoveDirectory);
+                }
+                catch (IOException)
+                {
+                    throw new IOException("Le dossier « " + item.Name + " » n'a pas pu être supprimé : il doit être vide.");
+                }
             }
-            else Simple(FileUri(item.Path), WebRequestMethods.Ftp.DeleteFile);
+            else
+            {
+                Simple(FileUri(item.Path), WebRequestMethods.Ftp.DeleteFile);
+            }
             return true;
         });
 
@@ -136,7 +171,10 @@ namespace Vigie.Core.Connect
         public string Parent(string path)
         {
             var p = (path ?? "").TrimEnd('/');
-            if (p.Length == 0) return null;
+            if (p.Length == 0)
+            {
+                return null;
+            }
             var cut = p.LastIndexOf('/');
             return cut <= 0 ? "/" : p.Substring(0, cut);
         }
@@ -180,16 +218,30 @@ namespace Vigie.Core.Connect
         private static string CheckName(string name)
         {
             if (string.IsNullOrEmpty(name) || name == "." || name == ".." || name.IndexOfAny(new[] { '/', '\\', '\r', '\n', '\0' }) >= 0)
+            {
                 throw new IOException("Nom refusé : ni « / », ni « . » ou « .. », ni saut de ligne.");
+            }
             return name;
         }
 
         private static Task<T> Run<T>(CancellationToken ct, Func<T> body) => Task.Run(() =>
         {
-            try { return body(); }
-            catch (WebException ex) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct.IsCancellationRequested ? "Annulé." : ex.Message, ex, ct); }
-            catch (WebException ex) { throw new IOException(Explain(ex), ex); }
-            catch (AuthenticationException ex) { throw new IOException(Tls, ex); }
+            try
+            {
+                return body();
+            }
+            catch (WebException ex) when (ct.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(ct.IsCancellationRequested ? "Annulé." : ex.Message, ex, ct);
+            }
+            catch (WebException ex)
+            {
+                throw new IOException(Explain(ex), ex);
+            }
+            catch (AuthenticationException ex)
+            {
+                throw new IOException(Tls, ex);
+            }
         }, ct);
 
         private const string Tls = "FTPS : le certificat du serveur n'est pas reconnu par Windows, ou le serveur refuse TLS. La connexion a été arrêtée.";
@@ -197,11 +249,19 @@ namespace Vigie.Core.Connect
         private static string Explain(WebException ex)
         {
             for (Exception e = ex; e != null; e = e.InnerException)
-                if (e is AuthenticationException) return Tls;
+            {
+                if (e is AuthenticationException)
+                {
+                    return Tls;
+                }
+            }
             if (ex.Response is FtpWebResponse r)
             {
                 var text = (r.StatusDescription ?? "").Trim();
-                if (text.Length > 300) text = text.Substring(0, 300);
+                if (text.Length > 300)
+                {
+                    text = text.Substring(0, 300);
+                }
                 switch (r.StatusCode)
                 {
                     case FtpStatusCode.NotLoggedIn: return "FTP : compte ou mot de passe refusé.";
@@ -236,7 +296,10 @@ namespace Vigie.Core.Connect
 
         private static void TryDelete(string file)
         {
-            try { File.Delete(file); }
+            try
+            {
+                File.Delete(file);
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
 
@@ -253,7 +316,10 @@ namespace Vigie.Core.Connect
                 if (type == 'l')
                 {
                     var arrow = name.IndexOf(" -> ", StringComparison.Ordinal);
-                    if (arrow > 0) name = name.Substring(0, arrow);
+                    if (arrow > 0)
+                    {
+                        name = name.Substring(0, arrow);
+                    }
                 }
                 long.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var size);
                 return new RemoteItem
@@ -271,12 +337,17 @@ namespace Vigie.Core.Connect
             {
                 var dir = m.Groups[3].Value == "<DIR>";
                 long size = 0;
-                if (!dir) long.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out size);
+                if (!dir)
+                {
+                    long.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out size);
+                }
                 DateTime? when = null;
                 if (DateTime.TryParseExact(m.Groups[1].Value + " " + m.Groups[2].Value.Replace(" ", ""),
                         new[] { "MM-dd-yy hh:mmtt", "MM-dd-yyyy hh:mmtt", "MM-dd-yy h:mmtt", "MM-dd-yyyy h:mmtt" },
                         CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var d))
+                {
                     when = d.ToUniversalTime();
+                }
                 return new RemoteItem { Name = m.Groups[4].Value, Dir = dir, Size = size, Modified = when };
             }
             return null;
@@ -285,7 +356,10 @@ namespace Vigie.Core.Connect
         private static DateTime? UnixDate(string mon, string day, string timeOrYear)
         {
             var month = Array.IndexOf(Months, mon.ToLowerInvariant()) + 1;
-            if (month == 0 || !int.TryParse(day, out var d) || d < 1 || d > 31) return null;
+            if (month == 0 || !int.TryParse(day, out var d) || d < 1 || d > 31)
+            {
+                return null;
+            }
             try
             {
                 if (timeOrYear.Contains(":"))
@@ -299,7 +373,10 @@ namespace Vigie.Core.Connect
                 var y = int.Parse(timeOrYear);
                 return new DateTime(y, month, Math.Min(d, DateTime.DaysInMonth(y, month)), 0, 0, 0, DateTimeKind.Utc);
             }
-            catch (ArgumentOutOfRangeException) { return null; }
+            catch (ArgumentOutOfRangeException)
+            {
+                return null;
+            }
         }
     }
 }

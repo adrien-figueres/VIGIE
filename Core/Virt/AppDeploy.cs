@@ -81,7 +81,11 @@ namespace Vigie.Core.Virt
             Steps.AddRange(steps.Select(t => new DeployStep { Title = t }));
         }
 
-        private void Post(Action a) => _ui.Post(_ => { a(); Changed?.Invoke(); }, null);
+        private void Post(Action a) => _ui.Post(_ =>
+        {
+            a();
+            Changed?.Invoke();
+        }, null);
 
         internal void Log(string line)
         {
@@ -95,7 +99,10 @@ namespace Vigie.Core.Virt
         /// <summary>Saute à une étape : celles d'avant sont faites. Revenir en arrière est ignoré (journal relu après une reconnexion).</summary>
         internal void GoTo(int index, string detail = null) => Post(() =>
         {
-            if (index <= _current || index >= Steps.Count) return;
+            if (index <= _current || index >= Steps.Count)
+            {
+                return;
+            }
             var now = DateTime.Now;
             for (var i = Math.Max(_current, 0); i < index; i++)
             {
@@ -107,20 +114,30 @@ namespace Vigie.Core.Virt
             _current = index;
             Steps[index].State = StepState.Running;
             Steps[index].Started = now;
-            if (detail != null) Steps[index].Detail = detail;
+            if (detail != null)
+            {
+                Steps[index].Detail = detail;
+            }
         });
 
         internal void Report(double progress, string detail = null) => Post(() =>
         {
-            if (_current < 0) return;
+            if (_current < 0)
+            {
+                return;
+            }
             Steps[_current].Progress = progress;
-            if (detail != null) Steps[_current].Detail = detail;
+            if (detail != null)
+            {
+                Steps[_current].Detail = detail;
+            }
         });
 
         internal void Finish(bool ok, string error) => Post(() =>
         {
             var now = DateTime.Now;
             if (ok)
+            {
                 foreach (var s in Steps.Where(s => s.State != StepState.Done))
                 {
                     s.State = StepState.Done;
@@ -128,6 +145,7 @@ namespace Vigie.Core.Virt
                     s.Ended = now;
                     s.Progress = -1;
                 }
+            }
             else if (_current >= 0)
             {
                 Steps[_current].State = StepState.Failed;
@@ -164,59 +182,151 @@ namespace Vigie.Core.Virt
             var a = p.App;
             if (a.Kind == AppKind.Compose && !p.NewVm)
             {
-                if (!ComposeKit.IsValidName(p.Name)) return "Nom refusé : minuscules, chiffres, tiret et souligné, 41 signes au plus.";
-                if (ComposeFiles.ComposePath(ComposeFiles.DefaultFolder(p.Name)) != null) return "Un projet porte déjà ce nom : choisissez-en un autre.";
+                if (!ComposeKit.IsValidName(p.Name))
+                {
+                    return "Nom refusé : minuscules, chiffres, tiret et souligné, 41 signes au plus.";
+                }
+                if (ComposeFiles.ComposePath(ComposeFiles.DefaultFolder(p.Name)) != null)
+                {
+                    return "Un projet porte déjà ce nom : choisissez-en un autre.";
+                }
             }
             else
             {
-                if (!HyperV.IsValidLabel(p.Name) || p.Name.EndsWith(".") || p.Name.EndsWith(" ")) return "Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.";
-                if (a.Kind == AppKind.Compose && !ComposeKit.IsValidName(p.Name)) return "Nom refusé : minuscules, chiffres, tiret et souligné, il sert aussi au projet.";
-                if (vmNames.Contains(p.Name, StringComparer.OrdinalIgnoreCase)) return "Une VM porte déjà ce nom.";
+                if (!HyperV.IsValidLabel(p.Name) || p.Name.EndsWith(".", StringComparison.Ordinal) || p.Name.EndsWith(" ", StringComparison.Ordinal))
+                {
+                    return "Nom refusé : lettres, chiffres, espace, point, tiret et souligné uniquement.";
+                }
+                if (a.Kind == AppKind.Compose && !ComposeKit.IsValidName(p.Name))
+                {
+                    return "Nom refusé : minuscules, chiffres, tiret et souligné, il sert aussi au projet.";
+                }
+                if (vmNames.Contains(p.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    return "Une VM porte déjà ce nom.";
+                }
                 var bad = HyperV.CheckFolder(p.VmFolder);
-                if (bad != null) return bad;
-                if (HyperV.DiskExists(p.VmFolder, p.Name)) return "Ce dossier contient déjà le disque d'une VM de ce nom.";
-                if (p.Cores < 1 || p.Cores > Environment.ProcessorCount) return "Processeurs : entre 1 et " + Environment.ProcessorCount + ".";
-                if (p.MemoryGb < 1 || p.MemoryGb > 256) return "Mémoire : entre 1 et 256 Go.";
-                if (p.DiskGb < Math.Min(a.DiskGb, 20) || p.DiskGb > 2000) return "Disque : entre " + Math.Min(a.DiskGb, 20) + " et 2000 Go.";
-                if (p.Switch == null) return "La VM a besoin d'un réseau : Vigie s'y connecte pour l'installer.";
+                if (bad != null)
+                {
+                    return bad;
+                }
+                if (HyperV.DiskExists(p.VmFolder, p.Name))
+                {
+                    return "Ce dossier contient déjà le disque d'une VM de ce nom.";
+                }
+                if (p.Cores < 1 || p.Cores > Environment.ProcessorCount)
+                {
+                    return "Processeurs : entre 1 et " + Environment.ProcessorCount + ".";
+                }
+                if (p.MemoryGb < 1 || p.MemoryGb > 256)
+                {
+                    return "Mémoire : entre 1 et 256 Go.";
+                }
+                if (p.DiskGb < Math.Min(a.DiskGb, 20) || p.DiskGb > 2000)
+                {
+                    return "Disque : entre " + Math.Min(a.DiskGb, 20) + " et 2000 Go.";
+                }
+                if (p.Switch == null)
+                {
+                    return "La VM a besoin d'un réseau : Vigie s'y connecte pour l'installer.";
+                }
             }
 
             if (a.Kind == AppKind.Compose)
             {
-                if (a.AccessPort > 0 && (p.Port < 1 || p.Port > 65535)) return "Port refusé.";
-                if (!p.NewVm && p.Engine.Kind == EngineKind.Host && a.AccessPort > 0 && busyPorts.Contains(p.Port)) return "Le port " + p.Port + " est déjà pris sur cette machine.";
-                if (!string.IsNullOrEmpty(p.Image) && !ComposeKit.IsValidImage(p.Image)) return "Image refusée : nom d'image Docker et étiquette, par exemple n8nio/n8n:1.80.0.";
-                if (p.MemMb < 64) return "Mémoire du conteneur : 64 Mo au moins.";
+                if (a.AccessPort > 0 && (p.Port < 1 || p.Port > 65535))
+                {
+                    return "Port refusé.";
+                }
+                if (!p.NewVm && p.Engine.Kind == EngineKind.Host && a.AccessPort > 0 && busyPorts.Contains(p.Port))
+                {
+                    return "Le port " + p.Port + " est déjà pris sur cette machine.";
+                }
+                if (!string.IsNullOrEmpty(p.Image) && !ComposeKit.IsValidImage(p.Image))
+                {
+                    return "Image refusée : nom d'image Docker et étiquette, par exemple n8nio/n8n:1.80.0.";
+                }
+                if (p.MemMb < 64)
+                {
+                    return "Mémoire du conteneur : 64 Mo au moins.";
+                }
             }
-            if (!ComposeKit.IsValidZone(p.Zone)) return "Fuseau horaire refusé, exemple : Europe/Paris.";
-            if (a.AskUser && !AppCatalog.UserRx.IsMatch(p.User ?? "")) return "Compte refusé : minuscules, chiffres, point, tiret, 2 à 32 signes, commençant par une lettre.";
-            if (a.AskPass && !AppCatalog.PasswordRx.IsMatch(p.Password ?? "")) return "Mot de passe refusé : 12 à 64 signes, lettres, chiffres et ! # % + - = _ . @ seulement.";
+            if (!ComposeKit.IsValidZone(p.Zone))
+            {
+                return "Fuseau horaire refusé, exemple : Europe/Paris.";
+            }
+            if (a.AskUser && !AppCatalog.UserRx.IsMatch(p.User ?? ""))
+            {
+                return "Compte refusé : minuscules, chiffres, point, tiret, 2 à 32 signes, commençant par une lettre.";
+            }
+            if (a.AskPass && !AppCatalog.PasswordRx.IsMatch(p.Password ?? ""))
+            {
+                return "Mot de passe refusé : 12 à 64 signes, lettres, chiffres et ! # % + - = _ . @ seulement.";
+            }
             if (a.AskPass && a.Kind == AppKind.WindowsAd && !(p.Password.Any(char.IsUpper) && p.Password.Any(char.IsLower) && p.Password.Any(char.IsDigit)))
+            {
                 return "Windows exige majuscules, minuscules et chiffres dans le mot de passe.";
-            if (a.AskEmail && !AppCatalog.EmailRx.IsMatch(p.Email ?? "")) return "Adresse e-mail refusée.";
-            if (a.Eula != null && !p.Eula) return "Cochez l'acceptation des conditions de l'éditeur.";
+            }
+            if (a.AskEmail && !AppCatalog.EmailRx.IsMatch(p.Email ?? ""))
+            {
+                return "Adresse e-mail refusée.";
+            }
+            if (a.Eula != null && !p.Eula)
+            {
+                return "Cochez l'acceptation des conditions de l'éditeur.";
+            }
 
             foreach (var o in a.Options)
             {
                 p.Options.TryGetValue(o.Key, out var v);
                 v ??= o.Default;
-                if (o.Kind == AppOptKind.Number && (!int.TryParse(v, out var n) || n < 0 || n > 10000)) return o.Label + " : nombre attendu.";
+                if (o.Kind == AppOptKind.Number && (!int.TryParse(v, out var n) || n < 0 || n > 10000))
+                {
+                    return o.Label + " : nombre attendu.";
+                }
                 // Un choix ne peut valoir qu'une entrée de la liste écrite dans le code : son libellé peut porter accents et parenthèses.
                 // Header() revérifie de toute façon chaque valeur avant de l'écrire dans un script.
-                if (o.Kind == AppOptKind.Choice) { if (!o.Choices.Contains(v)) return o.Label + " : choix refusé."; continue; }
-                if (!AppCatalog.IsShellValue(v)) return o.Label + " : caractère refusé.";
+                if (o.Kind == AppOptKind.Choice)
+                {
+                    if (!o.Choices.Contains(v))
+                    {
+                        return o.Label + " : choix refusé.";
+                    }
+                    continue;
+                }
+                if (!AppCatalog.IsShellValue(v))
+                {
+                    return o.Label + " : caractère refusé.";
+                }
             }
             if (a.Kind == AppKind.WindowsAd)
             {
                 var iso = p.Iso ?? "";
-                if (!iso.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || !File.Exists(iso)) return "Choisissez l'ISO de Windows Server téléchargé chez Microsoft.";
-                if (!HyperV.IsSafePath(iso)) return "Chemin de l'ISO refusé : il contient un caractère spécial.";
-                if (!AppCatalog.DomainRx.IsMatch(Opt(p, "DOMAIN"))) return "Domaine refusé : nom DNS en minuscules, au moins deux parties, par exemple lab.local.";
-                if (!Regex.IsMatch(Opt(p, "NETBIOS"), @"^[A-Z0-9][A-Z0-9\-]{0,14}\z")) return "Nom NetBIOS refusé : majuscules, chiffres et tiret, 15 signes au plus.";
-                if (!Regex.IsMatch(Opt(p, "COMPUTER"), @"^[A-Za-z0-9][A-Za-z0-9\-]{0,14}\z") || Regex.IsMatch(Opt(p, "COMPUTER"), @"^\d+\z")) return "Nom du serveur refusé : lettres, chiffres et tiret, 15 signes au plus.";
+                if (!iso.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || !File.Exists(iso))
+                {
+                    return "Choisissez l'ISO de Windows Server téléchargé chez Microsoft.";
+                }
+                if (!HyperV.IsSafePath(iso))
+                {
+                    return "Chemin de l'ISO refusé : il contient un caractère spécial.";
+                }
+                if (!AppCatalog.DomainRx.IsMatch(Opt(p, "DOMAIN")))
+                {
+                    return "Domaine refusé : nom DNS en minuscules, au moins deux parties, par exemple lab.local.";
+                }
+                if (!Regex.IsMatch(Opt(p, "NETBIOS"), @"^[A-Z0-9][A-Z0-9\-]{0,14}\z"))
+                {
+                    return "Nom NetBIOS refusé : majuscules, chiffres et tiret, 15 signes au plus.";
+                }
+                if (!Regex.IsMatch(Opt(p, "COMPUTER"), @"^[A-Za-z0-9][A-Za-z0-9\-]{0,14}\z") || Regex.IsMatch(Opt(p, "COMPUTER"), @"^\d+\z"))
+                {
+                    return "Nom du serveur refusé : lettres, chiffres et tiret, 15 signes au plus.";
+                }
             }
             if (a.Id == "cpanel" && (!AppCatalog.DomainRx.IsMatch(Opt(p, "FQDN")) || Opt(p, "FQDN").Count(c => c == '.') < 2))
+            {
                 return "Nom complet refusé : un sous-domaine, par exemple serveur.mondomaine.fr.";
+            }
             return null;
         }
 
@@ -245,7 +355,10 @@ namespace Vigie.Core.Virt
                     steps.AddRange(new[] { "Fichier de réponse", "Création de la VM", "Démarrage sur l'ISO", "Installation de Windows", "Rôles AD DS et DNS", "Promotion du contrôleur de domaine" });
                     break;
             }
-            if (a.Scheme != "udp" && a.Kind != AppKind.WindowsAd) steps.Add("Attente de l'application");
+            if (a.Scheme != "udp" && a.Kind != AppKind.WindowsAd)
+            {
+                steps.Add("Attente de l'application");
+            }
             return new DeployRun(p, steps);
         }
 
@@ -262,9 +375,15 @@ namespace Vigie.Core.Virt
             {
                 switch (p.App.Kind)
                 {
-                    case AppKind.Compose: await ComposeApp(run); break;
-                    case AppKind.VmScript: await ScriptApp(run); break;
-                    case AppKind.WindowsAd: await WindowsApp(run); break;
+                    case AppKind.Compose:
+                        await ComposeApp(run);
+                        break;
+                    case AppKind.VmScript:
+                        await ScriptApp(run);
+                        break;
+                    case AppKind.WindowsAd:
+                        await WindowsApp(run);
+                        break;
                 }
                 run.Entry.Level = JournalLevel.Success;
                 run.Log("Prêt : " + run.Address);
@@ -305,9 +424,15 @@ namespace Vigie.Core.Virt
             env = ComposeKit.Complete(project, env);
             var findings = ComposeKit.Analyze(project, env, Telemetry.RamTotal);
             var block = findings.FirstOrDefault(f => f.Level == FindingLevel.Block);
-            if (block != null) throw new DeployFailed(block.Title + (string.IsNullOrEmpty(block.Text) ? "" : " : " + block.Text));
+            if (block != null)
+            {
+                throw new DeployFailed(block.Title + (string.IsNullOrEmpty(block.Text) ? "" : " : " + block.Text));
+            }
 
-            if (!p.NewVm) run.Next(ComposeFiles.DefaultFolder(p.Name));
+            if (!p.NewVm)
+            {
+                run.Next(ComposeFiles.DefaultFolder(p.Name));
+            }
             var folder = ComposeFiles.DefaultFolder(p.Name);
             ComposeFiles.Save(folder, project, env);
             ComposeFiles.Remember(folder);
@@ -340,30 +465,51 @@ namespace Vigie.Core.Virt
                 TimeZone = p.Zone
             };
             var ids = p.App.Services.ToList();
-            if (Opt(p, "+prometheus") == "true") ids.Add("prometheus");
+            if (Opt(p, "+prometheus") == "true")
+            {
+                ids.Add("prometheus");
+            }
             var busy = engine.Kind == EngineKind.Host ? ComposeFiles.ListeningPorts() : new HashSet<int>();
             foreach (var id in ids)
             {
                 var t = ComposeKit.Template(id) ?? throw new DeployFailed("Modèle inconnu : " + id);
                 var s = ComposeKit.NewService(project, t, busy);
                 // Dans une VM dédiée, l'application écoute sur l'adresse de la VM : sinon le poste ne la joindrait pas.
-                if (t.Role != SvcRole.Data) s.Lan = engine.Kind == EngineKind.Vm || p.Lan;
+                if (t.Role != SvcRole.Data)
+                {
+                    s.Lan = engine.Kind == EngineKind.Vm || p.Lan;
+                }
                 if (id == p.App.Main)
                 {
-                    if (t.Port > 0) s.HostPort = p.Port;
+                    if (t.Port > 0)
+                    {
+                        s.HostPort = p.Port;
+                    }
                     s.Cpus = p.Cpus > 0 ? p.Cpus : t.Cpus;
                     s.MemMb = p.MemMb > 0 ? p.MemMb : t.MemMb;
-                    if (!string.IsNullOrEmpty(p.Image)) s.Image = p.Image;
+                    if (!string.IsNullOrEmpty(p.Image))
+                    {
+                        s.Image = p.Image;
+                    }
                     foreach (var o in p.App.Options.Where(o => !o.Key.StartsWith("+", StringComparison.Ordinal)))
                     {
                         var v = Opt(p, o.Key);
-                        if (o.Key == "SERVERURL" && v == "auto") continue;
+                        if (o.Key == "SERVERURL" && v == "auto")
+                        {
+                            continue;
+                        }
                         s.Env[o.Key] = v;
                     }
-                    if (p.App.Eula != null && p.Eula) s.Env["EULA"] = "TRUE";
+                    if (p.App.Eula != null && p.Eula)
+                    {
+                        s.Env["EULA"] = "TRUE";
+                    }
                 }
                 // Une base n'est jamais publiée par une application du catalogue : Adminer ou le projet servent à l'ouvrir.
-                if (t.Role == SvcRole.Data) s.HostPort = 0;
+                if (t.Role == SvcRole.Data)
+                {
+                    s.HostPort = 0;
+                }
                 project.Services.Add(s);
             }
             return project;
@@ -376,9 +522,15 @@ namespace Vigie.Core.Virt
             var main = project.Services.First(s => s.Template == p.App.Main);
             var t = ComposeKit.Template(main.Template);
             var admin = t.Vars.FirstOrDefault(v => v.Kind == VarKind.Admin);
-            if (admin != null && !string.IsNullOrEmpty(p.User)) env[ComposeKit.VarName(main, admin)] = p.User;
+            if (admin != null && !string.IsNullOrEmpty(p.User))
+            {
+                env[ComposeKit.VarName(main, admin)] = p.User;
+            }
             var pass = t.Vars.FirstOrDefault(v => v.Kind == VarKind.Secret && v.Suffix.Contains("PASSWORD"));
-            if (pass != null && !string.IsNullOrEmpty(p.Password)) env[ComposeKit.VarName(main, pass)] = p.Password;
+            if (pass != null && !string.IsNullOrEmpty(p.Password))
+            {
+                env[ComposeKit.VarName(main, pass)] = p.Password;
+            }
             return env;
         }
 
@@ -388,20 +540,38 @@ namespace Vigie.Core.Virt
             foreach (var v in t.Vars)
             {
                 env.TryGetValue(ComposeKit.VarName(main, v), out var value);
-                if (string.IsNullOrEmpty(value)) continue;
+                if (string.IsNullOrEmpty(value))
+                {
+                    continue;
+                }
                 var label = v.Kind == VarKind.Admin ? "Compte" : v.Suffix == "ROOT_PASSWORD" ? "Mot de passe root" : v.Suffix.Contains("PASSWORD") ? "Mot de passe"
                     : v.Suffix == "ADMIN_TOKEN" ? "Jeton d'administration" : v.Suffix == "ENCRYPTION_KEY" ? "Clé de chiffrement" : v.Suffix;
                 run.Credentials.Add(new DeployCredential { Label = label, Value = value, Secret = v.Kind == VarKind.Secret });
             }
-            if (t.Id == "gitlab") run.Credentials.Insert(0, new DeployCredential { Label = "Compte", Value = "root" });
+            if (t.Id == "gitlab")
+            {
+                run.Credentials.Insert(0, new DeployCredential { Label = "Compte", Value = "root" });
+            }
         }
 
         private static async Task Compose(DeployRun run, EngineRef engine, string folder, string name, string verb)
         {
             var r = await ComposeFiles.Run(engine, folder, name, verb, run.Log, run.Token);
-            if (r.Canceled) throw new OperationCanceledException();
-            if (r.Err.Length > 0) foreach (var l in r.Err.Replace("\r", "").Split('\n').Where(l => l.Length > 0).Take(200)) run.Log(l);
-            if (!r.Ok) throw new DeployFailed("docker compose " + verb + " a échoué (code " + r.Code + "), voir le journal.");
+            if (r.Canceled)
+            {
+                throw new OperationCanceledException();
+            }
+            if (r.Err.Length > 0)
+            {
+                foreach (var l in r.Err.Replace("\r", "").Split('\n').Where(l => l.Length > 0).Take(200))
+                {
+                    run.Log(l);
+                }
+            }
+            if (!r.Ok)
+            {
+                throw new DeployFailed("docker compose " + verb + " a échoué (code " + r.Code + "), voir le journal.");
+            }
         }
 
         // ---------- VM dédiée ----------
@@ -417,8 +587,14 @@ namespace Vigie.Core.Virt
             var image = await Hangar.GetIso(os, null, run.Log, ct, new Progress<(long Got, long Total)>(x =>
             {
                 var rate = x.Got / Math.Max(clock.Elapsed.TotalSeconds, 0.1);
-                if (x.Total > 0) run.Report((double)x.Got / x.Total, Fmt.Size(x.Got) + " sur " + Fmt.Size(x.Total) + ", " + Fmt.Rate(rate));
-                else run.Report(-1, Fmt.Size(x.Got) + ", " + Fmt.Rate(rate));
+                if (x.Total > 0)
+                {
+                    run.Report((double)x.Got / x.Total, Fmt.Size(x.Got) + " sur " + Fmt.Size(x.Total) + ", " + Fmt.Rate(rate));
+                }
+                else
+                {
+                    run.Report(-1, Fmt.Size(x.Got) + ", " + Fmt.Rate(rate));
+                }
             }));
             ct.ThrowIfCancellationRequested();
 
@@ -428,9 +604,14 @@ namespace Vigie.Core.Virt
 
             run.Next("Compte vigie sans mot de passe, clé SSH propre à cette VM");
             var vm = (await HyperV.List()).FirstOrDefault(v => v.Id == id) ?? throw new DeployFailed("La VM créée est introuvable dans Hyper-V.");
-            if (!await HyperV.Start(vm)) throw new DeployFailed("La VM n'a pas démarré, voir la Boîte noire.");
+            if (!await HyperV.Start(vm))
+            {
+                throw new DeployFailed("La VM n'a pas démarré, voir la Boîte noire.");
+            }
             if (!await CloudVm.Finish(id, FirstBootSeconds))
+            {
                 throw new DeployFailed("La VM n'a pas répondu en SSH dans les " + FirstBootSeconds / 60 + " minutes. Ouvrez son écran dans l'onglet Machines virtuelles pour voir où elle en est.");
+            }
             ct.ThrowIfCancellationRequested();
             var ip = (await VmNet.Read()).Nics.FirstOrDefault(n => n.Vm == id && n.Ip != null)?.Ip ?? throw new DeployFailed("Adresse de la VM introuvable.");
             run.Log("VM prête à l'adresse " + ip);
@@ -443,18 +624,42 @@ namespace Vigie.Core.Virt
             var a = p.App;
             var (vm, ip) = await NewCloudVm(run, Os(a));
             var values = new Dictionary<string, string>();
-            if (a.AskUser) values["USER_NAME"] = p.User;
-            if (a.AskPass) values["PASS"] = p.Password;
-            if (a.AskEmail) values["EMAIL"] = p.Email;
-            foreach (var o in a.Options) values[o.Key] = o.Kind == AppOptKind.Bool ? (Opt(p, o.Key) == "true" ? "y" : "n") : Opt(p, o.Key);
+            if (a.AskUser)
+            {
+                values["USER_NAME"] = p.User;
+            }
+            if (a.AskPass)
+            {
+                values["PASS"] = p.Password;
+            }
+            if (a.AskEmail)
+            {
+                values["EMAIL"] = p.Email;
+            }
+            foreach (var o in a.Options)
+            {
+                values[o.Key] = o.Kind == AppOptKind.Bool ? (Opt(p, o.Key) == "true" ? "y" : "n") : Opt(p, o.Key);
+            }
             // Les étapes du script suivent les quatre premières : Vérification, image, VM, premier démarrage.
             await RemoteScript(run, vm, ip, a.Script(values), 4);
 
             run.Address = Address(a, ip, a.Port, 0);
-            if (a.AskUser) run.Credentials.Add(new DeployCredential { Label = "Compte", Value = p.User });
-            else if (a.Id == "plesk") run.Credentials.Add(new DeployCredential { Label = "Compte", Value = "admin" });
-            else if (a.Id == "cpanel") run.Credentials.Add(new DeployCredential { Label = "Compte", Value = "root" });
-            if (a.AskPass) run.Credentials.Add(new DeployCredential { Label = "Mot de passe", Value = p.Password, Secret = true });
+            if (a.AskUser)
+            {
+                run.Credentials.Add(new DeployCredential { Label = "Compte", Value = p.User });
+            }
+            else if (a.Id == "plesk")
+            {
+                run.Credentials.Add(new DeployCredential { Label = "Compte", Value = "admin" });
+            }
+            else if (a.Id == "cpanel")
+            {
+                run.Credentials.Add(new DeployCredential { Label = "Compte", Value = "root" });
+            }
+            if (a.AskPass)
+            {
+                run.Credentials.Add(new DeployCredential { Label = "Mot de passe", Value = p.Password, Secret = true });
+            }
             run.Credentials.Add(new DeployCredential { Label = "SSH", Value = CloudSeed.Account + "@" + ip + " (clé de Vigie)" });
 
             run.Next("Réponse de " + run.Address);
@@ -474,7 +679,10 @@ namespace Vigie.Core.Virt
             var launch = "umask 077\necho " + Convert.ToBase64String(new UTF8Encoding(false).GetBytes(script)) + " | base64 -d > " + file + "\n"
                 + "nohup setsid sh -c 'sh " + file + "; echo ::vigie-exit $?; rm -f " + file + "' > " + log + " 2>&1 < /dev/null &\n";
             var started = await DockerProbe.RunPinned(ip, CloudSeed.Account, GuestNet.Remote(launch, true), VmKeys.Options(vm), 30);
-            if (!started.Ok) throw new DeployFailed("Le script n'a pas pu être lancé dans la VM : " + started.Err.Trim());
+            if (!started.Ok)
+            {
+                throw new DeployFailed("Le script n'a pas pu être lancé dans la VM : " + started.Err.Trim());
+            }
 
             var follow = "tail -n +1 -f " + log + " & t=$!\nwhile ! grep -q '^::vigie-exit' " + log + "; do sleep 3; done\nsleep 1\nkill $t\n";
             int? exit = null;
@@ -483,9 +691,20 @@ namespace Vigie.Core.Virt
                 var r = await DockerProbe.Stream(ip, CloudSeed.Account, GuestNet.Remote(follow, true), VmKeys.Options(vm), line =>
                 {
                     var m = StepRx.Match(line);
-                    if (m.Success) { if (firstStep >= 0) run.GoTo(firstStep + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) - 1); return; }
+                    if (m.Success)
+                    {
+                        if (firstStep >= 0)
+                        {
+                            run.GoTo(firstStep + int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) - 1);
+                        }
+                        return;
+                    }
                     var x = ExitRx.Match(line);
-                    if (x.Success) { exit = int.Parse(x.Groups[1].Value, CultureInfo.InvariantCulture); return; }
+                    if (x.Success)
+                    {
+                        exit = int.Parse(x.Groups[1].Value, CultureInfo.InvariantCulture);
+                        return;
+                    }
                     run.Log(line);
                 }, ct);
                 if (ct.IsCancellationRequested)
@@ -493,12 +712,21 @@ namespace Vigie.Core.Virt
                     await DockerProbe.RunPinned(ip, CloudSeed.Account, GuestNet.Remote("pkill -f " + file + " || true\n", true), VmKeys.Options(vm), 15);
                     throw new OperationCanceledException();
                 }
-                if (exit != null) break;
-                if (attempt >= 20) throw new DeployFailed("Suivi de l'installation perdu : la VM ne répond plus en SSH.");
+                if (exit != null)
+                {
+                    break;
+                }
+                if (attempt >= 20)
+                {
+                    throw new DeployFailed("Suivi de l'installation perdu : la VM ne répond plus en SSH.");
+                }
                 run.Log("Connexion à la VM perdue, reprise du suivi…");
                 await Task.Delay(TimeSpan.FromSeconds(10), ct);
             }
-            if (exit != 0) throw new DeployFailed("L'installation a échoué (code " + exit + "), voir le journal. Le journal complet reste dans la VM : " + log);
+            if (exit != 0)
+            {
+                throw new DeployFailed("L'installation a échoué (code " + exit + "), voir le journal. Le journal complet reste dans la VM : " + log);
+            }
         }
 
         // ---------- Windows Server ----------
@@ -526,7 +754,10 @@ namespace Vigie.Core.Virt
             try
             {
                 await Task.Run(() => CloudSeed.WriteImage(iso, WinSetup.Volume, files), ct);
-                if (!await HyperV.AttachSeed(id, iso)) throw new DeployFailed("Le fichier de réponse n'a pas pu être branché, voir la Boîte noire.");
+                if (!await HyperV.AttachSeed(id, iso))
+                {
+                    throw new DeployFailed("Le fichier de réponse n'a pas pu être branché, voir la Boîte noire.");
+                }
             }
             catch (Exception)
             {
@@ -537,7 +768,10 @@ namespace Vigie.Core.Virt
 
             run.Next("Touche envoyée à l'invite « Press any key to boot from CD »");
             var vm = (await HyperV.List()).FirstOrDefault(v => v.Id == id) ?? throw new DeployFailed("La VM créée est introuvable dans Hyper-V.");
-            if (!await HyperV.Start(vm)) throw new DeployFailed("La VM n'a pas démarré, voir la Boîte noire.");
+            if (!await HyperV.Start(vm))
+            {
+                throw new DeployFailed("La VM n'a pas démarré, voir la Boîte noire.");
+            }
             // L'invite du CD paraît dès le démarrage et ne dure que quelques secondes. Au-delà, une frappe tomberait sur le bouton
             // « Annuler » de l'installation de Windows et l'arrêterait sur « Voulez-vous vraiment quitter ? ».
             await WinSetup.PressKeys(id, 10);
@@ -548,17 +782,27 @@ namespace Vigie.Core.Virt
             while (stage != "ready")
             {
                 ct.ThrowIfCancellationRequested();
-                if (DateTime.UtcNow > limit) throw new DeployFailed("Installation trop longue. Ouvrez l'écran de la VM dans l'onglet Machines virtuelles pour voir où elle en est.");
+                if (DateTime.UtcNow > limit)
+                {
+                    throw new DeployFailed("Installation trop longue. Ouvrez l'écran de la VM dans l'onglet Machines virtuelles pour voir où elle en est.");
+                }
                 await Task.Delay(TimeSpan.FromSeconds(15), ct);
                 var kvp = await WinSetup.Stage(id);
                 kvp.TryGetValue("VigieStep", out var now);
-                if (now == null || now == stage) continue;
+                if (now == null || now == stage)
+                {
+                    continue;
+                }
                 stage = now;
                 run.Log("Étape signalée par Windows : " + stage);
                 switch (stage)
                 {
-                    case "windows": case "adds": run.GoTo(5, "Install-WindowsFeature AD-Domain-Services"); break;
-                    case "promote": run.GoTo(6, "Nouvelle forêt " + domain + ", puis redémarrage"); break;
+                    case "windows": case "adds":
+                        run.GoTo(5, "Install-WindowsFeature AD-Domain-Services");
+                        break;
+                    case "promote":
+                        run.GoTo(6, "Nouvelle forêt " + domain + ", puis redémarrage");
+                        break;
                     case "failed": throw new DeployFailed("Windows signale un échec : " + (kvp.TryGetValue("VigieError", out var why) ? why : "voir l'écran de la VM") + ".");
                 }
             }
@@ -597,14 +841,20 @@ namespace Vigie.Core.Virt
                     if (scheme == "http")
                     {
                         using var r = await http.GetAsync("http://" + host + ":" + port + "/", HttpCompletionOption.ResponseHeadersRead, ct);
-                        if ((int)r.StatusCode < 500) return;
+                        if ((int)r.StatusCode < 500)
+                        {
+                            return;
+                        }
                         run.Report(-1, "Réponse " + (int)r.StatusCode + ", l'application démarre encore…");
                     }
                     else
                     {
                         using var tcp = new TcpClient();
                         var connect = tcp.ConnectAsync(host, port);
-                        if (await Task.WhenAny(connect, Task.Delay(5000, ct)) == connect && tcp.Connected) return;
+                        if (await Task.WhenAny(connect, Task.Delay(5000, ct)) == connect && tcp.Connected)
+                        {
+                            return;
+                        }
                     }
                 }
                 catch (Exception ex) when (ex is HttpRequestException || ex is SocketException || ex is TaskCanceledException && !ct.IsCancellationRequested || ex is IOException) { }

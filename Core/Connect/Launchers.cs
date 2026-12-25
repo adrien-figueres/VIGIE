@@ -34,15 +34,30 @@ namespace Vigie.Core.Connect
         public static async Task<string> Rdp(ConnEntry e, string host, int port, bool tunneled)
         {
             LastNote = null;
-            if (!ConnCheck.IsHost(host) || !ConnCheck.IsPort(port)) return "Hôte ou port refusé.";
+            if (!ConnCheck.IsHost(host) || !ConnCheck.IsPort(port))
+            {
+                return "Hôte ou port refusé.";
+            }
             var user = e.User;
             var domain = e.Opt("domain");
-            if (user.Length > 0 && !ConnCheck.IsUser(user)) return "Compte refusé.";
-            if (domain.Length > 0 && !ConnCheck.IsDomain(domain)) return "Domaine refusé.";
+            if (user.Length > 0 && !ConnCheck.IsUser(user))
+            {
+                return "Compte refusé.";
+            }
+            if (domain.Length > 0 && !ConnCheck.IsDomain(domain))
+            {
+                return "Domaine refusé.";
+            }
             var gateway = e.Opt("gateway");
-            if (gateway.Length > 0 && !ConnCheck.IsHost(gateway)) return "Passerelle refusée : nom DNS ou adresse IP.";
+            if (gateway.Length > 0 && !ConnCheck.IsHost(gateway))
+            {
+                return "Passerelle refusée : nom DNS ou adresse IP.";
+            }
             var mstsc = Sh.System32("mstsc.exe");
-            if (!File.Exists(mstsc)) return "Client Bureau à distance absent de Windows.";
+            if (!File.Exists(mstsc))
+            {
+                return "Client Bureau à distance absent de Windows.";
+            }
 
             var screen = e.Opt("screen", "window");
             var width = e.Int("width", 1600);
@@ -55,14 +70,20 @@ namespace Vigie.Core.Connect
                 // Sans dossier scellé, pas de fichier : la ligne de commande ne porte que des réglages, jamais le mot de passe.
                 var args = "/v:" + address + (screen == "full" ? " /f" : screen == "multi" ? " /multimon" : " /w:" + width + " /h:" + height)
                     + (e.Flag("admin") ? " /admin" : "");
-                if (password != null) LastNote = "Mode Fantôme ou dossier en lecture seule : mstsc demandera le mot de passe.";
+                if (password != null)
+                {
+                    LastNote = "Mode Fantôme ou dossier en lecture seule : mstsc demandera le mot de passe.";
+                }
                 return Start(mstsc, args);
             }
 
             var sb = new StringBuilder();
             void Line(string s) => sb.Append(s).Append("\r\n");
             Line("full address:s:" + address);
-            if (user.Length > 0) Line("username:s:" + (domain.Length > 0 ? domain + "\\" + user : user));
+            if (user.Length > 0)
+            {
+                Line("username:s:" + (domain.Length > 0 ? domain + "\\" + user : user));
+            }
             Line("screen mode id:i:" + (screen == "window" ? 1 : 2));
             Line("use multimon:i:" + (screen == "multi" ? 1 : 0));
             Line("desktopwidth:i:" + width);
@@ -74,7 +95,10 @@ namespace Vigie.Core.Connect
                 Line("gatewayusagemethod:i:1");
                 Line("gatewayprofileusagemethod:i:1");
             }
-            else Line("gatewayusagemethod:i:0");
+            else
+            {
+                Line("gatewayusagemethod:i:0");
+            }
             Line("redirectclipboard:i:" + (e.Flag("clipboard") ? 1 : 0));
             Line("drivestoredirect:s:" + (e.Flag("drives") ? "*" : ""));
             Line("redirectprinters:i:" + (e.Flag("printers") ? 1 : 0));
@@ -98,18 +122,33 @@ namespace Vigie.Core.Connect
                     Line("password 51:b:" + string.Concat(blob.Select(b => b.ToString("X2"))));
                     Line("prompt for credentials:i:0");
                 }
-                catch (CryptographicException) { LastNote = "Le mot de passe n'a pas pu être chiffré : mstsc le demandera."; }
-                finally { if (plain != null) Array.Clear(plain, 0, plain.Length); }
+                catch (CryptographicException)
+                {
+                    LastNote = "Le mot de passe n'a pas pu être chiffré : mstsc le demandera.";
+                }
+                finally
+                {
+                    if (plain != null)
+                    {
+                        Array.Clear(plain, 0, plain.Length);
+                    }
+                }
             }
 
             string file;
-            try { file = await WriteSealed(".rdp", Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(sb.ToString())).ToArray()); }
+            try
+            {
+                file = await WriteSealed(".rdp", Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(sb.ToString())).ToArray());
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
                 Journal.Note("Fichier RDP impossible à écrire", ex.Message, JournalLevel.Error);
                 return "Le fichier de connexion n'a pas pu être écrit, voir la Boîte noire.";
             }
-            if (!tunneled && !e.Flag("nla") && LastNote == null) LastNote = "NLA désactivée : l'écran d'ouverture de session est exposé avant toute identification.";
+            if (!tunneled && !e.Flag("nla") && LastNote == null)
+            {
+                LastNote = "NLA désactivée : l'écran d'ouverture de session est exposé avant toute identification.";
+            }
             var error = Start(mstsc, "\"" + file + "\"" + (e.Flag("admin") ? " /admin" : ""));
             ForgetLater(file);
             return error;
@@ -135,7 +174,10 @@ namespace Vigie.Core.Connect
                 })
                 {
                     var p = Path.Combine(root, rel);
-                    if (File.Exists(p)) return (p, kind);
+                    if (File.Exists(p))
+                    {
+                        return (p, kind);
+                    }
                 }
             }
             return null;
@@ -144,25 +186,46 @@ namespace Vigie.Core.Connect
         private static VncViewer KindOf(string exe)
         {
             var name = Path.GetFileName(exe).ToLowerInvariant();
-            if (name == "tvnviewer.exe") return VncViewer.Tight;
-            if (exe.IndexOf("RealVNC", StringComparison.OrdinalIgnoreCase) >= 0) return VncViewer.Real;
-            if (exe.IndexOf("UltraVNC", StringComparison.OrdinalIgnoreCase) >= 0) return VncViewer.Ultra;
+            if (name == "tvnviewer.exe")
+            {
+                return VncViewer.Tight;
+            }
+            if (exe.IndexOf("RealVNC", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return VncViewer.Real;
+            }
+            if (exe.IndexOf("UltraVNC", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return VncViewer.Ultra;
+            }
             return VncViewer.Tiger;
         }
 
         public static async Task<string> Vnc(ConnEntry e, string host, int port, bool tunneled)
         {
             LastNote = null;
-            if (!ConnCheck.IsHost(host) || !ConnCheck.IsPort(port)) return "Hôte ou port refusé.";
+            if (!ConnCheck.IsHost(host) || !ConnCheck.IsPort(port))
+            {
+                return "Hôte ou port refusé.";
+            }
             (string Path, VncViewer Kind)? viewer;
             var chosen = e.Opt("viewer");
             if (chosen.Length > 0)
             {
-                if (!IsExe(chosen)) return "Visionneuse refusée : chemin absolu d'un .exe existant.";
+                if (!IsExe(chosen))
+                {
+                    return "Visionneuse refusée : chemin absolu d'un .exe existant.";
+                }
                 viewer = (chosen, KindOf(chosen));
             }
-            else viewer = FindVnc();
-            if (viewer == null) return "Aucune visionneuse VNC trouvée. Installez TigerVNC, ou indiquez la visionneuse dans la session.";
+            else
+            {
+                viewer = FindVnc();
+            }
+            if (viewer == null)
+            {
+                return "Aucune visionneuse VNC trouvée. Installez TigerVNC, ou indiquez la visionneuse dans la session.";
+            }
 
             var (exe, kind) = viewer.Value;
             // host::port désigne un port TCP, et non un numéro d'écran, chez les quatre visionneuses.
@@ -172,29 +235,52 @@ namespace Vigie.Core.Connect
             string args, file = null;
             switch (kind)
             {
-                case VncViewer.Tight: args = target + (viewOnly ? " -viewonly=yes" : ""); break;
-                case VncViewer.Real: args = target + (viewOnly ? " -ViewOnly=1" : ""); break;
-                case VncViewer.Ultra: args = target + (viewOnly ? " /viewonly" : ""); break;
-                default: args = (viewOnly ? "-ViewOnly " : "") + target; break;
+                case VncViewer.Tight:
+                    args = target + (viewOnly ? " -viewonly=yes" : "");
+                    break;
+                case VncViewer.Real:
+                    args = target + (viewOnly ? " -ViewOnly=1" : "");
+                    break;
+                case VncViewer.Ultra:
+                    args = target + (viewOnly ? " /viewonly" : "");
+                    break;
+                default:
+                    args = (viewOnly ? "-ViewOnly " : "") + target;
+                    break;
             }
 
             if (password != null)
             {
                 if (kind == VncViewer.Tiger && Settings.Writable)
                 {
-                    try { file = await WriteSealed(".vnc", VncObfuscate(password)); }
+                    try
+                    {
+                        file = await WriteSealed(".vnc", VncObfuscate(password));
+                    }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is CryptographicException)
                     {
                         Journal.Note("Mot de passe VNC impossible à préparer", ex.Message, JournalLevel.Error);
                     }
-                    if (file != null) args = "-passwd \"" + file + "\" " + args;
+                    if (file != null)
+                    {
+                        args = "-passwd \"" + file + "\" " + args;
+                    }
                 }
-                if (file == null) LastNote = "La visionneuse demandera le mot de passe : Vigie ne le passe jamais en ligne de commande.";
+                if (file == null)
+                {
+                    LastNote = "La visionneuse demandera le mot de passe : Vigie ne le passe jamais en ligne de commande.";
+                }
             }
-            if (!tunneled && LastNote == null) LastNote = "VNC ne chiffre pas le trafic : préférez un tunnel SSH.";
+            if (!tunneled && LastNote == null)
+            {
+                LastNote = "VNC ne chiffre pas le trafic : préférez un tunnel SSH.";
+            }
 
             var error = Start(exe, args);
-            if (file != null) ForgetLater(file);
+            if (file != null)
+            {
+                ForgetLater(file);
+            }
             return error;
         }
 
@@ -215,13 +301,20 @@ namespace Vigie.Core.Connect
                 using var enc = des.CreateEncryptor(key, null);
                 return enc.TransformFinalBlock(plain, 0, 8);
             }
-            finally { Array.Clear(plain, 0, plain.Length); }
+            finally
+            {
+                Array.Clear(plain, 0, plain.Length);
+            }
         }
 
         private static byte Reverse(byte b)
         {
             byte r = 0;
-            for (var i = 0; i < 8; i++) { r = (byte)((r << 1) | (b & 1)); b >>= 1; }
+            for (var i = 0; i < 8; i++)
+            {
+                r = (byte)((r << 1) | (b & 1));
+                b >>= 1;
+            }
             return r;
         }
 
@@ -230,11 +323,16 @@ namespace Vigie.Core.Connect
         public static string FindXServer()
         {
             foreach (var root in ProgramRoots())
+            {
                 foreach (var rel in new[] { @"VcXsrv\vcxsrv.exe", @"Xming\Xming.exe" })
                 {
                     var p = Path.Combine(root, rel);
-                    if (File.Exists(p)) return p;
+                    if (File.Exists(p))
+                    {
+                        return p;
+                    }
                 }
+            }
             return null;
         }
 
@@ -243,22 +341,43 @@ namespace Vigie.Core.Connect
             LastNote = null;
             var mode = e.Opt("mode", "query");
             var host = e.Host;
-            if (mode != "broadcast" && !ConnCheck.IsHost(host)) return Task.FromResult("Hôte refusé : nom DNS ou adresse IP.");
-            if (mode != "query" && mode != "indirect" && mode != "broadcast") return Task.FromResult("Mode XDMCP inconnu.");
+            if (mode != "broadcast" && !ConnCheck.IsHost(host))
+            {
+                return Task.FromResult("Hôte refusé : nom DNS ou adresse IP.");
+            }
+            if (mode != "query" && mode != "indirect" && mode != "broadcast")
+            {
+                return Task.FromResult("Mode XDMCP inconnu.");
+            }
             var display = e.Int("display", 1);
-            if (display < 0 || display > 63) return Task.FromResult("Écran X entre 0 et 63.");
+            if (display < 0 || display > 63)
+            {
+                return Task.FromResult("Écran X entre 0 et 63.");
+            }
             var port = e.Port;
-            if (!ConnCheck.IsPort(port)) return Task.FromResult("Port refusé.");
+            if (!ConnCheck.IsPort(port))
+            {
+                return Task.FromResult("Port refusé.");
+            }
 
             var chosen = e.Opt("xserver");
             string exe;
             if (chosen.Length > 0)
             {
-                if (!IsExe(chosen)) return Task.FromResult("Serveur X refusé : chemin absolu d'un .exe existant.");
+                if (!IsExe(chosen))
+                {
+                    return Task.FromResult("Serveur X refusé : chemin absolu d'un .exe existant.");
+                }
                 exe = chosen;
             }
-            else exe = FindXServer();
-            if (exe == null) return Task.FromResult("Aucun serveur X trouvé. Installez VcXsrv, ou indiquez le serveur X dans la session.");
+            else
+            {
+                exe = FindXServer();
+            }
+            if (exe == null)
+            {
+                return Task.FromResult("Aucun serveur X trouvé. Installez VcXsrv, ou indiquez le serveur X dans la session.");
+            }
 
             var args = ":" + display + (mode == "broadcast" ? " -broadcast" : " -" + mode + " " + host) + (port != 177 ? " -port " + port : "");
             LastNote = "XDMCP circule en clair, en UDP : à réserver à un réseau de confiance.";
@@ -272,20 +391,33 @@ namespace Vigie.Core.Connect
         {
             LastNote = null;
             if (!Uri.TryCreate(e.Opt("url").Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
                 return Task.FromResult("Adresse refusée : http:// ou https:// seulement.");
+            }
             if (!string.IsNullOrEmpty(overrideHostPort))
             {
                 var cut = overrideHostPort.LastIndexOf(':');
-                if (cut <= 0 || !int.TryParse(overrideHostPort.Substring(cut + 1), out var p) || !ConnCheck.IsPort(p)) return Task.FromResult("Tunnel refusé.");
+                if (cut <= 0 || !int.TryParse(overrideHostPort.Substring(cut + 1), out var p) || !ConnCheck.IsPort(p))
+                {
+                    return Task.FromResult("Tunnel refusé.");
+                }
                 var h = overrideHostPort.Substring(0, cut).Trim('[', ']');
-                if (!ConnCheck.IsHost(h)) return Task.FromResult("Tunnel refusé.");
+                if (!ConnCheck.IsHost(h))
+                {
+                    return Task.FromResult("Tunnel refusé.");
+                }
                 uri = new UriBuilder(uri) { Host = h, Port = p }.Uri;
             }
-            else if (uri.Scheme == Uri.UriSchemeHttp) LastNote = "Adresse en http:// : ce qui est saisi sur la page circule en clair.";
+            else if (uri.Scheme == Uri.UriSchemeHttp)
+            {
+                LastNote = "Adresse en http:// : ce qui est saisi sur la page circule en clair.";
+            }
 
             // Revérifiée après reconstruction : seule une URI http(s) part vers ShellExecute, jamais un chemin ni un autre protocole.
             if (!uri.IsAbsoluteUri || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || uri.IsFile || uri.IsUnc)
+            {
                 return Task.FromResult("Adresse refusée.");
+            }
             try
             {
                 Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
@@ -305,8 +437,14 @@ namespace Vigie.Core.Connect
         {
             try
             {
-                if (!Directory.Exists(RunFolder)) return;
-                foreach (var f in Directory.GetFiles(RunFolder)) TryDelete(f);
+                if (!Directory.Exists(RunFolder))
+                {
+                    return;
+                }
+                foreach (var f in Directory.GetFiles(RunFolder))
+                {
+                    TryDelete(f);
+                }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
@@ -323,7 +461,10 @@ namespace Vigie.Core.Connect
                 using var fs = new FileStream(file, FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, VmKeys.SealedFile());
                 await fs.WriteAsync(content, 0, content.Length);
             }
-            finally { Array.Clear(content, 0, content.Length); }
+            finally
+            {
+                Array.Clear(content, 0, content.Length);
+            }
             return file;
         }
 
@@ -331,7 +472,10 @@ namespace Vigie.Core.Connect
 
         private static void TryDelete(string file)
         {
-            try { File.Delete(file); }
+            try
+            {
+                File.Delete(file);
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
 

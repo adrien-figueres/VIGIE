@@ -2,8 +2,7 @@
   "id": "disks",
   "title": "Disques",
   "tagline": "Santé SMART, volumes et carte de l'occupation",
-  "plan": "Gratuite",
-  "summary": "Le module Disques réunit trois onglets : Santé (volumes, disques physiques, compteurs de fiabilité et verdict, mesure de débit), Carte d'occupation (carte proportionnelle de ce qui remplit un volume ou un dossier) et Gestion (partitions et volumes). Il sert à savoir si un disque doit être surveillé ou remplacé, à retrouver ce qui occupe la place, puis à partitionner avec des garde-fous. La consultation est ouverte à l'offre Gratuite ; les opérations de gestion autres que l'ouverture d'un volume sont réservées à l'offre Pro (fonction DiskManagement) et exigent les droits administrateur.",
+  "summary": "Le module Disques réunit trois onglets : Santé (volumes, disques physiques, compteurs de fiabilité et verdict, mesure de débit), Carte d'occupation (carte proportionnelle de ce qui remplit un volume ou un dossier) et Gestion (partitions et volumes). Il sert à savoir si un disque doit être surveillé ou remplacé, à retrouver ce qui occupe la place, puis à partitionner avec des garde-fous. La consultation est libre ; les opérations de gestion autres que l'ouverture d'un volume exigent les droits administrateur.",
   "fundamentals": [
     {
       "title": "Disque, partition, volume",
@@ -63,8 +62,7 @@
     { "path": "Visual/Treemap.cs", "role": "Contrôle de dessin de la carte squarifiée, zoom animé, sélection et menu contextuel." },
     { "path": "Core/DiskManager.cs", "role": "DiskPolicy (règles de refus), DiskScripts (scripts validés) et DiskManager (lecture des disques, partitions et volumes)." },
     { "path": "Core/FileForensics.cs", "role": "FolderPicker, le dialogue natif de choix du dossier à cartographier." },
-    { "path": "Core/Actions.cs", "role": "ActionRunner.Stream qui exécute et trace les scripts de gestion." },
-    { "path": "Core/Licensing/Entitlements.cs", "role": "Fonction DiskManagement, qui réserve la gestion des partitions à l'offre Pro." }
+    { "path": "Core/Actions.cs", "role": "ActionRunner.Stream qui exécute et trace les scripts de gestion." }
   ],
   "system_calls": [
     { "what": "System.IO.DriveInfo", "why": "Lister les volumes fixes et amovibles avec leur système de fichiers, taille et espace libre." },

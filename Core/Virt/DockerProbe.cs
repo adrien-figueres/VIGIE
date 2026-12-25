@@ -68,8 +68,14 @@ namespace Vigie.Core.Virt
         internal static string HostExe()
         {
             var system = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Docker\Docker\resources\bin\docker.exe");
-            if (File.Exists(system)) return system;
-            if (Elevation.IsAdmin) return null;
+            if (File.Exists(system))
+            {
+                return system;
+            }
+            if (Elevation.IsAdmin)
+            {
+                return null;
+            }
             var user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\DockerDesktop\resources\bin\docker.exe");
             return File.Exists(user) ? user : null;
         }
@@ -83,10 +89,17 @@ namespace Vigie.Core.Virt
         public static async Task<DockerState> Host()
         {
             var exe = HostExe();
-            if (exe == null) return new DockerState();
+            if (exe == null)
+            {
+                return new DockerState();
+            }
             var state = new DockerState { Present = true };
             var info = await Timed(exe, "info --format \"" + InfoFormat + "\"", 8).ConfigureAwait(false);
-            if (!info.Ok || !ParseInfo(state, info.Out)) { state.Problem = "Docker installé, moteur arrêté"; return state; }
+            if (!info.Ok || !ParseInfo(state, info.Out))
+            {
+                state.Problem = "Docker installé, moteur arrêté";
+                return state;
+            }
 
             var ids = await Timed(exe, "network ls -q", 8).ConfigureAwait(false);
             // Identifiants hexadécimaux seulement : ils repartent en arguments vers docker.
@@ -105,7 +118,10 @@ namespace Vigie.Core.Virt
         // Les adresses DHCP se réemploient : les empreintes des VM restent à part, loin du known_hosts de l'utilisateur, qu'une VM recréée rendrait faux.
         internal static string KnownHosts()
         {
-            if (!Settings.Writable) return "NUL";
+            if (!Settings.Writable)
+            {
+                return "NUL";
+            }
             Directory.CreateDirectory(Settings.DataDir);
             return Path.Combine(Settings.DataDir, "vm_known_hosts").Replace('\\', '/');
         }
@@ -113,11 +129,17 @@ namespace Vigie.Core.Virt
         /// <summary>Recopie l'empreinte d'une VM de son ancienne adresse vers la nouvelle, après un changement confirmé avec cette même empreinte.</summary>
         internal static void AliasHost(string from, string to)
         {
-            if (!IPAddress.TryParse(from, out _) || !IPAddress.TryParse(to, out _) || !Settings.Writable) return;
+            if (!IPAddress.TryParse(from, out _) || !IPAddress.TryParse(to, out _) || !Settings.Writable)
+            {
+                return;
+            }
             try
             {
                 var file = KnownHosts().Replace('/', '\\');
-                if (!File.Exists(file)) return;
+                if (!File.Exists(file))
+                {
+                    return;
+                }
                 var lines = File.ReadAllLines(file).ToList();
                 var known = lines.Where(l => l.StartsWith(from + " ", StringComparison.Ordinal)).Select(l => to + l.Substring(from.Length)).ToList();
                 lines.RemoveAll(l => l.StartsWith(to + " ", StringComparison.Ordinal));
@@ -147,14 +169,25 @@ namespace Vigie.Core.Virt
 
         public static async Task<DockerState> Guest(string ip, string user, string auth = null)
         {
-            if (!IPAddress.TryParse(ip, out _) || !IsValidUser(user)) return new DockerState { Problem = "Adresse ou compte refusé" };
-            if (!SshAvailable) return new DockerState { Problem = "Client OpenSSH absent de Windows" };
+            if (!IPAddress.TryParse(ip, out _) || !IsValidUser(user))
+            {
+                return new DockerState { Problem = "Adresse ou compte refusé" };
+            }
+            if (!SshAvailable)
+            {
+                return new DockerState { Problem = "Client OpenSSH absent de Windows" };
+            }
 
             // Empreinte exigée, comme pour tout le reste : une lecture de fond ne doit pas retenir en silence la clé d'une machine qui aurait pris l'adresse.
-            if (IPAddress.IsLoopback(IPAddress.Parse(ip))) return new DockerState { Problem = "Adresse refusée" };
+            if (IPAddress.IsLoopback(IPAddress.Parse(ip)))
+            {
+                return new DockerState { Problem = "Adresse refusée" };
+            }
             var r = await Timed(SshExe, SshArgs(ip, user, Remote, false, auth, Pinned), 12).ConfigureAwait(false);
             if (r.Code == 255 || r.Canceled)
+            {
                 return new DockerState { Problem = "SSH refusé pour " + user + " : empreinte inconnue (autorisez Vigie depuis Paquets), clé non autorisée, ou protégée par une phrase secrète sans ssh-agent" };
+            }
             return ParseGuest(r.Out, r.Err);
         }
 
@@ -167,7 +200,10 @@ namespace Vigie.Core.Virt
         /// <summary>Commande courte, empreinte exigée : une machine inconnue ou changée est refusée.</summary>
         public static async Task<ShResult> RunPinned(string ip, string user, string command, string auth, int seconds)
         {
-            if (!SshAvailable) throw new ArgumentException("Client OpenSSH absent de Windows.");
+            if (!SshAvailable)
+            {
+                throw new ArgumentException("Client OpenSSH absent de Windows.");
+            }
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
             return await Sh.Run(SshExe, Checked(ip, user, command, false, auth, Pinned), null, cts.Token, new UTF8Encoding(false)).ConfigureAwait(false);
         }
@@ -175,7 +211,10 @@ namespace Vigie.Core.Virt
         /// <summary>Sans limite de durée, avec sortie en flux : une installation dure ce qu'elle dure, l'arrêt passe par <paramref name="ct"/>.</summary>
         public static Task<ShResult> Stream(string ip, string user, string command, string auth, Action<string> onLine, CancellationToken ct)
         {
-            if (!SshAvailable) throw new ArgumentException("Client OpenSSH absent de Windows.");
+            if (!SshAvailable)
+            {
+                throw new ArgumentException("Client OpenSSH absent de Windows.");
+            }
             return Sh.Run(SshExe, Checked(ip, user, command, false, auth, Pinned), onLine, ct, new UTF8Encoding(false));
         }
 
@@ -190,7 +229,10 @@ namespace Vigie.Core.Virt
 
         private static string Checked(string ip, string user, string command, bool tty, string auth, HostCheck check)
         {
-            if (!IPAddress.TryParse(ip, out var address) || IPAddress.IsLoopback(address) || !IsValidUser(user)) throw new ArgumentException("Adresse ou compte SSH refusé.");
+            if (!IPAddress.TryParse(ip, out var address) || IPAddress.IsLoopback(address) || !IsValidUser(user))
+            {
+                throw new ArgumentException("Adresse ou compte SSH refusé.");
+            }
             return SshArgs(ip, user, command, tty, auth, check);
         }
 
@@ -198,7 +240,10 @@ namespace Vigie.Core.Virt
         {
             var state = new DockerState();
             var parts = (output ?? "").Split(new[] { Separator }, StringSplitOptions.None);
-            if (parts[0].Contains("NO_DOCKER")) return state;
+            if (parts[0].Contains("NO_DOCKER"))
+            {
+                return state;
+            }
             state.Present = true;
             if (parts.Length < 4 || !ParseInfo(state, parts[0]))
             {
@@ -212,7 +257,10 @@ namespace Vigie.Core.Virt
             foreach (var line in parts[3].Split('\n'))
             {
                 var m = LinkRx.Match(line);
-                if (m.Success && IsValidIface(m.Groups[1].Value)) state.Links[VmNet.NormalizeMac(m.Groups[2].Value)] = m.Groups[1].Value;
+                if (m.Success && IsValidIface(m.Groups[1].Value))
+                {
+                    state.Links[VmNet.NormalizeMac(m.Groups[2].Value)] = m.Groups[1].Value;
+                }
             }
             state.Read = true;
             return state;
@@ -225,7 +273,10 @@ namespace Vigie.Core.Virt
         private static bool ParseInfo(DockerState s, string text)
         {
             var f = Fields(text).FirstOrDefault(x => x.Length >= 3);
-            if (f == null || f[0].Length == 0 || f[0].Length > 32) return false;
+            if (f == null || f[0].Length == 0 || f[0].Length > 32)
+            {
+                return false;
+            }
             s.Version = f[0];
             s.Os = f[1];
             s.Swarm = f[2] == "active";
@@ -238,7 +289,12 @@ namespace Vigie.Core.Virt
             {
                 var n = new DockerNet { Name = f[0], Driver = f[1] };
                 foreach (var part in f[2].Split(' '))
-                    if (Cidr.TryParse(part, out var c)) n.Subnets.Add(c); // IPv6 écarté ici
+                {
+                    if (Cidr.TryParse(part, out var c))
+                    {
+                        n.Subnets.Add(c); // IPv6 écarté ici
+                    }
+                }
                 s.Nets.Add(n);
             }
         }
@@ -246,7 +302,9 @@ namespace Vigie.Core.Virt
         private static void ParseBoxes(DockerState s, string text)
         {
             foreach (var f in Fields(text).Where(x => x.Length >= 2))
+            {
                 s.Boxes.Add(new DockerBox { Name = f[0], Image = f[1], Ports = f.Length > 2 ? f[2] : "" });
+            }
         }
 
         /// <summary>Ports publiés sur toutes les interfaces. Ceux liés à 127.0.0.1 ne sortent pas de l'hôte, les VM ne les voient pas.</summary>

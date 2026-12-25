@@ -2,8 +2,7 @@
  "id": "settings",
  "title": "Réglages",
  "tagline": "Thèmes, animations, mode Fantôme",
- "plan": "Gratuite et Pro",
- "summary": "Le module Réglages choisit le thème, le niveau d'animation du fond, la réaction du fond à la charge de la machine, et active le mode Fantôme. Les réglages sont portables : ils vivent dans un fichier JSON à côté de l'exécutable, jamais dans le profil ni le registre, et restent en mémoire si cet emplacement n'est pas accessible. Le thème Sobre est gratuit, les neuf autres thèmes animés font partie de l'offre Pro. Le fond vivant est dessiné par WPF à cadence limitée et ralentit de lui-même pour ne jamais peser sur la machine qu'on diagnostique.",
+ "summary": "Le module Réglages choisit le thème, le niveau d'animation du fond, la réaction du fond à la charge de la machine, et active le mode Fantôme. Les réglages sont portables : ils vivent dans un fichier JSON à côté de l'exécutable, jamais dans le profil ni le registre, et restent en mémoire si cet emplacement n'est pas accessible. Le fond vivant est dessiné par WPF à cadence limitée et ralentit de lui-même pour ne jamais peser sur la machine qu'on diagnostique.",
  "fundamentals": [
   {
    "title": "Ressources WPF statiques et dynamiques",
@@ -33,11 +32,11 @@
   },
   {
    "title": "Galerie des thèmes",
-   "text": "La galerie présente les dix thèmes : Aurore, Abysse, Néon 84, Phosphore, Nébuleuse, Magma, Ruche, Anneau, Sobre et Aube, ce dernier étant clair. Chaque vignette est un fond vivant forcé sur sa scène, animé seulement au survol de la souris. Un clic passe par Gate.PickTheme : Sobre est libre, les autres exigent la fonction Pro « thèmes animés », sinon le dialogue propose les offres. ThemeManager.Apply refuse d'ailleurs lui-même tout thème non autorisé et applique Sobre à la place."
+   "text": "La galerie présente les thèmes, fixes ou animés, sombres ou clairs. Chaque vignette est un fond vivant forcé sur sa scène, animé seulement au survol de la souris. Un clic applique le thème et l'enregistre (ThemeManager.Pick)."
   },
   {
    "title": "Application d'un thème",
-   "text": "ThemeManager.Apply publie dans les ressources de l'application les pinceaux du thème : fond, texte, accents, couleurs d'état et leurs versions adoucies à 16 %, panneaux de verre opaques à environ 80 % pour rester lisibles sur un fond qui bouge, survol, contours et dégradé. Il lève ensuite l'événement Changed, que les dessins personnalisés écoutent. Le fond principal passe par un fondu au noir de 160 ms puis réapparaît en 420 ms, pour que le changement de scène se lise comme une transition. Quand l'offre change, la fenêtre principale réapplique le thème enregistré."
+   "text": "ThemeManager.Apply publie dans les ressources de l'application les pinceaux du thème : fond, texte, accents, couleurs d'état et leurs versions adoucies à 16 %, panneaux de verre opaques à environ 80 % pour rester lisibles sur un fond qui bouge, survol, contours et dégradé. Il lève ensuite l'événement Changed, que les dessins personnalisés écoutent. Le fond principal passe par un fondu au noir de 160 ms puis réapparaît en 420 ms, pour que le changement de scène se lise comme une transition."
   },
   {
    "title": "Le fond vivant",
@@ -70,10 +69,6 @@
    "role": "Définition des dix thèmes et publication de leurs pinceaux dans les ressources."
   },
   {
-   "path": "Core/Licensing/Gate.cs",
-   "role": "PickTheme : contrôle de l'offre avant d'adopter un thème animé."
-  },
-  {
    "path": "Visual/LivingBackground.cs",
    "role": "Fond animé : boucle de rendu, cadence, couche fixe en cache, entrées des scènes."
   },
@@ -97,7 +92,7 @@
   },
   {
    "what": "LogonRestore.Disable",
-   "why": "Retirer en mode Fantôme la valeur HKCU Run de recréation des réseaux de VM et le repère d'heure de la licence."
+   "why": "Retirer en mode Fantôme la valeur HKCU Run de recréation des réseaux de VM."
   },
   {
    "what": "SystemParameters.IsRemoteSession et RenderCapability.Tier",
@@ -119,7 +114,6 @@
  "safeguards": [
   "Rien n'est écrit dans le profil, le registre ou le dossier temporaire pour les réglages.",
   "Un emplacement en lecture seule ou un fichier illisible ne provoque pas d'erreur : les réglages restent en mémoire ou reprennent leurs valeurs par défaut.",
-  "Le thème est contrôlé deux fois : par Gate.PickTheme à l'adoption, et par ThemeManager.Apply qui retombe sur Sobre sans l'offre.",
   "L'animation se fige en bureau à distance et se modère sans accélération graphique complète.",
   "La cadence baisse fenêtre inactive ou voilée, et s'arrête fenêtre réduite, pour rendre le processeur à la machine diagnostiquée.",
   "Les vignettes de la galerie ne s'animent qu'au survol.",
@@ -129,9 +123,7 @@
  "limits": [
   "Le mode Fantôme n'efface pas les traces que Windows garde lui-même, comme le Prefetch ou le journal d'élévation UAC.",
   "En mode Fantôme, il faut se reconnecter au compte à chaque lancement.",
-  "Le repère d'heure de la licence, sous HKCU\\Software\\Vigie, est une seconde écriture au registre, assumée : le mode Fantôme le retire avec la valeur de LogonRestore.",
   "Un réglage changé en mode Fantôme est perdu à la fermeture.",
-  "Sans l'offre Pro, seul le thème Sobre, uni et sans animation, est disponible.",
   "En bureau à distance, le fond reste figé quel que soit le réglage choisi."
  ],
  "glossary": [

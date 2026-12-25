@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace Vigie.Core.Virt
 {
-    /// <summary>Processeurs et mémoire d'une VM. Les tailles sont en Mo, comme dans le Gestionnaire Hyper-V.</summary>
+    /// <summary>Processeurs, mémoire et écran d'une VM. Les tailles sont en Mo, comme dans le Gestionnaire Hyper-V.</summary>
     public sealed class VmRes
     {
         public Guid Id;
@@ -15,6 +15,15 @@ namespace Vigie.Core.Virt
         public int Cores, StartupMb, MinMb, MaxMb;
         public bool Dynamic;
         public long AssignedMb, DemandMb;
+
+        /// <summary>0 : comme l'hôte.</summary>
+        public int ThreadsPerCore;
+
+        // Valeurs par défaut de Hyper-V. Limite et réserve en pour cent des processeurs de la VM.
+        public int CpuLimit = 100, CpuReserve, CpuWeight = 100, MemoryBuffer = 20, MemoryPriority = 50;
+
+        public string DisplayMode = VmTuning.DisplayDefault;
+        public int DisplayWidth, DisplayHeight;
 
         public bool Off => State == "Off";
         public bool Running => State == "Running";
@@ -37,10 +46,18 @@ namespace Vigie.Core.Virt
         /// <summary>Part de la mémoire que Vigie conseille de laisser à Windows et aux applications.</summary>
         public const double KeepForHost = 0.25;
 
-        public static async Task<List<VmRes>> Read()
+        /// <summary>Réglages de toutes les VM, ou d'une seule.</summary>
+        public static async Task<List<VmRes>> Read(Guid? only = null)
         {
-            var rows = await HyperV.Rows("Get-VM | ForEach-Object { $m = Get-VMMemory -VM $_; @{ Id = $_.Id.ToString(); Name = $_.Name; State = $_.State.ToString(); Cores = $_.ProcessorCount; "
+            var source = "Get-VM";
+            if (only is Guid id)
+            {
+                source += " -Id '" + id + "'";
+            }
+            var rows = await HyperV.Rows(source + " | ForEach-Object { $m = Get-VMMemory -VM $_; $c = Get-VMProcessor -VM $_; $d = Get-VMVideo -VM $_; @{ Id = $_.Id.ToString(); Name = $_.Name; State = $_.State.ToString(); Cores = $_.ProcessorCount; "
                 + "Startup = [long]($m.Startup / 1MB); Dyn = $m.DynamicMemoryEnabled; Min = [long]($m.Minimum / 1MB); Max = [long]($m.Maximum / 1MB); "
+                + "Threads = $c.HwThreadCountPerCore; Limit = $c.Maximum; Reserve = $c.Reserve; Weight = $c.RelativeWeight; Buffer = $m.Buffer; Priority = $m.Priority; "
+                + "Display = $d.ResolutionType.ToString(); Width = [int]$d.HorizontalResolution; Height = [int]$d.VerticalResolution; "
                 + "Assigned = [long]($_.MemoryAssigned / 1MB); Demand = [long]($_.MemoryDemand / 1MB) } }").ConfigureAwait(false);
             return rows.Where(r => Guid.TryParse(r.S("Id"), out _)).Select(r => new VmRes
             {
@@ -53,7 +70,16 @@ namespace Vigie.Core.Virt
                 MinMb = (int)r.N("Min"),
                 MaxMb = (int)Math.Min(int.MaxValue, r.N("Max")),
                 AssignedMb = r.L("Assigned"),
-                DemandMb = r.L("Demand")
+                DemandMb = r.L("Demand"),
+                ThreadsPerCore = (int)r.N("Threads"),
+                CpuLimit = (int)r.N("Limit"),
+                CpuReserve = (int)r.N("Reserve"),
+                CpuWeight = (int)r.N("Weight"),
+                MemoryBuffer = (int)r.N("Buffer"),
+                MemoryPriority = (int)r.N("Priority"),
+                DisplayMode = r.S("Display"),
+                DisplayWidth = (int)r.N("Width"),
+                DisplayHeight = (int)r.N("Height")
             }).OrderBy(v => v.Name).ToList();
         }
 
@@ -78,28 +104,42 @@ namespace Vigie.Core.Virt
         {
             var found = new List<Finding>();
             if (now.Cores < 1 || now.Cores > HostCpus)
+            {
                 found.Add(new Finding { Level = FindingLevel.Block, Title = "Processeurs : entre 1 et " + HostCpus, Text = "Une VM ne peut pas avoir plus de processeurs virtuels que l'hôte n'a de processeurs logiques." });
+            }
             if (now.StartupMb < 32 || now.StartupMb > HostMb)
+            {
                 found.Add(new Finding { Level = FindingLevel.Block, Title = "Mémoire au démarrage hors bornes", Text = "Entre 32 Mo et " + HostMb + " Mo." });
+            }
             if (now.Dynamic)
             {
                 if (now.MinMb < 32 || now.MinMb > now.StartupMb)
+                {
                     found.Add(new Finding { Level = FindingLevel.Block, Title = "Minimum incohérent", Text = "Le minimum va de 32 Mo à la mémoire au démarrage." });
+                }
                 if (now.MaxMb < now.StartupMb || now.MaxMb > HostMb)
+                {
                     found.Add(new Finding { Level = FindingLevel.Block, Title = "Maximum incohérent", Text = "Le maximum va de la mémoire au démarrage à la mémoire de l'hôte (" + HostMb + " Mo)." });
+                }
             }
-            if (!was.Off)
+            found.AddRange(VmTuning.Check(was, now));
+            var needsStop = VmTuning.NeedsStop(was, now);
+            if (needsStop.Count > 0)
             {
-                if (now.Cores != was.Cores) found.Add(new Finding { Level = FindingLevel.Block, Title = "Processeurs : VM à arrêter", Text = "Hyper-V ne change le nombre de processeurs que VM arrêtée." });
-                if (now.StartupMb != was.StartupMb || now.Dynamic != was.Dynamic)
-                    found.Add(new Finding { Level = FindingLevel.Block, Title = "Mémoire au démarrage : VM à arrêter", Text = "En marche, seuls le minimum et le maximum de la mémoire dynamique se règlent." });
-                if (was.Dynamic && now.MinMb > was.MinMb) found.Add(new Finding { Level = FindingLevel.Block, Title = "Minimum : seulement à la baisse en marche" });
-                if (was.Dynamic && now.MaxMb < was.MaxMb) found.Add(new Finding { Level = FindingLevel.Block, Title = "Maximum : seulement à la hausse en marche" });
+                found.Add(new Finding { Level = FindingLevel.Block, Title = "VM à arrêter : " + string.Join(", ", needsStop), Text = "Hyper-V ne change ces réglages que VM arrêtée." });
+            }
+            else if (was.Running && !was.Dynamic && now.StartupMb != was.StartupMb)
+            {
+                found.Add(new Finding { Level = FindingLevel.Info, Title = "Mémoire changée à chaud", Text = "L'invité doit le gérer : Windows 10, Windows Server 2016 ou un Linux récent. Hyper-V refuse sinon, sans dommage." });
             }
             if (now.PeakMb > HostMb * (1 - KeepForHost))
+            {
                 found.Add(new Finding { Level = FindingLevel.Warn, Title = "Plus des trois quarts de la mémoire de l'hôte", Text = "Windows manquera de mémoire quand la VM sera au plus haut." });
+            }
             if (!now.Dynamic && now.StartupMb >= 4096)
+            {
                 found.Add(new Finding { Level = FindingLevel.Info, Title = "Mémoire fixe", Text = "La mémoire dynamique rend à l'hôte ce que la VM n'utilise pas. Elle ne convient pas à certains logiciels, comme les bases tenues entièrement en mémoire." });
+            }
             return found;
         }
 
@@ -109,21 +149,48 @@ namespace Vigie.Core.Virt
             var vm = "(Get-VM -Id '" + now.Id + "')";
             var b = new StringBuilder("$v = " + vm + ";");
             string Mb(int mb) => ((long)Even(mb) << 20).ToString(CultureInfo.InvariantCulture);
-            if (now.Cores != was.Cores) b.Append("Set-VMProcessor -VM $v -Count " + now.Cores.ToString(CultureInfo.InvariantCulture) + ";");
-            if (now.Dynamic != was.Dynamic || now.StartupMb != was.StartupMb || now.Dynamic && (now.MinMb != was.MinMb || now.MaxMb != was.MaxMb))
+            b.Append(VmTuning.ProcessorScript(was, now));
+
+            var memory = new StringBuilder();
+            if (now.Dynamic != was.Dynamic)
             {
-                b.Append("Set-VMMemory -VM $v");
-                if (now.Dynamic != was.Dynamic) b.Append(" -DynamicMemoryEnabled $" + (now.Dynamic ? "true" : "false"));
-                if (now.StartupMb != was.StartupMb) b.Append(" -StartupBytes " + Mb(now.StartupMb));
-                if (now.Dynamic) b.Append(" -MinimumBytes " + Mb(now.MinMb) + " -MaximumBytes " + Mb(now.MaxMb));
-                b.Append(";");
+                memory.Append(" -DynamicMemoryEnabled $" + (now.Dynamic ? "true" : "false"));
             }
+            if (now.StartupMb != was.StartupMb)
+            {
+                memory.Append(" -StartupBytes " + Mb(now.StartupMb));
+            }
+            if (now.Dynamic && (!was.Dynamic || now.MinMb != was.MinMb))
+            {
+                memory.Append(" -MinimumBytes " + Mb(now.MinMb));
+            }
+            if (now.Dynamic && (!was.Dynamic || now.MaxMb != was.MaxMb))
+            {
+                memory.Append(" -MaximumBytes " + Mb(now.MaxMb));
+            }
+            if (now.Dynamic && now.MemoryBuffer != was.MemoryBuffer)
+            {
+                memory.Append(" -Buffer " + now.MemoryBuffer.ToString(CultureInfo.InvariantCulture));
+            }
+            if (now.MemoryPriority != was.MemoryPriority)
+            {
+                memory.Append(" -Priority " + now.MemoryPriority.ToString(CultureInfo.InvariantCulture));
+            }
+            if (memory.Length > 0)
+            {
+                b.Append("Set-VMMemory -VM $v" + memory + ";");
+            }
+
+            b.Append(VmTuning.DisplayScript(was, now));
             return b.ToString();
         }
 
         public static async Task<bool> Apply(VmRes was, VmRes now)
         {
-            if (Check(was, now).Any(f => f.Level == FindingLevel.Block)) return false;
+            if (Check(was, now).Any(f => f.Level == FindingLevel.Block))
+            {
+                return false;
+            }
             var script = ApplyScript(was, now);
             var r = await HyperV.Ps(script);
             Journal.Note("Ressources de " + now.Name, script + "\n" + r.Out + r.Err, r.Ok ? JournalLevel.Success : JournalLevel.Error);
@@ -139,19 +206,27 @@ namespace Vigie.Core.Virt
             var running = vms.Where(v => !v.Off).ToList();
             var peak = running.Sum(v => (long)v.PeakMb) + wslCap;
             if (peak > host * (1 - KeepForHost))
+            {
                 found.Add(new Finding
                 {
                     Level = peak > host ? FindingLevel.Block : FindingLevel.Warn,
                     Title = "Mémoire promise : " + Fmt.Size(peak << 20) + " sur " + Fmt.Size(host << 20),
                     Text = "VM en marche au plus haut et plafond de WSL" + (wsl?.MemoryGb == null ? " (la moitié de l'hôte par défaut)" : "") + ". Baissez des maximums ou le plafond de WSL pour garder un quart de la mémoire à Windows."
                 });
+            }
             if (wsl?.MemoryGb == null && WslConfig.HostGb >= 16)
+            {
                 found.Add(new Finding { Level = FindingLevel.Info, Title = "WSL sans plafond réglé", Text = "Par défaut, WSL peut prendre la moitié de la mémoire, et Docker Desktop tourne dedans. Un plafond se règle à droite." });
+            }
             var cores = running.Sum(v => v.Cores);
             if (cores > HostCpus * 2)
+            {
                 found.Add(new Finding { Level = FindingLevel.Warn, Title = cores + " processeurs virtuels pour " + HostCpus + " logiques", Text = "Les VM se disputeront le processeur sous charge." });
+            }
             foreach (var v in running.Where(v => !v.Dynamic && v.StartupMb >= 4096 && v.DemandMb > 0 && v.DemandMb < v.StartupMb / 2))
+            {
                 found.Add(new Finding { Level = FindingLevel.Info, Title = v.Name + " : mémoire peu utilisée", Text = "Elle en demande " + Fmt.Size(v.DemandMb << 20) + " sur " + Fmt.Size((long)v.StartupMb << 20) + " fixes. La mémoire dynamique rendrait le reste à l'hôte." });
+            }
             return found;
         }
     }

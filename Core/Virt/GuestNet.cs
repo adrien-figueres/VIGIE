@@ -49,15 +49,39 @@ namespace Vigie.Core.Virt
         /// <summary>Message d'erreur, ou null. Une passerelle ou un DNS sont facultatifs : une seconde carte n'en veut souvent pas, sinon elle volerait la route par défaut.</summary>
         public string Check(Cidr? net)
         {
-            if (Dhcp) return null;
-            if (Bits < 8 || Bits > 30) return "Préfixe refusé : de /8 à /30.";
+            if (Dhcp)
+            {
+                return null;
+            }
+            if (Bits < 8 || Bits > 30)
+            {
+                return "Préfixe refusé : de /8 à /30.";
+            }
             var mine = new Cidr(Ip, Bits);
-            if (Ip == mine.Addr || Ip == (mine.Addr | ~Mask(Bits))) return "Adresse de réseau ou de diffusion : choisissez une adresse d'hôte.";
-            if (!mine.IsPrivateRange) return "Adresse publique refusée : elle masquerait un vrai site pour la VM.";
-            if (net is Cidr c && !c.Contains(Ip)) return Cidr.Format(Ip) + " n'est pas dans la plage du réseau, " + c + ".";
-            if (net is Cidr g && Ip == g.Addr + 1) return "C'est l'adresse de la passerelle de Windows sur ce réseau.";
-            if (Gateway != 0 && !mine.Contains(Gateway)) return "La passerelle doit être dans la même plage que l'adresse.";
-            if (Gateway == Ip) return "La passerelle ne peut pas être la VM elle-même.";
+            if (Ip == mine.Addr || Ip == (mine.Addr | ~Mask(Bits)))
+            {
+                return "Adresse de réseau ou de diffusion : choisissez une adresse d'hôte.";
+            }
+            if (!mine.IsPrivateRange)
+            {
+                return "Adresse publique refusée : elle masquerait un vrai site pour la VM.";
+            }
+            if (net is Cidr c && !c.Contains(Ip))
+            {
+                return Cidr.Format(Ip) + " n'est pas dans la plage du réseau, " + c + ".";
+            }
+            if (net is Cidr g && Ip == g.Addr + 1)
+            {
+                return "C'est l'adresse de la passerelle de Windows sur ce réseau.";
+            }
+            if (Gateway != 0 && !mine.Contains(Gateway))
+            {
+                return "La passerelle doit être dans la même plage que l'adresse.";
+            }
+            if (Gateway == Ip)
+            {
+                return "La passerelle ne peut pas être la VM elle-même.";
+            }
             return null;
         }
 
@@ -94,19 +118,30 @@ namespace Vigie.Core.Virt
             foreach (var raw in (output ?? "").Split('\n').Take(400))
             {
                 var f = raw.Trim().Split('|');
-                if (f.Length < 2) continue;
+                if (f.Length < 2)
+                {
+                    continue;
+                }
                 switch (f[0])
                 {
                     case "L":
                         if (f.Length >= 3 && DockerProbe.IsValidIface(f[1]) && MacRx.IsMatch(f[2]) && s.Ifaces.All(i => i.Name != f[1]))
+                        {
                             s.Ifaces.Add(new GuestIface { Name = f[1], Mac = f[2] });
+                        }
                         break;
                     case "A":
                         var iface = s.Ifaces.FirstOrDefault(i => i.Name == f[1]);
-                        if (iface != null && f.Length >= 3 && Cidr.TryParse(f[2], out _) && iface.Addrs.Count < 8) iface.Addrs.Add(f[2]);
+                        if (iface != null && f.Length >= 3 && Cidr.TryParse(f[2], out _) && iface.Addrs.Count < 8)
+                        {
+                            iface.Addrs.Add(f[2]);
+                        }
                         break;
                     case "R":
-                        if (DockerProbe.IsValidIface(f[1])) s.DefaultDev = f[1];
+                        if (DockerProbe.IsValidIface(f[1]))
+                        {
+                            s.DefaultDev = f[1];
+                        }
                         break;
                     case "M":
                         s.Manager = f[1] switch
@@ -134,30 +169,53 @@ namespace Vigie.Core.Virt
         public static string NewToken()
         {
             var b = new byte[4];
-            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(b);
+            }
             return BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
         }
 
         public static string ConfirmScript(string token)
         {
-            if (!TokenRx.IsMatch(token ?? "")) throw new ArgumentException("Jeton refusé.");
+            if (!TokenRx.IsMatch(token ?? ""))
+            {
+                throw new ArgumentException("Jeton refusé.");
+            }
             return "touch " + Dir + "/ok-" + token + " && echo VIGIE_KEPT";
         }
 
         /// <summary>Script de lancement : sauvegarde, réglage détaché puis garde. Seules des valeurs contrôlées y entrent.</summary>
         public static string ApplyScript(NetManager m, string iface, GuestIp ip, string token)
         {
-            if (!DockerProbe.IsValidIface(iface)) throw new ArgumentException("Interface refusée.");
-            if (!TokenRx.IsMatch(token ?? "")) throw new ArgumentException("Jeton refusé.");
-            if (ip == null || ip.Check(null) != null) throw new ArgumentException("Adresse refusée.");
+            if (!DockerProbe.IsValidIface(iface))
+            {
+                throw new ArgumentException("Interface refusée.");
+            }
+            if (!TokenRx.IsMatch(token ?? ""))
+            {
+                throw new ArgumentException("Jeton refusé.");
+            }
+            if (ip == null || ip.Check(null) != null)
+            {
+                throw new ArgumentException("Adresse refusée.");
+            }
 
             string save, apply, restore;
             switch (m)
             {
-                case NetManager.NetworkManager: Nm(iface, ip, out save, out apply, out restore); break;
-                case NetManager.Netplan: Netplan(iface, ip, out save, out apply, out restore); break;
-                case NetManager.Networkd: Networkd(iface, ip, out save, out apply, out restore); break;
-                case NetManager.Ifupdown: Ifupdown(iface, ip, out save, out apply, out restore); break;
+                case NetManager.NetworkManager:
+                    Nm(iface, ip, out save, out apply, out restore);
+                    break;
+                case NetManager.Netplan:
+                    Netplan(iface, ip, out save, out apply, out restore);
+                    break;
+                case NetManager.Networkd:
+                    Networkd(iface, ip, out save, out apply, out restore);
+                    break;
+                case NetManager.Ifupdown:
+                    Ifupdown(iface, ip, out save, out apply, out restore);
+                    break;
                 default: throw new ArgumentException("Gestionnaire de réseau de l'invité non reconnu.");
             }
 
@@ -210,12 +268,21 @@ namespace Vigie.Core.Virt
             const string file = "/etc/netplan/90-vigie-$IF.yaml";
             save = "[ -e " + file + " ] && cp -p " + file + " $D/np-$T || :\n";
             var y = new StringBuilder("network:\n  version: 2\n  ethernets:\n    " + iface + ":\n");
-            if (ip.Dhcp) y.Append("      dhcp4: true\n");
+            if (ip.Dhcp)
+            {
+                y.Append("      dhcp4: true\n");
+            }
             else
             {
                 y.Append("      dhcp4: false\n      addresses: [" + Cidr.Format(ip.Ip) + "/" + ip.Bits + "]\n");
-                if (ip.Gateway != 0) y.Append("      routes:\n        - to: default\n          via: " + Cidr.Format(ip.Gateway) + "\n");
-                if (ip.Dns.Count > 0) y.Append("      nameservers:\n        addresses: [" + Dns(ip, ", ") + "]\n");
+                if (ip.Gateway != 0)
+                {
+                    y.Append("      routes:\n        - to: default\n          via: " + Cidr.Format(ip.Gateway) + "\n");
+                }
+                if (ip.Dns.Count > 0)
+                {
+                    y.Append("      nameservers:\n        addresses: [" + Dns(ip, ", ") + "]\n");
+                }
             }
             apply = "cat > " + file + " <<'VIGIE_YAML'\n" + y + "VIGIE_YAML\nchmod 600 " + file + "\nnetplan apply\n";
             restore = "if [ -e $D/np-$T ]; then cp -p $D/np-$T " + file + "; else rm -f " + file + "; fi\nnetplan apply\n";
@@ -227,12 +294,21 @@ namespace Vigie.Core.Virt
             const string file = "/etc/systemd/network/05-vigie-$IF.network";
             save = "[ -e " + file + " ] && cp -p " + file + " $D/nd-$T || :\n";
             var n = new StringBuilder("[Match]\nName=" + iface + "\n\n[Network]\n");
-            if (ip.Dhcp) n.Append("DHCP=ipv4\n");
+            if (ip.Dhcp)
+            {
+                n.Append("DHCP=ipv4\n");
+            }
             else
             {
                 n.Append("Address=" + Cidr.Format(ip.Ip) + "/" + ip.Bits + "\n");
-                if (ip.Gateway != 0) n.Append("Gateway=" + Cidr.Format(ip.Gateway) + "\n");
-                foreach (var d in ip.Dns) n.Append("DNS=" + Cidr.Format(d) + "\n");
+                if (ip.Gateway != 0)
+                {
+                    n.Append("Gateway=" + Cidr.Format(ip.Gateway) + "\n");
+                }
+                foreach (var d in ip.Dns)
+                {
+                    n.Append("DNS=" + Cidr.Format(d) + "\n");
+                }
             }
             const string reload = "networkctl reload 2>/dev/null && networkctl reconfigure $IF 2>/dev/null || systemctl restart systemd-networkd\n";
             apply = "cat > " + file + " <<'VIGIE_ND'\n" + n + "VIGIE_ND\nchmod 644 " + file + "\n" + reload;
@@ -252,12 +328,18 @@ namespace Vigie.Core.Virt
             save = "cp -p /etc/network/interfaces $D/if-$T\n" +
                    "[ -L /etc/resolv.conf ] || cp -p /etc/resolv.conf $D/rc-$T 2>/dev/null || :\n";
             var stanza = new StringBuilder("\nauto " + iface + "\n");
-            if (ip.Dhcp) stanza.Append("iface " + iface + " inet dhcp\n");
+            if (ip.Dhcp)
+            {
+                stanza.Append("iface " + iface + " inet dhcp\n");
+            }
             else
             {
                 var mask = ip.Bits == 0 ? 0 : uint.MaxValue << (32 - ip.Bits);
                 stanza.Append("iface " + iface + " inet static\n    address " + Cidr.Format(ip.Ip) + "\n    netmask " + Cidr.Format(mask) + "\n");
-                if (ip.Gateway != 0) stanza.Append("    gateway " + Cidr.Format(ip.Gateway) + "\n");
+                if (ip.Gateway != 0)
+                {
+                    stanza.Append("    gateway " + Cidr.Format(ip.Gateway) + "\n");
+                }
             }
             var dns = !ip.Dhcp && ip.Dns.Count > 0
                 ? "[ -L /etc/resolv.conf ] || printf '" + string.Concat(ip.Dns.Select(d => "nameserver " + Cidr.Format(d) + "\\n")) + "' > /etc/resolv.conf\n"
@@ -280,10 +362,16 @@ namespace Vigie.Core.Virt
         public static string Manual(string iface, GuestIp ip)
         {
             iface = DockerProbe.IsValidIface(iface) ? iface : "eth1";
-            if (ip.Dhcp) return "Linux   : sudo dhclient " + iface + "   (ou : sudo udhcpc -i " + iface + ")";
+            if (ip.Dhcp)
+            {
+                return "Linux   : sudo dhclient " + iface + "   (ou : sudo udhcpc -i " + iface + ")";
+            }
             var b = new StringBuilder();
             b.AppendLine("Linux   : sudo ip addr add " + Cidr.Format(ip.Ip) + "/" + ip.Bits + " dev " + iface + " && sudo ip link set " + iface + " up");
-            if (ip.Gateway != 0) b.AppendLine("          sudo ip route replace default via " + Cidr.Format(ip.Gateway));
+            if (ip.Gateway != 0)
+            {
+                b.AppendLine("          sudo ip route replace default via " + Cidr.Format(ip.Gateway));
+            }
             b.Append("Windows : New-NetIPAddress -InterfaceAlias Ethernet -IPAddress " + Cidr.Format(ip.Ip) + " -PrefixLength " + ip.Bits
                 + (ip.Gateway != 0 ? " -DefaultGateway " + Cidr.Format(ip.Gateway) : ""));
             return b.ToString();
