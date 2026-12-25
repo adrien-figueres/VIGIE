@@ -49,6 +49,8 @@ Même en mode Fantôme, Windows garde ses propres traces d'exécution (Prefetch,
 
 Quand une nouvelle version est publiée, Vigie affiche une notification « Mise à jour disponible » qui clignote légèrement. Rien ne s'installe sans votre accord. Un clic télécharge la version, contrôle son empreinte SHA-256 et sa signature, puis redémarre Vigie. Dans un dossier protégé comme Program Files, Vigie demande d'abord les droits administrateur.
 
+Vigie est signé par un certificat auto-signé : au premier lancement, Windows peut signaler un éditeur inconnu. L'empreinte SHA-256 de chaque version figure dans sa [release](https://github.com/adrien-figueres/VIGIE/releases).
+
 ## Confidentialité
 
 Vigie fonctionne hors ligne et sans télémétrie.
@@ -70,7 +72,7 @@ Application WPF en C# 12, sans paquet NuGet, compilée avec le SDK .NET.
 ./build.cmd correctif   # publie une version (ou mineure, majeure, 1.2.1)
 ```
 
-La publication exige un certificat de signature de code et un accès au dépôt par GitHub CLI. La version se définit dans `Directory.Build.props` et ne se change que par `build.cmd`.
+La publication exige un certificat de signature de code et un accès au dépôt par GitHub CLI. Un certificat auto-signé n'est accepté qu'avec `-AutoSigne`. La version se définit dans `Directory.Build.props` et ne se change que par `build.cmd`.
 
 | Document | Sujet |
 | --- | --- |

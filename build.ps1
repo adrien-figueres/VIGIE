@@ -1,7 +1,8 @@
 # Construit, teste et, sur demande, publie Vigie. Appele par build.cmd.
 #   build.cmd -Essai                               construit et teste, ne publie rien
 #   build.cmd correctif | mineure | majeure | 1.2.1  publie une version : commit, push et release GitHub
-param([string]$Cible, [switch]$Essai, [string]$CertThumbprint)
+#   -AutoSigne                                     accepte de publier avec un certificat auto-signe
+param([string]$Cible, [switch]$Essai, [switch]$AutoSigne, [string]$CertThumbprint)
 
 $ErrorActionPreference = 'Stop'
 $branche = 'master'
@@ -120,7 +121,7 @@ try {
     try {
         Set-Version $nouvelle
         Invoke-Tests
-        & .\publish.ps1 -Public -CertThumbprint $CertThumbprint
+        & .\publish.ps1 -Public -AutoSigne:$AutoSigne -CertThumbprint $CertThumbprint
         Invoke-Outil 'Echec du commit.' { git commit --quiet -m "Version $affichee" -- Directory.Build.props README.md }
         $validee = $true
     }
@@ -133,8 +134,13 @@ try {
     Invoke-Outil 'Echec de l''etiquette.' { git tag "v$affichee" }
     Invoke-Outil 'Echec du push.' { git push --atomic origin $branche "v$affichee" }
     $empreinte = (Get-FileHash $executable -Algorithm SHA256).Hash
+    $notes = "SHA-256 de Vigie.exe : $empreinte"
+    if ($AutoSigne) {
+        $signataire = (Get-AuthenticodeSignature $executable).SignerCertificate.Thumbprint
+        $notes += "`n`nCertificat auto-signe : Windows peut afficher un editeur inconnu. Empreinte du certificat : $signataire"
+    }
     Invoke-Outil 'Echec de la release GitHub.' {
-        gh release create "v$affichee" $executable --repo $depot --verify-tag --title "Vigie $affichee" --notes "SHA-256 de Vigie.exe : $empreinte"
+        gh release create "v$affichee" $executable --repo $depot --verify-tag --title "Vigie $affichee" --notes $notes
     }
     "Vigie $affichee est publiee."
 }
