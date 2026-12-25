@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="Assets/vigie-mascotte-512.png" alt="Vigie" width="128">
 </p>
 
