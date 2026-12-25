@@ -1,69 +1,88 @@
 <p align="center">
-  <img src="Assets/vigie-mascotte-512.png" alt="Vigie" width="128">
+  <img src="Assets/vigie-mascotte-512.png" alt="Vigie, la chouette" width="150">
 </p>
 
 <h1 align="center">Vigie</h1>
 
 <p align="center">
-  Diagnostiquer, entretenir et administrer Windows depuis une seule application.<br>
-  Un seul exécutable, sans installation, pour administrateurs système, DSI et techniciens.
+  <b>La chouette qui veille sur votre Windows.</b><br>
+  Dépanner, nettoyer, sécuriser et administrer, avec un seul fichier à lancer.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.001.01-blue" alt="Version 1.001.01">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-8b7bff" alt="Windows 10, 11 et Server">
+  <img src="https://img.shields.io/badge/installation-aucune-3df5b0" alt="Aucune installation">
 </p>
 
-## Fonctionnalités
+<p align="center">
+  <a href="https://github.com/adrien-figueres/VIGIE/releases/latest"><b>⬇️ Télécharger Vigie</b></a>
+</p>
 
-| Domaine | Ce que fait Vigie |
-| --- | --- |
-| **Diagnostic** | Score de santé, parcours guidés à partir du symptôme, journaux Windows expliqués, état des disques, examen de fichiers sans exécution |
-| **Entretien** | Nettoyage mesuré avant suppression, retrait du superflu de Windows, processus, services, pilotes, tâches planifiées |
-| **Réseau et accès** | Cartes, DNS, débit et voisinage LAN ; sessions SSH, SFTP, RDP, VNC, S3 et série dans un coffre chiffré |
-| **Sécurité** | Audit de durcissement avec correctifs, analyses antivirus, gestion complète du pare-feu Windows |
-| **Virtualisation** | Distributions WSL, VM Hyper-V, images vérifiées, réseaux de VM, conteneurs et projets Docker Compose |
-| **Active Directory** | Contrôleurs, comptes, groupes, UO, stratégies de groupe et déploiement de scripts sur les postes |
+<p align="center">
+  <img src="docs/images/bureau.png" alt="Vigie en disposition Bureau, avec ses modules et plusieurs fenêtres ouvertes" width="900">
+</p>
 
-S'y ajoutent l'**Arsenal**, un catalogue de commandes expliquées et classées par niveau de risque, et l'**Application Embarquée**, qui ouvre vos logiciels dans des onglets de Vigie.
+## 🩺 Un souci ? Partez du symptôme
 
-## Prérequis
+« Pas de son », « tout est lent », « disque plein »… Vigie enchaîne les contrôles sans rien modifier, puis donne son verdict.
 
-- Windows 10 (1803 ou ultérieur), Windows 11 ou Windows Server 2019 et ultérieur
-- .NET Framework 4.7.2, déjà présent sur ces systèmes
-- Droits administrateur uniquement pour les actions qui l'exigent
+<p align="center">
+  <img src="docs/images/diagnostic.png" alt="Les parcours de diagnostic, classés par symptôme" width="800">
+</p>
 
-## Utilisation
+## 🚀 Une application à héberger ? Choisissez, réglez, déployez
 
-Copiez `Vigie.exe` à l'emplacement de votre choix, clé USB comprise, puis lancez-le. Au premier démarrage, Vigie demande s'il sert un poste de travail ou un serveur Active Directory ; ce choix reste modifiable.
+Nextcloud, Grafana, WordPress, GitLab… dans Docker ou dans une machine virtuelle dédiée.
 
-| Commande | Effet |
-| --- | --- |
-| `Ctrl+K` | Palette de commandes |
-| `Ctrl+J` | Boîte noire : historique et sortie complète des actions |
-| `--ghost` | Mode Fantôme : Vigie n'écrit rien sur le disque |
-| `--page=<id>` | Ouvre directement un module, par exemple `--page=network` |
+<p align="center">
+  <img src="docs/images/virtualisation.png" alt="Le catalogue d'applications prêtes à déployer" width="800">
+</p>
 
-Même en mode Fantôme, Windows garde ses propres traces d'exécution (Prefetch, journaux).
+## 🧰 Tout le reste, au même endroit
 
-## Mises à jour
+<img src="docs/images/sante.png" alt="Le score de santé entouré des modules de Vigie" width="380" align="right">
 
-Quand une nouvelle version est publiée, Vigie affiche une notification « Mise à jour disponible » qui clignote légèrement. Rien ne s'installe sans votre accord. Un clic télécharge la version, contrôle son empreinte SHA-256 et sa signature, puis redémarre Vigie. Dans un dossier protégé comme Program Files, Vigie demande d'abord les droits administrateur.
+- 🧹 **Entretien** : nettoyage, applis superflues, services, pilotes
+- 🌐 **Réseau** : cartes, DNS, débit, appareils du réseau local
+- 🔑 **Connexions** : SSH, RDP, VNC, S3… dans un coffre chiffré
+- 🛡️ **Sécurité** : audit, antivirus, pare-feu
+- 📦 **Virtualisation** : WSL, Hyper-V, Docker
+- 🏢 **Active Directory** : comptes, groupes, stratégies
+- 📅 **Planificateur** : arrêts, sauvegardes, rappels
+- ⚡ **Arsenal** : les commandes utiles, expliquées
 
-Vigie est signé par un certificat auto-signé : au premier lancement, Windows peut signaler un éditeur inconnu. L'empreinte SHA-256 de chaque version figure dans sa [release](https://github.com/adrien-figueres/VIGIE/releases).
+<br clear="both">
 
-## Confidentialité
+## 🎨 À votre goût
 
-Vigie fonctionne hors ligne et sans télémétrie.
+Quatorze thèmes, animés ou sobres, et deux dispositions : Dock ou Bureau.
 
-Une seule requête part d'elle-même : la recherche d'une nouvelle version sur GitHub, au démarrage puis toutes les quatre heures. Elle ne transmet rien sur le poste et se coupe dans les Réglages. Pour le reste, Vigie n'accède à Internet que si vous lancez une action qui en a besoin : test de débit ou de connexion, session distante, téléchargement d'un système ou d'un outil, recherche de pilotes, réputation d'un fichier. Le reste du trafic se limite au réseau local, par exemple la présence des postes en mode Serveur AD.
+<p align="center">
+  <img src="docs/images/themes.png" alt="Aperçu des thèmes de Vigie" width="800">
+</p>
 
-## Principes
+## ▶️ Démarrer
 
-- **Transparence** : chaque action est consignée dans la Boîte noire, avec sa sortie complète.
-- **Prudence** : les opérations sensibles sont confirmées et le disque système est protégé.
-- **Retenue** : pas de nettoyeur de registre, pas d'effacement des journaux d'événements. L'Épuration ne touche ni à Defender, ni au pare-feu, ni à l'UAC, ni à Windows Update.
+1. Téléchargez `Vigie.exe` et posez-le où vous voulez, même sur une clé USB.
+2. Lancez-le et laissez-vous guider.
+3. Appuyez sur `Ctrl+K` pour tout retrouver.
 
-## Développement
+> [!NOTE]
+> Windows peut signaler un éditeur inconnu, car le certificat de Vigie est auto-signé. L'empreinte SHA-256 de chaque version figure dans sa [release](https://github.com/adrien-figueres/VIGIE/releases).
+
+Il faut Windows 10 (1803 ou ultérieur), Windows 11 ou Windows Server 2019 et ultérieur.
+
+## 🔒 Vos données restent chez vous
+
+- **Ni compte, ni télémétrie.** Seule la recherche de mises à jour sur GitHub part d'elle-même, et elle se coupe dans les Réglages.
+- **Rien dans votre dos.** Les opérations sensibles sont confirmées et chaque action est consignée dans la Boîte noire (`Ctrl+J`).
+- **Mode Fantôme.** Avec `--ghost`, Vigie n'écrit rien sur le disque. Windows garde toutefois ses propres traces d'exécution.
+
+<details>
+<summary><b>🛠️ Pour les développeurs</b></summary>
+
+<br>
 
 Application WPF en C# 12, sans paquet NuGet, compilée avec le SDK .NET.
 
@@ -72,14 +91,14 @@ Application WPF en C# 12, sans paquet NuGet, compilée avec le SDK .NET.
 ./build.cmd correctif   # publie une version (ou mineure, majeure, 1.2.1)
 ```
 
-La publication exige un certificat de signature de code et un accès au dépôt par GitHub CLI. Un certificat auto-signé n'est accepté qu'avec `-AutoSigne`. La version se définit dans `Directory.Build.props` et ne se change que par `build.cmd`.
+La publication exige un certificat de signature de code et un accès au dépôt par GitHub CLI. Un certificat auto-signé n'est accepté qu'avec `-AutoSigne`.
 
-| Document | Sujet |
-| --- | --- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Structure du code, conventions et banc d'essai |
-| [Mode Serveur AD](docs/MODE-SERVEUR-AD.md) | Conception du mode Active Directory |
-| [Plan de test administrateur](docs/PLAN-TEST-ADMIN.md) | Vérifications avec droits élevés |
+- [Architecture](ARCHITECTURE.md) : structure du code, conventions et banc d'essai
+- [Mode Serveur AD](docs/MODE-SERVEUR-AD.md) : conception du mode Active Directory
+- [Plan de test administrateur](docs/PLAN-TEST-ADMIN.md) : vérifications avec droits élevés
+
+</details>
 
 ---
 
-© Adrien Figueres. Tous droits réservés.
+<p align="center">© Adrien Figueres. Tous droits réservés.</p>
