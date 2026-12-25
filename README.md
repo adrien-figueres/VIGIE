@@ -5,8 +5,7 @@
 <h1 align="center">Vigie</h1>
 
 <p align="center">
-  <b>La chouette qui veille sur votre Windows.</b><br>
-  Dépanner, nettoyer, sécuriser et administrer, avec un seul fichier à lancer.
+  Un outil pour dépanner, nettoyer, sécuriser et administrer Windows, dans un seul fichier à lancer.
 </p>
 
 <p align="center">
@@ -16,82 +15,82 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/adrien-figueres/VIGIE/releases/latest"><b>⬇️ Télécharger Vigie</b></a>
+  <a href="https://github.com/adrien-figueres/VIGIE/releases/latest"><b>Télécharger Vigie</b></a>
 </p>
 
 <p align="center">
   <img src="docs/images/bureau.png" alt="Vigie en disposition Bureau, avec ses modules et plusieurs fenêtres ouvertes" width="900">
 </p>
 
-## 🩺 Un souci ? Partez du symptôme
+## Diagnostiquer un problème
 
-« Pas de son », « tout est lent », « disque plein »… Vigie enchaîne les contrôles sans rien modifier, puis donne son verdict.
+Les diagnostics partent du symptôme : pas de son, un PC lent, un disque plein, etc. Vigie fait les contrôles à votre place, sans rien modifier, puis vous dit ce qu'elle a trouvé.
 
 <p align="center">
   <img src="docs/images/diagnostic.png" alt="Les parcours de diagnostic, classés par symptôme" width="800">
 </p>
 
-## 🚀 Une application à héberger ? Choisissez, réglez, déployez
+## Héberger une application
 
-Nextcloud, Grafana, WordPress, GitLab… dans Docker ou dans une machine virtuelle dédiée.
+Vigie contient un catalogue d'applications à héberger soi-même, comme Nextcloud, Grafana, WordPress ou GitLab. On en choisit une, on règle ses options, et elle est déployée dans Docker ou dans une machine virtuelle dédiée.
 
 <p align="center">
   <img src="docs/images/virtualisation.png" alt="Le catalogue d'applications prêtes à déployer" width="800">
 </p>
 
-## 🧰 Tout le reste, au même endroit
+## Les autres modules
 
 <img src="docs/images/sante.png" alt="Le score de santé entouré des modules de Vigie" width="380" align="right">
 
-- 🧹 **Entretien** : nettoyage, applis superflues, services, pilotes
-- 🌐 **Réseau** : cartes, DNS, débit, appareils du réseau local
-- 🔑 **Connexions** : SSH, RDP, VNC, S3… dans un coffre chiffré
-- 🛡️ **Sécurité** : audit, antivirus, pare-feu
-- 📦 **Virtualisation** : WSL, Hyper-V, Docker
-- 🏢 **Active Directory** : comptes, groupes, stratégies
-- 📅 **Planificateur** : arrêts, sauvegardes, rappels
-- ⚡ **Arsenal** : les commandes utiles, expliquées
+- **Entretien** : nettoyage, applis superflues, services, pilotes
+- **Réseau** : cartes, DNS, débit, appareils du réseau local
+- **Connexions** : SSH, RDP, VNC, S3… dans un coffre chiffré
+- **Sécurité** : audit, antivirus, pare-feu
+- **Virtualisation** : WSL, Hyper-V, Docker
+- **Active Directory** : comptes, groupes, stratégies
+- **Planificateur** : arrêts, sauvegardes, rappels
+- **Arsenal** : des commandes utiles, avec leur explication
 
 <br clear="both">
 
-## 🎨 À votre goût
+## Thèmes
 
-Quatorze thèmes, animés ou sobres, et deux dispositions : Dock ou Bureau.
+Il y a quatorze thèmes, certains animés et d'autres plus sobres. L'interface peut s'afficher en disposition Dock ou Bureau.
 
 <p align="center">
   <img src="docs/images/themes.png" alt="Aperçu des thèmes de Vigie" width="800">
 </p>
 
-## ▶️ Démarrer
+## Démarrer
 
-1. Téléchargez `Vigie.exe` et posez-le où vous voulez, même sur une clé USB.
-2. Lancez-le et laissez-vous guider.
-3. Appuyez sur `Ctrl+K` pour tout retrouver.
+Téléchargez `Vigie.exe`, mettez-le où vous voulez (une clé USB convient aussi) et lancez-le. Il n'y a rien à installer. Une fois dans l'application, `Ctrl+K` ouvre la palette de commandes, qui permet de tout retrouver.
 
 > [!NOTE]
 > Windows peut signaler un éditeur inconnu, car le certificat de Vigie est auto-signé. L'empreinte SHA-256 de chaque version figure dans sa [release](https://github.com/adrien-figueres/VIGIE/releases).
 
-Il faut Windows 10 (1803 ou ultérieur), Windows 11 ou Windows Server 2019 et ultérieur.
+Vigie fonctionne sous Windows 10 (à partir de la version 1803), Windows 11 et Windows Server 2019 ou plus récent.
 
-## 🔒 Vos données restent chez vous
+## Données et vie privée
 
-- **Ni compte, ni télémétrie.** Seule la recherche de mises à jour sur GitHub part d'elle-même, et elle se coupe dans les Réglages.
-- **Rien dans votre dos.** Les opérations sensibles sont confirmées et chaque action est consignée dans la Boîte noire (`Ctrl+J`).
-- **Mode Fantôme.** Avec `--ghost`, Vigie n'écrit rien sur le disque. Windows garde toutefois ses propres traces d'exécution.
+Vigie ne demande pas de compte et n'envoie pas de télémétrie. La seule connexion qu'elle fait d'elle-même est la recherche de mises à jour sur GitHub, qu'on peut couper dans les Réglages.
+
+Elle demande confirmation avant les opérations sensibles, et chaque action est notée dans la Boîte noire (`Ctrl+J`).
+
+Si vous la lancez avec `--ghost`, le mode Fantôme, elle n'écrit rien sur le disque. Windows garde quand même ses propres traces d'exécution.
 
 <details>
-<summary><b>🛠️ Pour les développeurs</b></summary>
+<summary><b>Pour les développeurs</b></summary>
 
 <br>
 
-Application WPF en C# 12, sans paquet NuGet, compilée avec le SDK .NET.
+Vigie est une application WPF écrite en C# 12, sans paquet NuGet. Elle se compile avec le SDK .NET.
 
 ```powershell
 ./build.cmd -Essai      # compile, teste et produit dist\Vigie.exe, sans rien publier
 ./build.cmd correctif   # publie une version (ou mineure, majeure, 1.2.1)
 ```
 
-La publication exige un certificat de signature de code et un accès au dépôt par GitHub CLI. Un certificat auto-signé n'est accepté qu'avec `-AutoSigne`.
+Pour publier, il faut un certificat de signature de code et un accès au dépôt par GitHub CLI. Si le certificat est auto-signé, ajoutez `-AutoSigne`.
 
 - [Architecture](ARCHITECTURE.md) : structure du code, conventions et banc d'essai
 - [Mode Serveur AD](docs/MODE-SERVEUR-AD.md) : conception du mode Active Directory
